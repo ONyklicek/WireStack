@@ -80,7 +80,7 @@
                 x-cloak
                 x-transition.opacity.duration.150ms
                 @click="cancel()"
-                class="fixed inset-0 z-50 bg-gray-500/60 dark:bg-gray-900/70"
+                class="{{ MobileSheet::BACKDROP }}"
             ></div>
 
             <div
@@ -98,7 +98,7 @@
                 x-transition:leave="transition ease-in duration-150"
                 x-transition:leave-start="translate-y-0"
                 x-transition:leave-end="translate-y-full motion-reduce:translate-y-0"
-                class="fixed border inset-x-0 bottom-0 z-50 rounded-t-2xl bg-white pb-[env(safe-area-inset-bottom)] shadow-2xl dark:bg-gray-800"
+                class="fixed inset-x-0 bottom-0 z-50 pb-[env(safe-area-inset-bottom)] {{ MobileSheet::SURFACE }}"
                 data-testid="{{ $testId }}-sheet"
                 style="display: none;"
             >

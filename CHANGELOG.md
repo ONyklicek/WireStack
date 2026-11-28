@@ -4,6 +4,16 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A sheet opened inside a modal dims the modal and looks like the modal.** On a phone, a `DateTimePicker`,
+  `TimePicker`, `Select`, `Tags`, dropdown, action group or table filter opened from a modal slid its sheet over
+  an undimmed modal: the sheet's backdrop sat below the modal's layer while the sheet sat above it. In dark mode
+  the two ran together. Every sheet backdrop now sits on the modal's layer, with the modal's own tint and blur.
+  The sheets also share the modal sheet's chrome. The touch wheel (`->touchOnMobile()`) lost a stray frame, and
+  the grabber no longer paints square corners over a sheet's rounded top. `MobileSheet::BACKDROP` and
+  `MobileSheet::SURFACE` hold these classes for a sheet of your own.
+
 ## [2.10.9]
 
 ### Fixed

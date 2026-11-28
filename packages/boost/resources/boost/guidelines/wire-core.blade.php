@@ -102,7 +102,10 @@ live in `config('wire-core.mobile')`: `sheet` (bool, default `true`) and `breakp
 default `sm`). Override per component with `->sheetOnMobile(true|false)` and `->mobileBreakpoint('md')`
 (actions/fields/filters/`Table`/`ActionGroup`); the @verbatim`<x-wire::dropdown>`@endverbatim tag takes
 `:sheet-on-mobile` / `:breakpoint`. Searchable selects default to floating. Sheets add safe-area padding,
-a drag-to-dismiss grabber and a focus trap automatically — do not re-implement these.
+a drag-to-dismiss grabber and a focus trap automatically — do not re-implement these. A sheet of your own
+takes its dimming layer from `MobileSheet::BACKDROP` (`z-50`, the modal's layer) — never a hand-written
+`z-40` scrim: teleported to `<body>`, it slides under a modal and leaves the modal undimmed behind the sheet.
+Its surface is `MobileSheet::SURFACE` (the modal sheet's rounded top, no border) plus your own position.
 
 **Native control on a phone.** Every surface with a browser counterpart (`Select`, `BelongsToSelect`,
 `DateTimePicker`, `TimePicker`, `SelectFilter`, `TernaryFilter`) uses `Foundation\Concerns\HasNativeControl`:
