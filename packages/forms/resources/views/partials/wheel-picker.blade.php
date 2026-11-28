@@ -39,6 +39,7 @@
         max: @js($mode === 'time' ? null : $field->getMaxDate()),
         disabledDates: @js($mode === 'time' ? [] : $field->getDisabledDates()),
         hasSeconds: @js($field->hasSeconds()),
+        displayFormat: @js($field->getDisplayFormat()),
         labels: @js([
             'hours' => __('wire-forms::fields.wheel.hours'),
             'minutes' => __('wire-forms::fields.wheel.minutes'),
