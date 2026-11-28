@@ -6,6 +6,13 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ### Fixed
 
+- **A sheet opened inside a modal dims the modal and looks like the modal.** On a phone, a `DateTimePicker`,
+  `TimePicker`, `Select`, `Tags`, dropdown, action group or table filter opened from a modal slid its sheet over
+  an undimmed modal: the sheet's backdrop sat below the modal's layer while the sheet sat above it. In dark mode
+  the two ran together. Every sheet backdrop now sits on the modal's layer, with the modal's own tint and blur.
+  The sheets also share the modal sheet's chrome. The touch wheel (`->touchOnMobile()`) lost a stray frame, and
+  the grabber no longer paints square corners over a sheet's rounded top. `MobileSheet::BACKDROP` and
+  `MobileSheet::SURFACE` hold these classes for a sheet of your own.
 - **An icon has one size.** A hundred shipped views passed a size in `icon()`'s class argument as well as its
   size argument, so the `<svg>` carried both (`class="w-4 h-4 h-6 w-6"`) and the stylesheet's rule order picked
   the winner. Where the view asked for a larger icon it happened to win; where it asked for a smaller one it

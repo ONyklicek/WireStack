@@ -23,6 +23,34 @@ final class MobileSheet
     public const BREAKPOINTS = ['sm', 'md', 'lg'];
 
     /**
+     * The dimming layer behind a sheet. Pair it with the breakpoint utility that
+     * shows it only where the panel is a sheet ({@see backdropHide()} or
+     * {@see showBelow()}).
+     *
+     * `z-50`, the modal's own layer, and never lower: a sheet's backdrop and
+     * panel are teleported to `<body>`, so inside a modal they are siblings of
+     * it rather than its children. At `z-40` the backdrop slid under the modal
+     * while the panel (`z-50`, later in the document) rose above it — the modal
+     * stayed undimmed and took the taps, and in dark mode the sheet's
+     * `gray-800` ran straight into the modal's.
+     *
+     * The tint and the blur are the modal's own: a sheet over a modal reads as
+     * one more level of the same stack, not as a second design.
+     */
+    public const BACKDROP = 'fixed inset-0 z-50 bg-gray-500/75 dark:bg-gray-900/80 backdrop-blur-sm';
+
+    /**
+     * The surface of a sheet that is a sheet everywhere it shows (the touch
+     * wheel, the touch select list) — the same chrome a modal's bottom sheet
+     * wears: rounded top, no border, a shadow to lift it off the backdrop.
+     * Position and height stay the caller's.
+     *
+     * No border: a 1px edge in the default border colour drew a near-black frame
+     * round the sheet in dark mode and a grey box in light, which no modal has.
+     */
+    public const SURFACE = 'rounded-t-2xl rounded-b-none border-0 bg-white shadow-2xl dark:bg-gray-800';
+
+    /**
      * Resolve a breakpoint token: an explicit override wins, else the global
      * config default; anything outside the sheet-supported subset (sm/md/lg)
      * falls back to `sm`. Accepts the canonical {@see Breakpoint} enum too — its
@@ -59,9 +87,9 @@ final class MobileSheet
     public static function panel(?string $breakpoint = null): string
     {
         return match (self::breakpoint($breakpoint)) {
-            'md' => 'max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:top-auto max-md:w-auto max-md:max-h-[var(--wire-sheet-h,85dvh)] max-md:overflow-y-auto max-md:rounded-b-none max-md:rounded-t-2xl max-md:border-x-0 max-md:border-b-0 max-md:pb-[max(1rem,env(safe-area-inset-bottom))]',
-            'lg' => 'max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:top-auto max-lg:w-auto max-lg:max-h-[var(--wire-sheet-h,85dvh)] max-lg:overflow-y-auto max-lg:rounded-b-none max-lg:rounded-t-2xl max-lg:border-x-0 max-lg:border-b-0 max-lg:pb-[max(1rem,env(safe-area-inset-bottom))]',
-            default => 'max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:w-auto max-sm:max-h-[var(--wire-sheet-h,85dvh)] max-sm:overflow-y-auto max-sm:rounded-b-none max-sm:rounded-t-2xl max-sm:border-x-0 max-sm:border-b-0 max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]',
+            'md' => 'max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:top-auto max-md:w-auto max-md:max-h-[var(--wire-sheet-h,85dvh)] max-md:overflow-y-auto max-md:rounded-b-none max-md:rounded-t-2xl max-md:border-0 max-md:pb-[max(1rem,env(safe-area-inset-bottom))]',
+            'lg' => 'max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:top-auto max-lg:w-auto max-lg:max-h-[var(--wire-sheet-h,85dvh)] max-lg:overflow-y-auto max-lg:rounded-b-none max-lg:rounded-t-2xl max-lg:border-0 max-lg:pb-[max(1rem,env(safe-area-inset-bottom))]',
+            default => 'max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:w-auto max-sm:max-h-[var(--wire-sheet-h,85dvh)] max-sm:overflow-y-auto max-sm:rounded-b-none max-sm:rounded-t-2xl max-sm:border-0 max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]',
         };
     }
 
@@ -72,9 +100,9 @@ final class MobileSheet
     public static function panelPadded(?string $breakpoint = null): string
     {
         return match (self::breakpoint($breakpoint)) {
-            'md' => 'max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:top-auto max-md:w-auto max-md:max-h-[var(--wire-sheet-h,85dvh)] max-md:overflow-y-auto max-md:rounded-b-none max-md:rounded-t-2xl max-md:border-x-0 max-md:border-b-0 max-md:pb-[calc(1rem_+_max(0.5rem,env(safe-area-inset-bottom)))]',
-            'lg' => 'max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:top-auto max-lg:w-auto max-lg:max-h-[var(--wire-sheet-h,85dvh)] max-lg:overflow-y-auto max-lg:rounded-b-none max-lg:rounded-t-2xl max-lg:border-x-0 max-lg:border-b-0 max-lg:pb-[calc(1rem_+_max(0.5rem,env(safe-area-inset-bottom)))]',
-            default => 'max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:w-auto max-sm:max-h-[var(--wire-sheet-h,85dvh)] max-sm:overflow-y-auto max-sm:rounded-b-none max-sm:rounded-t-2xl max-sm:border-x-0 max-sm:border-b-0 max-sm:pb-[calc(1rem_+_max(0.5rem,env(safe-area-inset-bottom)))]',
+            'md' => 'max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:top-auto max-md:w-auto max-md:max-h-[var(--wire-sheet-h,85dvh)] max-md:overflow-y-auto max-md:rounded-b-none max-md:rounded-t-2xl max-md:border-0 max-md:pb-[calc(1rem_+_max(0.5rem,env(safe-area-inset-bottom)))]',
+            'lg' => 'max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:top-auto max-lg:w-auto max-lg:max-h-[var(--wire-sheet-h,85dvh)] max-lg:overflow-y-auto max-lg:rounded-b-none max-lg:rounded-t-2xl max-lg:border-0 max-lg:pb-[calc(1rem_+_max(0.5rem,env(safe-area-inset-bottom)))]',
+            default => 'max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:w-auto max-sm:max-h-[var(--wire-sheet-h,85dvh)] max-sm:overflow-y-auto max-sm:rounded-b-none max-sm:rounded-t-2xl max-sm:border-0 max-sm:pb-[calc(1rem_+_max(0.5rem,env(safe-area-inset-bottom)))]',
         };
     }
 

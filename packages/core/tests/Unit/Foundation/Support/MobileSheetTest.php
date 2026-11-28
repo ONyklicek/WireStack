@@ -84,3 +84,21 @@ it('pins a sheet\'s search under the grabber', function () {
         ->and(MobileSheet::stickySearch('md'))->toStartWith('max-md:sticky')
         ->and(MobileSheet::stickySearch('lg'))->toStartWith('max-lg:sticky');
 });
+
+it('dims a sheet on the modal\'s own layer, so a sheet opened inside a modal dims the modal too', function () {
+    // The backdrop is teleported to <body>, a sibling of the modal rather than
+    // its child. Below the modal's z-index it slid under the modal while the
+    // panel rose above it: an undimmed modal behind the sheet.
+    $modal = (string) file_get_contents(__DIR__.'/../../../../resources/views/modals/modal.blade.php');
+
+    expect($modal)->toContain('fixed inset-0 z-50')
+        ->and(MobileSheet::BACKDROP)->toContain(' z-50 ')
+        ->and(MobileSheet::BACKDROP)->toContain('bg-gray-500/75 dark:bg-gray-900/80 backdrop-blur-sm')
+        ->and($modal)->toContain('bg-gray-500/75 dark:bg-gray-900/80 backdrop-blur-sm');
+});
+
+it('gives every sheet the modal sheet\'s chrome: rounded top, no frame', function () {
+    expect(MobileSheet::SURFACE)->toContain('rounded-t-2xl')->toContain('border-0')
+        ->and(MobileSheet::panel())->toContain('max-sm:border-0')->not->toContain('border-x-0')
+        ->and(MobileSheet::panelPadded('md'))->toContain('max-md:border-0')->toContain('max-md:rounded-t-2xl');
+});

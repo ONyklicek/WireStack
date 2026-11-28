@@ -150,7 +150,7 @@
                         x-transition:leave-end="opacity-0"
                         @click="open = false"
                         data-sheet-backdrop
-                        class="fixed inset-0 z-40 bg-gray-500/60 dark:bg-gray-900/70 {{ $sheetBackdrop }}"
+                        class="{{ MobileSheet::BACKDROP }} {{ $sheetBackdrop }}"
                 ></div>
             @endif
 

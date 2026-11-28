@@ -19,11 +19,14 @@
     $class ??= '';
     $detents ??= 'medium,large';
 @endphp
+{{-- rounded-t-2xl, the sheet's own corner: the handle paints the sheet's
+     background across its full width, and square it covered the sheet's
+     rounded top with two square corners. --}}
 <div
     x-sheet-dismiss="{{ $dismiss }}"
     data-sheet-bp="{{ MobileSheet::px($breakpoint) }}"
     @if($detents !== 'medium,large') data-sheet-detents="{{ $detents }}" @endif
-    class="{{ MobileSheet::grabberShow($breakpoint) }} sticky inset-x-0 top-0 z-10 justify-center bg-inherit pt-2.5 pb-1.5 touch-none select-none {{ $class }}"
+    class="{{ MobileSheet::grabberShow($breakpoint) }} sticky inset-x-0 top-0 z-10 justify-center rounded-t-2xl bg-inherit pt-2.5 pb-1.5 touch-none select-none {{ $class }}"
     aria-hidden="true"
 >
     <span class="h-1.5 w-10 rounded-full bg-gray-300 dark:bg-gray-600"></span>

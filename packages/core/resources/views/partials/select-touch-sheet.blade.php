@@ -25,7 +25,7 @@
     x-transition.opacity.duration.150ms
     @click="open = false; activeIndex = -1"
     data-sheet-backdrop
-    class="fixed inset-0 z-40 bg-gray-500/60 dark:bg-gray-900/70 {{ MobileSheet::showBelow($mobileBreakpoint) }}"
+    class="{{ MobileSheet::BACKDROP }} {{ MobileSheet::showBelow($mobileBreakpoint) }}"
 ></div>
 
 <div
@@ -46,7 +46,7 @@
          search narrows it; a short list sits at the height of its rows, the
          way an iOS sheet rests at its content. --}}
     @class([
-        'fixed inset-x-0 bottom-0 z-50 rounded-t-2xl bg-white shadow-2xl dark:bg-gray-800',
+        'fixed inset-x-0 bottom-0 z-50 '.MobileSheet::SURFACE,
         MobileSheet::showBelow($mobileBreakpoint),
         'top-12' => $showSearch,
         'max-h-[calc(100dvh-3rem)]' => ! $showSearch,
