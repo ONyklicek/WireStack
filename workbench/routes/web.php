@@ -193,6 +193,7 @@ $fieldPreviews = [
     'radio' => 'Radio',
     'radio-color' => 'Radio Color',
     'radio-sizes' => 'Radio Sizes',
+    'icon-sizes' => 'Icon sizes',
     'radio-segmented' => 'Radio Segmented',
     'radio-buttons' => 'Radio Buttons',
     'toggle' => 'Toggle',

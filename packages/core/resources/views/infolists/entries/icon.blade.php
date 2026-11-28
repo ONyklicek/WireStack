@@ -5,7 +5,7 @@
 
     $spanClass = $field->getColumnSpanClass();
     $icon = $field->getResolvedIcon();
-    $iconClass = 'w-5 h-5 '.$field->getIconColorClass();
+    $iconClass = $field->getIconColorClass();
     $tooltip = $field->getTooltip() ?? '';
 @endphp
 
@@ -16,7 +16,7 @@
 
     <div class="text-sm">
         @if($icon)
-            {!! icon($icon, 'w-4 h-4', $iconClass, $tooltip) !!}
+            {!! icon($icon, 'w-5 h-5', $iconClass, $tooltip) !!}
         @else
             <span class="text-gray-500 dark:text-gray-400">{{ $field->getPlaceholder() ?? '-' }}</span>
         @endif

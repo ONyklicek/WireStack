@@ -6,6 +6,11 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ### Fixed
 
+- **An icon has one size.** A hundred shipped views passed a size in `icon()`'s class argument as well as its
+  size argument, so the `<svg>` carried both (`class="w-4 h-4 h-6 w-6"`) and the stylesheet's rule order picked
+  the winner. Where the view asked for a larger icon it happened to win; where it asked for a smaller one it
+  lost. A toggle's on/off icon is now the intended 12px, and an `xs` radio or checkbox-list choice icon, a hint
+  action's icon and a text or list entry's icon are 14px. Every other icon keeps the size it already rendered at.
 - **The touch wheel shows a date in the field's display format.** Below the breakpoint, `->touchOnMobile()`
   wrote the picked value in the browser's locale (`11/28/2026`, `28. 11. 2026`), while the desktop trigger of
   the same field read `28.11.2026`. The wheel now uses the same `displayFormat()`, or the configured
