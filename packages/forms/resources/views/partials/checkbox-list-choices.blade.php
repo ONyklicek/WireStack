@@ -47,7 +47,7 @@
                         $cc['text'],
                     ])>
                     @if(isset($icons[$value]))
-                        {!! icon($icons[$value], 'w-4 h-4', $iconSizeClass) !!}
+                        {!! icon($icons[$value], $iconSizeClass) !!}
                     @endif
                     {{ $label }}
                 </span>
@@ -94,7 +94,7 @@
                         'dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300',
                     ])>
                     @if(isset($icons[$value]))
-                        {!! icon($icons[$value], 'w-4 h-4', $iconSizeClass) !!}
+                        {!! icon($icons[$value], $iconSizeClass) !!}
                     @endif
                     {{ $label }}
                 </span>

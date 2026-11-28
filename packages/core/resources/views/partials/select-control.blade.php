@@ -230,7 +230,7 @@
              comma-joined list — would otherwise widen the trigger past a phone's
              edge. --}}
         <span class="min-w-0 flex-1 truncate" x-text="$data.selectedLabel || $data.placeholder" :class="{ 'text-gray-500 dark:text-gray-400': ! $data.selectedLabel }"></span>
-        {!! icon('chevron-down', 'w-4 h-4', 'w-4 h-4 text-gray-500 dark:text-gray-400 shrink-0 transition-transform duration-150', '', [':class' => "{ 'rotate-180': \$data.open }"]) !!}
+        {!! icon('chevron-down', 'w-4 h-4', 'text-gray-500 dark:text-gray-400 shrink-0 transition-transform duration-150', '', [':class' => "{ 'rotate-180': \$data.open }"]) !!}
     </button>
 
     {{-- Floating listbox from sm up; bottom sheet on a phone (max-sm: classes,
@@ -345,7 +345,7 @@
                             }"
                         >
                             <span class="min-w-0 break-words" x-text="label"></span>
-                            {!! icon('check', 'w-4 h-4', 'w-4 h-4 shrink-0', '', ['x-show' => '$data.isSelected?.(value)', 'x-cloak' => '']) !!}
+                            {!! icon('check', 'w-4 h-4', 'shrink-0', '', ['x-show' => '$data.isSelected?.(value)', 'x-cloak' => '']) !!}
                         </button>
                     </li>
                 </template>

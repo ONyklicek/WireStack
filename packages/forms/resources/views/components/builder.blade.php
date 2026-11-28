@@ -89,7 +89,7 @@
                 <div class="flex items-center gap-2">
                     @if($field->isReorderable())
                         <button type="button" data-sortable-handle data-testid="form-builder-{{ $statePath }}-reorder-{{ $index }}" aria-label="{{ __('Reorder') }}" class="cursor-grab text-gray-500 hover:text-gray-600 dark:hover:text-gray-300">
-                            {!! icon('outline:bars-3', 'w-4 h-4', 'w-4 h-4') !!}
+                            {!! icon('outline:bars-3', 'w-4 h-4') !!}
                         </button>
 
                         {{-- The keyboard's half of reordering; see the repeater view. --}}
@@ -135,13 +135,13 @@
                             aria-label="{{ __('Duplicate') }}"
                             class="p-1 text-gray-500 hover:text-gray-600 dark:hover:text-gray-300"
                         >
-                            {!! icon('duplicate', 'w-4 h-4', 'w-4 h-4') !!}
+                            {!! icon('duplicate', 'w-4 h-4') !!}
                         </button>
                     @endif
 
                     @if($field->isCollapsible())
                         <button type="button" @click="toggleCollapse({{ $index }}, {{ $startsCollapsed ? 'true' : 'false' }})" data-testid="form-builder-{{ $statePath }}-collapse-{{ $index }}" class="p-1 text-gray-500 hover:text-gray-600 dark:hover:text-gray-300">
-                            {!! icon('chevron-down', 'w-4 h-4', 'w-4 h-4 transition-transform', '', [':class' => "{ 'rotate-180': !isCollapsed({$index}, ".($startsCollapsed ? 'true' : 'false').") }"]) !!}
+                            {!! icon('chevron-down', 'w-4 h-4', 'transition-transform', '', [':class' => "{ 'rotate-180': !isCollapsed({$index}, ".($startsCollapsed ? 'true' : 'false').") }"]) !!}
                         </button>
                     @endif
 
@@ -153,7 +153,7 @@
                             aria-label="{{ __('Remove') }}"
                             class="p-1 text-red-500 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
                         >
-                            {!! icon('trash', 'w-4 h-4', 'w-4 h-4') !!}
+                            {!! icon('trash', 'w-4 h-4') !!}
                         </button>
                     @endif
                 </div>
@@ -184,7 +184,7 @@
                 data-testid="form-builder-{{ $statePath }}-add"
                 class="flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-gray-300 px-3 py-2 text-sm font-medium text-primary-600 transition-colors hover:border-primary-300 hover:text-primary-800 dark:border-gray-600 dark:text-primary-400 dark:hover:border-primary-500 dark:hover:text-primary-300"
             >
-                {!! icon('plus', 'w-4 h-4', 'w-4 h-4') !!}
+                {!! icon('plus', 'w-4 h-4') !!}
                 {{ $field->getAddButtonLabel() }}
             </button>
 

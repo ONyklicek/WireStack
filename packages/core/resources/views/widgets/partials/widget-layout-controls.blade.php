@@ -60,7 +60,7 @@
                             data-testid="widget-layout-delete" @wireEl('widget-layout-delete')
                             aria-label="{{ __('wire-core::messages.widget_delete_layout') }}"
                             class="rounded-sm p-1 text-gray-500 transition hover:text-red-600 dark:hover:text-red-400">
-                        {!! icon('outline:trash', 'w-4 h-4', 'h-4 w-4') !!}
+                        {!! icon('outline:trash', 'h-4 w-4') !!}
                     </button>
                 </div>
             @endif
@@ -83,14 +83,14 @@
             <button type="button" wire:click="saveWidgetLayout"
                     data-testid="widget-layout-done" @wireEl('widget-layout-done')
                     class="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-primary-700">
-                {!! icon('outline:check', 'w-4 h-4', 'h-4 w-4') !!}
+                {!! icon('outline:check', 'h-4 w-4') !!}
                 {{ __('wire-core::messages.widget_done_layout') }}
             </button>
             @else
             <button type="button" wire:click="saveWidgetLayout"
                     data-testid="widget-layout-save" @wireEl('widget-layout-save')
                     class="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-primary-700">
-                {!! icon('outline:check', 'w-4 h-4', 'h-4 w-4') !!}
+                {!! icon('outline:check', 'h-4 w-4') !!}
                 {{ __('wire-core::messages.widget_save_layout') }}
             </button>
 
@@ -115,7 +115,7 @@
             <button type="button" wire:click="startEditingWidgets"
                     data-testid="widget-layout-edit" @wireEl('widget-layout-edit')
                     class="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700">
-                {!! icon('outline:adjustments-horizontal', 'w-4 h-4', 'h-4 w-4') !!}
+                {!! icon('outline:adjustments-horizontal', 'h-4 w-4') !!}
                 {{ __('wire-core::messages.widget_customise') }}
             </button>
         @endif

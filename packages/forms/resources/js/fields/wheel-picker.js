@@ -20,6 +20,8 @@
  * backdrop and a swipe down leave the value. The sheet is a dialog, so a
  * scroll-through can never send a value nobody chose.
  */
+import { formatState } from './typing'
+
 const ROW = 44 // px — Apple's minimum touch target, and the snap pitch
 const pad = (n) => String(n).padStart(2, '0')
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
@@ -29,6 +31,10 @@ const wireWheelPicker = (config = {}) => ({
     state: config.state,
     kind: config.kind ?? 'time', // 'time' | 'date' | 'datetime'
     hasSeconds: config.hasSeconds ?? false,
+    // The field's displayFormat() (PHP date() tokens), the same one the desktop
+    // trigger shows. Null only when the app configured none: then the wheel
+    // falls back to the browser's locale.
+    displayFormat: config.displayFormat ?? null,
     // Each column: { key, label, width (rem — widths live here, not in classes a
     // stylesheet scan of the views would miss), items: [{ value, label }] }.
     columns: [],
@@ -41,7 +47,13 @@ const wireWheelPicker = (config = {}) => ({
         this._min = config.min ?? null
         this._max = config.max ?? null
         this._disabled = new Set(config.disabledDates ?? [])
-        this._slots = new Set((config.slots ?? this.daySlots(config.interval ?? 1)).map((s) => String(s).slice(0, 5)))
+        // The clock's slots, cut down to the daily window: a datetime's are the
+        // whole day at the interval, and a time outside minTime()/maxTime()
+        // must not be on the wheel any more than in the desktop list.
+        const [from, to] = [config.minTime?.slice(0, 5) ?? null, config.maxTime?.slice(0, 5) ?? null]
+        this._slots = new Set((config.slots ?? this.daySlots(config.interval ?? 1))
+            .map((s) => String(s).slice(0, 5))
+            .filter((t) => (! from || t >= from) && (! to || t <= to)))
         this.columns = this.buildColumns(locale)
     },
 
@@ -145,6 +157,7 @@ const wireWheelPicker = (config = {}) => ({
     get display() {
         if (! this.state) return ''
         const v = String(this.state)
+        if (this.displayFormat) return formatState(v, this.displayFormat)
         if (this.kind === 'time') return v.slice(0, this.hasSeconds ? 8 : 5)
         const [y, m, d] = [v.slice(0, 4), v.slice(5, 7), v.slice(8, 10)]
         const date = new Intl.DateTimeFormat(this._locale, { day: 'numeric', month: 'numeric', year: 'numeric' })

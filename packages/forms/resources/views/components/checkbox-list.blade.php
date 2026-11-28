@@ -62,7 +62,7 @@
                                 :aria-label="'{{ __('wire-forms::fields.deselect') }} ' + chosen.label"
                                 class="flex h-4 w-4 items-center justify-center rounded-full text-gray-500 transition-colors hover:bg-gray-200 hover:text-gray-800 dark:text-gray-400 dark:hover:bg-gray-600 dark:hover:text-gray-100"
                             >
-                                {!! icon('outline:x-mark', 'h-3 w-3', 'h-3 w-3') !!}
+                                {!! icon('outline:x-mark', 'h-3 w-3') !!}
                             </button>
                         @endunless
                     </span>

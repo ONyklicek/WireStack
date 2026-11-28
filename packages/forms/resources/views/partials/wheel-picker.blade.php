@@ -24,7 +24,7 @@
     // writes the fresh `$wire.entangle` placeholder into the bound property —
     // and from there to the server as the field's value. A key that changes
     // with the bounds makes a changed wheel a new element instead.
-    $wheelKey = md5((string) json_encode([$field->getMinDate(), $field->getMaxDate(), $field->getDisabledDates(), $wheelSlots]));
+    $wheelKey = md5((string) json_encode([$field->getMinDate(), $field->getMaxDate(), $field->getDisabledDates(), $wheelSlots, $field->getMinTime(), $field->getMaxTime()]));
 @endphp
 <div
     wire:key="wheel-{{ $field->getStatePath() }}-{{ $wheelKey }}"
@@ -38,7 +38,13 @@
         min: @js($mode === 'time' ? null : $field->getMinDate()),
         max: @js($mode === 'time' ? null : $field->getMaxDate()),
         disabledDates: @js($mode === 'time' ? [] : $field->getDisabledDates()),
+        {{-- The daily window (minTime/maxTime). A time's slots already sit inside
+             it; a datetime's clock is built from the whole day, so it is cut
+             down to the window in the browser. --}}
+        minTime: @js($field->getMinTime()),
+        maxTime: @js($field->getMaxTime()),
         hasSeconds: @js($field->hasSeconds()),
+        displayFormat: @js($field->getDisplayFormat()),
         labels: @js([
             'hours' => __('wire-forms::fields.wheel.hours'),
             'minutes' => __('wire-forms::fields.wheel.minutes'),

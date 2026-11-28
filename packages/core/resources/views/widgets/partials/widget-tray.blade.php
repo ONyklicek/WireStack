@@ -56,7 +56,7 @@
                          data-testid="widget-tray-{{ $trayWidget->getKey() }}"
                          class="flex items-center gap-2 rounded-md border border-gray-200 bg-white px-2.5 py-1.5 text-sm text-gray-700 shadow-sm dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
                         <span x-sort:handle class="cursor-grab text-gray-500 dark:text-gray-400">
-                            {!! icon('outline:bars-3', 'w-4 h-4', 'h-4 w-4') !!}
+                            {!! icon('outline:bars-3', 'h-4 w-4') !!}
                         </span>
 
                         {{-- The description under the name: a tray is where
@@ -81,7 +81,7 @@
                                 data-testid="widget-add-{{ $trayWidget->getKey() }}"
                                 aria-label="{{ __('wire-core::messages.widget_add') }}"
                                 class="rounded-sm p-0.5 text-gray-500 hover:text-gray-600 dark:hover:text-gray-300">
-                            {!! icon('outline:plus', 'w-4 h-4', 'h-4 w-4') !!}
+                            {!! icon('outline:plus', 'h-4 w-4') !!}
                         </button>
                         @endunless
                     </div>
