@@ -4,6 +4,8 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+## [2.10.10]
+
 ### Fixed
 
 - **A sheet opened inside a modal dims the modal and looks like the modal.** On a phone, a `DateTimePicker`,
