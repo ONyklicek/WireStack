@@ -173,3 +173,22 @@ test('the touch wheel is keyed on its bounds as well', function () {
 
     expect($html)->toMatch('/wire:key="wheel-slot_at-[0-9a-f]{32}"/');
 });
+
+test('the touch wheel shows the value in the same display format as the desktop trigger', function () {
+    $wheelConfig = function (DateTimePicker $field): string {
+        preg_match('/x-data="wireWheelPicker\((.*?)\)"\s+class=/s', renderWindowPicker($field), $m);
+
+        return $m[1] ?? '';
+    };
+
+    $own = $wheelConfig(DateTimePicker::make('work_date')->asDate()->displayFormat('j. n. Y')->minDate('2026-10-01')->touchOnMobile());
+    $configured = $wheelConfig(DateTimePicker::make('work_date')->asDate()->touchOnMobile());
+
+    config()->set('wire-forms.date_format', '');
+    $none = $wheelConfig(DateTimePicker::make('work_date')->asDate()->touchOnMobile());
+
+    expect($own)->toContain("displayFormat: 'j. n. Y'")
+        ->and($configured)->toContain("displayFormat: 'd.m.Y'")
+        // Nothing configured at all: the wheel falls back to the browser's locale.
+        ->and($none)->toContain('displayFormat: null');
+});

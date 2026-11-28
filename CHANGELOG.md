@@ -4,6 +4,14 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The touch wheel shows a date in the field's display format.** Below the breakpoint, `->touchOnMobile()`
+  wrote the picked value in the browser's locale (`11/28/2026`, `28. 11. 2026`), while the desktop trigger of
+  the same field read `28.11.2026`. The wheel now uses the same `displayFormat()`, or the configured
+  `wire-forms.date_format` / `datetime_format` / `time_format`, as the desktop trigger. Only when no format is
+  configured does it still fall back to the locale.
+
 ## [2.10.9]
 
 ### Fixed
