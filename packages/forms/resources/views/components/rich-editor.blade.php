@@ -42,7 +42,7 @@
                     class="p-1.5 rounded-sm text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors duration-150"
                     title="{{ $t('bold') }}"
             >
-                {!! icon('bold', 'w-4 h-4', 'w-4 h-4') !!}
+                {!! icon('bold', 'w-4 h-4') !!}
             </button>
         @endif
 
@@ -54,7 +54,7 @@
                     class="p-1.5 rounded-sm text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors duration-150"
                     title="{{ $t('italic') }}"
             >
-                {!! icon('italic', 'w-4 h-4', 'w-4 h-4') !!}
+                {!! icon('italic', 'w-4 h-4') !!}
             </button>
         @endif
 
@@ -66,7 +66,7 @@
                     class="p-1.5 rounded-sm text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors duration-150"
                     title="{{ $t('underline') }}"
             >
-                {!! icon('underline', 'w-4 h-4', 'w-4 h-4') !!}
+                {!! icon('underline', 'w-4 h-4') !!}
             </button>
         @endif
 
@@ -78,7 +78,7 @@
                     class="p-1.5 rounded-sm text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors duration-150"
                     title="{{ $t('strike') }}"
             >
-                {!! icon('strikethrough', 'w-4 h-4', 'w-4 h-4') !!}
+                {!! icon('strikethrough', 'w-4 h-4') !!}
             </button>
         @endif
 
@@ -118,7 +118,7 @@
                     class="p-1.5 rounded-sm text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors duration-150"
                     title="{{ $t('bullet_list') }}"
             >
-                {!! icon('list-bullet', 'w-4 h-4', 'w-4 h-4') !!}
+                {!! icon('list-bullet', 'w-4 h-4') !!}
             </button>
         @endif
 
@@ -130,7 +130,7 @@
                     class="p-1.5 rounded-sm text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors duration-150"
                     title="{{ $t('ordered_list') }}"
             >
-                {!! icon('numbered-list', 'w-4 h-4', 'w-4 h-4') !!}
+                {!! icon('numbered-list', 'w-4 h-4') !!}
             </button>
         @endif
 
@@ -152,7 +152,7 @@
                     class="p-1.5 rounded-sm text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors duration-150"
                     title="{{ $t('code_block') }}"
             >
-                {!! icon('code-bracket', 'w-4 h-4', 'w-4 h-4') !!}
+                {!! icon('code-bracket', 'w-4 h-4') !!}
             </button>
         @endif
 
@@ -167,7 +167,7 @@
                     class="p-1.5 rounded-sm text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors duration-150"
                     title="{{ $t('link') }}"
             >
-                {!! icon('link', 'w-4 h-4', 'w-4 h-4') !!}
+                {!! icon('link', 'w-4 h-4') !!}
             </button>
         @endif
 
@@ -182,7 +182,7 @@
                     class="p-1.5 rounded-sm text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors duration-150"
                     title="{{ $t('undo') }}"
             >
-                {!! icon('arrow-uturn-left', 'w-4 h-4', 'w-4 h-4') !!}
+                {!! icon('arrow-uturn-left', 'w-4 h-4') !!}
             </button>
         @endif
 
@@ -193,7 +193,7 @@
                     class="p-1.5 rounded-sm text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors duration-150"
                     title="{{ $t('redo') }}"
             >
-                {!! icon('arrow-uturn-right', 'w-4 h-4', 'w-4 h-4') !!}
+                {!! icon('arrow-uturn-right', 'w-4 h-4') !!}
             </button>
         @endif
     </div>

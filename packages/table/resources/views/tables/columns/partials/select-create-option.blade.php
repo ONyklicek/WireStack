@@ -8,7 +8,7 @@
         data-testid="{{ $testId }}"
         class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-medium text-primary-600 dark:text-primary-400 hover:bg-gray-100 dark:hover:bg-gray-700 dark:hover:text-primary-300 transition-colors duration-150"
     >
-        {!! icon('plus', 'w-4 h-4', 'w-4 h-4 shrink-0') !!}
+        {!! icon('plus', 'w-4 h-4', 'shrink-0') !!}
         <span>{{ $label }}</span>
     </button>
 </div>

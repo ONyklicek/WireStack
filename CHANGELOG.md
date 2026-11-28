@@ -4,6 +4,14 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- **An icon has one size.** A hundred shipped views passed a size in `icon()`'s class argument as well as its
+  size argument, so the `<svg>` carried both (`class="w-4 h-4 h-6 w-6"`) and the stylesheet's rule order picked
+  the winner. Where the view asked for a larger icon it happened to win; where it asked for a smaller one it
+  lost. A toggle's on/off icon is now the intended 12px, and an `xs` radio or checkbox-list choice icon, a hint
+  action's icon and a text or list entry's icon are 14px. Every other icon keeps the size it already rendered at.
+
 ## [2.10.9]
 
 ### Fixed

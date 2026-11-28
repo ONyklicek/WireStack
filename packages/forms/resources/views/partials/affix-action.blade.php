@@ -19,7 +19,7 @@
 >
     {!! app(\NyonCode\WireCore\Foundation\View\Primitives::class)->spinner('h-4 w-4', 'callFieldAction') !!}
     @if($action->getIcon())
-        {!! icon($action->getIcon(), 'w-4 h-4', 'w-4 h-4') !!}
+        {!! icon($action->getIcon(), 'w-4 h-4') !!}
     @endif
     @unless($action->isHideLabel())
         <span>{{ $action->getLabel() }}</span>
