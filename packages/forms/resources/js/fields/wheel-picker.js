@@ -41,7 +41,13 @@ const wireWheelPicker = (config = {}) => ({
         this._min = config.min ?? null
         this._max = config.max ?? null
         this._disabled = new Set(config.disabledDates ?? [])
-        this._slots = new Set((config.slots ?? this.daySlots(config.interval ?? 1)).map((s) => String(s).slice(0, 5)))
+        // The clock's slots, cut down to the daily window: a datetime's are the
+        // whole day at the interval, and a time outside minTime()/maxTime()
+        // must not be on the wheel any more than in the desktop list.
+        const [from, to] = [config.minTime?.slice(0, 5) ?? null, config.maxTime?.slice(0, 5) ?? null]
+        this._slots = new Set((config.slots ?? this.daySlots(config.interval ?? 1))
+            .map((s) => String(s).slice(0, 5))
+            .filter((t) => (! from || t >= from) && (! to || t <= to)))
         this.columns = this.buildColumns(locale)
     },
 

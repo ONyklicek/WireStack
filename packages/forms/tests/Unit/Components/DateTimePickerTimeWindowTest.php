@@ -173,3 +173,29 @@ test('the touch wheel is keyed on its bounds as well', function () {
 
     expect($html)->toMatch('/wire:key="wheel-slot_at-[0-9a-f]{32}"/');
 });
+
+test('the touch wheel of a datetime is handed the daily window, and is keyed on it', function () {
+    $wheel = function (string $from, string $to): array {
+        $html = renderWindowPicker(DateTimePicker::make('slot_at')->minTime($from)->maxTime($to)->minutesStep(15)->touchOnMobile());
+        preg_match('/wire:key="wheel-slot_at-([0-9a-f]{32})"/', $html, $key);
+        preg_match('/x-data="wireWheelPicker\((.*?)\)"\s+class=/s', $html, $config);
+
+        return [$key[1] ?? '', $config[1] ?? ''];
+    };
+
+    [$key, $config] = $wheel('06:00', '18:00');
+
+    // The clock is still the whole day at the interval; the browser cuts it to
+    // the window, so the window has to travel with it.
+    expect($config)->toContain('slots: null')
+        ->toContain("minTime: '06:00:00'")
+        ->toContain("maxTime: '18:00:00'")
+        ->and($key)->not->toBe('')
+        ->and($wheel('07:00', '18:00')[0])->not->toBe($key);
+});
+
+test('a date-only touch wheel has no window to hand over', function () {
+    $html = renderWindowPicker(DateTimePicker::make('due_on')->asDate()->minTime('06:00')->maxTime('18:00')->touchOnMobile());
+
+    expect($html)->toContain('minTime: null')->toContain('maxTime: null');
+});

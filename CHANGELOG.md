@@ -4,6 +4,14 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The touch wheel keeps a datetime inside its daily window.** With `->minTime()` / `->maxTime()` on a
+  date-and-time picker, the phone wheel still offered all 24 hours. An empty field opened late in the evening
+  and confirmed with Done stored a time the desktop list never shows (`23:45` under a 06:00–18:00 window),
+  which the server then rejected. The wheel now offers only the hours inside the window, opens an empty field
+  on the first allowed slot, and is rebuilt when the window changes.
+
 ## [2.10.9]
 
 ### Fixed
