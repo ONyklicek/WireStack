@@ -30,7 +30,7 @@
                     <div class="flex items-center justify-between gap-3">
                         <div class="flex min-w-0 items-center gap-2">
                             @if($item->getIcon())
-                                {!! icon($item->getIcon(), 'w-4 h-4', 'h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500') !!}
+                                {!! icon($item->getIcon(), 'h-4 w-4', 'shrink-0 text-gray-400 dark:text-gray-500') !!}
                             @endif
                             <span class="truncate text-sm font-medium text-gray-700 dark:text-gray-300">{{ $item->getLabel() }}</span>
                         </div>

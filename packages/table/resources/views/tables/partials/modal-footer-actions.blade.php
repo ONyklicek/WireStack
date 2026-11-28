@@ -32,7 +32,7 @@
     >
         @include('wire-core::partials.spinner', ['wireTarget' => $footerClick, 'class' => 'h-4 w-4'])
         @if(! empty($footerAction['icon']))
-            {!! icon($footerAction['icon'], 'w-4 h-4', 'h-4 w-4') !!}
+            {!! icon($footerAction['icon'], 'h-4 w-4') !!}
         @endif
         <span>{{ $footerAction['label'] }}</span>
     </button>

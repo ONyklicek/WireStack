@@ -44,6 +44,7 @@
         minTime: @js($field->getMinTime()),
         maxTime: @js($field->getMaxTime()),
         hasSeconds: @js($field->hasSeconds()),
+        displayFormat: @js($field->getDisplayFormat()),
         labels: @js([
             'hours' => __('wire-forms::fields.wheel.hours'),
             'minutes' => __('wire-forms::fields.wheel.minutes'),

@@ -94,7 +94,7 @@
                             <td class="px-2 py-2 align-top">
                                 <div class="flex items-center gap-1">
                                     <button type="button" data-sortable-handle data-testid="form-repeater-{{ $statePath }}-reorder-{{ $index }}" aria-label="{{ __('Reorder') }}" class="cursor-grab text-gray-500 hover:text-gray-600 dark:hover:text-gray-300">
-                                        {!! icon('outline:bars-3', 'w-4 h-4', 'w-4 h-4') !!}
+                                        {!! icon('outline:bars-3', 'w-4 h-4') !!}
                                     </button>
 
                                     {{-- The keyboard's half of reordering; see the card layout. --}}
@@ -152,7 +152,7 @@
                                     aria-label="{{ __('Duplicate') }}"
                                     class="p-1 text-gray-500 hover:text-gray-600 dark:hover:text-gray-300"
                                 >
-                                    {!! icon('duplicate', 'w-4 h-4', 'w-4 h-4') !!}
+                                    {!! icon('duplicate', 'w-4 h-4') !!}
                                 </button>
                             </td>
                         @endif
@@ -167,7 +167,7 @@
                                         aria-label="{{ __('Remove') }}"
                                         class="p-1 text-red-500 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
                                     >
-                                        {!! icon('trash', 'w-4 h-4', 'w-4 h-4') !!}
+                                        {!! icon('trash', 'w-4 h-4') !!}
                                     </button>
                                 @endif
                             </td>
@@ -193,7 +193,7 @@
             data-testid="form-repeater-{{ $statePath }}-add"
             class="flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-gray-300 px-3 py-2 text-sm font-medium text-primary-600 transition-colors hover:border-primary-300 hover:text-primary-800 dark:border-gray-600 dark:text-primary-400 dark:hover:border-primary-500 dark:hover:text-primary-300"
         >
-            {!! icon('plus', 'w-4 h-4', 'w-4 h-4') !!}
+            {!! icon('plus', 'w-4 h-4') !!}
             {{ $field->getAddButtonLabel() }}
         </button>
     @endif
