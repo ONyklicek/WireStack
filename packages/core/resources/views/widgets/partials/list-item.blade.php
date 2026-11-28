@@ -4,7 +4,7 @@
      Variables: $item --}}
 @if($item->getIcon())
     <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full {{ $item->getIconBackgroundClass() }}">
-        {!! icon($item->getIcon(), 'w-4 h-4', 'h-4 w-4 '.$item->getIconColorClass()) !!}
+        {!! icon($item->getIcon(), 'h-4 w-4', $item->getIconColorClass()) !!}
     </span>
 @endif
 

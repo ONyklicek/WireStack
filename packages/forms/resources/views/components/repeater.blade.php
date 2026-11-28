@@ -101,7 +101,7 @@
                     <div class="flex items-center gap-2">
                         @if($field->isReorderable())
                             <button type="button" data-sortable-handle data-testid="form-repeater-{{ $statePath }}-reorder-{{ $index }}" aria-label="{{ __('Reorder') }}" class="cursor-grab text-gray-500 hover:text-gray-600 dark:hover:text-gray-300">
-                                {!! icon('outline:bars-3', 'w-4 h-4', 'w-4 h-4') !!}
+                                {!! icon('outline:bars-3', 'w-4 h-4') !!}
                             </button>
 
                             {{-- The keyboard's half of reordering. A drag handle is
@@ -145,7 +145,7 @@
                                 aria-label="{{ __('Duplicate') }}"
                                 class="p-1 text-gray-500 hover:text-gray-600 dark:hover:text-gray-300"
                             >
-                                {!! icon('duplicate', 'w-4 h-4', 'w-4 h-4') !!}
+                                {!! icon('duplicate', 'w-4 h-4') !!}
                             </button>
                         @endif
 
@@ -156,7 +156,7 @@
                                 data-testid="form-repeater-{{ $statePath }}-collapse-{{ $index }}"
                                 class="p-1 text-gray-500 hover:text-gray-600 dark:hover:text-gray-300"
                             >
-                                {!! icon('chevron-down', 'w-4 h-4', 'w-4 h-4 transition-transform', '', [':class' => "{ 'rotate-180': !isCollapsed({$index}, ".($startsCollapsed ? 'true' : 'false').") }"]) !!}
+                                {!! icon('chevron-down', 'w-4 h-4', 'transition-transform', '', [':class' => "{ 'rotate-180': !isCollapsed({$index}, ".($startsCollapsed ? 'true' : 'false').") }"]) !!}
                             </button>
                         @endif
 
@@ -167,7 +167,7 @@
                                 aria-label="{{ __('Remove') }}"
                                 class="p-1 text-red-500 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
                             >
-                                {!! icon('trash', 'w-4 h-4', 'w-4 h-4') !!}
+                                {!! icon('trash', 'w-4 h-4') !!}
                             </button>
                         @endif
                     </div>
@@ -204,7 +204,7 @@
             wire:click="addRepeaterItem('{{ $statePath }}')" data-testid="form-repeater-{{ $statePath }}-add"
             class="flex items-center gap-1 px-3 py-2 text-sm font-medium text-primary-600 dark:text-primary-400 hover:text-primary-800 dark:hover:text-primary-300 border border-dashed border-gray-300 dark:border-gray-600 rounded-lg w-full justify-center hover:border-primary-300 dark:hover:border-primary-500 transition-colors"
         >
-            {!! icon('plus', 'w-4 h-4', 'w-4 h-4') !!}
+            {!! icon('plus', 'w-4 h-4') !!}
             {{ $field->getAddButtonLabel() }}
         </button>
     @endif

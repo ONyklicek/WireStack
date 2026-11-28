@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Workbench\App\Livewire\Previews;
 
 use Livewire\Component;
+use NyonCode\WireCore\Actions\Action;
 use NyonCode\WireCore\Foundation\Components\LayoutComponent;
 use NyonCode\WireForms\Components\Checkbox;
 use NyonCode\WireForms\Components\CheckboxList;
@@ -237,6 +238,24 @@ class FieldPreview extends Component
                     ->minDate('2026-01-10')->maxDate('2027-12-31')->disabledDates(['2026-03-01'])->touchOnMobile(),
                 DateTimePicker::make('starts_at')->label('Starts at')->minutesStep(15)
                     ->minDate('2026-09-01 08:30')->maxDate('2026-12-31')->touchOnMobile(),
+            ];
+        }
+
+        // Every icon whose size is the field's own, not the default 16px: a
+        // toggle's on/off icon, an xs choice and a hint action.
+        if ($field === 'icon-sizes') {
+            return [
+                Toggle::make('notifications')->label('Toggle with on/off icons')
+                    ->onIcon('check')->offIcon('x-mark'),
+                Radio::make('align_xs')->label('Radio · xs')->options(['a' => 'Left', 'b' => 'Center', 'c' => 'Right'])
+                    ->icons(['a' => 'bars-3-bottom-left', 'b' => 'bars-3', 'c' => 'bars-3-bottom-right'])
+                    ->buttons()->inline()->xs(),
+                CheckboxList::make('skills_xs')->label('CheckboxList · xs')
+                    ->options(['php' => 'PHP', 'js' => 'JavaScript', 'css' => 'CSS'])
+                    ->icons(['php' => 'code-bracket', 'js' => 'bolt', 'css' => 'swatch'])
+                    ->buttons()->inline()->xs(),
+                TextInput::make('slug')->label('Text input with a hint action')
+                    ->hintAction(Action::make('generate')->label('Generate')->icon('sparkles')),
             ];
         }
 

@@ -41,7 +41,7 @@
                 @if($layout->getLabel())
                     <h3 class="text-base font-semibold text-gray-900 dark:text-white flex items-center gap-2">
                         @if($layout->getIcon())
-                            {!! icon($layout->getIcon(), 'w-4 h-4', 'w-5 h-5 text-gray-400') !!}
+                            {!! icon($layout->getIcon(), 'w-5 h-5', 'text-gray-400') !!}
                         @endif
                         {{ $layout->getLabel() }}
                     </h3>
@@ -65,7 +65,7 @@
 
                     @if($isCollapsible)
                         <button type="button" class="text-gray-500 hover:text-gray-600 dark:hover:text-gray-300">
-                            {!! icon('outline:chevron-down', 'w-4 h-4', 'w-5 h-5 transition-transform', '', ['x-bind:class' => "{ 'rotate-180': open }"]) !!}
+                            {!! icon('outline:chevron-down', 'w-5 h-5', 'transition-transform', '', ['x-bind:class' => "{ 'rotate-180': open }"]) !!}
                         </button>
                     @endif
                 </div>

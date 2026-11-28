@@ -30,7 +30,7 @@
                 $field->getBadgeColorClass(),
             ])>
                 @if($field->getIcon())
-                    {!! icon($field->getIcon(), 'w-4 h-4', 'w-3.5 h-3.5') !!}
+                    {!! icon($field->getIcon(), 'w-3.5 h-3.5') !!}
                 @endif
                 {{ $field->getFormattedState() }}
             </span>
@@ -46,7 +46,7 @@
                     ])
             >
                 @if($field->getIcon())
-                    {!! icon($field->getIcon(), 'w-4 h-4', 'w-4 h-4 text-gray-400') !!}
+                    {!! icon($field->getIcon(), 'w-4 h-4', 'text-gray-400') !!}
                 @endif
                 {{ $field->getFormattedState() }}
                 @if($field->isCopyable())

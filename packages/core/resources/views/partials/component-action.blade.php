@@ -53,7 +53,7 @@
         ])
     >
         @if($actionIcon)
-            {!! icon($actionIcon, 'w-4 h-4', 'w-4 h-4') !!}
+            {!! icon($actionIcon, 'w-4 h-4') !!}
         @endif
         @unless($action->isHideLabel())
             <span>{{ $actionLabel }}</span>
@@ -75,7 +75,7 @@
     >
         {!! app(\NyonCode\WireCore\Foundation\View\Primitives::class)->spinner('h-4 w-4', $actionClick) !!}
         @if($actionIcon)
-            {!! icon($actionIcon, 'w-4 h-4', 'w-4 h-4') !!}
+            {!! icon($actionIcon, 'w-4 h-4') !!}
         @endif
         @unless($action->isHideLabel())
             <span>{{ $actionLabel }}</span>

@@ -172,7 +172,7 @@
                                         <button type="button" @click="prevMonth()" :disabled="! canGoPrev"
                                                 data-testid="{{ $testId }}-prev-month" aria-label="{{ __('wire-forms::fields.picker.previous') }}"
                                                 class="p-1.5 rounded-md text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
-                                            {!! icon('chevron-left', 'w-4 h-4', 'h-4 w-4') !!}
+                                            {!! icon('chevron-left', 'h-4 w-4') !!}
                                         </button>
                                         <div class="flex flex-1 justify-around">
                                             <template x-for="offset in [0, 1]" :key="offset">
@@ -185,7 +185,7 @@
                                         <button type="button" @click="nextMonth()" :disabled="! canGoNext"
                                                 data-testid="{{ $testId }}-next-month" aria-label="{{ __('wire-forms::fields.picker.next') }}"
                                                 class="p-1.5 rounded-md text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
-                                            {!! icon('chevron-right', 'w-4 h-4', 'h-4 w-4') !!}
+                                            {!! icon('chevron-right', 'h-4 w-4') !!}
                                         </button>
                                     </div>
                                 </template>
