@@ -8,6 +8,10 @@
     $classes = 'inline-flex items-center gap-1.5 font-medium rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 dark:focus:ring-offset-gray-800 '
         . match ($action->getSize()) { 'xs' => 'px-2 py-1 text-xs', 'sm' => 'px-2.5 py-1.5 text-sm', 'md' => 'px-3 py-2 text-sm', 'lg' => 'px-4 py-2.5 text-base', default => 'px-2.5 py-1.5 text-sm' }
         . ' ' . $action->getButtonColorClasses();
+    $disabled = $action->isDisabled();
+    if ($disabled) {
+        $classes .= ' opacity-50 cursor-not-allowed';
+    }
 @endphp
 
 <button
@@ -21,6 +25,7 @@
         data-testid="bulk-action-{{ $action->getName() }}"
         @if($action->getLabel()) aria-label="{{ $action->getLabel() }}" @endif
         @if($action->getTooltip()) title="{{ $action->getTooltip() }}" @endif
+        @if($disabled) disabled aria-disabled="true" @endif
 >
     @if($action->getIcon())
         {!! $action->renderIconSvg($action->getIcon(), 'w-4 h-4') !!}

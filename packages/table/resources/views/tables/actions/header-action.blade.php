@@ -12,9 +12,14 @@
     $classes = 'inline-flex items-center gap-1.5 font-medium rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 dark:focus:ring-offset-gray-800 '
         . match ($action->getSize()) { 'xs' => 'px-2 py-1 text-xs', 'sm' => 'px-3 py-1.5 text-sm', 'md' => 'px-4 py-2 text-sm', 'lg' => 'px-5 py-2.5 text-base', default => 'px-3 py-1.5 text-sm' }
         . ' ' . $action->getButtonColorClasses();
+    $disabled = $action->isDisabled();
+    if ($disabled) {
+        $classes .= ' opacity-50 cursor-not-allowed';
+    }
 @endphp
 
-@if($action->getUrl())
+{{-- A disabled URL action renders as the inert button below. --}}
+@if($action->getUrl() && ! $disabled)
     <a
             href="{{ $action->getUrl() }}"
             @if($action->shouldOpenUrlInNewTab()) target="_blank" @elseif($action->shouldNavigateTo($action->getUrl())) wire:navigate @endif
@@ -53,6 +58,7 @@
             data-testid="header-action-{{ $action->getName() }}"
             @if($action->getLabel()) aria-label="{{ $action->getLabel() }}" @endif
             @if($action->getTooltip()) title="{{ $action->getTooltip() }}" @endif
+            @if($disabled) disabled aria-disabled="true" @endif
             @if($shortcutAlpine)
                 x-on:keydown.{{ $shortcutAlpine }}.window.prevent="$el.click()"
             @endif
