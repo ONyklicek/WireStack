@@ -4,6 +4,16 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+## [2.10.12]
+
+### Fixed
+
+- **A disabled action is disabled without a record too, and never runs.** A header or page action marked
+  `disabled()` (a bool or a record-less closure) rendered as an enabled button, because the button asked
+  `isDisabled()` only when it had a record. And no path to the callback asked it at all, so clicking a disabled
+  button, row actions included, ran the action. `mountAction()` and the shared action pipeline now refuse a
+  disabled action, so a modal whose action became disabled while it was open no longer runs it either.
+
 ## [2.10.11]
 
 ### Fixed
