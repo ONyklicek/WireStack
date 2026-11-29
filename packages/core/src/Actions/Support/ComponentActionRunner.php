@@ -44,7 +44,9 @@ final readonly class ComponentActionRunner implements ClassifiesComponentActions
      */
     public function runComponentAction(ActionContract $action, array $context = []): void
     {
-        if (! $action instanceof BaseAction) {
+        // A disabled action is shown but never runs, whichever surface sent it
+        // (a widget's field action, the palette): the same rule as the pipeline.
+        if (! $action instanceof BaseAction || $action->isDisabled($context['record'] ?? null)) {
             return;
         }
 
@@ -84,7 +86,7 @@ final readonly class ComponentActionRunner implements ClassifiesComponentActions
     public function isRunnable(ActionContract $action, mixed $context = null): bool
     {
         return $action instanceof BaseAction
-            ? $action->canExecute($context)
+            ? $action->canExecute($context) && ! $action->isDisabled($context)
             : ! $action->isHidden();
     }
 }

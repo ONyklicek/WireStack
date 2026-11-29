@@ -22,6 +22,8 @@ class WithActionsHost extends Component
 
     public string $log = '';
 
+    public bool $locked = false;
+
     protected function actions(): array
     {
         return [
@@ -36,6 +38,15 @@ class WithActionsHost extends Component
             Action::make('confirmDelete')
                 ->requiresConfirmation()
                 ->action(fn () => $this->log = 'deleted'),
+
+            Action::make('frozen')
+                ->disabled()
+                ->action(fn () => $this->log = 'frozen'),
+
+            Action::make('lockable')
+                ->requiresConfirmation()
+                ->disabled(fn () => $this->locked)
+                ->action(fn () => $this->log = 'unlocked'),
 
             Action::make('haltIt')
                 ->action(fn ($halt) => $halt()),
@@ -478,4 +489,35 @@ it('drops a record key the host is not showing', function () {
     Livewire::test(WithActionsHost::class)
         ->dispatch('wire-palette-action', name: 'greet', arguments: ['record' => 999])
         ->assertSet('log', 'greeted');
+});
+
+// A disabled action only looked inert: the button of a record-less action
+// rendered enabled, and a click (or a crafted wire:click) ran it anyway.
+it('renders a record-less disabled action as disabled', function () {
+    expect(Action::make('frozen')->disabled()->toButtonRenderArray()['disabled'])->toBeTrue()
+        ->and(Action::make('frozen')->disabled(fn () => true)->toButtonRenderArray()['disabled'])->toBeTrue()
+        ->and(Action::make('open')->toButtonRenderArray()['disabled'])->toBeFalse();
+});
+
+it('does not run a disabled action on mount', function () {
+    Livewire::test(WithActionsHost::class)
+        ->call('mountAction', 'frozen')
+        ->assertSet('log', '')
+        ->assertSet('mountedActions', []);
+});
+
+it('does not run an action that turned disabled while its modal was open', function () {
+    Livewire::test(WithActionsHost::class)
+        ->call('mountAction', 'lockable')
+        ->assertSet('mountedActions.0.name', 'lockable')
+        ->set('locked', true)
+        ->call('callMountedAction')
+        ->assertSet('log', '');
+});
+
+it('runs the same action while it is enabled', function () {
+    Livewire::test(WithActionsHost::class)
+        ->call('mountAction', 'lockable')
+        ->call('callMountedAction')
+        ->assertSet('log', 'unlocked');
 });

@@ -32,7 +32,8 @@
 
 @if($action->isHidden($record ?? null))
     {{-- Hidden actions render nothing. --}}
-@elseif($data['url'])
+{{-- A disabled URL action falls through to the inert <button> below. --}}
+@elseif($data['url'] && ! $data['disabled'])
     <a
             @if($recordKeyForMorph) wire:key="{{ $recordKeyForMorph }}" @endif
             href="{{ $data['url'] }}"
@@ -59,11 +60,11 @@
                  a targeted call makes Livewire skipRender() everything else, which
                  would be wrong for an action that mutates rows. --}}
             @if($action->hasModal()) wire:island="action-modals" @endif
-            class="{{ $data['classes'] }}"
+            class="{{ $data['classes'] }}@if($data['disabled']) opacity-50 cursor-not-allowed @endif"
             data-testid="action-{{ $action->getName() }}"
             @if($action->getLabel($record ?? null)) aria-label="{{ $action->getLabel($record ?? null) }}" @endif
             @if($data['tooltip']) title="{{ $data['tooltip'] }}" @endif
-            @if($data['disabled']) disabled @endif
+            @if($data['disabled']) disabled aria-disabled="true" @endif
             @if($data['shortcutAlpine'])
                 x-on:keydown.{{ $data['shortcutAlpine'] }}.window.prevent="$el.click()"
             @endif

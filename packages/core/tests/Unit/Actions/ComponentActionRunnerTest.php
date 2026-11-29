@@ -178,3 +178,19 @@ it('falls back to visibility for a foreign contract implementation', function ()
     expect(app(ClassifiesComponentActions::class)->isRunnable(foreignAction()))->toBeTrue()
         ->and(app(ClassifiesComponentActions::class)->isRunnable(foreignAction(hidden: true)))->toBeFalse();
 });
+
+// A widget's field action and the palette run through here, not the pipeline,
+// and a disabled action must not run from either.
+it('does not run a disabled action', function () {
+    $ran = false;
+
+    app(RunsComponentActions::class)->runComponentAction(
+        Action::make('recount')->disabled()->action(function () use (&$ran) {
+            $ran = true;
+        }),
+    );
+
+    expect($ran)->toBeFalse()
+        ->and(app(ComponentActionRunner::class)->isRunnable(Action::make('recount')->disabled()))->toBeFalse()
+        ->and(app(ComponentActionRunner::class)->isRunnable(Action::make('recount')))->toBeTrue();
+});

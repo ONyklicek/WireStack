@@ -392,7 +392,9 @@ class Action extends BaseAction implements RendersAsButton, RendersAsMenuItem
             'tooltip' => $this->getTooltip($record),
             'target' => $this->openUrlInNewTab ? '_blank' : null,
             'navigate' => $this->shouldNavigateTo($url, $this->openUrlInNewTab),
-            'disabled' => $record ? $this->isDisabled($record) : false,
+            // Record-less too: a header or page action disabled with a bool, or
+            // a `fn () => …` closure, renders disabled like a row action does.
+            'disabled' => $this->isDisabled($record),
             'recordKey' => $record?->getKey(),
             'actionName' => $this->name,
             'hasModal' => $this->hasModal,

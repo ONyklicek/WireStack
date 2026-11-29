@@ -566,6 +566,13 @@ trait InteractsWithActions
         string $actionType,
         bool $confirmed = false,
     ): void {
+        // A disabled action is shown but must not run: the button only looks
+        // inert, and a crafted `wire:click` (or a stale one, rendered before the
+        // action turned disabled) reaches this pipeline all the same.
+        if (method_exists($action, 'isDisabled') && $action->isDisabled($payload['record'] ?? null)) {
+            return;
+        }
+
         $data = $payload['data'] ?? [];
         $sourceId = $this->actionEventSourceId();
 
