@@ -42,6 +42,8 @@ function wirePasskey(config = {}) {
         // Said quietly, not as an error: see `ceremony()`.
         notice: null,
         supported: Passkeys.isSupported(),
+        // The conditional (autofill) ceremony while it is open, settled or not.
+        autofilling: null,
 
         /**
          * Offer saved passkeys inside the browser's own credential dropdown.
@@ -64,13 +66,45 @@ function wirePasskey(config = {}) {
             // the sign-in screen reloaded itself twice a second until the
             // passkey limiter answered 429, and a press of the button was
             // interrupted by the navigation its own abort caused.
-            Passkeys.autofill({ remember: !! config.remember, routes: config.routes })
+            const autofilling = Passkeys.autofill({ remember: !! config.remember, routes: config.routes })
                 .then((response) => {
                     if (response) {
                         this.arrive(response)
                     }
                 })
                 .catch(() => {})
+                .finally(() => {
+                    if (this.autofilling === autofilling) {
+                        this.autofilling = null
+                    }
+                })
+
+            this.autofilling = autofilling
+        },
+
+        /**
+         * Close the autofill ceremony and wait until the browser has let go of it.
+         *
+         * Found on Safari: the button aborted the autofill and started its own
+         * ceremony straight away, and the new `navigator.credentials.get()`
+         * never settled — no sheet, no error, the button greyed out for good.
+         * WebKit rejects an aborted request only once the platform has cancelled
+         * it, and a modal request sent before that is swallowed by the cancel.
+         * The rejection is the signal it is safe to ask again, so it is waited
+         * for — capped, so a browser that never settles the aborted request
+         * cannot hold the button hostage either.
+         */
+        async releaseAutofill() {
+            const autofilling = this.autofilling
+
+            if (! autofilling) return
+
+            Passkeys.cancel()
+
+            await Promise.race([
+                autofilling,
+                new Promise((resolve) => setTimeout(resolve, 1500)),
+            ])
         },
 
         /**
@@ -82,6 +116,8 @@ function wirePasskey(config = {}) {
          */
         async signIn() {
             await this.ceremony(async () => {
+                await this.releaseAutofill()
+
                 this.arrive(await Passkeys.verify({
                     remember: !! config.remember,
                     routes: config.routes,

@@ -4,6 +4,16 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+## [2.10.11]
+
+### Fixed
+
+- **The passkey sign-in button works in Safari.** On the sign-in screen, pressing *Sign in with a passkey* in
+  Safari did nothing. No sheet opened, no message appeared, and the button stayed greyed out until a reload. The
+  screen keeps an autofill (conditional) passkey request open on the e-mail field. The button aborted that request
+  and started its own straight away, and WebKit dropped the new request while it was still cancelling the old one.
+  `wirePasskey` now waits for the aborted request to settle, for at most 1.5 s, before it starts its own ceremony.
+
 ## [2.10.10]
 
 ### Fixed
