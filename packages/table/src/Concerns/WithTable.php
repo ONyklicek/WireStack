@@ -2646,6 +2646,11 @@ trait WithTable
             return;
         }
 
+        // A disabled action opens nothing: its form would only end in a refusal.
+        if ($action->isDisabled()) {
+            return;
+        }
+
         // Stack a new live frame on top instead of replacing the current modal
         // (refused only at the runaway safety depth cap).
         if (! $this->canMountAnotherActionFrame()) {

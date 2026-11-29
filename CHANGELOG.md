@@ -16,7 +16,7 @@ All notable changes to the Wire ecosystem will be documented in this file.
   does the component-action runner behind a widget's field actions and the palette, which no longer lists one.
 - **Disabled actions render inert on every surface.** A disabled action with a `url()` rendered as a live link
   that still navigated; it renders as a disabled button now. Table header and bulk actions ignored `disabled()`
-  altogether and render disabled too.
+  altogether; they render disabled too, and a disabled header, bulk or row action no longer opens its modal.
 
 ## [2.10.11]
 

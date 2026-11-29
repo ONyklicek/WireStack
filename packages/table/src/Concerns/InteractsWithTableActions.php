@@ -365,7 +365,7 @@ trait InteractsWithTableActions
         // An inactive record whose state withholds its actions refuses the modal
         // too: the inert action cell is a client fact, and a modal opened from a
         // forged mount would run the action at the end of it.
-        if (! $record || $this->isRowActionLocked($recordKey, $record)) {
+        if (! $record || $this->isRowActionLocked($recordKey, $record) || $action->isDisabled($record)) {
             return;
         }
 
@@ -620,6 +620,11 @@ trait InteractsWithTableActions
             // No modal, execute directly
             $this->executeBulkAction($actionName);
 
+            return;
+        }
+
+        // A disabled action opens nothing: its form would only end in a refusal.
+        if ($action->isDisabled()) {
             return;
         }
 
