@@ -267,7 +267,7 @@ trait WithActions
         $record = $arguments['record'] ?? null;
         $record = $record instanceof Model ? $record : null;
 
-        if ($action === null || ! $action->canExecute($record)) {
+        if ($action === null || ! $action->canExecute($record) || $action->isDisabled($record)) {
             return;
         }
 
