@@ -1343,13 +1343,14 @@ trait WithTable
     /**
      * Current page for the query cache key suffix.
      *
-     * Cursor pagination encodes its position in the cursor parameter rather
-     * than a page number, so the raw request value is used there.
+     * Cursor pagination encodes its position in a cursor rather than a page
+     * number — the one the table holds in its state, which is what the query
+     * pages by. The request carries no cursor parameter to read.
      */
     protected function getQueryCachePage(): string
     {
         if ($this->getTable()->getPaginationMode() === 'cursor') {
-            return (string) request()->query('cursor', '');
+            return (string) $this->tableState->get('pagination.cursor', '');
         }
 
         return (string) $this->getPage();
