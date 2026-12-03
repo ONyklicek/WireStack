@@ -38,6 +38,33 @@ MorphToSelect::make('subject')
     ->idColumnSuffix('_key')
 ```
 
+<a id="what-is-accepted"></a>
+## Co se přijme
+
+Obě hodnoty se vracejí z prohlížeče, takže se dvojice při uložení zkontroluje
+proti tomu, co pole nabízí, dřív než se zapíše kterýkoli sloupec:
+
+- typ musí být jeden z deklarovaných `types()`;
+- id musí být záznam, který vrací dotaz daného typu, se zúžením
+  `modifyOptionsQueryUsing()` toho typu.
+
+Cokoli jiného shodí uložení validační chybou na selectu typu nebo id. Polovina
+dvojice — typ bez záznamu — selže stejně a prázdná dvojice (obě hodnoty prázdné)
+relaci vyčistí. Bez této kontroly by podvržený request mohl relaci nasměrovat na
+libovolnou třídu modelu a libovolný řádek.
+
+```php
+MorphToSelect::make('commentable')
+    ->types([
+        Type::make(Post::class)
+            ->titleAttribute('title')
+            ->modifyOptionsQueryUsing(fn ($query) => $query->where('published', true)),
+    ])
+```
+
+Id nepublikovaného příspěvku se tu odmítne, přestože je to `Post`. Skrytý nebo
+disabled `MorphToSelect` nezapíše ani jeden sloupec.
+
 ## Kdy ho použít
 
 `MorphToSelect` použijte, když:

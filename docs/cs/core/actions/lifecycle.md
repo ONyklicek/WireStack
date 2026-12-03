@@ -293,6 +293,27 @@ Akce přejmenovaná nebo smazaná mezi dispatchem a během vyhodí výjimku ze
 stejného důvodu: job veze jméno, takže není co spustit, a říct to je lepší než
 selhat potichu.
 
+### Za koho běží
+
+**Za uživatele, který klikl.** Worker nemá session, takže bez pomoci by vše, co
+čte `auth()` — vlastní `authorize()` akce, query scope, který uživatele omezuje
+na jeho tým, policy, databázová notifikace, že je job hotový — odpovídalo za
+nikoho. Job si nese, kdo ho spustil, jako klíč a jméno guardu
+(`QueuedInitiator`), toho uživatele na dobu jobu přihlásí bez session a znovu ho
+odhlásí, ať job skončí jakkoli, takže další job workeru — někoho jiného — za něj
+neběží.
+
+Když uživatele nejde znovu přihlásit — účet byl smazán, nebo guard nedrží žádné
+uživatele, ve kterých by šlo hledat — job je **odmítnut** výjimkou
+`QueuedActionException`, místo aby běžel za nikoho. Exporty a importy na frontě
+jdou přes stejného iniciátora.
+
+Akci na frontu může poslat jen hostitel, který ji umí podle jména znovu najít:
+worker hostitele sestaví znovu a ptá se `resolveActionByName()`, které má
+hostitel tabulky. Akce s `->queue()` na hostiteli bez ní je odmítnuta už v
+requestu (`QueuedActionException::hostCannotQueue()`), dřív než se uživatel
+dozví, že je práce na cestě.
+
 ## Plugin hooky: action.executing / action.executed
 
 Vedle callbacků jedné akce výše se kolem **každé** akce spouští dva plugin hooky —

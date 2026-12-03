@@ -35,6 +35,15 @@ board has an `orderColumn()` — renumbers the lane from zero with the card at i
 drop, in one transaction, writing only the rows whose number changed. Without an
 order column a drop changes the lane and nothing else.
 
+**The moved card is saved as a model; its siblings are written in one
+statement.** The lane is read under a row lock, the card is `save()`d so its own
+events fire, and the siblings whose position changed go out in a single `CASE`
+update through the board's query — a drop at the top of a long lane used to cost
+one `UPDATE` per card below it. When anything listens to the model's `saving`,
+`saved`, `updating` or `updated` events (an observer keeping a search index or an
+audit trail in step), each sibling is still saved as a model, one by one, so it
+keeps hearing about them.
+
 **One query draws the whole board**, sorted into lanes in PHP; a record whose
 value matches no lane is not drawn. Narrow a large board with `query()`.
 

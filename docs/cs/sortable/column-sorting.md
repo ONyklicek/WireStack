@@ -80,7 +80,12 @@ Když uživatel táhne hlavičku sloupce:
 1. Alpine.js přečte nové pořadí hlaviček z atributů `th[data-sortable-column]`
 2. Zavolá `$wire.reorderColumns(['status', 'name', 'priority'])`
 3. Trait zvaliduje názvy sloupců proti definici tabulky (ignoruje neznámé sloupce)
-4. Uloží přes `ReorderableColumnOrder::saveOrder($userId, $modelType, $tableIdentifier, $columnOrder)`
+4. Vrátí jmenované sloupce do pozic, které mezi sebou držely, takže sloupec, který hlavička neukazuje — uživatel ho skryl — si drží své místo
+5. Uloží celé pořadí přes `ReorderableColumnOrder::saveOrder($userId, $modelType, $tableIdentifier, $columnOrder)`
+
+Uložené pořadí se uplatní při každém sestavení tabulky, ne jen v obalovém
+pohledu: datová oblast se po řazení, změně stránky nebo uložení buňky
+překresluje sama a dřív se tam vracela k deklarovanému pořadí.
 
 ### Validace názvů sloupců
 
@@ -88,6 +93,8 @@ Trait filtruje příchozí názvy sloupců proti definici tabulky. Ukládají se
 
 - Injektování libovolných názvů sloupců z frontendu
 - Zastaralým názvům sloupců, které by rozbily tabulku poté, co je sloupec odebrán z definice
+
+Seznam, který obsahuje cokoli jiného než názvy sloupců — z requestu nebo z uloženého řádku — se ignoruje, místo aby vyhodil výjimku.
 
 Při načítání uloženého pořadí se sloupce, které už v definici neexistují, tiše přeskočí. Nově přidané sloupce (nepřítomné v uloženém pořadí) se připojí na konec.
 

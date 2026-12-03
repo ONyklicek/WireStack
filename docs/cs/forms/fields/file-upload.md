@@ -136,6 +136,29 @@ Hostitel musí skládat form runtime (`WithForms`, nebo table/form action modal)
 plumbing uploadu (Livewire file handling, merge krok i store při uložení) se
 zapojí automaticky.
 
+<a id="what-the-state-may-hold"></a>
+## Co smí stav obsahovat
+
+Stav pole se při každém requestu vrací z prohlížeče, takže se při uložení čte
+jako tři druhy položek a nic jiného:
+
+- **upload provedený v rámci requestu** — uloží se na disk;
+- **podepsaná reference Livewire na dočasný upload** — přeloží se přes vlastní
+  API Livewire, které ověří podpis a hledá jen ve svém dočasném adresáři, a pak
+  se uloží. Podvržená reference se přeloží na nic a zahodí se;
+- **uložená reference** — cesta relativní k disku, kterou pole dřív uložilo, nebo
+  plná URL — se ponechá, jak je.
+
+Absolutní cesta v souborovém systému není nic z toho. Zahodí se bez čtení:
+zkopírovat soubor, na který ukazuje, na disk by zveřejnilo cokoli, co proces PHP
+umí přečíst, včetně `.env`. Cestu, kterou máte na serveru, si uložte sami přes
+`Storage::putFileAs()` dřív, než se do formuláře vůbec dostane.
+
+Když uložení selže až poté, co se čekající upload uložil — validační chyba
+v relačním řádku, výjimka v `afterSave()` — soubor se znovu smaže, takže
+neúspěšné uložení na disku nic nenechá. Viz
+[Životní cyklus ukládání → Jedna transakce](../save-lifecycle.md#jedna-transakce).
+
 ## Seznam souborů & odebrání
 
 Pole vypíše vše, co má aktuálně ve stavu, pod drop zónou — už uložené cesty (ze
@@ -215,6 +238,14 @@ FileUpload::make('photo')
 
 Plná URL ani `data:` URI (externí reference, kterou pole nikdy neuložilo) se
 nesmaže nikdy, ani s `deletesFromDisk()`.
+
+Tlačítko pro odebrání je volání, které prohlížeč posílá s cestou stavu a indexem,
+takže ho server před jakýmkoli mazáním zkontroluje. Odpoví jen pro `FileUpload`,
+který uživatel vidí a smí upravit a jehož tlačítko pro odebrání se vykresluje
+(`deletable()`), a smaže jen cestu, **kterou záznam pole drží ve své uložené
+hodnotě** — nikdy takovou, která se jen objeví ve stavu, protože ten mohl
+napsat prohlížeč. Formulář bez uloženého záznamu (formulář pro vytvoření, nový
+řádek repeateru) referenci zahodí a nic nesmaže.
 
 ## Metody
 

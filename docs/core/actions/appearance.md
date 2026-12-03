@@ -63,7 +63,21 @@ Action::make('save')->keyboardShortcut('mod+s');
 Action::make('delete')->keyboardShortcut('Delete');
 ```
 
-Uses Alpine.js `@keydown` under the hood.
+Every button that carries a shortcut listens for it on the window, through an
+Alpine `@keydown` binding. What answers a key press:
+
+- **`mod` is Ctrl or Cmd.** `mod+s` runs on Ctrl+S on Windows and Linux and on
+  Cmd+S on a Mac; whichever the user holds is enough. An explicit `ctrl` still
+  means Ctrl only.
+- **One key press runs one action.** When the same shortcut is on several
+  buttons (a header action and a page action, or a row action drawn once per
+  row), the first button to answer claims the key press and the rest stand
+  down. A disabled button never answers, and a key press nothing answered keeps
+  the browser's own behaviour.
+- **A row action answers only on its own row** — the row under the pointer or
+  the row holding focus — so `Delete` does not delete every record on the page.
+  It never fires from a key typed into an input, a textarea, a select or an
+  editable region: typing in a filter or an inline cell is not a shortcut.
 
 ## Outlined & Sizing
 

@@ -35,6 +35,15 @@ přechod odmítnout. Pak `MoveBoardCard` zapíše dráhu do sloupce a — když 
 transakci, a zapíše jen řádky, jejichž číslo se změnilo. Bez sloupce pořadí
 puštění změní dráhu a nic dalšího.
 
+**Přesunutá karta se uloží jako model; její sourozenci jedním příkazem.** Dráha
+se čte pod zámkem řádků, karta se uloží přes `save()`, takže se spustí její
+vlastní události, a sourozenci, jejichž pozice se změnila, odejdou v jediném
+`CASE` updatu přes dotaz tabule — puštění na začátek dlouhé dráhy dřív stálo
+jeden `UPDATE` za každou kartu pod ní. Když na události modelu `saving`, `saved`,
+`updating` nebo `updated` cokoli naslouchá (observer, který drží v kroku
+vyhledávací index nebo audit), uloží se každý sourozenec dál jako model, jeden po
+druhém, aby o nich slyšel i nadále.
+
 **Celou tabuli vykreslí jeden dotaz**, do drah roztříděný v PHP; záznam, jehož
 hodnota neodpovídá žádné dráze, se nevykreslí. Velkou tabuli zužte přes `query()`.
 

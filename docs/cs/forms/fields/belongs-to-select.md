@@ -54,6 +54,25 @@ BelongsToSelect::make('company_id')
     ->modifyOptionsQueryUsing(fn ($query) => $query->where('active', true))
 ```
 
+Zúžení určuje, co pole přijme, nejen co vypíše. Každá hodnota, kterou ukládá —
+u `multiple()` každá položka — musí být řádek, který dotaz na možnosti vrátí,
+včetně `modifyOptionsQueryUsing()`. Nejvíc na tom záleží tam, kde prohlížeč nikdy
+neměl celý seznam: u selectu hledajícího na serveru nebo u selectu s formulářem
+pro vytvoření možnosti. Klíč mimo zúžení (neaktivní firma, řádek jiného tenanta
+ručně vepsaný do requestu) neprojde validací s hláškou `in` a prázdnou hodnotu
+jako obvykle rozhodne `required()` / nullable.
+
+Kontrola ustoupí jen tam, kde jste možnosti převzali sami: literální pole
+`options()` dostane místo ní obyčejné pravidlo `in:` a explicitní
+`getSearchResultsUsing()` může vracet hodnoty, které relace nevrací, takže jejich
+validace je na vás.
+
+Modaly možností se drží stejného zúžení. *Edit* se otevře jen pro vybraný řádek
+uvnitř něj, načte a uloží ten řádek přes zúžený dotaz místo holého `find()` a pro
+řádek mimo něj nikdy nespustí `updateOptionUsing()`. Možnosti se dotazují jednou
+za request a popisky vícenásobného selectu přicházejí z jednoho dotazu `whereIn`
+místo jednoho dohledání na hodnotu.
+
 ## Inline create
 
 ```php
@@ -69,6 +88,8 @@ BelongsToSelect::make('company_id')
 Vytvoření na místě používá stejný průběh modalu jako [Select](select.md#vytvoreni-a-uprava-moznosti): tlačítko „+ Create“ v panelu comboboxu otevře modal s formulářem a při uložení se nový záznam vytvoří na relaci (nebo přes `createOptionUsing()`), vybere a sloučí do rozbalovacího seznamu bez obnovení stránky. `editOptionForm()` ze `Select` zde funguje také.
 
 S nastavenou relací `createOptionForm()` **automaticky vytvoří související model** i bez `createOptionUsing()` — introspektuje `belongsTo` relaci, najde související třídu a vytvoří záznam z dat modalu. Pole dostává rodičovský záznam formu od runtime, což je to, co umožňuje tohle (a každý write-back níže) bez jakéhokoli drátování.
+
+Nový záznam se vytvoří z dat formuláře možnosti, která se smí zapsat: z klíčů, které jeho pole deklarují, bez čehokoli skrytého, disabled nebo read-only a s `->default()` zamčeného pole — stejné pravidlo, jaké uplatňuje uložení formuláře. Klíč, který modal nikdy neukázal, se do souvisejícího modelu hromadně nepřiřadí. `createOptionUsing()` dostane stejná filtrovaná `$data`.
 
 ## Write-back přes relace
 

@@ -38,6 +38,32 @@ MorphToSelect::make('subject')
     ->idColumnSuffix('_key')
 ```
 
+## What Is Accepted
+
+Both values come back from the browser, so on save the pair is checked against
+what the field offers before either column is written:
+
+- the type must be one of the declared `types()`;
+- the id must be a record that type's query returns, with the type's
+  `modifyOptionsQueryUsing()` scope applied.
+
+Anything else fails the save with a validation error on the type or the id
+select. Half a pair — a type with no record — fails the same way, and an empty
+pair (both blank) clears the relation. Without this check a forged request could
+point the relation at any model class and any row.
+
+```php
+MorphToSelect::make('commentable')
+    ->types([
+        Type::make(Post::class)
+            ->titleAttribute('title')
+            ->modifyOptionsQueryUsing(fn ($query) => $query->where('published', true)),
+    ])
+```
+
+Here an unpublished post's id is refused even though it is a `Post`. A hidden or
+disabled `MorphToSelect` writes neither column.
+
 ## When to Use It
 
 Use `MorphToSelect` when:

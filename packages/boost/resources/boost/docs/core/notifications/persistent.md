@@ -223,6 +223,10 @@ broadcast event with string channel names, and the client half calls nothing but
 @livewire('wire-notification-bell', ['limit' => 5])
 ```
 
+`limit` — from the mount, or `wire-core.notifications.bell.limit` (default 10) —
+is how many the panel loads, clamped to 1–100 and locked: it sizes the query on
+every render, so the browser cannot raise it.
+
 An unread count, and a **slide-over panel** behind it: the newest few with two
 tabs (*All* and *Unread*), mark-one and mark-all, and a link to the full list
 where one is routed. A panel rather than a 320px dropdown because an inbox is a

@@ -176,6 +176,11 @@ Ty se volají z Alpine.js nebo Livewire direktiv v Blade pohledech:
 | `cancelAction()` | Kliknuto „zrušit“ v modalu |
 | `submitActionForm()` | Odeslán formulář akce |
 
+Zbylé veřejné metody traitu jsou veřejné kvůli PHP — testovací makra, joby,
+vstupy `*WithData()`, gettery dat, ladicí pomocníci — a jsou označené
+`#[ServerOnly]`: wire volání na ně selže přesně jako na neznámou metodu. Viz
+[Co smí volat prohlížeč](../start/authorization.md#co-smi-volat-prohlizec).
+
 ---
 
 ## Konfigurační API tabulky
@@ -316,6 +321,23 @@ převede sama a hledá stejně. Paleta (⌘K), select nad relací a každý sezn
 filtrovaný v prohlížeči — volby selectu, checkbox list, menu adminu — čtou výraz
 podle stejného pravidla.
 
+**Hledá se jen prvních 16 slov.** Každé slovo je klauzule pro každý prohledávaný
+sloupec, každá s vlastním bindingem, takže vložená stránka textu by sestavila
+příkaz nad rámec toho, co databáze přijme. Slova za limitem se ignorují. Limit je
+`wire-core.search.max_terms`
+([Konfigurace](../start/configuration.md#hledani)); jedna tabulka si nastaví
+vlastní přes `SearchConfig::maxTerms()`:
+
+```php
+$table->search(fn (SearchConfig $s) => $s->maxTerms(8));
+```
+
+**Sloupec, který uživatel nesmí vidět, na hledaný výraz neodpovídá.** Výraz,
+řazení i filtry sloupců jsou odeslaný stav a sloupec, který uživatel nemá
+oprávnění vidět (`authorize()`, `permission()`, `authorizeUsing()`), by jinak uživateli prozrazoval, co obsahuje,
+jeden pokus za druhým. Takový sloupec si v dotazu drží své místo (select, joiny),
+ale nehledá se v něm, neřadí se ani nefiltruje podle něj.
+
 ### Syntaxe hledání
 
 Dělení podle mezer je zapnuté, pokud tabulka neřekne jinak; rozsahy a zástupné
@@ -427,6 +449,12 @@ v libovolném pořadí, a na PostgreSQL, kde `UPDATE` zapíše řádek nově na 
 haldy, editace řádku na první stránce protlačí dosud nezobrazený záznam před
 začátek druhé stránky. Rozhodčí kritérium se vynechá tam, kde klíč není
 přípustný člen řazení: `GROUP BY`, `DISTINCT` a sjednocení.
+
+Řazení, o které prohlížeč požádá, platí jen tehdy, když ho hlavička nabízí:
+sloupec, který uživatel má oprávnění vidět a který je `sortable()`. Cokoli
+jiného — sloupec, který vidět nesmí, sloupec bez ovládání řazení, jméno, které není sloupcem —
+ustoupí `defaultSort()` tabulky. Směr se normalizuje dřív, než ho uvidí planner
+nebo callback `sortUsing()`: cokoli kromě `desc` je `asc`.
 
 ### Stránkování
 

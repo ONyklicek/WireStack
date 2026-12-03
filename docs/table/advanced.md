@@ -763,7 +763,9 @@ A cache key is two parts: a **namespace** saying which table this is, and a
 and bindings by default, or whatever you pass as `key:`. The fingerprint covers
 search, filters, column filters, sort, per-page and the page number, and is
 appended to *every* namespace — a custom `key:` scopes entries, it does not
-replace their identity.
+replace their identity. Under `cursorPagination()` the page number is the cursor
+the table holds in its state; it used to be read from a request parameter nobody
+sets, so every cursor page of a cached table was served page one.
 
 That matters because a cached table serves a paginated *slice*, not a query:
 `perPage` and the page are applied inside the cached callback, so they never

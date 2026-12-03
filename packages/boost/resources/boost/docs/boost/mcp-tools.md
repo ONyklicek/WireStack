@@ -166,13 +166,13 @@ Two optional arguments narrow what is built:
 |------|-------------|
 | `database-schema` | Tables and columns, optionally for one table or connection. |
 | `database-connections` | Configured connections and the default. |
-| `database-query` | Execute a read-only `SELECT` (disabled by default). |
+| `database-query` | Execute a `SELECT` the database itself holds read-only (disabled by default). |
 | `last-error` | The most recent error from the log file. |
 | `read-log-entries` | The last N log lines. |
 | `get-absolute-url` | Convert a relative path to an absolute URL. |
 | `list-artisan-commands` | Available Artisan commands and descriptions. |
 | `list-routes` | Application routes with methods, URI, name, and action. |
-| `tinker` | Evaluate PHP in the app context (disabled by default). |
+| `tinker` | Evaluate PHP in the app context (disabled by default; a local application only). |
 | `browser-logs` | Recent browser console entries from the configured log file. |
 
 ## Safety
@@ -183,6 +183,24 @@ Enable them explicitly:
 ```dotenv
 WIRE_BOOST_DATABASE_QUERY=true
 WIRE_BOOST_TINKER=true
+```
+
+**`database-query` is read-only at the database, not only by its keyword check.**
+Refusing anything that does not start like a `SELECT` is a first line and
+nothing more: a function a `SELECT` calls can write, and so can `INTO OUTFILE` or
+`setval()`. So the query runs in a read-only transaction that is always rolled
+back — PostgreSQL and MySQL/MariaDB declare the transaction read-only, SQLite the
+connection (`PRAGMA query_only`, put back as it was afterwards) — and any other
+driver still gets the rollback.
+
+**`tinker` runs on a local application only.** A `.env` that switches it on
+travels — to staging, to production — and there the tool would hand the box to
+whatever is on the other end of the MCP connection. So even with
+`WIRE_BOOST_TINKER=true` it answers with an error unless `APP_ENV=local`, until
+the application says otherwise in so many words:
+
+```dotenv
+WIRE_BOOST_TINKER_OUTSIDE_LOCAL=true   # wire-boost.tools.tinker_outside_local
 ```
 
 See [Configuration](../start/configuration.md) for the full `wire-boost` config reference.

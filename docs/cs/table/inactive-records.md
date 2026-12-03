@@ -59,6 +59,10 @@ Má to tři důsledky, které stojí za to znát:
 - **Podvržený požadavek je odmítnut.** Atribut `disabled`, který vidí prohlížeč,
   je jen kosmetika; odmítnutí padne znovu při commitu editace buňky, pod zámkem
   řádku, v `CellEditPipeline::commit()`.
+- **Odpoví každý editovatelný sloupec, nejen dedikované editory.** Sloupec
+  zapisovatelný holým `->editable()` nemá editor, do kterého by se pravidlo
+  vložilo, takže se zápisová pipeline ptá přímo tabulky
+  (`Table::isRecordEditLocked()`), při commitu i při živé validaci před ním.
 - **Fill handle je pokrytý zdarma.** Tažení, které zapíše jednu hodnotu do sta
   řádků, projde pro každý z nich stejnou per-record bránou — stornované řádky
   uprostřed tahu se přeskočí a nahlásí, nezapíšou.

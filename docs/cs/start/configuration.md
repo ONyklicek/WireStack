@@ -207,6 +207,20 @@ WIRE_NOTIFICATIONS_DRIVER=livewire
 
 Příklady použití viz [Core Notifikace](../core/notifications/index.md).
 
+### Hledání
+
+```php
+'search' => [
+    'max_terms' => 16,
+],
+```
+
+Kolik slov hledaného výrazu se prohledá. Každé slovo se stane klauzulí pro každý
+prohledávaný sloupec, každá s vlastní vazbou, takže neomezený výraz je
+neomezený dotaz — vložená stránka textu přesáhne, co databáze v jednom dotazu
+přijme. Slova nad tento počet se ignorují. Vyhledávací pole si může nastavit
+vlastní hodnotu přes `SearchConfig::maxTerms()`; žádná neklesne pod jedna.
+
 ### Ikony
 
 | Klíč | Účel |
@@ -521,6 +535,7 @@ return [
     'order_column' => 'sort_order',
     'sortablejs_cdn' => null,
     'animation' => 150,
+    'reorder_limit' => 1000, // kolik řádků režim řazení načte nejvýš; 0 nebo null načte vše
     'user_model' => 'App\\Models\\User',
     'user_key_type' => 'id', // 'uuid' / 'ulid' pro neceločíselné klíče uživatele
 ];
@@ -531,6 +546,8 @@ do bundlu balíčku — řazení nepotřebuje žádný CDN request, takže fungu
 přísnou CSP. Nastavte ho jen tehdy, když **váš vlastní** kód potřebuje globální
 `window.Sortable`: tag se pak načte *navíc* k bundlu, nikdy místo něj, a drag
 controller používá zabundlovanou kopii tak jako tak.
+
+Režim řazení zahodí stránkování, pokud si tabulka neřekne o `paginatedWhileReordering()`, takže `reorder_limit` omezuje, co načte: ve výchozím stavu prvních 1 000 řádků v pořadí sloupce pořadí. Přetažení jen prohodí pozice řádků, které přesunulo, takže řádků za limitem se nikdy nedotkne, a hledání a filtry zůstávají aktivní, aby šlo dosáhnout i na ně.
 
 Nastavte `user_key_type` na `uuid` nebo `ulid` (před spuštěním migrace pořadí sloupců), když váš model uživatele používá neceločíselný primární klíč.
 
@@ -590,6 +607,7 @@ return [
     'tools' => [
         'database_query' => env('WIRE_BOOST_DATABASE_QUERY', false),
         'tinker' => env('WIRE_BOOST_TINKER', false),
+        'tinker_outside_local' => env('WIRE_BOOST_TINKER_OUTSIDE_LOCAL', false), // [tl! focus]
         'browser_logs' => env('WIRE_BOOST_BROWSER_LOGS', true),
     ],
     'scan' => [
@@ -605,7 +623,7 @@ return [
 ];
 ```
 
-Zapněte `database-query` a `tinker` jen když důvěřujete agentovi připojujícímu se k serveru. Viz
+Zapněte `database-query` a `tinker` jen když důvěřujete agentovi připojujícímu se k serveru. `database-query` běží na úrovni databázového driveru jen pro čtení, ať příkaz říká cokoli. `tinker` běží jen v lokální aplikaci (`APP_ENV=local`), i když je zapnutý; `tinker_outside_local` ho pustí i kamkoli jinam. Viz
 [MCP Server a nástroje](../boost/mcp-tools.md).
 
 ## Audit

@@ -175,6 +175,11 @@ These are called from Alpine.js or Livewire directives in the Blade views:
 | `cancelAction()` | Modal "cancel" clicked |
 | `submitActionForm()` | Action form submitted |
 
+The rest of the trait's public methods are public for PHP — test macros, jobs,
+the `*WithData()` entry points, the data getters, the debugging helpers — and are
+marked `#[ServerOnly]`: a wire call to one fails exactly as an unknown method
+does. See [What the browser can call](../start/authorization.md#what-the-browser-can-call).
+
 ---
 
 ## Table Configuration API
@@ -317,6 +322,23 @@ sides itself and matches the same way. The palette (⌘K), a relationship select
 and every list filtered in the browser — select options, a checkbox list, the
 admin menu — read a term by the same rule.
 
+**Only the first 16 words are searched.** Every word is a clause per searchable
+column, each with its own binding, so a pasted page of text would build a
+statement past what a database accepts. The words past the cap are ignored. The
+cap is `wire-core.search.max_terms`
+([Configuration](../start/configuration.md#search)); one table sets its own with
+`SearchConfig::maxTerms()`:
+
+```php
+$table->search(fn (SearchConfig $s) => $s->maxTerms(8));
+```
+
+**A column the user may not view answers no search term.** The term, the sort and
+the column filters are posted state, and a column the user is not authorized
+to see (`authorize()`, `permission()`, `authorizeUsing()`) would otherwise tell them what it
+holds one guess at a time. Such a column keeps its place in the query (its
+select, its joins) but is not searched, sorted or filtered by.
+
 ### Search syntax
 
 Splitting on spaces is on unless a table says otherwise; ranges and wildcards
@@ -430,6 +452,12 @@ order, and on PostgreSQL — where an `UPDATE` rewrites the row at the end of th
 heap — editing a row on page one pushes an unseen record past the start of page
 two. The tiebreaker is skipped where a key is not a legal ordering term:
 `GROUP BY`, `DISTINCT` and unions.
+
+The sort the browser asks for is honoured only when the header offers it: a
+column the user is authorized to view and that is `sortable()`. Anything
+else — a column they may not see, one with no sort control, a name that is no column — gives way to the
+table's `defaultSort()`. The direction is normalised before the planner or a
+`sortUsing()` callback sees it: anything but `desc` is `asc`.
 
 ### Pagination
 

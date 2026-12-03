@@ -77,3 +77,16 @@ additive: each surface still includes its own asset partial as a fallback, and t
 - A table carrying a `TrashedFilter` finds a trashed row **by its key** for row actions (with or without a modal)
   and keeps a ticked trashed row in a keyed selection — so a *Restore* action on a trashed row just works. A table
   without the filter keeps the soft-delete scope on every lookup; do not lift it by hand.
+- Never `wire:click` a `#[ServerOnly]` method (`execute*WithData()`, `queueTableExport()`, `queueTableImport()`,
+  `importTable()`, the data getters, the `dump*`/`dd*` helpers) — the browser gets an unknown method. Call it
+  from a method of your own, after your own checks; mark your own PHP-only public methods `#[ServerOnly]` too.
+- Guard exports with `authorize()`/`permission()` on the table's `ExportAction` — `exportTable()` refuses
+  (403) a format that action does not offer the user. Guard imports on the `ImportAction` the same way.
+- A queued export/import/action runs **as the user who started it**, so `auth()`-scoped queries and
+  `authorize()` work on the worker. A host whose `mount()` takes parameters cannot queue an export or import —
+  it throws; use `exportTable()` / `importTable()` there.
+- `->visibleForRecord()` blanks the cell in exports too — use it for per-record redaction, not a formatter.
+- A nested aggregate column or sort (`company.users->count()`) throws `InvalidRelationPathException`; aggregate
+  a relation of the model itself (a `hasManyThrough`). Filtering through a `MorphTo` path works.
+- In Pest, `callTableAction($name, $record, $data)` goes through the modal and runs `before()` hooks and
+  validation like a click; do not expect it to skip a confirmation or a halt.

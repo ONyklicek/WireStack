@@ -129,6 +129,17 @@ Action::make('export')
     ->action(fn () => $this->exportTable());
 ```
 
+The same rules decide twice: once when the button is drawn, and again when a
+click comes back naming the action. An action the user may not run on a record is
+not drawn for it, and a request that names it anyway is refused — the browser can
+send any name, so a hidden button is never the only guard. That holds on every
+surface an action appears on: row, bulk and header actions, a page's header
+actions, an infolist entry or section header, a widget, and the footer buttons of
+a modal. A `disabled()` action is drawn inert and refused when called. A nested
+action — one inside an action group or opened from another action's modal — is
+reachable only where its parent is: mounting it by name does not skip the
+parent's authorization, visibility or disabled state.
+
 ## Forms
 
 Forms can use model policies for create and update.
@@ -167,6 +178,29 @@ return $form
     ]);
 ```
 
+### Fields the user could not edit
+
+A save takes a field's value from the browser only when the user could have
+edited it. A **hidden** field — hidden itself, by `visibleWhen()`, or inside a
+hidden section — is neither validated nor written. A **disabled** or
+**read-only** field keeps the record's value, or its own `default()` when the
+record is new. Drawing a field disabled is a promise in the markup; this is where
+the server keeps it, so a forged request cannot set a column the form only
+displays.
+
+A value your own code sets on a locked field — through `$set`, say — is written
+only when the field says so with `->dehydrated()`. That opts the field back in,
+browser value included, so reach for it only when the browser changing the value
+would be harmless:
+
+```php
+TextInput::make('total')
+    ->readOnly()
+    ->dehydrated();   // written on save, though the user cannot type in it
+```
+
+See [Save Lifecycle](../forms/save-lifecycle.md) for the full rule.
+
 ## Sortable
 
 Sortable operations should be protected in your Livewire component hooks.
@@ -179,6 +213,127 @@ public function beforeRowsReordered(array $orderedIds): void
 ```
 
 See [Sortable Row Reordering](../sortable/row-sorting.md) for lifecycle hooks.
+
+## Record Pages
+
+A panel's record pages ask the model's policy on the way in. A route says who may
+open *this kind* of page; only the policy says whether they may see or change
+*this* record, and the list offering *Edit* only where `update` allows it guards
+nothing, because a URL is not a list.
+
+| Page | Policy ability | Asked |
+|------|----------------|-------|
+| View page | `view` | when the page mounts |
+| Edit page | `update` | when the page mounts, and again on every save |
+| Create page | `create` | when the page mounts, and again on save |
+
+A refusal is a 403. A model with no policy — or a policy that does not declare
+that ability — is guarded by its route alone, as before: a policy written for
+*Delete* says nothing about who may open the record.
+
+```php
+class InvoicePolicy
+{
+    public function view(User $user, Invoice $invoice): bool   // [tl! focus:start]
+    {
+        return $user->team_id === $invoice->team_id;
+    }
+
+    public function update(User $user, Invoice $invoice): bool
+    {
+        return $this->view($user, $invoice) && $invoice->paid_at === null;
+    }                                                          // [tl! focus:end]
+
+    // No create(): the create page stays guarded by its route alone.
+}
+```
+
+A nested resource's pages find their parent through the parent resource's own
+view (or edit) page — its scope included — and ask the parent's `view` policy, so
+`orders/17/lines` refuses exactly when `orders/17` does. The record and parent
+keys a page was opened for are locked: a request cannot point the open page at
+another record.
+
+A page of your own overrides the two hooks the record pages use —
+`authorizeRecordAccess()`, asked once the record is known to exist, and
+`authorizeSave()`, asked before the form saves:
+
+```php
+class EditInvoice extends EditPage
+{
+    protected static ?string $resource = InvoiceResource::class;
+
+    protected function authorizeSave(): void
+    {
+        parent::authorizeSave();                    // the policy's update
+        abort_if(Period::current()->isClosed(), 403); // and a rule of your own
+    }
+}
+```
+
+See [Panels: Pages](../panels/pages.md) for the rest of a record page.
+
+## Queued Work
+
+A queued action, export or import runs as the user who started it. The job
+carries the user's key and guard, signs them in for its duration without a
+session, and signs them out again however it ends — so `authorize()`, a policy,
+and a query scope that reads `auth()` answer for that user on the worker exactly
+as they did in the request. When the user can no longer be signed in (the
+account is gone), the job is refused rather than run as nobody. See
+[Running On A Queue](../core/actions/lifecycle.md#running-on-a-queue).
+
+## What The Browser Can Call
+
+Livewire lets the browser call **every public method** a component defines, and
+every public method of the traits it uses, and write **every public property**
+that is not locked. So everything a page answers to from the browser is checked
+on the server, and anything public for another reason is closed:
+
+- **`#[ServerOnly]`** marks a public method PHP may call and the browser may not.
+  A wire call to it fails exactly as an unknown method does. The mark holds
+  through overrides: a subclass, or a class method replacing a marked trait
+  method, stays refused even though PHP attributes are not inherited.
+- The table's PHP-side entry points are marked: the `execute*ActionWithData()`
+  methods the modals hand their validated data to, `queueTableExport()`,
+  `queueTableImport()`, `importTable()`, `buildTableExport()`, the debugging
+  helpers (`dumpTableQuery()`, `getTableSql()` …) and the data getters (records
+  by key, the selection, the page, sub-rows, summaries). A resource page's
+  `recordForKey()` is marked too.
+- The `$confirmed` argument of `executeTableAction()`, `executeBulkAction()` and
+  `executeHeaderAction()` is ignored: only the modal's own submit starts the
+  confirmed pass. PHP code that needs it calls the `*WithData()` methods.
+- What the server decided and the browser only carries — which action a modal
+  runs, on which record, under which rules — is sealed, and a rewritten copy is
+  refused. Keys a page was opened for (a record, a parent, a settings group, a
+  page size) are `#[Locked]`.
+
+Your own component follows the same rule. A public method that exists for a job,
+a test or another class is a method the browser can call, so mark it:
+
+```php
+use Livewire\Component;
+use NyonCode\WireCore\Foundation\Attributes\ServerOnly;
+use NyonCode\WireTable\Concerns\WithTable;
+
+class ListInvoices extends Component
+{
+    use WithTable;
+
+    public function markPaid(int $id): void       // wire:click="markPaid(5)"
+    {
+        $invoice = Invoice::findOrFail($id);
+        $this->authorize('update', $invoice);
+        $this->settle($invoice);
+    }
+
+    #[ServerOnly]                                  // [tl! focus:start]
+    public function settle(Invoice $invoice): void // public for a job and a test
+    {
+        $invoice->update(['paid_at' => now()]);
+    }                                              // [tl! focus:end]
+}
+```
 
 ## Related Docs
 

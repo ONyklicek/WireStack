@@ -68,6 +68,13 @@ class Contacts extends Component
 
 `importTable()` resolves the `ImportAction` config from the table's header actions (mirroring `exportTable()`) and invalidates cached records so the next render shows the new rows.
 
+`importTable()` and `queueTableImport()` are PHP-only: the browser cannot call
+them, so a path it sends never reaches the importer. Call them from a method of
+your own, as above, after you validated the upload. Both ask the `ImportAction`
+first — an import the action's `authorize()`, `permission()` or `visible()`
+refuses imports nothing. See
+[What the browser can call](../start/authorization.md#what-the-browser-can-call).
+
 ## Header Mapping
 
 A column matches a file header by its **label**, its **attribute name**, or any `guess()` alias — case-insensitive and trimmed. Mapping is resolved once from the header row.
@@ -164,6 +171,14 @@ The result arrives as a notification — the imported and failed counts — beca
 queued import has no return value. A run that rejected rows notifies as a
 **warning**, not a success: an import that silently dropped a row is the kind of
 success worth being told about.
+
+**The job runs as the user who started it.** The `ImportAction`'s authorization
+is checked before anything is dispatched, and again on the worker, which signs
+the user in for the run and out when it ends — so the action's checks and the
+model's scopes answer for them, not for nobody. A user who can no longer be
+signed in fails the job with an `ImportException`. As with exports, a host whose
+`mount()` takes parameters cannot be queued: the worker would rebuild it
+without them, and `queueTableImport()` throws instead.
 
 **A missing file fails the job.** The CSV reader treats an unreadable path as "no
 rows", which is right for a run the user is watching and a lie for a queued one:

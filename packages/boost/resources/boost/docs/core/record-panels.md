@@ -177,6 +177,14 @@ SelectEntry::make('role')
 
 Only entries you declare as editable in the schema can ever be written — a read-only `TextEntry` name, or any attribute not in the schema, is refused by the host. This is the write whitelist.
 
+**Visibility is part of it.** An entry the panel does not draw for the record —
+its own `visible()` / `hidden()`, or a layout around it that is hidden — refuses
+a write exactly as a disabled one does. And when a write fails for any other
+reason (a database error, an exception in `saveUsing()`), the control shows a
+generic "could not be saved" message; the exception itself is reported to your
+log, never echoed to the browser, because a database error names tables,
+columns and the statement that failed.
+
 ## Custom persistence & side effects
 
 By default an entry writes its own attribute. Override that with `saveUsing()`, and run a side effect after a successful write with `afterStateUpdated()`:

@@ -165,13 +165,13 @@ Dva volitelné argumenty zužují, co se sestavuje:
 |------|-------------|
 | `database-schema` | Tabulky a sloupce, volitelně pro jednu tabulku nebo connection. |
 | `database-connections` | Nakonfigurované connections a výchozí. |
-| `database-query` | Vykonat read-only `SELECT` (ve výchozím stavu vypnuto). |
+| `database-query` | Vykonat `SELECT`, který databáze sama drží jen pro čtení (ve výchozím stavu vypnuto). |
 | `last-error` | Nejnovější chyba z log souboru. |
 | `read-log-entries` | Posledních N řádků logu. |
 | `get-absolute-url` | Převést relativní cestu na absolutní URL. |
 | `list-artisan-commands` | Dostupné Artisan příkazy a popisy. |
 | `list-routes` | Routy aplikace s metodami, URI, názvem a akcí. |
-| `tinker` | Vyhodnotit PHP v kontextu aplikace (ve výchozím stavu vypnuto). |
+| `tinker` | Vyhodnotit PHP v kontextu aplikace (ve výchozím stavu vypnuto; jen v lokální aplikaci). |
 | `browser-logs` | Nedávné záznamy browser konzole z nakonfigurovaného log souboru. |
 
 ## Bezpečnost
@@ -182,6 +182,23 @@ Zapněte je explicitně:
 ```dotenv
 WIRE_BOOST_DATABASE_QUERY=true
 WIRE_BOOST_TINKER=true
+```
+
+**`database-query` je jen pro čtení v databázi, ne jen podle kontroly klíčových
+slov.** Odmítnout všechno, co nezačíná jako `SELECT`, je první linie a nic víc:
+zapisovat umí funkce, kterou `SELECT` zavolá, a také `INTO OUTFILE` nebo
+`setval()`. Dotaz proto běží v transakci jen pro čtení, která se vždy vrátí zpět
+— PostgreSQL a MySQL/MariaDB prohlásí za read-only transakci, SQLite connection
+(`PRAGMA query_only`, potom vrácené, jak bylo) — a jakýkoli jiný driver dostane
+aspoň rollback.
+
+**`tinker` běží jen v lokální aplikaci.** `.env`, který ho zapne, cestuje — na
+staging, do produkce — a tam by nástroj předal stroj tomu, kdo sedí na druhém
+konci MCP spojení. I s `WIRE_BOOST_TINKER=true` proto odpoví chybou, pokud není
+`APP_ENV=local`, dokud to aplikace výslovně neřekne jinak:
+
+```dotenv
+WIRE_BOOST_TINKER_OUTSIDE_LOCAL=true   # wire-boost.tools.tinker_outside_local
 ```
 
 Kompletní referenci `wire-boost` configu viz [Konfigurace](../start/configuration.md).

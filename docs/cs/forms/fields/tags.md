@@ -57,6 +57,29 @@ Tags::make('tags')
     ->relationship('tags', 'name')   // many-to-many
 ```
 
+Navázané na `belongsToMany` jsou chipy tituly souvisejících řádků a název pole
+není sloupec rodiče:
+
+- **Ve formuláři pro úpravu** se chipy načtou ze záznamu — `name` každého řádku,
+  který relace drží — pokud do pole nebylo naplněno nic jiného.
+- **Při uložení**, až po zápisu samotného záznamu (aby nový záznam měl klíč), se
+  relace synchronizuje na chipy: titul, který odpovídá řádku, ten řádek připojí,
+  odebraný chip svůj řádek odpojí a titul bez řádku na souvisejícím modelu jeden
+  vytvoří, `['name' => $title]`.
+- **`allowNew(false)` seznam uzavře.** Titul bez řádku se pak vynechá místo
+  vytvoření, takže připojit jde jen existující řádky.
+
+```php
+Tags::make('tags')
+    ->relationship('tags', 'name')
+    ->suggestions(fn () => Tag::pluck('name')->all())
+    ->allowNew(false)   // jen připojit existující tagy, nikdy žádný nevytvořit
+```
+
+Synchronizace běží uvnitř transakce uložení, takže se commitne nebo vrátí spolu
+se záznamem. Pole `Tags` bez `relationship()` je sloupec jako dřív: jeho pole se
+zapíše do rodiče jako každá jiná hodnota.
+
 ## Metody
 
 | Metoda | Typ | Popis |

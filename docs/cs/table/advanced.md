@@ -762,7 +762,9 @@ stavu** říká, o který její pohled. Namespace je ve výchozím stavu SQL dot
 s bindingy, nebo to, co předáte jako `key:`. Otisk pokrývá hledání, filtry,
 sloupcové filtry, řazení, počet na stránku a číslo stránky — a připojuje se ke
 *každému* namespace. Vlastní `key:` tedy entries scopuje, nenahrazuje jejich
-identitu.
+identitu. Pod `cursorPagination()` je číslem stránky kurzor, který tabulka drží
+ve svém stavu; dřív se četl z parametru requestu, který nikdo nenastavuje, takže
+každá kurzorová stránka cachované tabulky se servírovala jako první.
 
 Je to podstatné, protože cachovaná tabulka servíruje stránkovaný *výřez*, ne
 dotaz: `perPage` a stránka se aplikují uvnitř cachovaného callbacku, takže se do

@@ -111,6 +111,12 @@ of "everything except…":
 - The header checkbox edits the exclusions and never silently drops you back to
   an explicit selection.
 
+**Any change to the filters ends the mode.** Setting, clearing or removing a
+filter, filtering by a cell from its menu, and applying a saved view all go
+through the same reset a filter control's own write does, so "all matching"
+never widens to rows the user did not choose — the selection falls back to an
+explicit one. Sorting and paging leave it alone.
+
 ## A row the selection cannot take
 
 `Table::rowInactive(…, fn (InactiveRow $row) => $row->selectable(false))` keeps a

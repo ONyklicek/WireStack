@@ -100,6 +100,11 @@ registrovat, určuje jedno nastavení:
 pro interní systém, kde firmu zakládá jen administrátor. `false` obrazovku vezme;
 firmy pak zakládá aplikace sama.
 
+**Slug se porovnává tak, jak se ukládá.** Ukládá se malými písmeny, takže
+seznam rezervovaných i kontrola obsazenosti porovnávají malými písmeny také:
+`ACME` je obsazený, když je obsazený `acme`, a `ADMIN` je rezervovaný. Obrazovka
+registrace i vlastní profil firmy drží slug stejných pravidel.
+
 Pod [izolací databází](../start/authorization.md#databaze-pro-kazdeho-tenanta)
 registrace navíc zařadí `ProvisionTenantDatabase`, který nové firmě vytvoří
 databázi a spustí v ní migrace tenantů.
@@ -118,10 +123,14 @@ platí, dokud pozvánka nevyprší — `invitations.expire_days`, ve výchozím 
 sedm dní —, a jen pro adresu, na kterou šel: přeposlaný odkaz je pro toho, komu
 byl přeposlán, 403. Přijetí přidá člověka v pozvané roli, nebo existujícímu
 členovi roli ponechá, a přenese ho do firmy.
+Pozvánka se spotřebuje jednou, ať ji ve stejné chvíli nese kolik požadavků
+chce: připojí se ten první, kdo ji označí za přijatou, a ostatní nic nezmění.
 
 Seznam členů ukazuje členy firmy a nikoho jiného — nikdy všechny účty aplikace —
 s akcemi, které má vlastník: udělat vlastníkem, udělat členem a odebrat z firmy,
-každá odmítnutá pro posledního vlastníka.
+každá odmítnutá pro posledního vlastníka. Vlastníci se čtou pod zámkem řádků
+ve stejné transakci jako změna, takže dva vlastníci, kteří se ve stejnou chvíli
+navzájem degradují, nemohou firmu nechat bez vlastníka.
 
 ```php
 use NyonCode\WireModuleTenants\Actions\InviteMember;
