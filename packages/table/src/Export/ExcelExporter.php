@@ -6,7 +6,9 @@ namespace NyonCode\WireTable\Export;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use NyonCode\WireCore\Core\Query\QueryPlan;
 use NyonCode\WireTable\Columns\Column;
+use NyonCode\WireTable\Data\EloquentDataSource;
 use NyonCode\WireTable\Exceptions\ExportException;
 use NyonCode\WireTable\Export\Contracts\Exporter;
 use OpenSpout\Common\Entity\Cell;
@@ -83,11 +85,9 @@ class ExcelExporter implements Exporter
             $writer->addRow(new Row($headerCells));
         }
 
-        // Qualified key cursor: a relation-sorted export query carries a LEFT
-        // JOIN where chunkById's default unqualified `id` would be ambiguous.
-        $model = $query->getModel();
-
-        $query->chunkById(1000, function ($records) use ($writer, $columns) {
+        // Through the source, as the CSV writer does: in the table's order and
+        // every row once, which a key cursor over a sorted query is not.
+        (new EloquentDataSource($query))->chunk(new QueryPlan, 1000, function ($records) use ($writer, $columns): void {
             foreach ($records as $record) {
                 $cells = [];
                 foreach ($columns as $column) {
@@ -97,7 +97,7 @@ class ExcelExporter implements Exporter
                 }
                 $writer->addRow(new Row($cells));
             }
-        }, $model->getQualifiedKeyName(), $model->getKeyName());
+        });
 
         foreach ($summaryRows as $summaryRow) {
             $writer->addRow(new Row(array_map(

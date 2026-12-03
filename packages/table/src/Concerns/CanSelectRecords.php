@@ -8,7 +8,9 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Collection;
+use NyonCode\WireCore\Foundation\Attributes\ServerOnly;
 use NyonCode\WireTable\Data\CollectionRow;
+use NyonCode\WireTable\Data\OrderedChunks;
 use NyonCode\WireTable\Services\AggregateSubqueries;
 use NyonCode\WireTable\Support\InactiveRow;
 use NyonCode\WireTable\Table;
@@ -164,6 +166,7 @@ trait CanSelectRecords
     /**
      * Whether the selection currently means "everything the filter matches".
      */
+    #[ServerOnly]
     public function selectsAllMatching(): bool
     {
         return $this->tableState->get('selection.mode') === 'all';
@@ -181,6 +184,7 @@ trait CanSelectRecords
      * records as a deliberate pair, and wiping the list on a valid flip would
      * destroy the write it belongs to.
      */
+    #[ServerOnly]
     public function normalizeSelectionMode(): void
     {
         if (in_array($this->tableState->get('selection.mode'), ['keys', 'all'], true)) {
@@ -225,6 +229,7 @@ trait CanSelectRecords
     /**
      * Check if record is selected.
      */
+    #[ServerOnly]
     public function isRecordSelected(string $key): bool
     {
         $listed = in_array($key, $this->tableState->get('selection.records', []), true);
@@ -238,6 +243,7 @@ trait CanSelectRecords
      * In "all" mode this is a COUNT over the filtered query minus the exclusions
      * — never a materialised set.
      */
+    #[ServerOnly]
     public function getSelectedRecordsCount(): int
     {
         $listed = count($this->tableState->get('selection.records', []));
@@ -252,6 +258,7 @@ trait CanSelectRecords
     /**
      * How many rows the current filter matches, memoized per request.
      */
+    #[ServerOnly]
     public function getMatchingRecordsCount(): int
     {
         $table = $this->getTable();
@@ -265,6 +272,7 @@ trait CanSelectRecords
     /**
      * Check if some (but not all) visible records are selected
      */
+    #[ServerOnly]
     public function areSomeVisibleSelected(): bool
     {
         if ($this->getSelectedRecordsCount() === 0) {
@@ -277,6 +285,7 @@ trait CanSelectRecords
     /**
      * Check if all visible records are selected
      */
+    #[ServerOnly]
     public function areAllVisibleSelected(): bool
     {
         // The rows a tick could reach, not every row on the page: with a
@@ -306,6 +315,7 @@ trait CanSelectRecords
      *
      * @return array<int, string>
      */
+    #[ServerOnly]
     public function getSelectedRecordKeys(): array
     {
         return $this->selectsAllMatching()
@@ -318,6 +328,7 @@ trait CanSelectRecords
      *
      * @return array<int, string>
      */
+    #[ServerOnly]
     public function getPageRecordKeys(): array
     {
         $primaryKey = $this->getTable()->getPrimaryKey();
@@ -342,6 +353,7 @@ trait CanSelectRecords
      *
      * @return array<int, string>
      */
+    #[ServerOnly]
     public function getSelectablePageRecordKeys(): array
     {
         $table = $this->getTable();
@@ -371,23 +383,48 @@ trait CanSelectRecords
      */
     protected function isSelectionLockedFor(string $key): bool
     {
+        return $this->lockedSelectionKeys([$key]) !== [];
+    }
+
+    /**
+     * Which of these keys name records the table keeps out of the selection.
+     *
+     * The page answers for the keys it holds; every other key is looked up in
+     * one query through the data source — a forged write can name any number
+     * of keys, and a lookup per key was a query per key.
+     *
+     * @param  array<int, string>  $keys
+     * @return array<int, string> the locked keys, in the order given
+     */
+    protected function lockedSelectionKeys(array $keys): array
+    {
         $table = $this->getTable();
 
-        if (! $table->hasInactiveRecords() || $table->getInactiveRow()->allowsSelection()) {
-            return false;
+        if ($keys === [] || ! $table->hasInactiveRecords() || $table->getInactiveRow()->allowsSelection()) {
+            return [];
         }
 
         $primaryKey = $table->getPrimaryKey();
+        $locked = [];
+        $wanted = array_fill_keys($keys, true);
 
         foreach ($this->getTableRecords() as $record) {
-            if ((string) $record->{$primaryKey} === $key) {
-                return $table->isRecordSelectionLocked($record);
+            $key = (string) $record->{$primaryKey};
+
+            if (isset($wanted[$key])) {
+                $locked[$key] = $table->isRecordSelectionLocked($record);
+                unset($wanted[$key]);
             }
         }
 
-        $record = $table->findRecord($key);
+        if ($wanted !== []) {
+            foreach ($table->getDataSource()->resolveRecords(array_map('strval', array_keys($wanted))) as $found) {
+                $record = CollectionRow::from($found->unwrap(), $primaryKey);
+                $locked[(string) $record->{$primaryKey}] = $table->isRecordSelectionLocked($record);
+            }
+        }
 
-        return $record !== null && $table->isRecordSelectionLocked($record);
+        return array_values(array_filter($keys, fn (string $key): bool => $locked[$key] ?? false));
     }
 
     /**
@@ -428,11 +465,11 @@ trait CanSelectRecords
 
         if ($this->selectsAllMatching()) {
             $reselected = array_diff($before, $after);
-            $locked = array_values(array_filter($reselected, fn (string $key): bool => $this->isSelectionLockedFor($key)));
+            $locked = $this->lockedSelectionKeys(array_values($reselected));
             $guarded = $locked === [] ? $after : [...$after, ...$locked];
         } else {
             $added = array_diff($after, $before);
-            $locked = array_filter($added, fn (string $key): bool => $this->isSelectionLockedFor($key));
+            $locked = $this->lockedSelectionKeys(array_values($added));
             $guarded = array_values(array_diff($after, $locked));
         }
 
@@ -465,6 +502,7 @@ trait CanSelectRecords
      *
      * @return Builder<Model>
      */
+    #[ServerOnly]
     public function selectedRecordsQuery(): Builder
     {
         $table = $this->getTable();
@@ -516,6 +554,7 @@ trait CanSelectRecords
      *
      * @param  callable(Model): mixed  $callback
      */
+    #[ServerOnly]
     public function eachSelectedRecord(callable $callback, int $chunk = 500): void
     {
         if ($this->getSelectedRecordsCount() === 0) {
@@ -529,12 +568,14 @@ trait CanSelectRecords
             return;
         }
 
-        $this->selectedRecordsQuery()
-            ->chunkById($chunk, function (Collection $records) use ($callback): void {
-                foreach ($records as $record) {
-                    $callback($record);
-                }
-            });
+        // The selection's keys are listed before the first callback runs, so a
+        // callback that writes to the rows (the usual bulk action) cannot move
+        // one out from under the walk, and the table's sort is kept.
+        app(OrderedChunks::class)->each($this->selectedRecordsQuery(), $chunk, function (Collection $records) use ($callback): void {
+            foreach ($records as $record) {
+                $callback($record);
+            }
+        });
     }
 
     /**
@@ -550,6 +591,7 @@ trait CanSelectRecords
      * {@see hasTooManySelectedRecords()} is what the callers check to say so out
      * loud instead of acting on a truncated set.
      */
+    #[ServerOnly]
     public function getSelectedRecords(): Collection
     {
         if ($this->cachedSelectedRecords !== null) {
@@ -568,6 +610,7 @@ trait CanSelectRecords
     /**
      * Whether the selection is larger than one request may materialise.
      */
+    #[ServerOnly]
     public function hasTooManySelectedRecords(): bool
     {
         $cap = $this->getTable()->getBulkMaxRecords();

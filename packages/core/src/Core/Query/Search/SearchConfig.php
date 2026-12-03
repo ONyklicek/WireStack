@@ -26,6 +26,8 @@ final class SearchConfig
 
     protected bool $wildcards = false;
 
+    protected ?int $maxTerms = null;
+
     public static function make(): self
     {
         return new self;
@@ -67,6 +69,26 @@ final class SearchConfig
         $this->wildcards = $enabled;
 
         return $this;
+    }
+
+    /**
+     * Search at most this many words; the rest of the term is not searched.
+     *
+     * Every word is a clause per searchable column, each with its own binding,
+     * so an unbounded term is an unbounded statement — a pasted page of text
+     * runs past what a database accepts in one query. Defaults to
+     * `wire-core.search.max_terms`. Never below one.
+     */
+    public function maxTerms(int $max): static
+    {
+        $this->maxTerms = max(1, $max);
+
+        return $this;
+    }
+
+    public function getMaxTerms(): int
+    {
+        return $this->maxTerms ?? max(1, (int) config('wire-core.search.max_terms', 16));
     }
 
     /**

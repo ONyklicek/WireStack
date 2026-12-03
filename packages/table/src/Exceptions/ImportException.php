@@ -70,4 +70,22 @@ final class ImportException extends RuntimeException implements WireException
     {
         return new self('TableImport requires a model() or a createUsing() handler.');
     }
+
+    /**
+     * A queued import into a table the worker could not rebuild — see
+     * {@see ExportException::hostCannotBeRebuilt()}, the same reason.
+     */
+    public static function hostCannotBeRebuilt(string $host): self
+    {
+        return new self(
+            "[{$host}] cannot be imported into on a queue: its mount() takes parameters, and a worker would rebuild it without them. "
+            .'Run the import with importTable(), or queue it from a host that needs nothing to mount.'
+        );
+    }
+
+    /** The user a queued import was asked for by can no longer be signed in on the worker. */
+    public static function initiatorUnavailable(string $host): self
+    {
+        return new self("The queued import into [{$host}] was not run: the user who asked for it can no longer be signed in.");
+    }
 }

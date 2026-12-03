@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace NyonCode\WireTable\Concerns;
 
 use Exception;
+use NyonCode\WireTable\Exceptions\FillRequestException;
 use NyonCode\WireTable\Services\CellFillWriter;
 use NyonCode\WireTable\Support\CellFill;
 
@@ -66,12 +67,18 @@ trait CanFillCells
             }
 
             return $result->toArray();
-        } catch (Exception $e) {
-            // A malformed payload, a request over the cap, and a failed write all
-            // reach the client the same way: as an answer, never as a raised
-            // exception. The caller is an Alpine controller waiting on a result
-            // shape, and an escaped throw would strand every dragged cell.
+        } catch (FillRequestException $e) {
+            // A malformed payload or a request over the cap: the message is ours
+            // and says what to change.
             return $this->fillRefused(__('wire-table::messages.fill_error', ['error' => $e->getMessage()]));
+        } catch (Exception $e) {
+            // A failed write: its words are the database's, for the log only.
+            // Either way the client gets an answer, never a raised exception —
+            // the caller is an Alpine controller waiting on a result shape, and
+            // an escaped throw would strand every dragged cell.
+            report($e);
+
+            return $this->fillRefused(__('wire-table::messages.fill_error', ['error' => __('wire-table::messages.save_failed')]));
         }
     }
 

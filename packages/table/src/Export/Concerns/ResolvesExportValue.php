@@ -20,6 +20,13 @@ trait ResolvesExportValue
 {
     protected function resolveRawExportValue(Column $column, Model $record): mixed
     {
+        // A cell the table hides for this record is blank on screen, so it is
+        // blank in the file: an export is the table delivered another way, not a
+        // way round what the table shows.
+        if (! $column->isVisibleForRecord($record)) {
+            return null;
+        }
+
         // Enum- and array/JSON-cast attributes export as their display value (label / compact
         // JSON), matching the on-screen table; scalar values pass through untouched.
         return EnumResolver::display($column->getRawState($record));

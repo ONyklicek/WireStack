@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Livewire\Component;
+use NyonCode\WireCore\Foundation\Attributes\ServerOnly;
 use NyonCode\WireTable\Support\GroupPartitions;
 use NyonCode\WireTable\Table;
 
@@ -81,6 +82,7 @@ trait CanGroupRecords
      * Whether group subtotal rows should render: grouping is active, enabled,
      * and at least one column has a summary to subtotal.
      */
+    #[ServerOnly]
     public function tableHasGroupSummaries(): bool
     {
         $table = $this->getTable();
@@ -104,6 +106,7 @@ trait CanGroupRecords
      *
      * @return array<string, array<int, array<string, mixed>>> [columnName => [['label' => …, 'value' => …], …]]
      */
+    #[ServerOnly]
     public function computeGroupSummaries(mixed $groupValue): array
     {
         $table = $this->getTable();

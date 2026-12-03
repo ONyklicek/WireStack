@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace NyonCode\WireTable\Concerns;
 
+use NyonCode\WireCore\Foundation\Attributes\ServerOnly;
 use NyonCode\WireTable\Columns\Column;
 use NyonCode\WireTable\Support\ColumnLayout;
 use NyonCode\WireTable\Table;
@@ -69,6 +70,7 @@ trait InteractsWithColumnLayout
      *
      * @return array<string, int>
      */
+    #[ServerOnly]
     public function tableColumnWidths(): array
     {
         return ColumnLayout::widths($this->tableState->get('columns.widths', []), $this->getTable());
@@ -79,12 +81,14 @@ trait InteractsWithColumnLayout
      *
      * @return list<string>
      */
+    #[ServerOnly]
     public function userPinnedColumns(): array
     {
         return ColumnLayout::pins($this->tableState->get('columns.pinned', []), $this->getTable());
     }
 
     /** Whether a column is pinned — by the developer, or by this user. */
+    #[ServerOnly]
     public function isColumnPinned(Column $column): bool
     {
         return $column->isPinned() || in_array($column->getName(), $this->userPinnedColumns(), true);

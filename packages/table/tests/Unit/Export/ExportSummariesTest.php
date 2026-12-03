@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use NyonCode\WireTable\Columns\TextColumn;
 use NyonCode\WireTable\Export\TableExport;
@@ -147,4 +148,28 @@ it('excludes page and selection scoped summaries from exports', function () {
     $output = captureExportSummariesResponse($response);
 
     expect($output)->not->toContain('Page sum');
+});
+
+it('computes the SQL-native summaries in one aggregate query, not one per summary', function () {
+    $aggregates = 0;
+    DB::listen(function ($query) use (&$aggregates): void {
+        if (preg_match('/\b(sum|avg|min|max)\(/i', $query->sql)) {
+            $aggregates++;
+        }
+    });
+
+    $response = TableExport::make()
+        ->fileName('orders')
+        ->query(ExportSummariesOrder::query())
+        ->columns([
+            TextColumn::make('number')->label('Number'),
+            TextColumn::make('total')->label('Total')
+                ->summarizeSum('Sum')->summarizeAvg('Avg')->summarizeMin('Min')->summarizeMax('Max'),
+        ])
+        ->download();
+
+    $output = captureExportSummariesResponse($response);
+
+    expect($output)->toContain('Sum: 350')->toContain('Min: 100')->toContain('Max: 250')
+        ->and($aggregates)->toBe(1);
 });

@@ -661,7 +661,8 @@ it('answers a save that throws instead of letting the exception escape', functio
     $result = wtiHostBranchComponent()->updateTableCell('1', 'status', 'closed');
 
     expect($result['success'])->toBeFalse()
-        ->and($result['message'])->toContain('storage is on fire')
+        // The exception's own words are for the log, never for the browser.
+        ->and($result['message'])->toBe(__('wire-table::messages.save_failed'))
         ->and(WtiUser::find(1)->status)->toBe('open');
 });
 

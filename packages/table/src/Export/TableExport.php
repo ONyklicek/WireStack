@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 use NyonCode\WireTable\Columns\Column;
 use NyonCode\WireTable\Exceptions\ExportException;
+use NyonCode\WireTable\Services\SummaryBatch;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class TableExport
@@ -341,9 +342,13 @@ class TableExport
         $perColumn = [];
         $maxRows = 0;
 
+        // The SQL-native totals of every column in one aggregate query — the
+        // footer's own batch — instead of one query per summary per column.
+        $batched = app(SummaryBatch::class)->compute(array_values($columns), clone $query, ['query']);
+
         foreach ($columns as $index => $column) {
             $entries = $column->hasSummaryInScope('query')
-                ? $column->computeSummaries(collect(), clone $query, ['query'])
+                ? $column->computeSummaries(collect(), clone $query, ['query'], $batched[$column->getName()] ?? [])
                 : [];
 
             $perColumn[$index] = $entries;

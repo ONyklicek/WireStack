@@ -17,6 +17,9 @@ use NyonCode\WireForms\Forms\Form;
 use NyonCode\WireTable\Columns\TextColumn;
 use NyonCode\WireTable\Concerns\WithTable;
 use NyonCode\WireTable\Table;
+use NyonCode\WireTable\Tests\Support\ServerSideCall;
+
+ServerSideCall::register();
 
 /*
  * The table's own door to an action callback: submitActionModal().
@@ -191,7 +194,7 @@ it('passes a chosen value through untouched', function () {
 
 it('dehydrates a halt modal form before the halted action is re-executed', function () {
     Livewire::test(TafdComponent::class)
-        ->call('executeTableActionWithData', '1', 'archive')
+        ->callServerSide('executeTableActionWithData', '1', 'archive')
         ->assertSet('tableState.modal.halt.show', true)
         // The halt form's fields bind here; this is its live state.
         ->set('tableState.modal.halt.formData.status', '')
@@ -204,7 +207,7 @@ it('dehydrates a halt modal form before the halted action is re-executed', funct
 
 it('passes a chosen halt value through untouched', function () {
     Livewire::test(TafdComponent::class)
-        ->call('executeTableActionWithData', '1', 'archive')
+        ->callServerSide('executeTableActionWithData', '1', 'archive')
         ->set('tableState.modal.halt.formData.status', 'draft')
         ->set('tableState.modal.halt.formData.quota', '5')
         ->call('submitHaltModal')
@@ -216,7 +219,7 @@ it('passes a chosen halt value through untouched', function () {
 it('leaves a form-less halt exactly as it was', function () {
     // Nothing declares what these keys mean, so nothing may reshape them.
     $test = Livewire::test(TafdComponent::class)
-        ->call('executeTableActionWithData', '1', 'purge', ['note' => '']);
+        ->callServerSide('executeTableActionWithData', '1', 'purge', ['note' => '']);
 
     $test->call('submitHaltModal')
         ->assertSet('seen.ran', true)
@@ -230,7 +233,7 @@ it('keeps the halt form alive past the request that opened it', function () {
     // so the copy was never written, and by the time anyone confirmed there was
     // no schema left to validate or shape anything with.
     $test = Livewire::test(TafdComponent::class)
-        ->call('executeTableActionWithData', '1', 'archive')
+        ->callServerSide('executeTableActionWithData', '1', 'archive')
         ->set('tableState.modal.halt.formData.quota', '7');
 
     expect($test->instance()->getHaltModalFormInstance())->toBeInstanceOf(Form::class);
@@ -240,7 +243,7 @@ it("validates the halt form's own field rules on confirm", function () {
     // The confirm submits with no arguments — the view has none to give — which
     // is why validation used to be skipped outright here.
     Livewire::test(TafdComponent::class)
-        ->call('executeTableActionWithData', '1', 'close')
+        ->callServerSide('executeTableActionWithData', '1', 'close')
         ->set('tableState.modal.halt.formData.reason', '')
         ->call('submitHaltModal')
         ->assertHasErrors('tableState.modal.halt.formData.reason')
@@ -250,7 +253,7 @@ it("validates the halt form's own field rules on confirm", function () {
 
 it('runs the halted action once its form is valid', function () {
     Livewire::test(TafdComponent::class)
-        ->call('executeTableActionWithData', '1', 'close')
+        ->callServerSide('executeTableActionWithData', '1', 'close')
         ->set('tableState.modal.halt.formData.reason', 'Duplicate')
         ->call('submitHaltModal')
         ->assertHasNoErrors()
@@ -261,7 +264,7 @@ it('runs the halted action once its form is valid', function () {
 
 it('validates the rules the halt itself declared, with its own message', function () {
     Livewire::test(TafdComponent::class)
-        ->call('executeTableActionWithData', '1', 'escalate')
+        ->callServerSide('executeTableActionWithData', '1', 'escalate')
         ->set('tableState.modal.halt.formData.assignee', 'ab')
         ->call('submitHaltModal')
         // Scoped to the field's own path: a field looks itself up by state path,
@@ -272,7 +275,7 @@ it('validates the rules the halt itself declared, with its own message', functio
 
 it('runs the halted action when the declared rules pass', function () {
     Livewire::test(TafdComponent::class)
-        ->call('executeTableActionWithData', '1', 'escalate')
+        ->callServerSide('executeTableActionWithData', '1', 'escalate')
         ->set('tableState.modal.halt.formData.assignee', 'Ada')
         ->call('submitHaltModal')
         ->assertHasNoErrors()

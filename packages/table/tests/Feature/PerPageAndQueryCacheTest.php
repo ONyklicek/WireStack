@@ -43,6 +43,8 @@ class PpComponent extends Component
 
     public bool $editable = false;
 
+    public bool $cursor = false;
+
     /** Test probe: the poll skip decision is protected on the trait. */
     public function pollWouldSkipRender(): bool
     {
@@ -59,6 +61,10 @@ class PpComponent extends Component
             ->columns([$this->editable
                 ? TextInputColumn::make('title')->sortable()->searchable()
                 : TextColumn::make('title')->sortable()->searchable()]);
+
+        if ($this->cursor) {
+            $t->cursorPagination();
+        }
 
         if ($this->cached) {
             $t->cacheQuery(600, $this->cacheKey);
@@ -325,4 +331,17 @@ it('still sorts and searches when the table allows it', function () {
 
     $c->set('tableState.search', 'T3');
     expect($c->instance()->getTableRecords()->count())->toBe(1);
+});
+
+it('caches each cursor page apart, by the cursor the table holds', function () {
+    // The cursor lives in table state, not in the request; keying the cache by
+    // a request parameter nobody sets served page one at every cursor.
+    $c = Livewire::test(PpComponent::class, ['cached' => true, 'cursor' => true]);
+
+    $first = $c->instance()->getTableRecords();
+    expect(collect($first->items())->pluck('title')->all())->toBe(['T1', 'T2']);
+
+    $c->call('setTableCursor', $first->nextCursor()->encode());
+
+    expect(collect($c->instance()->getTableRecords()->items())->pluck('title')->all())->toBe(['T3', 'T4']);
 });
