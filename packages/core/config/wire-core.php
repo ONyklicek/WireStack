@@ -248,6 +248,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Search
+    |--------------------------------------------------------------------------
+    |
+    | How many words of a search term are searched. Each word becomes a clause
+    | per searchable column, so an unbounded term is an unbounded statement;
+    | the words past this many are ignored. A search box can set its own with
+    | SearchConfig::maxTerms().
+    |
+    */
+    'search' => [
+        'max_terms' => 16,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Dashboards
     |--------------------------------------------------------------------------
     |
