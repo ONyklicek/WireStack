@@ -112,19 +112,19 @@ afterEach(function () {
     Schema::dropIfExists('rw_tasks');
 });
 
-it('costs one query per row it is SENT — which is why the payload is the cost', function () {
+it('costs the same however many rows it is sent — the write is one statement', function () {
     // A slope, not an absolute: every drop also pays a slot lookup and the
-    // re-read that follows the write, and those are constant. What matters is
-    // that sending the whole tbody makes the write scale with the TABLE, not
-    // with the distance anything moved.
+    // re-read that follows the write, and those are constant. The write itself
+    // used to be one UPDATE per row sent, so a whole-tbody payload scaled with
+    // the TABLE; it is now one CASE update for the rows whose value changed.
     rwSeed(20);
-    $small = rwDrop(range(1, 20));
+    $small = rwDrop(array_reverse(range(1, 20)));
 
     RwTask::query()->delete();
     rwSeed(60);
-    $large = rwDrop(range(1, 60));
+    $large = rwDrop(array_reverse(range(1, 60)));
 
-    expect(($large - $small) / 40)->toEqual(1.0);
+    expect($large)->toBe($small);
 });
 
 it('costs nothing extra per row when it is sent only the moved range', function () {

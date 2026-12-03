@@ -8,7 +8,7 @@ use Illuminate\Contracts\Pagination\CursorPaginator;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
+use NyonCode\WireSortable\Actions\ReorderRows;
 use NyonCode\WireSortable\Models\ReorderableColumnOrder;
 use NyonCode\WireTable\Columns\Column;
 use NyonCode\WireTable\Table;
@@ -122,7 +122,7 @@ trait WithSortable
      * Called by WithTable via method_exists. Reorder mode drops pagination and
      * the user's sort — a drag needs the list whole and in its canonical order —
      * but it keeps search and filters applied. A narrowed list is safe to drag
-     * because {@see reorderRows()} redistributes the slots the dragged rows
+     * because {@see ReorderRows()} redistributes the slots the dragged rows
      * already own rather than renumbering the table from 1; and a table left
      * permanently in reorder mode by `alwaysReorderable()` would otherwise
      * render a search box that can never do anything.
@@ -172,6 +172,12 @@ trait WithSortable
     /**
      * Handle row drag & drop. Updates order column in DB.
      *
+     * The payload comes from the browser, so it is checked before anything reads
+     * it: a list of `{value, order}` items whose value is a non-empty string or an
+     * integer. Anything else is refused whole — no hook runs and nothing is
+     * written — rather than half-applied or left to throw. The write itself is
+     * {@see ReorderRows}, scoped through the table's base query.
+     *
      * @param  array<int, array{value: string|int, order: int}>  $items
      */
     public function reorderRows(array $items): void
@@ -182,32 +188,30 @@ trait WithSortable
             return;
         }
 
+        $keys = $this->reorderPayloadKeys($items);
+
+        if ($keys === null) {
+            return;
+        }
+
         // Authorization seam (defense-in-depth on top of the base-query scope below):
         // override canReorder() to enforce a policy/Gate check on the reorder action.
         if (! $this->canReorder($items)) {
             return;
         }
 
-        $orderColumn = $table->getOrderColumn();
-        $primaryKey = $table->getPrimaryKey();
-
         $this->beforeReorder($items);
 
-        $slots = $this->resolveReorderSlots($items, $table, $orderColumn, $primaryKey);
-
-        DB::transaction(function () use ($slots, $orderColumn, $primaryKey, $table) {
-            foreach ($slots as $key => $order) {
-                // Scope every write through the table's base query so a developer
-                // `->query(Task::where('team_id', $tid))` / modifyQueryCallback applies:
-                // a client-supplied primary key outside the visible/scoped set matches
-                // NOTHING and is never written. Previously this used a model-global
-                // `$modelClass::where(...)` that rewrote the order column of ANY row of
-                // the model by client key — an IDOR write.
-                (clone $table->getQuery())
-                    ->where($primaryKey, $key)
-                    ->update([$orderColumn => $order]);
-            }
-        });
+        // Scope every write through the table's base query so a developer
+        // `->query(Task::where('team_id', $tid))` / modifyQueryCallback applies:
+        // a client-supplied primary key outside the visible/scoped set matches
+        // NOTHING and is never written.
+        app(ReorderRows::class)->execute(
+            $table->getQuery(),
+            $table->getOrderColumn(),
+            $table->getPrimaryKey(),
+            $keys,
+        );
 
         $this->afterReorder($items);
 
@@ -215,62 +219,33 @@ trait WithSortable
     }
 
     /**
-     * Work out the order value each dragged row should end up with.
+     * The dragged keys in their new order, each once — or null for a payload
+     * that is not a list of `{value, order}` items with a scalar key.
      *
-     * The dragged rows keep the set of slots they already occupied: their current
-     * order values, sorted ascending, handed back out in the new visual sequence.
-     * Rows that were not part of the drag — hidden by a search, by a filter, or
-     * sitting on another page — therefore keep the positions they had. That is
-     * what makes dragging a narrowed list safe: writing the client's own `1..n`
-     * positions instead would renumber the visible subset straight over the top
-     * of every row it cannot see.
-     *
-     * The lookup runs through the table's base query, so a key outside the scoped
-     * set brings no slot back with it and drops out of the write entirely.
-     *
-     * @param  array<int, array{value: string|int, order: int}>  $items
-     * @return array<array-key, mixed> primary key => order value
+     * @param  array<mixed>  $items
+     * @return array<int, int|string>|null
      */
-    private function resolveReorderSlots(array $items, Table $table, string $orderColumn, string $primaryKey): array
+    private function reorderPayloadKeys(array $items): ?array
     {
         $keys = [];
 
         foreach ($items as $item) {
-            if (isset($item['value']) && $item['value'] !== '') {
-                $keys[] = $item['value'];
+            if (! is_array($item)) {
+                return null;
             }
+
+            $value = $item['value'] ?? null;
+
+            if (! is_int($value) && (! is_string($value) || $value === '')) {
+                return null;
+            }
+
+            // First occurrence wins: a key sent twice is one row, and keeping
+            // both would hand it two slots and leave another row without one.
+            $keys[(string) $value] ??= $value;
         }
 
-        if ($keys === []) {
-            return [];
-        }
-
-        $existing = (clone $table->getQuery())
-            ->whereIn($primaryKey, $keys)
-            ->pluck($orderColumn, $primaryKey);
-
-        // The dragged keys that survived the scope, still in their new visual order.
-        $targets = array_values(array_filter($keys, fn ($key) => $existing->has($key)));
-
-        if ($targets === []) {
-            return [];
-        }
-
-        $slots = array_map(fn ($key) => $existing->get($key), $targets);
-
-        // Null or duplicated order values give nothing to redistribute — an order
-        // column that was never populated, or a table seeded with a constant. Fall
-        // back to the client's positions, which is all the ordering there is.
-        $usable = ! in_array(null, $slots, true)
-            && count(array_unique($slots)) === count($slots);
-
-        if (! $usable) {
-            $slots = range(1, count($targets));
-        }
-
-        sort($slots);
-
-        return array_combine($targets, $slots);
+        return array_values($keys);
     }
 
     /**
