@@ -53,6 +53,8 @@ final class ServerOnlyCallGuard extends ComponentHook
      * An override does not inherit attributes, so a subclass that redefines a
      * marked method — or a class whose own method replaces a marked trait
      * method — would otherwise reopen it to the browser without saying so.
+     *
+     * @param  ReflectionClass<object>  $class
      */
     private static function markedAnywhere(ReflectionClass $class, string $method): bool
     {
