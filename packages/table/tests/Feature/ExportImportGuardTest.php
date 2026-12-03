@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Storage;
 use Livewire\Component;
 use Livewire\Livewire;
 use NyonCode\WireCore\Foundation\Support\QueuedInitiator;
+use NyonCode\WireCore\Tests\Support\LegacyJobPayload;
 use NyonCode\WireTable\Columns\TextColumn;
 use NyonCode\WireTable\Concerns\WithTable;
 use NyonCode\WireTable\Exceptions\ExportException;
@@ -283,4 +284,16 @@ it('does nothing, and signs nobody in, for a host the container does not build i
     (new RunImportJob('eig-gone-host', 'imports/rows.csv', 'local', new QueuedInitiator(99, 'web')))->handle();
 
     expect(Auth::check())->toBeFalse();
+});
+
+it('still runs an export and an import queued before they carried an initiator', function () {
+    // Jobs a release without the property left in a persistent queue: the
+    // worker unserializes them without the constructor, and the property is unset.
+    Storage::disk('local')->put('imports/rows.csv', "name,owner_id\nlegacy,1\n");
+
+    LegacyJobPayload::without(new RunExportJob(EigHost::class, 'csv', 'local', initiator: new QueuedInitiator(1, 'web')))->handle();
+    LegacyJobPayload::without(new RunImportJob(EigHost::class, 'imports/rows.csv', 'local', new QueuedInitiator(1, 'web')))->handle();
+
+    expect(Storage::disk('local')->allFiles('exports'))->toHaveCount(1)
+        ->and(Auth::check())->toBeFalse();
 });

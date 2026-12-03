@@ -8,6 +8,7 @@ use Closure;
 use Illuminate\Contracts\Auth\Factory as AuthFactory;
 use Illuminate\Contracts\Auth\StatefulGuard;
 use Illuminate\Support\Facades\Auth;
+use ReflectionProperty;
 
 /**
  * The user a queued job works for, carried as a key and a guard name.
@@ -34,6 +35,21 @@ final class QueuedInitiator
         $id = Auth::guard($guard)->id();
 
         return new self(is_int($id) || is_string($id) ? $id : null, $guard);
+    }
+
+    /**
+     * The initiator a queued job carries in its `initiator` property.
+     *
+     * A job queued by a release that had no such property is unserialized
+     * without its constructor, so the property was never set and reading it
+     * throws. Such a job was queued to run as nobody, and runs as nobody.
+     */
+    public static function carriedBy(object $job): self
+    {
+        $property = new ReflectionProperty($job, 'initiator');
+        $initiator = $property->isInitialized($job) ? $property->getValue($job) : null;
+
+        return $initiator instanceof self ? $initiator : new self;
     }
 
     /**

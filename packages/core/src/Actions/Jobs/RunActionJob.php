@@ -73,7 +73,7 @@ class RunActionJob implements ShouldQueue
      */
     public function handle(): void
     {
-        $this->initiator->runAs(
+        QueuedInitiator::carriedBy($this)->runAs(
             fn () => $this->run(),
             fn () => throw QueuedActionException::initiatorUnavailable($this->actionName, $this->host),
         );

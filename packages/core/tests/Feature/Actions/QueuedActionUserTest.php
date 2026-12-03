@@ -17,6 +17,7 @@ use NyonCode\WireCore\Foundation\Support\QueuedInitiator;
 use NyonCode\WireCore\Notifications\Contracts\NotificationDriver;
 use NyonCode\WireCore\Notifications\Notification;
 use NyonCode\WireCore\Notifications\NotificationManager;
+use NyonCode\WireCore\Tests\Support\LegacyJobPayload;
 
 /*
  * A queued action runs on a worker, where nobody is signed in. The user who
@@ -164,6 +165,17 @@ it('refuses a job whose user no longer exists instead of running it as nobody', 
         ->toThrow(QueuedActionException::class, 'can no longer be signed in');
 
     expect(QauHost::$seen)->toBe([])
+        ->and(Auth::guard('web')->check())->toBeFalse();
+});
+
+it('still runs a job queued before it carried an initiator, as nobody, the way it was queued', function () {
+    // A job a release without the property left in a persistent queue: the
+    // worker unserializes it without the constructor, and the property is unset.
+    $job = LegacyJobPayload::without(new RunActionJob(QauHost::class, 'report', [], [], null, new QueuedInitiator($this->ada->getKey(), 'web')));
+
+    $job->handle();
+
+    expect(QauHost::$seen)->toBe([null])
         ->and(Auth::guard('web')->check())->toBeFalse();
 });
 

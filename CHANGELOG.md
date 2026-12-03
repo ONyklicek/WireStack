@@ -53,7 +53,8 @@ All notable changes to the Wire ecosystem will be documented in this file.
 - **Queued work runs as the user who started it.** Queued actions, exports and imports ran on the worker as
   nobody, so an authorized import refused and a user-scoped export read every user's rows. Exports and imports
   also signed their user in and never out, so the next job on that worker ran as them. All three now sign the
-  user in for the job and out however it ends, and refuse to run when the user cannot be signed in.
+  user in for the job and out however it ends, and refuse to run when the user cannot be signed in. A job
+  still waiting in the queue from an earlier release carries no user, and runs as nobody, as it was queued to.
 - **Exports and imports answer only through their actions.** `exportTable()` streamed any format for anyone; it
   now answers only for a format the table's `ExportAction` offers the current user (403, or 400 for an unknown
   format). A queued export or import checks its action before it is dispatched. A cell `visibleForRecord()`
