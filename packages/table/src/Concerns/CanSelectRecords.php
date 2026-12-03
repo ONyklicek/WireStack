@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Collection;
 use NyonCode\WireCore\Foundation\Attributes\ServerOnly;
 use NyonCode\WireTable\Data\CollectionRow;
+use NyonCode\WireTable\Data\OrderedChunks;
 use NyonCode\WireTable\Services\AggregateSubqueries;
 use NyonCode\WireTable\Support\InactiveRow;
 use NyonCode\WireTable\Table;
@@ -542,12 +543,14 @@ trait CanSelectRecords
             return;
         }
 
-        $this->selectedRecordsQuery()
-            ->chunkById($chunk, function (Collection $records) use ($callback): void {
-                foreach ($records as $record) {
-                    $callback($record);
-                }
-            });
+        // The selection's keys are listed before the first callback runs, so a
+        // callback that writes to the rows (the usual bulk action) cannot move
+        // one out from under the walk, and the table's sort is kept.
+        app(OrderedChunks::class)->each($this->selectedRecordsQuery(), $chunk, function (Collection $records) use ($callback): void {
+            foreach ($records as $record) {
+                $callback($record);
+            }
+        });
     }
 
     /**

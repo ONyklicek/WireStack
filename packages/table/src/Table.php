@@ -33,6 +33,7 @@ use NyonCode\WireTable\Columns\Column;
 use NyonCode\WireTable\Concerns\CanSelectRecords;
 use NyonCode\WireTable\Concerns\HasSqlDebug;
 use NyonCode\WireTable\Concerns\WithTable;
+use NyonCode\WireTable\Data\OrderedChunks;
 use NyonCode\WireTable\Exceptions\TableConfigurationException;
 use NyonCode\WireTable\Exceptions\TableHasNoHostException;
 use NyonCode\WireTable\Exceptions\TableIntrospectionException;
@@ -2055,7 +2056,11 @@ class Table implements Htmlable
      */
     public function chunk(int $chunkSize, Closure $callback): bool
     {
-        return $this->getQuery()->chunkById($chunkSize, $callback);
+        // In the query's order, every row once: chunkById() over a sorted query
+        // skips and repeats rows.
+        app(OrderedChunks::class)->each($this->getQuery(), $chunkSize, $callback);
+
+        return true;
     }
 
     // ==========================================
