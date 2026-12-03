@@ -94,6 +94,20 @@
         document.querySelectorAll('table[data-wire-pinned]').forEach((table) => observer?.observe(table))
     }
 
+    // One measurement per frame, however many nodes a morph touched: the hook
+    // below fires once per patched element, and it used to queue a frame — and
+    // a full re-measure of every pinned table — for each of them.
+    let queued = false
+
+    const schedule = () => {
+        if (queued) return
+        queued = true
+        requestAnimationFrame(() => {
+            queued = false
+            watch()
+        })
+    }
+
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', watch)
     } else {
@@ -101,11 +115,24 @@
     }
 
     document.addEventListener('livewire:navigated', watch)
-    document.addEventListener('livewire:init', () => {
-        // A morph rewrites a cell's style to what the server rendered, which
-        // drops the offset — so measure again before the next paint.
-        window.Livewire?.hook('morph.updated', () => requestAnimationFrame(watch))
-    })
+    // A row partial is morphed by wire-core's own applier, which reaches no
+    // Livewire hook, and puts the server's cell styles back just the same.
+    document.addEventListener('wire:partials-applied', schedule)
+
+    // A morph rewrites a cell's style to what the server rendered, which drops
+    // the offset — so measure again before the next paint.
+    //
+    // Installed straight away when Livewire is already there. `livewire:init`
+    // fires once per document, so a bundle that arrives later — with the page a
+    // wire:navigate lands on, or with a lazily loaded table — waiting for it
+    // installed nothing, and pinned columns lost their offsets on the first
+    // sort. Same shape as wire-table-sticky.js.
+    const hook = () => {
+        window.Livewire?.hook('morph.updated', schedule)
+    }
+
+    if (window.Livewire) hook()
+    else document.addEventListener('livewire:init', hook)
 
     // ── Resizing ───────────────────────────────────────────────────────
 
@@ -181,6 +208,12 @@
         commit(grip.closest('th'), null)
     })
 
+    // The keyboard moves the width at once and tells the server once the keys
+    // stop: holding → sent one request per auto-repeated keypress, each a
+    // render of the table, for a value the next keypress replaced anyway.
+    const KEY_SETTLE = 400
+    const pending = new WeakMap()
+
     document.addEventListener('keydown', (event) => {
         const grip = event.target.closest?.('[data-column-resize]')
         if (! grip || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return
@@ -189,7 +222,16 @@
 
         const th = grip.closest('th')
         const step = event.key === 'ArrowRight' ? 16 : -16
+        const px = clamp(th.getBoundingClientRect().width + step)
 
-        commit(th, clamp(th.getBoundingClientRect().width + step))
+        th.style.width = `${px}px`
+        th.style.minWidth = `${px}px`
+        layout(th.closest('table'))
+
+        clearTimeout(pending.get(th))
+        pending.set(th, setTimeout(() => {
+            pending.delete(th)
+            if (th.isConnected) commit(th, px)
+        }, KEY_SETTLE))
     })
 })()
