@@ -21,9 +21,12 @@ use NyonCode\WireSortable\Support\OrderWriter;
  * The moved card is saved as a model, so its own events fire. Its siblings only
  * change position, and those that do are written in one statement
  * ({@see OrderWriter}) rather than a `save()` apiece — a drop at the top of a
- * long lane used to cost one UPDATE per card below it. One transaction, with the
- * lane read under a row lock, so two drops into one lane cannot interleave and a
- * lane is never read half-renumbered.
+ * long lane used to cost one UPDATE per card below it. Unless something listens
+ * to the model's save or update events: then each sibling is still saved as a
+ * model, as it always was, because an observer that keeps a search index or an
+ * audit trail in step would otherwise stop hearing about them. One transaction,
+ * with the lane read under a row lock, so two drops into one lane cannot
+ * interleave and a lane is never read half-renumbered.
  */
 final class MoveBoardCard
 {
@@ -73,7 +76,34 @@ final class MoveBoardCard
 
             $record->save();
 
-            $this->writer->write($board->getQuery(), $column, $keyName, $writes);
+            if (! $this->observed($record)) {
+                $this->writer->write($board->getQuery(), $column, $keyName, $writes);
+
+                return;
+            }
+
+            foreach ($board->getQuery()->whereKey(array_keys($writes))->get() as $sibling) {
+                $sibling->setAttribute($column, $writes[$sibling->getKey()]);
+                $sibling->save();
+            }
         });
+    }
+
+    /** Whether a `save()` of this model is heard by anything — an observer, a listener, a booted closure. */
+    private function observed(Model $record): bool
+    {
+        $events = $record::getEventDispatcher();
+
+        if ($events === null) {
+            return false;
+        }
+
+        foreach (['saving', 'saved', 'updating', 'updated'] as $event) {
+            if ($events->hasListeners('eloquent.'.$event.': '.$record::class)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

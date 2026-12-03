@@ -197,6 +197,37 @@ it('renumbers a lane in one statement however long the lane is', function () {
         ->and(bdPositions('todo'))->toHaveCount(25);
 });
 
+it('still saves each sibling as a model when something listens to its updates', function () {
+    // A board over a model with an observer — a search index, an audit trail —
+    // must not leave it unaware that the cards below a drop moved.
+    $heard = [];
+    BdTask::updated(function (BdTask $task) use (&$heard) {
+        $heard[] = $task->title;
+    });
+
+    try {
+        Livewire::test(BdBoard::class)->call('moveBoardCard', 3, 0, 'todo');
+
+        expect(bdPositions('todo'))->toBe(['Build', 'Review', 'Write spec', 'Old idea'])
+            ->and($heard)->toContain('Build')->toContain('Review')->toContain('Write spec');
+    } finally {
+        BdTask::flushEventListeners();
+    }
+});
+
+it('saves the siblings silently when nothing listens to the model', function () {
+    BdTask::flushEventListeners();
+    BdTask::unsetEventDispatcher();
+
+    try {
+        Livewire::test(BdBoard::class)->call('moveBoardCard', 3, 0, 'todo');
+
+        expect(bdPositions('todo'))->toBe(['Build', 'Review', 'Write spec', 'Old idea']);
+    } finally {
+        BdTask::setEventDispatcher(app('events'));
+    }
+});
+
 it('only changes the lane on a board with no order column', function () {
     BdBoard::$ordered = false;
 
