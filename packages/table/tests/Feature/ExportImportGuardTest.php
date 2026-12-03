@@ -273,3 +273,14 @@ it('refuses to import as a user who no longer exists', function () {
     expect(fn () => $job->handle())->toThrow(ImportException::class);
     expect(EigRow::where('name', 'imported')->exists())->toBeFalse();
 });
+
+it('does nothing, and signs nobody in, for a host the container does not build into a component', function () {
+    // A class renamed or rebound since the job was queued: there is nothing to
+    // run the export or the import on.
+    app()->bind('eig-gone-host', fn () => 'not a component');
+
+    (new RunExportJob('eig-gone-host', 'csv', 'local', initiator: new QueuedInitiator(99, 'web')))->handle();
+    (new RunImportJob('eig-gone-host', 'imports/rows.csv', 'local', new QueuedInitiator(99, 'web')))->handle();
+
+    expect(Auth::check())->toBeFalse();
+});
