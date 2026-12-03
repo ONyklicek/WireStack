@@ -221,6 +221,10 @@ událost se stringovými jmény kanálů a klientská půlka nevolá nic než
 @livewire('wire-notification-bell', ['limit' => 5])
 ```
 
+`limit` — z mountu, nebo `wire-core.notifications.bell.limit` (výchozí 10) — je
+počet, který panel načte, sevřený do 1–100 a zamčený: určuje velikost dotazu při
+každém renderu, takže ho prohlížeč nezvýší.
+
 Počet nepřečtených a za ním **slide-over panel**: posledních pár se dvěma
 záložkami (*Vše* a *Nepřečtené*), označení jedné i všech a odkaz na plný seznam
 tam, kde je nějaký nasměrovaný. Panel místo 320px rozbalovací nabídky, protože inbox je

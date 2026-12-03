@@ -166,6 +166,32 @@ Action::make('edit')
     ]);
 ```
 
+A footer action speaks the same visibility vocabulary as the action it sits in —
+`visible()`, `hidden()`, `disabled()`, `authorize()`, `permission()` and
+`authorizeUsing()` — and a closure receives the modal's record (none in a bulk or
+header action's modal). The rules are judged when the modal is drawn and again
+when a click comes back:
+
+- a footer action the user may not use on that record is **not drawn**, and a
+  call naming it is refused;
+- a **disabled** one is drawn inert, and a call naming it is refused too;
+- a footer action runs only while its parent action is itself still runnable on
+  the record — a modal left open while the record changed underneath runs
+  nothing it would no longer offer.
+
+```php
+Action::make('invoice')
+    ->form([...])
+    ->modalFooterActions([
+        ModalFooterAction::make('send')
+            ->label('Save & send')
+            ->authorize('send')                                   // [tl! focus:start]
+            ->disabled(fn (Order $record) => $record->customer_email === null)
+            ->hidden(fn (Order $record) => $record->is_cancelled)  // [tl! focus:end]
+            ->action(fn (array $data, Order $record) => $record->sendInvoice($data)),
+    ]);
+```
+
 ## Stacked (Nested) Modals
 
 Opening an action while a modal is already open **stacks** the new modal on top of

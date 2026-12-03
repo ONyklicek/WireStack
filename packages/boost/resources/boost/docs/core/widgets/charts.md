@@ -267,7 +267,7 @@ ChartItem::make('CPU')->percentage(120);  // throws InvalidArgumentException (0�
 ->hasVerticalLabels(): bool
 ->rounded(string $scale)             // card radius: 'lg' | 'xl' | '2xl' (default) | '3xl' | …
 ->getRounded(): string
-->percentageFor(ChartItem $item): float   // resolved 0–100 fill
+->percentageFor(ChartItem $item, ?float $ceiling = null): float   // resolved 0–100 fill; pass the render's ceiling to skip resolving the series again
 ->fillClassesFor(ChartItem $item): string // safe gradient classes
 ->textClassesFor(ChartItem $item): string // safe accent text classes
 ```

@@ -103,6 +103,11 @@ one setting:
 Gate, for an internal system where only an administrator creates one. `false` takes
 the screen away; companies are then created by the application itself.
 
+**A slug is compared the way it is stored.** It is saved in lower case, so the
+reserved list and the taken check compare in lower case too: `ACME` is taken when
+`acme` is, and `ADMIN` is reserved. The registration screen and the company's own
+profile page hold a slug to the same rules.
+
 Under [database isolation](../start/authorization.md#a-database-per-tenant),
 registering also queues `ProvisionTenantDatabase`, which creates the new company's
 database and runs the tenant migrations in it.
@@ -122,10 +127,14 @@ signed link that works until the invitation expires — `invitations.expire_days
 seven by default — and only for the address it was sent to: a forwarded link is a
 403 for whoever it was forwarded to. Accepting it adds the person in the invited
 role, or leaves an existing member's role as it is, and lands them in the company.
+An invitation is spent once, however many requests carry it at the same moment:
+the first to mark it accepted joins, and the others change nothing.
 
 The members list shows the company's members and nobody else — never every account
 of the application — with the actions an owner has: make owner, make member, and
-remove from the company, each refused for the last owner.
+remove from the company, each refused for the last owner. The owners are read
+under a row lock in the same transaction as the change, so two owners demoting
+each other at the same moment cannot leave the company with none.
 
 ```php
 use NyonCode\WireModuleTenants\Actions\InviteMember;

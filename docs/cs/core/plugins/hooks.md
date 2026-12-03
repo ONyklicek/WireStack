@@ -183,6 +183,13 @@ U několika z nich stojí za to znát pořadí, protože právě ono z nich děl
 
 Plugin manager nevynucuje názvy hooků. Pro aplikační hooky používejte názvy popisující vaši hranici, jako `orders.exporting`, `orders.exported`, `billing.invoice.saving` nebo `crm.customer.synced`.
 
+**Hooky registrujte při bootu.** Plugin manager je singleton, takže pod Octane
+žije tak dlouho jako worker. Hook, který service provider zaregistruje při bootu
+aplikace, zůstane po celý život workeru, jak má. Hook zaregistrovaný později —
+z `mount()` komponenty, z middlewaru, z čehokoli, co běží při obsluze requestu —
+patří tomu requestu: událost ukončení requestu v Octane ho zahodí, takže se
+nepřidá znovu a nespustí se o jednou víc s každým dalším requestem workeru.
+
 ### Příklad: přidání řádku do detailu modulu
 
 Tvar, který potřebuje každý modulový balíček: resource posílá list, formulář a detail a aplikace do jednoho z nich přidá, aniž by tu třídu vlastnila.

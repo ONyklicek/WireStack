@@ -179,10 +179,22 @@ all of this — text inputs, selects and toggles use it, so they behave consiste
   response, nothing around it does.
 - **Server-side authorization.** The client `disabled()` state is only cosmetic — a per-record
   `disabled()` cell (and any column permission) is enforced again on the server in
-  `updateTableCell`, so a forged request can't write to a locked cell.
+  `updateTableCell`, so a forged request can't write to a locked cell. The live validation that
+  predicts a write (`validateTableCell`) refuses what the write would refuse, so a locked cell does
+  not report a value as valid first. The record is found by its qualified key — among the trashed
+  ones when the table lists them — and a paste locks all its rows in one query.
+- **A boolean cell takes a boolean.** `ToggleColumn` and `CheckboxColumn` store `true`/`false`
+  (the spellings `1`/`0`, `"true"`/`"false"`, `"on"`/`"off"`, `"yes"`/`"no"` are read as the boolean they spell)
+  and reject anything else as a validation failure, instead of writing the string to the column.
+- **A failed write says so, and only that.** An exception in a save (a constraint, a missing
+  column) is reported through your exception handler and the cell shows a generic "Save failed"
+  message. The exception's text used to go to the browser, and a database error names
+  tables, columns and the statement that failed. A pivot column on a record that carries no pivot
+  is refused instead of answering success and saving nothing.
 - **The table can lock the whole row.** `Table::rowInactive()` marks a record inactive — cancelled,
   voided, archived — and every editable column on that row refuses through this same gate, the fill
-  handle included. It is a second, independent source of the per-record `disabled()` state above:
+  handle included — a column made writable with a bare `->editable()` as well as the dedicated
+  editors. It is a second, independent source of the per-record `disabled()` state above:
   either one locks the cell, whichever was declared first. See
   [Inactive Records](../inactive-records.md).
 

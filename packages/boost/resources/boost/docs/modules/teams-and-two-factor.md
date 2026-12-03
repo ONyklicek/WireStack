@@ -86,7 +86,8 @@ honest answer, and `TeamSwitcher` issues one.
 **Membership is checked on the switch, not only in the list.** The switcher lists
 the teams you belong to, and `Teams::switchTo()` re-checks membership before
 storing anything. A `<select>` is markup, and markup is whatever reached the
-browser.
+browser. The switcher's own `$current` is `#[Locked]` for the same reason: only
+`switchTo()`, which asks about membership, moves it.
 
 **The screens follow the team, not only the authorization.** Spatie scopes what
 a person *may* do to the current team; the user and role screens scope what they

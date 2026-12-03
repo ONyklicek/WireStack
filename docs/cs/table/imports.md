@@ -68,6 +68,13 @@ class Contacts extends Component
 
 `importTable()` vyresolvuje konfiguraci `ImportAction` z hlavičkových akcí tabulky (zrcadlí `exportTable()`) a invaliduje cachované záznamy, takže další render ukáže nové řádky.
 
+`importTable()` a `queueTableImport()` jsou jen pro PHP: prohlížeč je volat
+nemůže, takže cesta, kterou pošle, se k importéru nedostane. Volejte je z vlastní
+metody jako výše, až po validaci uploadu. Obě se nejdřív ptají `ImportAction` —
+import, který odmítne `authorize()`, `permission()` nebo `visible()` akce,
+neimportuje nic. Viz
+[Co smí volat prohlížeč](../start/authorization.md#co-smi-volat-prohlizec).
+
 ## Mapování hlaviček
 
 Sloupec se spáruje s hlavičkou souboru podle svého **popisku**, **názvu atributu** nebo libovolného aliasu z `guess()` — case-insensitive a otrimované. Mapování se vyresolvuje jednou z řádku hlaviček.
@@ -165,6 +172,14 @@ Výsledek se zobrazí jako notifikace s počtem importovaných a odmítnutých �
 protože import spuštěný na pozadí nemá návratovou hodnotu. Pokud byly některé
 řádky odmítnuty, import oznámí **varování**, nikoli úspěch. Uživatel tak vždy ví,
 že část dat nebyla importována.
+
+**Job běží jako uživatel, který ho spustil.** Autorizace `ImportAction` se
+kontroluje před odesláním čehokoli a znovu na workeru, který uživatele přihlásí
+na dobu běhu a na konci odhlásí — kontroly akce i scopy modelu tak odpovídají za
+něj, ne za nikoho. Uživatel, kterého už nejde přihlásit, job položí výjimkou
+`ImportException`. Stejně jako u exportu nelze do fronty zařadit hostitele, jehož
+`mount()` bere parametry: worker by ho sestavil bez nich, a `queueTableImport()`
+proto vyhodí výjimku.
 
 **Chybějící soubor job položí.** Čtečka CSV bere nečitelnou cestu jako „žádné
 řádky“, což je správně, když se uživatel dívá, a lež, když běží fronta:

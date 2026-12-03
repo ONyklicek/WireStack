@@ -177,6 +177,13 @@ SelectEntry::make('role')
 
 Zapsat lze jedině entry, které ve schématu deklarujete jako editovatelné — název read-only `TextEntry`, ani žádný atribut mimo schéma, hostitel neuloží. To je zapisovací whitelist.
 
+**Viditelnost do něj patří.** Entry, kterou panel pro daný záznam nevykreslí —
+vlastní `visible()` / `hidden()`, nebo skrytý layout kolem ní — zápis odmítne
+stejně jako zakázaná. A když zápis selže z jiného důvodu (chyba databáze,
+výjimka v `saveUsing()`), ovládací prvek ukáže obecnou zprávu „nepodařilo se
+uložit“; samotná výjimka jde do vašeho logu a do prohlížeče se nikdy nevypíše,
+protože chyba databáze jmenuje tabulky, sloupce a příkaz, který selhal.
+
 ## Vlastní ukládání & vedlejší efekty
 
 Ve výchozím stavu entry zapíše vlastní atribut. Přepište to přes `saveUsing()` a spusťte vedlejší efekt po úspěšném zápisu přes `afterStateUpdated()`:

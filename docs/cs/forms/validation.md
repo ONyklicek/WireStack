@@ -254,8 +254,65 @@ Select::make('department')
 takže jsou dostupné i na sloupcích, filtrech a akcích. Na povrchu bez kontextu
 živého stavu jsou no-op (nechají komponentu viditelnou/zapnutou).
 
+Porovnání je striktní, ale zná tvary, které jedna hodnota cestou přes prohlížeč
+nabere. `<select>` pošle zpátky `"5"` za možnost, kterou načetl jako `5`, takže
+očekávaná hodnota se před porovnáním rozšíří:
+
+- celé nebo desetinné číslo odpovídá i svému řetězci (`5` odpovídá `"5"`, `1.5`
+  odpovídá `"1.5"`);
+- číselný řetězec zapsaný kanonicky odpovídá i číslu (`"5"` odpovídá `5`);
+- případ backed enumu odpovídá i své hodnotě a případ čistého enumu svému jménu.
+
+Dál už zůstává striktní: `0` nikdy neodpovídá `false`, `''` nikdy neodpovídá
+`null` a `"05"` nikdy neodpovídá `5`. Podmínka nad cizím klíčem tak platí stejně
+před tím, než uživatel na select sáhne, i potom:
+
+```php
+Select::make('country_id')->options(Country::pluck('name', 'id')),
+TextInput::make('vat_id')->requiredIf('country_id', 5),        // platí pro 5 i pro "5"
+Select::make('plan')->options(Plan::class),
+TextInput::make('seats')->visibleWhen('plan', Plan::Business), // platí pro případ i pro 'business'
+```
+
 Skrytá pole se během validace přeskočí, takže pravidlo `required` na poli, které
-uživatel aktuálně nevidí, nikdy nezablokuje odeslání.
+uživatel aktuálně nevidí, nikdy nezablokuje odeslání. Totéž platí pro každé pole
+uvnitř skryté `Section`, `Fieldset` nebo záložky — a takové pole se ani
+nezapíše. Disabled nebo read-only pole se validuje jako obvykle, ale ponechá si
+hodnotu záznamu; viz [Pole, která uživatel nemohl upravit](save-lifecycle.md#pole-ktera-uzivatel-nemohl-upravit).
+
+<a id="choice-fields-hold-to-their-options"></a>
+### Výběrová pole se drží svých možností
+
+`Select`, `Radio` nebo `CheckboxList`, jejichž možnosti jsou známé předem —
+literální pole nebo třída enumu — dostanou implicitní pravidlo `in:` nad nimi.
+Vícenásobný `Select` a `CheckboxList` drží pole, takže se pravidlo připojí na
+každou položku (`tags.*`), a seskupený `CheckboxList` počítá za možnosti i
+hodnoty svých skupin. Hodnota, kterou pole nikdy nenabídlo, neprojde validací
+s obvyklou hláškou `in`; nic se nezapíše.
+
+```php
+Select::make('tags')
+    ->multiple()
+    ->options(['urgent' => 'Urgent', 'billing' => 'Billing']); // ['urgent', 'hacked'] neprojde na tags.1
+```
+
+Pravidlo ustoupí tam, kde pole smí legitimně držet hodnotu, kterou nevypsalo:
+možnosti dané Closure (jejich množina může záviset na stavu, který jste
+nechtěli zmrazit), `Select`, který hledá na serveru (`getSearchResultsUsing()`),
+a select s formulářem pro vytvoření možnosti. Relační select (`relationship()`
+nebo `BelongsToSelect`) se v těchto případech kontroluje také, jen proti svému
+zúženému dotazu na možnosti — viz [BelongsToSelect](fields/belongs-to-select.md).
+
+<a id="rules-inside-nested-repeaters"></a>
+### Pravidla uvnitř vnořených repeaterů
+
+Repeater uvnitř řádku repeateru se validuje ve své vlastní hloubce. Jeho vlastní
+pravidla (`minItems()`, `required()`) jsou klíčovaná jeho jménem uvnitř řádku a
+pravidla jeho potomků o úroveň níž — `contacts.*.phones.*.number`, ne
+`contacts.*.number`. Seznamové pole uvnitř řádku (vícenásobný select, checkbox
+list) má pod sebou připojená i pravidla pro jednotlivé položky. Vnořené řádky se
+stejně tak dehydratují, takže `FileUpload` ve vnořeném řádku se uloží jako ten
+na nejvyšší úrovni.
 
 ---
 

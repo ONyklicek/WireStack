@@ -29,6 +29,27 @@ host that renders a form — a standalone component and a table action modal ali
 Each is a roundtrip, and the server's re-render is the authority on what the list
 now contains.
 
+**Those calls do only what the repeater offers.** Each names its repeater by a
+state path the browser sends, so the server resolves that path to a repeater the
+user can see — not hidden, not inside a hidden layout — and checks the matching
+switch before it changes anything: the repeater must be enabled, and add and
+duplicate need `addable()` and room below `maxItems()`, remove needs
+`deletable()` (`minItems()` is held by validation on save), a move needs `reorderable()`, a
+duplicate `cloneable()`. A Builder adds only a block type it declares. A path that
+names no repeater of the form changes nothing at all. Hiding a button is no
+longer the only thing keeping a row from being added.
+
+**A hidden or disabled repeater keeps its rows.** On save, a repeater the user
+could not see or edit takes nothing from the browser — for a relationship
+repeater that means its child rows are left exactly as they are, rather than
+synced to whatever came back. A disabled repeater also disables the inputs of
+every row. `->dehydrated()` opts a disabled repeater back in, as it does a field;
+see [Save Lifecycle](../save-lifecycle.md#fields-the-user-could-not-edit).
+
+**A repeater inside a row is a repeater, not a layout.** Its rules are keyed at
+its own depth (`contacts.*.phones.*.number`), and its rows are dehydrated
+recursively, so an upload in a nested row is stored like one at the top level.
+
 **A new row starts with its fields' defaults.** `addRepeaterItem` seeds the row
 with every `->default()` its fields declare — through layouts, an enum default as
 its value — and leaves out a field that declares none. Defaults only, not the
@@ -53,7 +74,8 @@ primary key, and the save handler matches on it — two rows holding the same ke
 would both `fill()->save()` the same record, the second overwriting the first,
 and one of the two would be gone on reload. `cloneable()` therefore removes
 [`itemKeyName()`](#duplicating-a-row) (`id` by default) from the copy, so it
-saves as a new child.
+saves as a new child. The key name is the repeater's own setting; a name the
+request passes along is ignored.
 
 **The expansion policy decides how a row *first* renders.** It is not re-imposed
 on every re-render: with `expandLast()`, adding a row opens the new one and

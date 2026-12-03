@@ -120,6 +120,17 @@ Toggle tlačítko se vykreslí automaticky v toolbaru tabulky. Ukazuje:
 
 Tlačítko je skryté, když tabulka používá `alwaysReorderable()` nebo když je řazení řádků vypnuté.
 
+Barvy bere ze sdílené palety tlačítek (měkká primární pilulka, když je stisknuté,
+jinak obyčejné ikonové tlačítko), svůj stav říká přes `aria-pressed` a nese hook
+`reorder-toggle`, takže jde stylovat bez publikování pohledu:
+
+```css
+[data-wire="reorder-toggle"][aria-pressed="true"] { /* reorder režim je zapnutý */ }
+```
+
+Drag handle nese `sortable-handle`. Je fokusovatelný, má přeložený popisek
+(`move_row`) a šipkami posouvá svůj řádek.
+
 ### Překlady
 
 Popisky tlačítka jsou přeložitelné. Publikujte překlady:
@@ -134,6 +145,7 @@ Upravte `lang/vendor/wire-sortable/{locale}/messages.php`:
 return [
     'reorder' => 'Reorder',
     'done_reordering' => 'Done reordering',
+    'move_row' => 'Move row (arrow keys)',
 ];
 ```
 
