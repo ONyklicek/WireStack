@@ -50,6 +50,9 @@ final class OrderWriter
 
         $case .= ' ELSE '.$grammar->wrap($orderColumn).' END';
 
+        // Not a literal-string, and cannot be one: every value in it went through
+        // the connection's escape() above.
+        // @phpstan-ignore argument.type
         $query->whereIn($primaryKey, array_keys($orders))->update([$orderColumn => new Expression($case)]);
     }
 }

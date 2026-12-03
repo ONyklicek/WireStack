@@ -6,14 +6,21 @@ namespace NyonCode\WireSortable;
 
 use NyonCode\WireCore\Core\Plugin\Contracts\HasDependencies;
 use NyonCode\WireCore\Core\Plugin\Contracts\Plugin;
+use NyonCode\WireCore\Core\Plugin\Hooks\TableComposingPayload;
 use NyonCode\WireCore\Core\Plugin\PluginManager;
+use NyonCode\WireCore\Foundation\Enums\Hook;
 use NyonCode\WireTable\Table;
 
 /**
  * Plugin for reorderable tables.
  *
- * Registers a table.querying hook that forces ordering by the sort column
- * when the table is in reorder mode (isReordering on the component).
+ * Two hooks:
+ *
+ * - `table.composing` puts the columns into the order the user saved, on every
+ *   build of the table — including the data region's, which renders as an island
+ *   on its own and never passes through the wrapper view.
+ * - `table.querying` forces ordering by the order column while the table is in
+ *   reorder mode.
  */
 class SortablePlugin implements HasDependencies, Plugin
 {
@@ -32,6 +39,23 @@ class SortablePlugin implements HasDependencies, Plugin
 
     public function register(PluginManager $manager): void
     {
+        $manager->hook(Hook::TableComposing, function (TableComposingPayload $payload): void {
+            $host = $payload->target?->host;
+            $table = $payload->table;
+
+            if (
+                ! $table instanceof Table
+                || ! is_object($host)
+                || ! method_exists($host, 'applyReorderableColumnOrder')
+                || ! ($table instanceof SortableTable || Table::hasMacro('isColumnReorderable'))
+                || ! $table->isColumnReorderable()
+            ) {
+                return;
+            }
+
+            $payload->columns = $host->applyReorderableColumnOrder($payload->columns);
+        });
+
         $manager->hook('table.querying', function (array $payload) {
             $table = $payload['table'] ?? null;
 

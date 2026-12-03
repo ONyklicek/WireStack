@@ -8,6 +8,7 @@ use Illuminate\Contracts\Pagination\CursorPaginator;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Support\Collection;
+use NyonCode\WireCore\Foundation\Attributes\ServerOnly;
 use NyonCode\WireSortable\Actions\ReorderRows;
 use NyonCode\WireSortable\Models\ReorderableColumnOrder;
 use NyonCode\WireTable\Columns\Column;
@@ -109,6 +110,10 @@ trait WithSortable
 
         if (is_array($saved) && ! empty($saved)) {
             $this->reorderableColumnOrder = $saved;
+
+            // The table may already have been built by an earlier mount hook,
+            // before there was an order to build it in.
+            $this->forgetComposedTable();
         }
     }
 
@@ -282,7 +287,12 @@ trait WithSortable
     /**
      * Handle column drag & drop. Saves to DB per user + model.
      *
-     * @param  array<int, string>  $columnOrder  Column names in new order
+     * The browser reports the header — the visible columns only. A column that
+     * is toggled off is not in it, and it keeps the place it had: the named
+     * columns are put back into the positions they held between them, the way a
+     * row drop redistributes its slots, and the full list is what is stored.
+     *
+     * @param  array<int, mixed>  $columnOrder  Column names in new order
      */
     public function reorderColumns(array $columnOrder): void
     {
@@ -300,20 +310,32 @@ trait WithSortable
             return;
         }
 
-        $definedNames = array_map(fn ($c) => $c->getName(), $table->getColumns());
+        $current = array_map(fn (Column $column) => $column->getName(), $this->getReorderableColumns());
 
-        $filtered = array_values(array_filter(
-            $columnOrder,
-            fn (string $name) => in_array($name, $definedNames, true)
-        ));
+        $named = [];
 
-        if (empty($filtered)) {
+        foreach ($columnOrder as $name) {
+            if (is_string($name) && in_array($name, $current, true)) {
+                $named[$name] = $name;
+            }
+        }
+
+        if ($named === []) {
             return;
         }
 
-        $this->reorderableColumnOrder = $filtered;
+        $queue = array_values($named);
+        $merged = [];
 
-        ReorderableColumnOrder::saveOrder($userId, $modelType, $tableIdentifier, $filtered);
+        foreach ($current as $name) {
+            $merged[] = isset($named[$name]) ? array_shift($queue) : $name;
+        }
+
+        $this->reorderableColumnOrder = $merged;
+
+        ReorderableColumnOrder::saveOrder($userId, $modelType, $tableIdentifier, $merged);
+
+        $this->forgetComposedTable();
     }
 
     /**
@@ -330,6 +352,8 @@ trait WithSortable
         if ($userId !== null && $modelType !== null) {
             ReorderableColumnOrder::deleteOrder($userId, $modelType, $tableIdentifier);
         }
+
+        $this->forgetComposedTable();
     }
 
     /**
@@ -339,14 +363,35 @@ trait WithSortable
      */
     public function getReorderableColumns(): array
     {
-        $table = $this->getTable();
-        $columns = $table->getColumns();
+        return $this->applyReorderableColumnOrder($this->getTable()->getColumns());
+    }
 
-        if (empty($this->reorderableColumnOrder)) {
+    /**
+     * The given columns in the order this user saved: the named ones first, in
+     * that order, then any the order does not name, as they came.
+     *
+     * The one place the saved order is applied. `SortablePlugin` calls it from
+     * `table.composing`, so every build of the table — the wrapper's, and the
+     * data region's when it renders as an island on its own — has the columns
+     * in the user's order before anything reads them.
+     *
+     * The stored list is a public property, so an entry that is not a name is
+     * skipped rather than trusted.
+     *
+     * @template TColumn of Column
+     *
+     * @param  array<int, TColumn>  $columns
+     * @return array<int, TColumn>
+     */
+    #[ServerOnly]
+    public function applyReorderableColumnOrder(array $columns): array
+    {
+        if ($this->reorderableColumnOrder === []) {
             return $columns;
         }
 
         $indexed = [];
+
         foreach ($columns as $column) {
             $indexed[$column->getName()] = $column;
         }
@@ -354,17 +399,25 @@ trait WithSortable
         $ordered = [];
 
         foreach ($this->reorderableColumnOrder as $name) {
-            if (isset($indexed[$name])) {
+            if (is_string($name) && isset($indexed[$name])) {
                 $ordered[] = $indexed[$name];
                 unset($indexed[$name]);
             }
         }
 
-        foreach ($indexed as $column) {
-            $ordered[] = $column;
-        }
+        return [...$ordered, ...array_values($indexed)];
+    }
 
-        return $ordered;
+    /**
+     * Drop the table built for this request, so the next read composes it again
+     * in the order just stored. A host without WithTable builds its table
+     * on every call and has nothing to drop.
+     */
+    private function forgetComposedTable(): void
+    {
+        if (property_exists($this, 'tableInstance')) {
+            $this->tableInstance = null;
+        }
     }
 
     // ==========================================
