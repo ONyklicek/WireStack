@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace NyonCode\WireCore\Core\Hydration;
 
 use Carbon\Carbon;
+use Carbon\Exceptions\InvalidFormatException;
 use DateTimeInterface;
 use Illuminate\Support\Collection;
 
@@ -13,6 +14,16 @@ use Illuminate\Support\Collection;
  */
 final class ValueTransformer
 {
+    /**
+     * Casts for which an empty string carries no value and dehydrates to null.
+     *
+     * @var list<string>
+     */
+    private const EMPTY_IS_NULL = [
+        'int', 'integer', 'float', 'double', 'real', 'decimal',
+        'datetime', 'date', 'immutable_datetime', 'immutable_date', 'timestamp',
+    ];
+
     /**
      * Transform a value using the specified cast type.
      */
@@ -38,6 +49,11 @@ final class ValueTransformer
 
     /**
      * Reverse transform a value back from its transformed representation.
+     *
+     * An empty string is what a cleared input sends; for a numeric or date
+     * cast it means "no value", not `0` or "now". A date that does not parse
+     * becomes null as well — this class shapes values, it does not validate
+     * them, and throwing here turned a stray input into a server error.
      */
     public function reverseTransform(mixed $value, string $cast): mixed
     {
@@ -45,7 +61,13 @@ final class ValueTransformer
             return null;
         }
 
-        return match ($this->normalizeCast($cast)) {
+        $cast = $this->normalizeCast($cast);
+
+        if ($value === '' && in_array($cast, self::EMPTY_IS_NULL, true)) {
+            return null;
+        }
+
+        return match ($cast) {
             'string' => (string) $value,
             'int', 'integer' => (int) $value,
             'float', 'double', 'real' => (float) $value,
@@ -57,11 +79,27 @@ final class ValueTransformer
             // mirrors the datetime arm, which returns a Carbon and lets the cast
             // format it rather than pre-formatting a DB string.
             'array', 'json' => $value,
-            'datetime', 'date', 'immutable_datetime', 'immutable_date' => Carbon::parse((string) $value),
+            'datetime', 'date', 'immutable_datetime', 'immutable_date' => $this->parseDate($value),
             'timestamp' => Carbon::createFromTimestamp((int) $value),
-            'collection' => Collection::make(is_array($value) ? $value : []),
+            'collection' => $value instanceof Collection ? $value : Collection::make(is_iterable($value) ? $value : []),
             default => $value,
         };
+    }
+
+    /**
+     * Read a date value, or null when it does not parse.
+     */
+    private function parseDate(mixed $value): ?Carbon
+    {
+        if ($value instanceof DateTimeInterface) {
+            return Carbon::instance($value);
+        }
+
+        try {
+            return Carbon::parse((string) $value);
+        } catch (InvalidFormatException) {
+            return null;
+        }
     }
 
     /**

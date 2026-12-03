@@ -207,6 +207,32 @@ it('reverse transforms array to Collection with collection cast', function () {
         ->and($result->all())->toBe([1, 2, 3]);
 });
 
+it('reverse transforms an empty form input to null for numeric and date casts', function (string $cast) {
+    expect((new ValueTransformer)->reverseTransform('', $cast))->toBeNull();
+})->with(['int', 'integer', 'float', 'decimal:2', 'datetime', 'date', 'immutable_datetime', 'timestamp']);
+
+it('reverse transforms an unparseable date to null instead of throwing', function () {
+    expect((new ValueTransformer)->reverseTransform('not a date', 'datetime'))->toBeNull();
+});
+
+it('reverse transforms a DateTimeInterface for a datetime cast without stringifying it', function () {
+    $result = (new ValueTransformer)->reverseTransform(new DateTimeImmutable('2024-06-15 10:30:00'), 'datetime');
+
+    expect($result)->toBeInstanceOf(Carbon::class)
+        ->and($result->toDateTimeString())->toBe('2024-06-15 10:30:00');
+});
+
+it('keeps a Collection passed to a collection cast', function () {
+    $result = (new ValueTransformer)->reverseTransform(collect([1, 2]), 'collection');
+
+    expect($result)->toBeInstanceOf(Collection::class)
+        ->and($result->all())->toBe([1, 2]);
+});
+
+it('keeps a numeric zero for an int cast', function () {
+    expect((new ValueTransformer)->reverseTransform('0', 'int'))->toBe(0);
+});
+
 // =============================================================================
 // CastResolver
 // =============================================================================
