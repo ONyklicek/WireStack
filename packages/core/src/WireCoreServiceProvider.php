@@ -77,6 +77,7 @@ use NyonCode\WireCore\Foundation\Setup\EnvFile;
 use NyonCode\WireCore\Foundation\Support\IslandViewScope;
 use NyonCode\WireCore\Foundation\Support\PartialRenderHook;
 use NyonCode\WireCore\Foundation\Support\RecordVersion;
+use NyonCode\WireCore\Foundation\Support\ServerOnlyCallGuard;
 use NyonCode\WireCore\Foundation\View\CellSync;
 use NyonCode\WireCore\Foundation\View\CopyButton;
 use NyonCode\WireCore\Foundation\View\ElementHook;
@@ -287,6 +288,10 @@ class WireCoreServiceProvider extends PackageServiceProvider
         // without a modal of its own opening one) still answers with the modal.
         // Registered here for the same reason as the hook above.
         ComponentHookRegistry::register(ModalIslandHook::class);
+
+        // A public method marked #[ServerOnly] answers PHP and refuses the browser.
+        // Same register-phase reasoning as the two hooks above.
+        ComponentHookRegistry::register(ServerOnlyCallGuard::class);
 
         // Per request: a sprite scope opened by a render that then threw must not
         // keep the next request's PDFs and mails sprited.
