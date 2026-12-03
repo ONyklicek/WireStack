@@ -74,6 +74,8 @@ final class Membership
     /** Put somebody in a company, in a role. */
     public static function add(Model $tenant, Model $user, MemberRole $role): void
     {
+        app(MembershipRoles::class)->forget();
+
         DB::table(self::table())->insert([
             self::tenantKey() => $tenant->getKey(),
             self::userKey() => $user->getKey(),
@@ -90,6 +92,8 @@ final class Membership
      */
     public static function join(Model $tenant, Model $user, MemberRole $role): void
     {
+        app(MembershipRoles::class)->forget();
+
         DB::table(self::table())->insertOrIgnore([
             self::tenantKey() => $tenant->getKey(),
             self::userKey() => $user->getKey(),
@@ -131,11 +135,15 @@ final class Membership
 
     public static function changeRole(Model $tenant, Model $user, MemberRole $role): void
     {
+        app(MembershipRoles::class)->forget();
+
         self::of($tenant)->where(self::userKey(), $user->getKey())->update(['role' => $role->value, 'updated_at' => now()]);
     }
 
     public static function remove(Model $tenant, Model $user): void
     {
+        app(MembershipRoles::class)->forget();
+
         self::of($tenant)->where(self::userKey(), $user->getKey())->delete();
     }
 
@@ -161,15 +169,28 @@ final class Membership
 
     public static function roleOf(Model $tenant, mixed $user): ?MemberRole
     {
-        if (! $user instanceof Model) {
-            return null;
-        }
+        return $user instanceof Model ? (self::roles($tenant)[(string) $user->getKey()] ?? null) : null;
+    }
 
-        $role = self::of($tenant)
-            ->where(self::userKey(), $user->getKey())
-            ->value('role');
+    /**
+     * Every member's role, by member key — read once a request
+     * ({@see MembershipRoles}).
+     *
+     * @return array<string, MemberRole>
+     */
+    public static function roles(Model $tenant): array
+    {
+        return app(MembershipRoles::class)->of((string) $tenant->getKey(), static function () use ($tenant): array {
+            $roles = [];
 
-        return is_string($role) ? MemberRole::tryFrom($role) : null;
+            foreach (self::of($tenant)->pluck('role', self::userKey()) as $member => $role) {
+                if (($role = MemberRole::tryFrom((string) $role)) !== null) {
+                    $roles[(string) $member] = $role;
+                }
+            }
+
+            return $roles;
+        });
     }
 
     public static function isOwner(Model $tenant, mixed $user): bool
@@ -179,9 +200,7 @@ final class Membership
 
     public static function owners(Model $tenant): int
     {
-        return self::of($tenant)
-            ->where('role', MemberRole::Owner->value)
-            ->count();
+        return count(array_filter(self::roles($tenant), static fn (MemberRole $role): bool => $role === MemberRole::Owner));
     }
 
     /** Whether this person is the company's only owner — the one who cannot go. */

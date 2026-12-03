@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Livewire\Livewire;
 use NyonCode\WireCore\Core\Tenancy\CurrentTenant;
@@ -141,4 +142,27 @@ it('offers somebody in no company the registration, or tells them to ask', funct
     config()->set('wire-module-tenants.registration', false);
 
     $this->actingAs($nobody)->get('/app')->assertOk()->assertSee('Ask a colleague');
+});
+
+it('asks the database the same number of times for twenty-five members as for two', function () {
+    // Each row asked who the viewer was, what the row was and how many owners
+    // there were — three actions' worth, about ten queries a member.
+    $count = function (): int {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        app()->forgetScopedInstances();
+        $this->actingAs($this->owner)->get('/app/acme/members')->assertOk();
+        $queries = count(DB::getQueryLog());
+        DB::disableQueryLog();
+
+        return $queries;
+    };
+
+    $few = $count();
+
+    foreach (range(1, 25) as $i) {
+        $this->tenant->members()->attach($this->person('Person'.$i)->getKey(), ['role' => 'member']);
+    }
+
+    expect($count())->toBeLessThanOrEqual($few + 2);
 });
