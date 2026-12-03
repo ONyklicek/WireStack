@@ -120,6 +120,18 @@ The toggle button is rendered automatically in the table toolbar. It shows:
 
 The button is hidden when the table uses `alwaysReorderable()` or when row reordering is disabled.
 
+It takes its colours from the shared button palette (a soft primary pill while
+pressed, a plain icon button otherwise), says its state with `aria-pressed`, and
+carries the `reorder-toggle` hook, so it can be styled without publishing the
+view:
+
+```css
+[data-wire="reorder-toggle"][aria-pressed="true"] { /* reorder mode is on */ }
+```
+
+The drag handle carries `sortable-handle`. It is focusable, with a translated
+label (`move_row`), and moves its row with the arrow keys.
+
 ### Translations
 
 The button labels are translatable. Publish the translations:
@@ -134,6 +146,7 @@ Edit `lang/vendor/wire-sortable/{locale}/messages.php`:
 return [
     'reorder' => 'Reorder',
     'done_reordering' => 'Done reordering',
+    'move_row' => 'Move row (arrow keys)',
 ];
 ```
 

@@ -14,6 +14,9 @@ use NyonCode\WireTable\Columns\TextColumn;
 use NyonCode\WireTable\Concerns\WithTable;
 use NyonCode\WireTable\Support\SubRowKey;
 use NyonCode\WireTable\Table;
+use NyonCode\WireTable\Tests\Support\ServerSideCall;
+
+ServerSideCall::register();
 
 /*
  * A sub-row action runs against its child.
@@ -203,8 +206,8 @@ it('finds the child through a subRowQuery() that returns nothing', function () {
 
 it('refuses submitted form data for a locked row and for a sub-row under it', function () {
     Livewire::test(SraHost::class)
-        ->call('executeTableActionWithData', '2', 'touch', [])
-        ->call('executeTableActionWithData', SubRowKey::encode(2, 2), 'rename', ['label' => 'Forged'])
+        ->callServerSide('executeTableActionWithData', '2', 'touch', [])
+        ->callServerSide('executeTableActionWithData', SubRowKey::encode(2, 2), 'rename', ['label' => 'Forged'])
         ->assertSet('log', []);
 
     expect(SraLine::find(2)->label)->toBe('Two');

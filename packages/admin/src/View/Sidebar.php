@@ -8,9 +8,9 @@ use Illuminate\Contracts\View\View;
 use Illuminate\View\Component;
 use NyonCode\WireAdmin\Enums\ChromeSlot;
 use NyonCode\WireAdmin\Support\MenuMemory;
+use NyonCode\WireAdmin\Support\RequestNavigation;
 use NyonCode\WireCore\Core\Resources\Navigation\ActiveNavigation;
 use NyonCode\WireCore\Core\Resources\Navigation\NavigationGroup;
-use NyonCode\WireCore\Core\Resources\Workspace;
 use NyonCode\WireCore\Foundation\Routing\Zone;
 
 /**
@@ -86,7 +86,7 @@ class Sidebar extends Component
 
     public function groups(): array
     {
-        return app(Workspace::class)->navigation($this->zone, $this->linkedOnly);
+        return app(RequestNavigation::class)->groups($this->zone, $this->linkedOnly);
     }
 
     /**

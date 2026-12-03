@@ -57,6 +57,23 @@ class MpTagResource implements DescribesResource, ProvidesResourceForm, Provides
     }
 }
 
+/** A field the user sees but may not set: it is created with its default. */
+class MpLockedOwnerResource extends MpTagResource
+{
+    public function form(Form $form): Form
+    {
+        return $form->schema([
+            TextInput::make('name')->required(),
+            TextInput::make('owner_id')->disabled()->default(7),
+        ]);
+    }
+}
+
+class MpManageLockedOwner extends ManagePage
+{
+    protected static ?string $resource = MpLockedOwnerResource::class;
+}
+
 /** A list with no form: nothing to create or edit in a modal. */
 class MpListOnlyResource implements DescribesResource, ProvidesResourceTable
 {
@@ -130,6 +147,16 @@ it('offers New as a modal and creates through the model', function () {
         ->call('submitActionModal');
 
     expect(MpTag::query()->where('name', 'billing')->exists())->toBeTrue();
+});
+
+it('creates a locked field with its default, not with what the browser sent', function () {
+    Livewire::test(MpManageLockedOwner::class)
+        ->call('openHeaderActionModal', 'create')
+        ->set('tableState.modal.actions.0.data.name', 'billing')
+        ->set('tableState.modal.actions.0.data.owner_id', 99)
+        ->call('submitActionModal');
+
+    expect(MpTag::query()->where('name', 'billing')->value('owner_id'))->toBe(7);
 });
 
 it('validates the modal with the resource form rules', function () {

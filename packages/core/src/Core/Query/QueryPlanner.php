@@ -18,6 +18,7 @@ use NyonCode\WireCore\Core\Query\Strategies\MorphRelationStrategy;
 use NyonCode\WireCore\Core\Relations\AggregateSegment;
 use NyonCode\WireCore\Core\Relations\RelationGraphBuilder;
 use NyonCode\WireCore\Core\Relations\RelationPath;
+use NyonCode\WireCore\Exceptions\InvalidRelationPathException;
 
 /**
  * Analyzes columns, filters, sorting, and search configuration to produce a QueryPlan.
@@ -222,6 +223,8 @@ final class QueryPlanner
             return;
         }
 
+        $this->assertNotNestedAggregate($path, $terminal);
+
         $aggregates[] = new AggregateClause(
             relation: $terminal->relation,
             function: $terminal->function,
@@ -351,7 +354,9 @@ final class QueryPlanner
                     operator: $filter->operator,
                     value: $filter->value,
                     isAggregate: true,
-                    aggregateRelation: $terminal->relation,
+                    // The whole relation path, not just its last relation:
+                    // `company.users->count()` counts the company's users.
+                    aggregateRelation: $path->getAggregateRelationPath(),
                     aggregateFunction: $terminal->function,
                 );
             }
@@ -404,6 +409,12 @@ final class QueryPlanner
             return;
         }
 
+        $terminal = $sort->relationPath->getTerminal();
+
+        if ($terminal instanceof AggregateSegment) {
+            $this->assertNotNestedAggregate($sort->relationPath, $terminal);
+        }
+
         // Relation sort — morph relations cannot be sorted via SQL
         if ($this->morphStrategy->isMorphPath($sort->relationPath, $modelClass)) {
             return;
@@ -421,6 +432,20 @@ final class QueryPlanner
                 tableAlias: $alias,
                 isRelation: true,
             );
+        }
+    }
+
+    /**
+     * An aggregate is selected (and sorted by) through withCount()/withSum(),
+     * which take one relation of the model itself. A nested one used to lose
+     * its prefix and aggregate a different relation under the same name.
+     *
+     * @throws InvalidRelationPathException
+     */
+    private function assertNotNestedAggregate(RelationPath $path, AggregateSegment $terminal): void
+    {
+        if ($path->getRelationPath() !== null) {
+            throw InvalidRelationPathException::nestedAggregate((string) $path->getAggregateRelationPath(), $terminal->function);
         }
     }
 

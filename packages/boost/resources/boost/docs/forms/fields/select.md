@@ -130,6 +130,13 @@ The host must expose the search endpoint — any `WithForms` component or a tabl
 action modal does. A [`BelongsToSelect`](belongs-to-select.md) gets relationship-driven
 remote search automatically.
 
+The endpoint answers only for a select the user can see and edit; a hidden or
+disabled one serves no search. A plain remote-search select also carries no
+implicit `in:` rule — the server never saw the whole list, so it cannot tell a
+search result from a forged key. Validate the value yourself (`->rules([Rule::exists(...)])`),
+or use a [`BelongsToSelect`](belongs-to-select.md), whose own relationship search
+checks every value against its scoped query.
+
 ## Create & Edit Options
 
 Let the user create a new option — or edit the selected one — from a modal without
@@ -162,6 +169,12 @@ errors; on success the new value is selected (appended for a multi-select).
 - The created/edited option is merged into the open combobox immediately (the host
   dispatches `select-option-created` / `select-option-updated` browser events) — no
   page refresh needed.
+- `createOptionUsing()` receives `$data` limited to what the option form writes —
+  the keys its fields declare, without anything hidden, disabled or read-only, and
+  with a locked field's `->default()` — so `Category::create($data)` cannot be fed
+  a key the form never asked for.
+- Neither modal opens for a select the user cannot see or edit: what the modal
+  saves ends up as the field's value.
 
 ### A Full Form, Not A Field List
 
@@ -266,6 +279,11 @@ Select::make('tags')
     ->options([...])
 ```
 
+With a literal option list (or an enum class) every picked item is checked
+against it: the rule is mounted on each item (`tags.*`), so a value the select
+never offered fails validation rather than being saved. See
+[Choice Fields Hold To Their Options](../validation.md#choice-fields-hold-to-their-options).
+
 ## Relationship
 
 ```php
@@ -273,6 +291,11 @@ Select::make('author_id')
     ->relationship('author', 'name')
     ->searchable()
 ```
+
+For a relationship-bound select, use [`BelongsToSelect`](belongs-to-select.md): it
+checks every value it saves — each item, when `multiple()` — against its scoped
+options query, which a plain select's `in:` rule cannot do for a remote search or
+a create-option form.
 
 ## Native vs Custom
 

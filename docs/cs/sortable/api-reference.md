@@ -108,12 +108,13 @@ Každá položka: `['value' => string|int, 'order' => int]`
 
 Posílají se jen řádky, které se pohnuly — rozsah mezi první a poslední změněnou pozicí, ne celá stránka. Je to bezpečné ze stejného důvodu jako přerozdělení níže: řádky, o kterých se zápis nedozví, si drží slot, který měly. Tažení, které posune jeden řádek o tři místa, stojí čtyři zápisy, ať tabulka ukazuje dvacet řádků nebo dvacet tisíc.
 
-`order` je nová pozice řádku na obrazovce, nikoli zapisovaná hodnota. Tažené řádky si ponechají sadu hodnot pořadí, které už měly, rozdanou v novém vizuálním pořadí -- tažení nad prohledanou, vyfiltrovanou nebo stránkovanou podmnožinou tedy nemůže pohnout řádky, které nezobrazuje; viz [Přeřazování zúženého seznamu](row-sorting.md#prerazovani-zuzeneho-seznamu). Pozice se zapíšou doslova jen tehdy, když je sloupec pořadí prázdný nebo konstantní a nemá co rozdávat.
+`order` je nová pozice řádku na obrazovce, nikoli zapisovaná hodnota. Tažené řádky si ponechají sadu hodnot pořadí, které už měly, rozdanou v novém vizuálním pořadí -- tažení nad prohledanou, vyfiltrovanou nebo stránkovanou podmnožinou tedy nemůže pohnout řádky, které nezobrazuje; viz [Přeřazování zúženého seznamu](row-sorting.md#prerazovani-zuzeneho-seznamu). Když tažené řádky nedrží použitelné sloty (`null`, sdílenou hodnotu, hodnotu, kterou drží i řádek mimo výřez), přečísluje se celá omezená množina `1..n` v zobrazeném pořadí a tažené řádky se do ní umístí; vlastní pozice výřezu se samy nikdy nezapíšou.
 
 No-op, pokud:
 - Tabulka není reorderable
 - Tabulka není v reorder režimu (`$isReordering === false`)
 - Klíč řádku leží mimo základní dotaz tabulky (ze zápisu vypadne)
+- Payload není seznam položek `{value, order}` s neprázdným řetězcem nebo celým číslem ve `value` (odmítne se celý, dřív než proběhne `beforeReorder()`)
 
 #### `reorderColumns(array $columnOrder): void`
 
@@ -248,6 +249,7 @@ Smazat záznam pořadí sloupců pro kombinaci uživatel + model + tabulka.
 | `animation` | `int` | `150` | Doba drag animace v milisekundách |
 | `user_model` | `string` | `'App\\Models\\User'` | Třída modelu uživatele pro relace pořadí sloupců |
 | `user_key_type` | `string` | `'id'` | Typ primárního klíče modelu uživatele, použitý migrací k otypování sloupce `user_id`. Použijte `'uuid'` nebo `'ulid'` pro neceločíselné auth klíče |
+| `reorder_limit` | `?int` | `1000` | Nejvíc řádků, které reorder režim načte, když vypne stránkování, v pořadí sort sloupce. `0` nebo `null` načte všechny |
 
 ---
 
@@ -272,9 +274,11 @@ Alpine: při návštěvě přes `wire:navigate`, u lazy vykreslené tabulky, v m
 
 - `isReordering` je entanglováno s Livewire vlastností `$isReordering` přes `@entangle`
 - Když se `isReordering` změní, komponenta automaticky inicializuje nebo zničí SortableJS na `<tbody>`
-- Drag handly se dynamicky přidávají/odebírají z DOM
-- Řazení sloupců je vždy aktivní, když je `columnReorderable` `true` (nezávisle na reorder režimu)
-- Po aktualizaci tabulky Livewire se SortableJS znovu inicializuje
+- Drag handly se dynamicky přidávají/odebírají z DOM, jen na přímých řádcích `tr[data-row-key]` vlastního `<tbody>` tabulky; ostatní řádky těla (panel podřádků) dostanou buňku-výplň
+- Handle s fokusem posouvá svůj řádek šipkami `ArrowUp` / `ArrowDown` a posílá stejný payload jako tažení
+- Každý atribut `wire:poll…` na komponentě se po dobu tažení pozastaví
+- Řazení sloupců je vždy aktivní, když je `columnReorderable` `true` (nezávisle na reorder režimu); pointerdown na úchytu pro změnu šířky sloupce tažení sloupce nespustí
+- Instance SortableJS se drží napříč Livewire morphy, které `<tbody>` zachovají, a znovu se inicializuje, když se nahradí
 
 ---
 

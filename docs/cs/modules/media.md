@@ -46,12 +46,14 @@ druhý je za varováním, které pojmenuje, co rozbije. Viz
 'folders_table' => 'wire_media_folders',
 
 'accepts' => [],                    // MIME typy nebo přípony; prázdné přijme vše, co pustí vaše pravidla [tl! focus:start]
+'refuses' => ['html', 'svg', 'js', 'php', 'text/html', /* … */], // odmítne se, ať `accepts` říká cokoli
 'max_size' => 10240,                // v kilobajtech, v jednotce pravidel Laravelu [tl! focus:end]
 
 'route' => [
     'enabled' => true,              // jediná cesta, kterou se soubory z neveřejného disku dostanou do prohlížeče
     'prefix' => 'wire-media',
     'middleware' => ['web', 'auth'],
+    'automatic' => true,            // umístí skupinu rout `media`, dokud to neudělá aplikace
 ],
 
 'thumbnails' => [
@@ -79,6 +81,19 @@ výš:
   `accepts` znamená, že knihovna neodmítne nic, co projde vaší validací — což se
   hodí u neveřejné knihovny a je to špatná výchozí hodnota u té, kam nahrává
   kdokoli.
+- **`refuses`** se odmítne, ať `accepts` říká cokoli: typy, které prohlížeč
+  spustí, místo aby je zobrazil, mezi nimi `html`, `htm`, `xhtml`, `mht`, `svg`, `svgz`,
+  `xml`, `xsl`, `js`, `mjs`, `php`, `phtml`, `phar` a jejich MIME typy. Na
+  výchozím disku `public` se uložený soubor podává z vlastního originu aplikace,
+  takže HTML stránka nebo SVG se skriptem by běžely se session každého, kdo jejich
+  odkaz otevře. Položka se čte jako u `accepts` — MIME typ, když obsahuje lomítko,
+  jinak přípona — a porovnává se se jménem, se kterým soubor přišel, s typem,
+  který tvrdil prohlížeč, **i** s typem, kterým se ukážou jeho bajty, takže
+  stránka přejmenovaná na `photo.png` se odmítne také. Odmítnutý upload selže se
+  zprávou `wire-module-media::messages.refused_type` a soubor, který pole
+  formuláře už uložilo, se smaže, místo aby zůstal na disku. Seznam vyprázdněte
+  jen u knihovny, která soubory podává z jiného originu nebo jen přes routu ke
+  stažení.
 - **`table` a `folders_table`** pojmenovávají, kde leží řádky — pro aplikaci,
   která už tabulku `media` měla, když tahle přišla.
 
@@ -175,8 +190,35 @@ soubory teď proudí přes vlastní route modulu.
     'enabled' => true,
     'prefix' => 'wire-media',
     'middleware' => ['web', 'auth'],
+    'automatic' => true,
 ],
 ```
+
+**Routa je skupina, kterou umisťuje vaše aplikace**, jako každá skupina rout
+frameworku — žádný service provider ji neregistruje. `php artisan wire:install`
+ji zapíše do `routes/web.php` v kroku *Media routes*, pod prefixem a middlewarem,
+které dnes jmenuje konfigurace, takže URL zůstanou, jaké byly:
+
+```php
+// routes/web.php
+Route::middleware(['web', 'auth'])->prefix('wire-media')->group(function () {
+    Route::wire('media');                 // `show` a `download`, pod pevnými jmény
+});
+```
+
+Nebo ji pojmenujte jako položku `media` v `wire-core.routes.groups`, která
+vychází z `wire-module-media.route.prefix` a `.middleware`. Jména rout jsou pevná
+(`wire-media.show`, `wire-media.download`), protože se z nich skládá URL každého
+souboru.
+
+**`automatic` udrží aktualizovanou aplikaci v chodu.** Každá instalace z doby
+před touto skupinou měla routu, aniž by o ni žádala, a v den, kdy by zmizela, by
+přišla o URL každého neveřejného souboru. Dokud je tedy `route.automatic`
+(`WIRE_MEDIA_ROUTE_AUTOMATIC`) zapnuté — výchozí stav —, aplikace, jejíž soubor
+rout `media` neumisťuje a jejíž konfigurace ji nejmenuje, ji dostane umístěnou na
+stejné adrese a pod stejnými jmény. Umístit skupinu sami nebo ji pojmenovat ve
+`wire-core.routes.groups` (i jako `false`) to vypne; stejně tak nastavení na
+`false`.
 
 **„Publikovaný“ znamená klíč `url` na disku, ne to, co říká `Storage::url()`.**
 Laravel odpoví `/storage/{path}` pro *jakýkoli* lokální disk, ať ta adresa vede
@@ -213,7 +255,12 @@ public function delete(User $user, Media $media): bool
 
 `viewAny` a `create` se ptají na třídu, protože záznam, na který by se dalo
 ptát, ještě není. Výběru se ptá po řádcích: smazání deseti souborů, kde policy
-tři odmítne, smaže zbylých sedm a jednou to řekne.
+tři odmítne, smaže zbylých sedm a jednou to řekne. Totéž platí pro to, co se
+jen *ukazuje*: panel detailu i pole pro přejmenování se ptají `view` dřív, než
+ukážou jméno souboru (a panel se ptá znovu při každém vykreslení, protože zůstává
+otevřený, zatímco se odpověď může změnit), výběr se ptá `view` u každého souboru
+dřív, než vrátí jeho URL, a klíče otevřeného panelu i přejmenovávaného souboru
+jsou zamčené, takže je prohlížeč nemůže namířit na jiný řádek.
 
 **Výběr souboru není knihovna.** Modal s výběrem se renderuje na každé stránce
 panelu, aby ho pole formuláře mohlo otevřít — což znamená, že i jeho metody jsou
@@ -535,6 +582,11 @@ porovná s tím, co v knihovně je, a nahrání souboru, který tam už je, vrá
 existující záznam a kopii, kterou právě vytvořilo, smaže. Stejná fotka nahraná ze
 tří obrazovek má být jeden záznam s jedním URL a jedním popisem, jinak se každé
 její použití rozejde.
+
+**Počítá se jen záznam, který nahrávající smí vidět.** Shoda se hledá v celé
+knihovně, ale ne za hranou policy: vrátit záznam, na který uživatel nemá `view`,
+by mu v odpověď na nahrání stejných bajtů prozradilo jeho klíč, jméno i URL.
+Kopie, kterou vidět nesmí, se stane novým záznamem jeho vlastním.
 
 Kontrolní součty se počítají jen na discích, za kterými jsou skutečné soubory. Z
 S3 se soubor kvůli hashi nestahuje zpátky — detekce duplicit je pohodlí, a

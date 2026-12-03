@@ -65,8 +65,8 @@
             @if($action->getLabel($record ?? null)) aria-label="{{ $action->getLabel($record ?? null) }}" @endif
             @if($data['tooltip']) title="{{ $data['tooltip'] }}" @endif
             @if($data['disabled']) disabled aria-disabled="true" @endif
-            @if($data['shortcutAlpine'])
-                x-on:keydown.{{ $data['shortcutAlpine'] }}.window.prevent="$el.click()"
+            @if($data['shortcutKeys'])
+                x-on:keydown.{{ $data['shortcutKeys'] }}.window="{{ $data['shortcutHandler'] }}"
             @endif
             @if($data['shortcutLabel']) data-shortcut="{{ $data['shortcutLabel'] }}"@endif
             @foreach($data['extraAttributes'] as $attr => $val)

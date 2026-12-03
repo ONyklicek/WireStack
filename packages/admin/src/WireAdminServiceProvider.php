@@ -15,6 +15,7 @@ use NyonCode\WireAdmin\Install\InstallOutcome;
 use NyonCode\WireAdmin\Install\InstallScaffold;
 use NyonCode\WireAdmin\Livewire\NavigationPins;
 use NyonCode\WireAdmin\Support\MenuMemory;
+use NyonCode\WireAdmin\Support\RequestNavigation;
 use NyonCode\WireCore\Core\Plugin\Hooks\PageMountingPayload;
 use NyonCode\WireCore\Core\Plugin\PluginManager;
 use NyonCode\WireCore\Core\Resources\Navigation\NavigationMemory;
@@ -58,7 +59,13 @@ class WireAdminServiceProvider extends PackageServiceProvider
             // it points Tailwind at `vendor/nyoncode` and defines `primary`,
             // and until something compiles them the shell renders with no
             // styling and no error anywhere.
-            ->registeredPackage(fn () => SetupRegistry::instance()->register(BuildFrontend::class))
+            ->registeredPackage(function (): void {
+                SetupRegistry::instance()->register(BuildFrontend::class);
+
+                // The menu, built once a request for every part of the shell
+                // that draws it — scoped, so it never outlives the request.
+                $this->app->scoped(RequestNavigation::class);
+            })
             ->bootedPackage(function (): void {
                 // Class-based, the way core registers its own tags: the layout
                 // and the sidebar both resolve services, and a component class

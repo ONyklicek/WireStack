@@ -117,6 +117,12 @@ it('runs a row action, with and without a form, and a bulk action', function () 
     ]);
 });
 
+it('runs an action without a modal on the open call, data or not', function () {
+    Livewire::test(TtmTable::class)->callTableAction('pay', 1, ['ignored' => true]);
+
+    expect(TtmInvoice::find(1)->status)->toBe('paid');
+});
+
 it('fails when a record is missing, or out of order', function () {
     expect(fn () => Livewire::test(TtmTable::class)->assertCanSeeTableRecords([3]))
         ->toThrow(AssertionFailedError::class, 'Record [3] is not on the table')

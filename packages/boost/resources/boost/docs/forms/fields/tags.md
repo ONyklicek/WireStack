@@ -57,6 +57,29 @@ Tags::make('tags')
     ->relationship('tags', 'name')   // many-to-many
 ```
 
+Bound to a `belongsToMany`, the chips are the titles of the related rows, and the
+field's name is no column of the parent:
+
+- **On an edit form** the chips are read off the record — the `name` of every
+  row the relation holds — when nothing else was filled into the field.
+- **On save**, after the record itself is written (so a new record has its key),
+  the relation is synced to the chips: a title that matches a row attaches that
+  row, a chip that was removed detaches its row, and a title with no row creates
+  one, `['name' => $title]`, on the related model.
+- **`allowNew(false)` closes the list.** A title with no row is then left out
+  instead of created, so only existing rows can be attached.
+
+```php
+Tags::make('tags')
+    ->relationship('tags', 'name')
+    ->suggestions(fn () => Tag::pluck('name')->all())
+    ->allowNew(false)   // attach existing tags only, never create one
+```
+
+The sync runs inside the save's transaction, so it commits or rolls back with the
+record. A `Tags` field without `relationship()` is a column as before: its array
+is written to the parent like any other value.
+
 ## Methods
 
 | Method | Type | Description |

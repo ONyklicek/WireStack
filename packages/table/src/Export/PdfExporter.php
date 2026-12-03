@@ -7,7 +7,9 @@ namespace NyonCode\WireTable\Export;
 use Barryvdh\DomPDF\PDF;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use NyonCode\WireCore\Core\Query\QueryPlan;
 use NyonCode\WireTable\Columns\Column;
+use NyonCode\WireTable\Data\EloquentDataSource;
 use NyonCode\WireTable\Exceptions\ExportException;
 use NyonCode\WireTable\Export\Contracts\Exporter;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -131,19 +133,23 @@ class PdfExporter implements Exporter
         $limit = max(1, (int) config('wire-table.export.pdf_max_rows', 5000));
         $rows = [];
 
-        foreach ($query->lazy(500) as $record) {
-            if (count($rows) >= $limit) {
-                throw ExportException::tooManyRowsForPdf($limit);
+        // Through the source like the other writers: the table's order, every
+        // row once.
+        (new EloquentDataSource($query))->chunk(new QueryPlan, 500, function ($records) use (&$rows, $limit, $columns): void {
+            foreach ($records as $record) {
+                if (count($rows) >= $limit) {
+                    throw ExportException::tooManyRowsForPdf($limit);
+                }
+
+                $row = [];
+
+                foreach ($columns as $column) {
+                    $row[] = $this->resolveColumnValue($column, $record);
+                }
+
+                $rows[] = $row;
             }
-
-            $row = [];
-
-            foreach ($columns as $column) {
-                $row[] = $this->resolveColumnValue($column, $record);
-            }
-
-            $rows[] = $row;
-        }
+        });
 
         $viewName = $this->view ?? 'wire-table::export.pdf';
 

@@ -12,6 +12,7 @@ use NyonCode\WireCore\Core\Query\FilterDefinition;
 use NyonCode\WireCore\Core\Query\JoinRegistry;
 use NyonCode\WireCore\Core\Query\QueryPlanner;
 use NyonCode\WireCore\Core\Query\SortDefinition;
+use NyonCode\WireCore\Exceptions\InvalidRelationPathException;
 
 beforeEach(function () {
     $this->registry = new MetadataRegistry;
@@ -462,4 +463,30 @@ it('builds relation graph from columns', function () {
 
     expect($plan->relationGraph)->not->toBeNull()
         ->and($plan->relationGraph->hasRelation('company'))->toBeTrue();
+});
+
+// ── Nested aggregates ────────────────────────────────────────
+
+it('keeps the relation prefix of a nested aggregate filter', function () {
+    // `company.users->count()` counts the company's users. Planning only the
+    // last relation counted the *base* model's `users` instead.
+    $plan = $this->planner->plan('App\\Models\\User', filters: [
+        FilterDefinition::make('company.users->count()', '>', 5),
+    ]);
+
+    expect($plan->filters[0]->isAggregate)->toBeTrue()
+        ->and($plan->filters[0]->aggregateRelation)->toBe('company.users');
+});
+
+it('refuses a nested aggregate column it cannot select', function () {
+    // withCount()/withSum() take a relation of the model itself; there is no
+    // honest way to select `company.users->count()`, and dropping the prefix
+    // selected a different number under the same heading.
+    expect(fn () => $this->planner->plan('App\\Models\\User', [TextComponent::make('company.users->count()')]))
+        ->toThrow(InvalidRelationPathException::class, 'company.users');
+});
+
+it('refuses to sort by a nested aggregate', function () {
+    expect(fn () => $this->planner->plan('App\\Models\\User', sorts: [SortDefinition::make('company.users->count()', 'desc')]))
+        ->toThrow(InvalidRelationPathException::class, 'company.users');
 });

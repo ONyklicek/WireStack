@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Component;
@@ -131,9 +132,19 @@ class FileUploadDeleteHost extends Component
 
     public array $data = ['docs' => ['uploads/a.png', 'uploads/b.png']];
 
+    public static bool $withRecord = true;
+
     public function form(Form $form): Form
     {
-        return $form->statePath('data')->schema([
+        // The record the files belong to: what is deleted must be what it holds.
+        $record = new class extends Model
+        {
+            protected $casts = ['docs' => 'array'];
+        };
+        $record->setRawAttributes(['docs' => json_encode(['uploads/a.png', 'uploads/b.png'])], true);
+        $record->exists = true;
+
+        return $form->statePath('data')->model(self::$withRecord ? $record : null)->schema([
             FileUpload::make('docs')->multiple()->disk('media')->deletesFromDisk(),
         ]);
     }
@@ -143,6 +154,20 @@ class FileUploadDeleteHost extends Component
         return '<div></div>';
     }
 }
+
+it('removes the reference but deletes no file when there is no record to say it was stored', function () {
+    Storage::fake('media');
+    Storage::disk('media')->put('uploads/a.png', 'x');
+    FileUploadDeleteHost::$withRecord = false;
+
+    $component = Livewire::test(FileUploadDeleteHost::class);
+    $component->call('removeUploadedFile', 'data.docs', 0);
+
+    expect($component->get('data')['docs'])->toBe(['uploads/b.png'])
+        ->and(Storage::disk('media')->exists('uploads/a.png'))->toBeTrue();
+
+    FileUploadDeleteHost::$withRecord = true;
+});
 
 it('removes the reference and deletes the file from disk when the field opts in', function () {
     Storage::fake('media');

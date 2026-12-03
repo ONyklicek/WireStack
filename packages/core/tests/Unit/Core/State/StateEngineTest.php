@@ -488,3 +488,27 @@ enum TestUnitEnum
     case Draft;
     case Published;
 }
+
+it('writes a literal dotted key back to the same key it reads from', function () {
+    // resolve()/has() read an existing literal `a.b` key first (Arr::get), so
+    // set()/forget() must address that same key — not a nested a → b.
+    $state = ['price.net' => 10];
+
+    StatePathResolver::set($state, 'price.net', 12);
+
+    expect($state)->toBe(['price.net' => 12])
+        ->and(StatePathResolver::resolve($state, 'price.net'))->toBe(12);
+
+    StatePathResolver::forget($state, 'price.net');
+
+    expect($state)->toBe([])
+        ->and(StatePathResolver::has($state, 'price.net'))->toBeFalse();
+});
+
+it('still nests a dotted path that is not a literal key', function () {
+    $state = [];
+
+    StatePathResolver::set($state, 'price.net', 12);
+
+    expect($state)->toBe(['price' => ['net' => 12]]);
+});

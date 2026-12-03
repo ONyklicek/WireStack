@@ -3,7 +3,7 @@
 @php $verticalLabels = $widget->hasVerticalLabels(); @endphp
 <div class="flex items-end justify-between gap-3 sm:gap-5">
     @foreach($items as $item)
-        @php $percent = $widget->percentageFor($item); @endphp
+        @php $percent = $widget->percentageFor($item, $ceiling ?? null); @endphp
         <div class="flex min-w-0 flex-1 flex-col items-center gap-3">
             <span class="text-sm font-semibold text-slate-900 dark:text-white">{{ $item->getFormattedValue() }}</span>
 

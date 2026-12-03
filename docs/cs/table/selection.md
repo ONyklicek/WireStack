@@ -108,6 +108,12 @@ Gesta fungují i v tomto režimu a čtou se tak, jak se od „všechno kromě…
 - Zaškrtávátko v hlavičce edituje výjimky a nikdy vás tiše nevrátí zpět k
   výčtovému výběru.
 
+**Režim ukončí každá změna filtrů.** Nastavení, vyčištění nebo odebrání filtru,
+filtr podle buňky z jejího menu i použití uloženého pohledu procházejí stejným
+resetem jako zápis samotného ovládacího prvku filtru, takže se „vše odpovídající“
+nikdy nerozšíří na řádky, které uživatel nevybral — výběr spadne zpět na
+explicitní. Řazení a stránkování ho nechávají být.
+
 ## Řádek, který výběr nevezme
 
 `Table::rowInactive(…, fn (InactiveRow $row) => $row->selectable(false))` udrží

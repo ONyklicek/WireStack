@@ -47,12 +47,14 @@ the other one is behind a warning that names what it will break. See
 'folders_table' => 'wire_media_folders',
 
 'accepts' => [],                    // MIME types or extensions; empty accepts whatever your own rules do [tl! focus:start]
+'refuses' => ['html', 'svg', 'js', 'php', 'text/html', /* … */], // refused whatever `accepts` says
 'max_size' => 10240,                // kilobytes, the unit Laravel's rules use [tl! focus:end]
 
 'route' => [
     'enabled' => true,              // the only way a private disk's files reach a browser
     'prefix' => 'wire-media',
     'middleware' => ['web', 'auth'],
+    'automatic' => true,            // place the `media` route group until the application does
 ],
 
 'thumbnails' => [
@@ -79,6 +81,19 @@ because there is nothing more to them than the line above:
 - **`accepts` and `max_size`** are the library's own upload rules. `accepts`
   empty means the library refuses nothing that your validation lets through —
   useful for a private library, and the wrong default for one anybody uploads to.
+- **`refuses`** is refused whatever `accepts` says: the types a browser runs
+  rather than shows, among them `html`, `htm`, `xhtml`, `mht`, `svg`, `svgz`, `xml`, `xsl`,
+  `js`, `mjs`, `php`, `phtml`, `phar` and their MIME types. On the default
+  `public` disk a stored file is served from your application's own origin, so an
+  HTML page or an SVG carrying a script would run with the session of whoever
+  opened its link. An entry is read like `accepts` — a MIME type when it has a
+  slash, an extension otherwise — and is matched against the name the file
+  arrived with, the type the browser claimed **and** the type its bytes turn out
+  to be, so a page renamed `photo.png` is still refused. A refused upload fails
+  with `wire-module-media::messages.refused_type`, and a file a form field had
+  already stored is deleted rather than left on the disk. Empty the list only for
+  a library that serves its files from another origin, or only through the
+  download route.
 - **`table` and `folders_table`** name where rows live, for an application that
   already had a `media` table when this one arrived.
 
@@ -179,8 +194,35 @@ now streamed through the module's own route.
     'enabled' => true,
     'prefix' => 'wire-media',
     'middleware' => ['web', 'auth'],
+    'automatic' => true,
 ],
 ```
+
+**The route is a group your application places**, like every route group of the
+framework — no service provider registers it. `php artisan wire:install` writes
+it into `routes/web.php` in its *Media routes* step, under the prefix and
+middleware the config names today, so the URLs stay what they were:
+
+```php
+// routes/web.php
+Route::middleware(['web', 'auth'])->prefix('wire-media')->group(function () {
+    Route::wire('media');                 // `show` and `download`, under fixed names
+});
+```
+
+Or name it as a `media` entry of `wire-core.routes.groups`, which starts from
+`wire-module-media.route.prefix` and `.middleware`. The route names are fixed
+(`wire-media.show`, `wire-media.download`), because every file's URL is built
+from them.
+
+**`automatic` keeps an upgraded application working.** Every installation before
+the group existed had the route without asking for it, and would lose every
+private file's URL the day it stopped being there. So while
+`route.automatic` (`WIRE_MEDIA_ROUTE_AUTOMATIC`) is on — the default — an
+application whose route file does not place `media` and whose config does not
+name it gets the group placed for it, at the same address and under the same
+names. Placing the group yourself, or naming it in `wire-core.routes.groups`
+(`false` included), turns that off; so does setting it `false`.
 
 **"Published" is the disk's `url` key, not what `Storage::url()` says.** Laravel
 answers `/storage/{path}` for *any* local disk whether or not that address
@@ -218,7 +260,12 @@ public function delete(User $user, Media $media): bool
 
 `viewAny` and `create` are asked about the class, because there is no record to
 ask about yet. A selection is asked one row at a time: deleting ten files where
-the policy refuses three deletes the other seven and says so once.
+the policy refuses three deletes the other seven and says so once. The same
+goes for what is only *shown*: the details panel and the rename box ask `view`
+before they show a file's name (and the panel asks again on every render, since
+it stays open while the answer can change), the picker asks `view` of each file
+before it hands back its URL, and the keys of the open panel and the file being
+renamed are locked, so the browser cannot point them at another row.
 
 **The picker is a chooser, not the library.** The picker modal is rendered on
 every page of the panel, so a form field can open it — which means its methods
@@ -547,6 +594,11 @@ stored bytes is matched against what is there, and an upload of a file already i
 the library hands back the existing row and deletes the copy it just made. The
 same photograph uploaded from three screens should be one row with one URL and
 one alt text, or every use of it drifts apart.
+
+**Only a row the uploader may see counts.** The match is library-wide, but not
+past the policy: handing back a row the user may not `view` would hand them its
+key, its name and its URL in answer to an upload of the same bytes. A copy they
+cannot see becomes a new row of their own.
 
 Checksums are only taken on disks with real files behind them. On S3 the file is
 not pulled back down to hash it — duplicate detection is a convenience, and one

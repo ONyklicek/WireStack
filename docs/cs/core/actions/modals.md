@@ -167,6 +167,32 @@ Action::make('edit')
     ]);
 ```
 
+Akce v patičce mluví stejným slovníkem viditelnosti jako akce, ve které sedí —
+`visible()`, `hidden()`, `disabled()`, `authorize()`, `permission()` a
+`authorizeUsing()` — a closura dostane záznam modalu (v modalu hromadné nebo
+hlavičkové akce žádný). Pravidla se vyhodnotí při vykreslení modalu a znovu,
+když se vrátí kliknutí:
+
+- akce v patičce, kterou uživatel na daném záznamu použít nesmí, se **nevykreslí**
+  a volání, které ji jmenuje, je odmítnuto;
+- **zakázaná** se vykreslí neaktivní a volání, které ji jmenuje, je odmítnuto také;
+- akce v patičce se spustí jen dokud je na záznamu spustitelná i její rodičovská
+  akce — modal nechaný otevřený, zatímco se záznam pod ním změnil, nespustí nic,
+  co by už nenabídl.
+
+```php
+Action::make('invoice')
+    ->form([...])
+    ->modalFooterActions([
+        ModalFooterAction::make('send')
+            ->label('Uložit a odeslat')
+            ->authorize('send')                                   // [tl! focus:start]
+            ->disabled(fn (Order $record) => $record->customer_email === null)
+            ->hidden(fn (Order $record) => $record->is_cancelled)  // [tl! focus:end]
+            ->action(fn (array $data, Order $record) => $record->sendInvoice($data)),
+    ]);
+```
+
 ## Vrstvené (vnořené) modaly
 
 Otevření akce, když už je nějaký modal otevřený, **navrství** nový modal nad ten

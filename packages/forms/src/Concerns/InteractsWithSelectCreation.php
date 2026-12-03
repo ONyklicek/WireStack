@@ -48,7 +48,7 @@ trait InteractsWithSelectCreation
             return;
         }
 
-        $field = $this->resolveFieldForAction($statePath);
+        $field = $this->resolveEditableFieldForAction($statePath);
 
         if (! $field instanceof Select || ! $field->hasCreateOptionForm()) {
             return;
@@ -72,7 +72,7 @@ trait InteractsWithSelectCreation
             return;
         }
 
-        $field = $this->resolveFieldForAction($statePath);
+        $field = $this->resolveEditableFieldForAction($statePath);
 
         if (! $field instanceof Select || ! $field->hasCreateOptionForm()) {
             $this->unmountCreateOption();
@@ -91,7 +91,10 @@ trait InteractsWithSelectCreation
         // Throws ValidationException on failure, leaving the modal open with errors.
         $form->validate();
 
-        $value = Select::normalizeOptionValue($field->createOption($form->getState()));
+        // Only what the option form declares and the user could edit: its state
+        // is the browser's, and a key it never asked for would otherwise be
+        // mass-assigned into the new record.
+        $value = Select::normalizeOptionValue($field->createOption($form->writableData($form->getState(), creating: true)));
 
         if ($value !== null) {
             $old = data_get($this, $statePath);
@@ -160,7 +163,7 @@ trait InteractsWithSelectCreation
             return;
         }
 
-        $field = $this->resolveFieldForAction($statePath);
+        $field = $this->resolveEditableFieldForAction($statePath);
 
         if (! $field instanceof Select || ! $field->hasEditOptionForm() || $field->isMultiple()) {
             return;
@@ -187,7 +190,7 @@ trait InteractsWithSelectCreation
             return;
         }
 
-        $field = $this->resolveFieldForAction($statePath);
+        $field = $this->resolveEditableFieldForAction($statePath);
 
         if (! $field instanceof Select || ! $field->hasEditOptionForm()) {
             $this->unmountEditOption();
@@ -292,9 +295,11 @@ trait InteractsWithSelectCreation
 
     /**
      * Provided by {@see InteractsWithFieldActions}, which every forms host also
-     * composes. Declared abstract so this trait resolves in isolation.
+     * composes. Declared abstract so this trait resolves in isolation. A select
+     * the user cannot see or edit opens no option modal: what that modal saves
+     * ends up as the field's value.
      */
-    abstract protected function resolveFieldForAction(string $statePath): ?FieldComponent;
+    abstract protected function resolveEditableFieldForAction(string $statePath): ?FieldComponent;
 
     /**
      * Provided by {@see InteractsWithFieldActions}. Resolves against the host's

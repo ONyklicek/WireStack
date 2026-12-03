@@ -47,6 +47,14 @@ RepeatableEntry::make('lines')
     ]);
 ```
 
+**Kdo je vidí a spustí.** Akce infolistu se řídí stejnými pravidly jako řádková
+akce, vyhodnocenými proti záznamu, na který je navázaná entry, sekce nebo řádek:
+`authorize()`, `permission()`, `authorizeUsing()` a `visible()` / `hidden()` se
+záznamem rozhodují, zda se tlačítko vykreslí, a hostitel se na tatáž pravidla
+ptá znovu, když kliknutí akci jmenuje — tlačítko, které uživatel neviděl, request
+spustit nemůže. Akce s `disabled()` se vykreslí neaktivní a při volání je
+odmítnuta. Akce na widgetech a dalších zobrazovacích komponentách platí totéž.
+
 <a id="inside-an-action-modal"></a>
 
 ## Uvnitř action modalu

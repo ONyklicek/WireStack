@@ -6,6 +6,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 use NyonCode\WireForms\Components\TextInput;
 use NyonCode\WireModuleSettings\Contracts\DescribesSettingsGroup;
@@ -239,15 +240,29 @@ it('refuses to open a group this user may not see', function () {
 
 it('refuses to save a group this user may not see, even from a tampered snapshot', function () {
     // The group is a public property, so it rides in the snapshot and comes back
-    // from the browser. A user who may open one group must not be able to save
-    // another by editing the value that travels — which is why the check is at
-    // the write and not only at the mount that put the value there.
+    // from the browser. It is locked, so a rewritten one never arrives.
     config()->set('wire-module-settings.groups', [SgPlain::class, SgGuarded::class]);
 
-    Livewire::test(SettingsPage::class)
-        ->set('group', 'guarded')
-        ->call('save')
-        ->assertForbidden();
+    expect(fn () => Livewire::test(SettingsPage::class)->set('group', 'guarded'))
+        ->toThrow(CannotUpdateLockedPropertyException::class)
+        ->and(Settings::has('four', 'guarded'))->toBeFalse();
+});
+
+it('asks about the group again at the write, not only at the mount', function () {
+    // Granted when the page opened, revoked before it saved.
+    config()->set('wire-module-settings.groups', [SgGuarded::class]);
+
+    $granted = true;
+    Gate::define('settings.guarded', function () use (&$granted): bool {
+        return $granted;
+    });
+    $this->actingAs(new User);
+
+    $page = Livewire::test(SettingsPage::class, ['record' => 'guarded'])->set('data.four', 'x');
+
+    $granted = false;
+
+    $page->call('save')->assertForbidden();
 
     expect(Settings::has('four', 'guarded'))->toBeFalse();
 });

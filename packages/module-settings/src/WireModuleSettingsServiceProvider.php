@@ -12,6 +12,7 @@ use NyonCode\WireCore\Foundation\Setup\SetupRegistry;
 use NyonCode\WireModuleSettings\Install\CacheSettingsInMemory;
 use NyonCode\WireModuleSettings\Models\Setting;
 use NyonCode\WireModuleSettings\Resources\SettingsResource;
+use NyonCode\WireModuleSettings\Support\RequestSettings;
 use NyonCode\WireModuleSettings\Support\Settings;
 use NyonCode\WireModuleSettings\Support\SettingsGroups;
 use NyonCode\WireModuleSettings\Support\SettingsRegistry;
@@ -34,6 +35,10 @@ class WireModuleSettingsServiceProvider extends PackageServiceProvider
                 // instance()` will have bound it already. Replacing that
                 // instance here would drop the tab it was registered into.
                 $this->app->singletonIf(SettingsRegistry::class);
+
+                // A settings group, read once a request rather than once a
+                // value — scoped, so it never outlives the request.
+                $this->app->scoped(RequestSettings::class);
 
                 $this->app->resolving(PluginManager::class, function (PluginManager $manager): void {
                     if (! $manager->has('settings')) {

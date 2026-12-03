@@ -71,6 +71,7 @@ return [
     'details_saved' => 'Uloženo.',
     'use_selected' => 'Použít vybrané',
     'pick_title' => 'Vybrat z knihovny',
+    'refused_type' => 'Takový soubor se tu neukládá — prohlížeč by ho spustil, místo aby ho zobrazil.',
     'duplicate' => '{1} Ten soubor už v knihovně je — použije se ten původní.|[2,*] :count z těch souborů už v knihovně bylo — použijí se ty původní.',
     'choose' => 'Vybrat z knihovny',
     'replace' => 'Nahradit',

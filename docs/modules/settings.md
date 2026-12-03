@@ -411,7 +411,9 @@ final class BillingSettings implements SettingsGroup, GuardsSettingsGroup
 A group the current user fails is not in the switcher, opening its URL is a 403,
 and so is saving it — the group name is a public property, so it rides in the
 Livewire snapshot and comes back from the browser, and a user who may open one
-group must not be able to save another by editing the value that travels.
+group must not be able to save another by editing the value that travels. So it
+is also `#[Locked]`: the form was built and authorized for the group at mount,
+and Livewire refuses a request that rewrites it.
 
 A user who fails *every* declared group gets a 403 for the screen too, rather
 than the empty state: that one says "declare a SettingsGroup class and list it in

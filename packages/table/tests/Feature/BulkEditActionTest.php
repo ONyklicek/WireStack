@@ -17,6 +17,9 @@ use NyonCode\WireTable\Actions\BulkEditAction;
 use NyonCode\WireTable\Columns\TextColumn;
 use NyonCode\WireTable\Concerns\WithTable;
 use NyonCode\WireTable\Table;
+use NyonCode\WireTable\Tests\Support\ServerSideCall;
+
+ServerSideCall::register();
 
 /*
  * Set the same value on every selected record, field by field: only what the
@@ -81,7 +84,7 @@ it('writes only the switched-on fields, to the selected records only', function 
     Livewire::test(BeaComponent::class)
         ->call('toggleRecordSelection', '1')
         ->call('toggleRecordSelection', '3')
-        ->call('executeBulkActionWithData', 'bulkEdit', [
+        ->callServerSide('executeBulkActionWithData', 'bulkEdit', [
             '__change_status' => true,
             'status' => 'closed',
             // Shown, filled, but not switched on: left alone.

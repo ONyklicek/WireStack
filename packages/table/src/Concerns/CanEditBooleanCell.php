@@ -6,6 +6,7 @@ namespace NyonCode\WireTable\Concerns;
 
 use Illuminate\Database\Eloquent\Model;
 use NyonCode\WireCore\Core\Capabilities\Capability;
+use NyonCode\WireTable\Support\BooleanCellValue;
 
 /**
  * Shared wiring for a column whose cell writes a boolean straight to the record
@@ -30,6 +31,28 @@ trait CanEditBooleanCell
     public function canEdit(Model $record): bool
     {
         return ! $this->isDisabled($record);
+    }
+
+    /**
+     * Store what was sent as the boolean it spells; leave anything else as it
+     * came, for {@see validate()} to refuse.
+     */
+    public function dehydrateState(mixed $state, ?Model $record = null): mixed
+    {
+        return BooleanCellValue::from($state) ?? $state;
+    }
+
+    /**
+     * A boolean cell takes a boolean and nothing else — the editor posts one,
+     * and a forged request posting a string must not reach the column.
+     *
+     * @return array{valid: bool, errors: array<int, string>}
+     */
+    public function validate(mixed $value, ?Model $record = null): array
+    {
+        return is_bool($value)
+            ? ['valid' => true, 'errors' => []]
+            : ['valid' => false, 'errors' => [__('wire-table::messages.validation_failed')]];
     }
 
     /** Mark the column editable. */

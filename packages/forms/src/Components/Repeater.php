@@ -17,6 +17,7 @@ use NyonCode\WireForms\Concerns\ClonesItemSchema;
 use NyonCode\WireForms\Concerns\HasFormValidation;
 use NyonCode\WireForms\Concerns\HasItemLimits;
 use NyonCode\WireForms\Contracts\HasValidation;
+use NyonCode\WireForms\Contracts\ProvidesItemValidationRules;
 use NyonCode\WireForms\Forms\Runtime\RelationshipSaveHandler;
 
 /**
@@ -35,6 +36,7 @@ use NyonCode\WireForms\Forms\Runtime\RelationshipSaveHandler;
 class Repeater extends LayoutComponent implements CanBeDehydratedContract, HasValidation
 {
     use CanBeDehydrated {
+        dehydrated as private declareDehydrated;
         isDehydrated as isDehydratedByDeclaration;
     }
     use ClonesItemSchema;
@@ -72,6 +74,9 @@ class Repeater extends LayoutComponent implements CanBeDehydratedContract, HasVa
 
     protected bool|Closure $isDisabled = false;
 
+    /** Whether the owner called {@see dehydrated()} rather than leaving the default. */
+    protected bool $dehydratedExplicitly = false;
+
     /** @var Closure|null fn(array): array — mutate item data before saving */
     protected ?Closure $mutateRelationshipDataBeforeSaveUsing = null;
 
@@ -100,6 +105,23 @@ class Repeater extends LayoutComponent implements CanBeDehydratedContract, HasVa
     public function isDehydrated(): bool
     {
         return $this->relationship === null && $this->isDehydratedByDeclaration();
+    }
+
+    /**
+     * Whether the rows are written on save. Said explicitly, it also lets a
+     * disabled repeater's rows be taken from the browser.
+     */
+    public function dehydrated(bool|Closure $condition = true): static
+    {
+        $this->dehydratedExplicitly = true;
+
+        return $this->declareDehydrated($condition);
+    }
+
+    /** Whether {@see dehydrated()} was called on this repeater. */
+    public function isDehydratedExplicitly(): bool
+    {
+        return $this->dehydratedExplicitly;
     }
 
     /** Whether the user can add rows. */
@@ -477,6 +499,12 @@ class Repeater extends LayoutComponent implements CanBeDehydratedContract, HasVa
      * components (Grid, Section, Fieldset, …) so fields wrapped in a layout are
      * validated the same as direct children.
      *
+     * A repeater nested in a row is not a layout here: its children live in
+     * its own rows, one level further down, so its rules are keyed the way the
+     * form keys a top-level repeater's — container rules at its name, child
+     * rules at `{name}.*.{child}`. A list field's per-item rules mount at
+     * `{name}.*`, as they do at the top level.
+     *
      * @param  array<int, Component|LayoutComponent>  $components
      * @return array<string, array<int, mixed>>
      */
@@ -485,6 +513,21 @@ class Repeater extends LayoutComponent implements CanBeDehydratedContract, HasVa
         $rules = [];
 
         foreach ($components as $component) {
+            if ($component instanceof self) {
+                $name = $component->getName();
+                $containerRules = $component->getContainerValidationRules();
+
+                if ($containerRules !== []) {
+                    $rules[$name] = $containerRules;
+                }
+
+                foreach ($component->getItemValidationRules() as $childName => $childRules) {
+                    $rules["{$name}.*.{$childName}"] = $childRules;
+                }
+
+                continue;
+            }
+
             if ($component instanceof LayoutComponent) {
                 $rules = array_merge($rules, $this->collectItemValidationRules($component->getSchema()));
 
@@ -498,6 +541,12 @@ class Repeater extends LayoutComponent implements CanBeDehydratedContract, HasVa
                 // validate() omits it from the validated data and its value is
                 // silently dropped before it reaches the relationship save.
                 $rules[$component->getName()] = $childRules !== [] ? $childRules : ['nullable'];
+
+                $itemRules = $component instanceof ProvidesItemValidationRules ? $component->itemValidationRules() : [];
+
+                if ($itemRules !== []) {
+                    $rules["{$component->getName()}.*"] = $itemRules;
+                }
             }
         }
 

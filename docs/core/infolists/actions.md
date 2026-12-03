@@ -47,6 +47,14 @@ RepeatableEntry::make('lines')
     ]);
 ```
 
+**Who sees and runs them.** An infolist action answers the same rules a row
+action does, judged against the record the entry, section or row is bound to:
+`authorize()`, `permission()`, `authorizeUsing()` and a record-aware `visible()` /
+`hidden()` decide whether the button is drawn, and the host asks the same rules
+again when a click names the action — a button the user was not shown is not one
+a request can run. A `disabled()` action is drawn inert and refused when called.
+Actions on widgets and other display components follow the same rule.
+
 ## Inside an action modal
 
 A `ViewAction` (or any action) can open a read-only modal that shows the record in an infolist. `infolist()` mirrors `form()`: the action's record is bound automatically, the modal is **not** a confirmation, and it renders only a close button.

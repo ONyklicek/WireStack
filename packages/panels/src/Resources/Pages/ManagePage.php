@@ -11,6 +11,7 @@ use NyonCode\WireCore\Actions\DeleteAction;
 use NyonCode\WireCore\Actions\EditAction;
 use NyonCode\WireForms\Contracts\ProvidesResourceForm;
 use NyonCode\WireForms\Forms\Form;
+use NyonCode\WirePanels\Resources\Support\RecordAbility;
 use NyonCode\WireTable\Table;
 
 /**
@@ -62,7 +63,7 @@ abstract class ManagePage extends ListPage
             ->icon('plus')
             ->modalHeading(__('wire-panels::messages.create', ['label' => $this->resourceLabel() ?? '']))
             ->form(fn (): Form => $this->manageForm())
-            ->action(fn (array $data) => $model::query()->create($this->manageForm()->writableData($data)))
+            ->action(fn (array $data) => $model::query()->create($this->manageForm()->writableData($data, creating: true)))
             ->successNotification(__('wire-panels::messages.created', ['label' => $this->resourceLabel() ?? '']));
     }
 
@@ -112,7 +113,7 @@ abstract class ManagePage extends ListPage
     {
         $model = static::$resource !== null ? static::$resource::modelClass() : null;
 
-        if ($model === null || Gate::getPolicyFor($model) === null) {
+        if ($model === null || ! app(RecordAbility::class)->governs($model)) {
             return $action;
         }
 

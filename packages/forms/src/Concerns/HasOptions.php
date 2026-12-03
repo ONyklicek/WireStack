@@ -67,9 +67,7 @@ trait HasOptions
      */
     public function implicitValidationRules(): array
     {
-        $known = is_array($this->options) || EnumResolver::isEnumClass($this->evaluate($this->options));
-
-        if (! $known || $this->acceptsValuesOutsideOptions()) {
+        if (! $this->hasKnownOptions() || $this->acceptsValuesOutsideOptions()) {
             return [];
         }
 
@@ -77,7 +75,7 @@ trait HasOptions
             return [];
         }
 
-        $keys = array_keys($this->getOptions());
+        $keys = $this->allowedOptionKeys();
 
         if ($keys === []) {
             return [];
@@ -86,6 +84,46 @@ trait HasOptions
         return $this->isRequired()
             ? [Rule::in($keys)]
             : ['nullable', Rule::in($keys)];
+    }
+
+    /**
+     * The item half of {@see implicitValidationRules()}: a list field (a
+     * multiple select, a checkbox list) holds an array, which one `in:` on the
+     * field's own key cannot describe — so each item gets it, mounted by the
+     * resolver at `field.*`. Under the same conditions: the options are known,
+     * and the field takes no value beyond them.
+     *
+     * @return array<int, mixed>
+     */
+    public function itemValidationRules(): array
+    {
+        if ($this->getStateType() !== 'array' || ! $this->hasKnownOptions() || $this->acceptsValuesOutsideOptions()) {
+            return [];
+        }
+
+        $keys = $this->allowedOptionKeys();
+
+        return $keys === [] ? [] : [Rule::in($keys)];
+    }
+
+    /**
+     * Whether the valid value set is known up front: literal options or an
+     * enum class. A closure's set may depend on state the owner did not mean
+     * to freeze, so it is left alone.
+     */
+    protected function hasKnownOptions(): bool
+    {
+        return is_array($this->options) || EnumResolver::isEnumClass($this->evaluate($this->options));
+    }
+
+    /**
+     * Every value the field offers.
+     *
+     * @return array<int, string|int>
+     */
+    protected function allowedOptionKeys(): array
+    {
+        return array_keys($this->getOptions());
     }
 
     /**

@@ -75,14 +75,15 @@ abstract class EditableEntry extends Entry
      *
      * The client-side disabled state is only cosmetic (a forged request could
      * still reach the host), so a per-record disabled entry must be rejected
-     * here too. The record is rebound first so a Closure disabled() rule sees the
-     * freshly locked record.
+     * here too. The same goes for visibility: an entry the panel does not draw
+     * for this record is not one a request may write. The record is rebound
+     * first so a Closure visible()/disabled() rule sees the freshly locked record.
      */
     public function canEdit(Model $record): bool
     {
         $this->record($record);
 
-        return ! $this->isDisabled();
+        return $this->isVisible() && ! $this->isDisabled();
     }
 
     /**

@@ -298,6 +298,27 @@ An action renamed or removed between dispatch and run throws for the same
 reason: the job carries the name, so there is nothing left to execute and saying
 so beats failing silently.
 
+### Who it runs as
+
+**The user who clicked.** A worker has no session, so without help everything
+that reads `auth()` — the action's own `authorize()`, a query scope that limits a
+user to their team, a policy, the database notification that says the job is
+done — would answer for nobody. The job carries who started it as a key and a
+guard name (`QueuedInitiator`), signs that user in for the duration of the job
+without a session, and signs them out again however the job ends, so the
+worker's next job — somebody else's — does not run as them.
+
+When the user cannot be signed in again — the account was deleted, or the guard
+keeps no users to look one up in — the job is **refused** with a
+`QueuedActionException` rather than run as nobody. Queued exports and imports
+go through the same initiator.
+
+Only a host that can find an action again by name can queue one: the worker
+rebuilds the host and asks `resolveActionByName()`, which a table host has. A
+`->queue()` action on a host without it is refused in the request
+(`QueuedActionException::hostCannotQueue()`), before the user is told the work
+is on its way.
+
 ## Plugin Hooks: action.executing / action.executed
 
 Beside the per-action callbacks above, two plugin hooks fire around **every**

@@ -133,6 +133,18 @@ trait HasInactiveRecords
         return ! $this->getInactiveRow()->allowsSelection() && $this->isRecordInactive($record);
     }
 
+    /**
+     * Whether this record's cells refuse an inline write, whatever column it is.
+     *
+     * The dedicated editors already answer through the rule pushed into them
+     * ({@see shareInactiveStateWithColumns()}); a plain `->editable()` column
+     * has no editor to push into and is asked through this instead.
+     */
+    public function isRecordEditLocked(Model $record): bool
+    {
+        return ! $this->getInactiveRow()->allowsEditing() && $this->isRecordInactive($record);
+    }
+
     /** Whether this record's actions are inert, unbuilt in the context menu, and refused by the host. */
     public function isRecordActionLocked(Model $record): bool
     {

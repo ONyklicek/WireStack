@@ -15,14 +15,16 @@ use NyonCode\WireCore\Core\Query\FilterClause;
 use NyonCode\WireCore\Core\Query\QueryPlan;
 use NyonCode\WireCore\Core\Query\Search\LikePredicate;
 use NyonCode\WireCore\Core\Support\SqlSafety;
+use NyonCode\WireCore\Exceptions\InvalidRelationPathException;
+use Throwable;
 
 /**
  * Applies filter clauses from the QueryPlan to the builder.
  *
  * Base-table filters become plain WHERE clauses. Relation filters are applied
- * natively through whereHas()/orWhereHas() on the dot-notation relation path —
+ * natively as Eloquent existence checks along the dot-notation relation path —
  * Eloquent owns the join keys, global scopes, and relation constraints, and it
- * handles nested paths and to-many relations that a manual JOIN could not.
+ * handles nested paths, to-many and MorphTo relations that a manual JOIN could not.
  */
 final class ApplyFilters implements QueryPipe
 {
@@ -64,26 +66,27 @@ final class ApplyFilters implements QueryPipe
             return;
         }
 
-        $this->applyComparison($builder, $filter->getQualifiedColumn(), $filter->operator, $filter->value, $filter->boolean);
+        $column = $filter->onBaseModel && $filter->tableAlias === null
+            ? $builder->qualifyColumn($filter->column)
+            : $filter->getQualifiedColumn();
+
+        $this->applyComparison($builder, $column, $filter->operator, $filter->value, $filter->boolean);
     }
 
     /**
-     * Apply a relation filter as whereHas()/orWhereHas() on the dot-notation
+     * Apply a relation filter as an existence check along the dot-notation
      * relation path. The comparison runs against the related model's own column
      * inside the existence subquery Eloquent builds.
      *
-     * A path containing a MorphTo cannot be expressed via whereHas (there is no
-     * single related model to constrain); such a filter is skipped, preserving
-     * the previous behaviour of not applying it rather than throwing.
+     * A MorphTo segment is constrained across every type the table actually
+     * points at (`whereHasMorph(…, '*')`), so a path through one filters rather
+     * than being dropped. A segment that is not a resolvable relation throws:
+     * skipping it left the filter showing as active over every row.
      *
      * @param  Builder<Model>  $builder
      */
     private function applyRelationFilter(Builder $builder, FilterClause $filter, string $relationPath): void
     {
-        if (! $this->isWhereHasSafe($builder->getModel(), $relationPath)) {
-            return;
-        }
-
         $constraint = fn (Builder $related) => $this->applyComparison(
             $related,
             $filter->column,
@@ -91,34 +94,26 @@ final class ApplyFilters implements QueryPipe
             $filter->value,
         );
 
-        if ($filter->boolean === 'or') {
-            $builder->orWhereHas($relationPath, $constraint);
-
-            return;
-        }
-
-        $builder->whereHas($relationPath, $constraint);
+        $this->whereHasPath($builder, $relationPath, explode('.', $relationPath), $constraint, '>=', 1, $filter->boolean);
     }
 
     /**
      * Apply an aggregate filter (e.g. "orders->count() > 5") as a WHERE over the
      * aggregate subquery — never as HAVING, which Postgres rejects without a
-     * GROUP BY. `count` and `exists` map to Eloquent's native whereHas count
-     * comparison / whereDoesntHave, so keys and the relation's scopes are honoured
-     * automatically. `sum`/`avg`/`min`/`max` have no native primitive and are not
-     * yet supported (they would need a correlated aggregate subquery); such a
+     * GROUP BY. `count` and `exists` map to Eloquent's native existence count
+     * comparison, so keys and the relation's scopes are honoured automatically.
+     * `sum`/`avg`/`min`/`max` have no native primitive and are not yet
+     * supported (they would need a correlated aggregate subquery); such a
      * filter is skipped rather than mis-applied.
      *
      * @param  Builder<Model>  $builder
      */
     private function applyAggregateFilter(Builder $builder, FilterClause $filter, string $relation): void
     {
-        if (! $this->isWhereHasSafe($builder->getModel(), $relation)) {
-            return;
-        }
+        $segments = explode('.', $relation);
 
         if ($filter->aggregateFunction === 'count') {
-            $builder->whereHas($relation, null, $filter->operator, (int) $filter->value);
+            $this->whereHasPath($builder, $relation, $segments, null, $filter->operator, (int) $filter->value);
 
             return;
         }
@@ -126,47 +121,67 @@ final class ApplyFilters implements QueryPipe
         if ($filter->aggregateFunction === 'exists') {
             // A truthy value keeps parents that have at least one related row;
             // a falsy value keeps those with none.
-            if ($filter->value) {
-                $builder->whereHas($relation);
-            } else {
-                $builder->whereDoesntHave($relation);
-            }
+            $this->whereHasPath($builder, $relation, $segments, null, $filter->value ? '>=' : '<', 1);
         }
     }
 
     /**
-     * Whether every segment of a dot-notation relation path is a relation that
-     * whereHas() can constrain — i.e. none is a MorphTo. Resolves relations from
-     * the live model chain using Eloquent's own relation objects.
+     * An existence check along a relation path, one segment at a time — the
+     * nesting Eloquent's dotted `has()` does, with a MorphTo segment
+     * constrained through `hasMorph()` instead of refused. The count applies to
+     * the last segment, as it does in Eloquent.
+     *
+     * @param  Builder<Model>  $builder
+     * @param  array<int, string>  $segments
+     * @param  (Closure(Builder<Model>): mixed)|null  $constraint
+     *
+     * @throws InvalidRelationPathException When a segment is not a resolvable relation.
      */
-    private function isWhereHasSafe(Model $model, string $relationPath): bool
+    private function whereHasPath(Builder $builder, string $path, array $segments, ?Closure $constraint, string $operator, int $count, string $boolean = 'and'): void
     {
-        $current = $model;
+        $segment = (string) array_shift($segments);
+        $relation = $this->relation($builder->getModel(), $path, $segment);
 
-        foreach (explode('.', $relationPath) as $segment) {
-            $method = Str::camel($segment);
-
-            if (! method_exists($current, $method)) {
-                return false;
-            }
-
-            try {
-                $relation = $current->{$method}();
-            } catch (\Throwable) {
-                // A probe, and the method is named for its answer: a segment
-                // that will not resolve is not whereHas-safe. The caller's
-                // fallback path handles false; there is nothing to report.
-                return false;
-            }
-
-            if (! $relation instanceof Relation || $relation instanceof MorphTo) {
-                return false;
-            }
-
-            $current = $relation->getRelated();
+        if ($segments !== []) {
+            $constraint = fn (Builder $related) => $this->whereHasPath($related, $path, $segments, $constraint, $operator, $count);
+            [$operator, $count] = ['>=', 1];
         }
 
-        return true;
+        if ($relation instanceof MorphTo) {
+            $builder->hasMorph($segment, '*', $operator, $count, $boolean, $constraint);
+
+            return;
+        }
+
+        $builder->has($segment, $operator, $count, $boolean, $constraint);
+    }
+
+    /**
+     * The relation one path segment names on a model.
+     *
+     * @return Relation<Model, Model, mixed>
+     *
+     * @throws InvalidRelationPathException
+     */
+    private function relation(Model $model, string $path, string $segment): Relation
+    {
+        $method = Str::camel($segment);
+
+        if (! method_exists($model, $method)) {
+            throw InvalidRelationPathException::unresolvableSegment($path, $segment);
+        }
+
+        try {
+            $relation = $model->{$method}();
+        } catch (Throwable $e) {
+            throw InvalidRelationPathException::unresolvableSegment($path, $segment, $e);
+        }
+
+        if (! $relation instanceof Relation) {
+            throw InvalidRelationPathException::unresolvableSegment($path, $segment);
+        }
+
+        return $relation;
     }
 
     /**

@@ -9,7 +9,10 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Str;
 use NyonCode\WireCore\Actions\Jobs\RunActionJob;
+use NyonCode\WireCore\Foundation\Support\QueuedInitiator;
+use NyonCode\WireTable\Exceptions\ExportException;
 use NyonCode\WireTable\Export\Contracts\Exporter;
 use NyonCode\WireTable\Export\ExportFormat;
 use NyonCode\WireTable\Export\TableExport;
@@ -52,13 +55,28 @@ class RunExportJob implements ShouldQueue
         public readonly ?string $disk = null,
         public readonly string $directory = 'exports',
         public readonly array $state = [],
+        public readonly QueuedInitiator $initiator = new QueuedInitiator,
     ) {}
 
     public function handle(): void
     {
         $host = app($this->host);
 
-        if (! is_object($host) || ! method_exists($host, 'buildTableExport')) {
+        if (! is_object($host)) {
+            return;
+        }
+
+        // Before the host is built: its query may be scoped by auth(), and an
+        // export run as nobody would read whatever nobody may see.
+        QueuedInitiator::carriedBy($this)->runAs(
+            fn () => $this->export($host),
+            fn () => throw ExportException::initiatorUnavailable($this->host),
+        );
+    }
+
+    private function export(object $host): void
+    {
+        if (! method_exists($host, 'buildTableExport')) {
             return;
         }
 
@@ -78,7 +96,12 @@ class RunExportJob implements ShouldQueue
 
         [$export, $query, $columns] = $prepared;
 
-        $path = $export->store($query, $columns, $this->disk, $this->directory);
+        // A directory per run: two exports of one table share a file name, and
+        // the second must not overwrite the file the first one's notification
+        // points at — possibly another user's data.
+        $directory = trim($this->directory, '/').'/'.Str::ulid()->toBase32();
+
+        $path = $export->store($query, $columns, $this->disk, $directory);
 
         $this->announce($path);
     }

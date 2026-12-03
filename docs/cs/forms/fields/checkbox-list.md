@@ -87,6 +87,15 @@ k odebrání.
 Ve výchozím stavu vypnuté — u seznamu pěti možností je to druhá kopie týchž pěti
 slov.
 
+Stav je pole, které posílá zpátky prohlížeč, takže s literálním seznamem
+možností (nebo třídou enumu) se proti možnostem validuje každá jeho položka:
+na každou položku se připojí pravidlo `in:` (`permissions.*`). Seskupený seznam
+počítá i hodnoty svých skupin, pokud je `groups()` literální mapa. Klíč, který
+seznam nikdy nenabídl, neprojde validací místo toho, aby se uložil. Možnosti
+dané Closure se takhle nekontrolují — jejich množina může záviset na stavu,
+který jste nechtěli zmrazit — takže tam přidejte vlastní `->rules()`. Viz
+[Výběrová pole se drží svých možností](../validation.md#vyberova-pole-se-drzi-svych-moznosti).
+
 ## Hromadné přepnutí
 
 ```php

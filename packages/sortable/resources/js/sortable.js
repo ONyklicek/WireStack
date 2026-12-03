@@ -98,6 +98,12 @@ export function wireSortable(config = {}) {
             // as this controller owns the wrapper.
             controllers.set(this.$root, this);
             installMorphGuards();
+
+            // The handle is focusable, so the row can be moved without a
+            // pointer. Delegated from the wrapper: the handles come and go
+            // with every render, the wrapper stays.
+            this._onHandleKeydown = (event) => this.onHandleKeydown(event);
+            this.$root.addEventListener('keydown', this._onHandleKeydown);
         },
 
         /**
@@ -147,7 +153,7 @@ export function wireSortable(config = {}) {
             // reordering at all, which is the shape `columnReorderable()` alone
             // renders.
             if (this.config.rowReorderable && this.isReordering) {
-                const tbody = this.$root.querySelector('tbody');
+                const tbody = this.recordBody();
                 if (tbody) this.addRowDragHandles(tbody);
             }
 
@@ -235,11 +241,31 @@ export function wireSortable(config = {}) {
             });
         },
 
+        /**
+         * Bring the drag wiring in line with what the morph left behind.
+         *
+         * A morph that kept the <tbody> keeps the row Sortable: it is bound to
+         * the <tbody>, not to the rows, so all a re-rendered row needs is its
+         * handle back. Only a replaced <tbody>, or leaving reorder mode, tears
+         * it down — it used to be destroyed and rebuilt, handles and all, on
+         * every morph of the table.
+         */
         setup() {
-            this.destroyRowSortable();
+            const rowsWanted = this.config.rowReorderable && this.isReordering;
+            const tbody = rowsWanted ? this.recordBody() : null;
 
-            if (this.config.rowReorderable && this.isReordering) {
-                this.initRowSortable();
+            if (rowsWanted && tbody && this.rowSortableInstance?.el === tbody) {
+                this.addRowDragHandles(tbody);
+                this.restoreHandleFocus(tbody);
+            } else {
+                this.destroyRowSortable();
+
+                if (rowsWanted) {
+                    this.initRowSortable();
+
+                    const body = this.recordBody();
+                    if (body) this.restoreHandleFocus(body);
+                }
             }
 
             if (this.config.columnReorderable) {
@@ -247,16 +273,32 @@ export function wireSortable(config = {}) {
             }
         },
 
+        /** The <tbody> holding the record rows — the table's own, never a sub-row table's. */
+        recordBody() {
+            const table = this.$root.querySelector('table');
+
+            return table ? table.querySelector(':scope > tbody') : null;
+        },
+
+        /** The record rows: direct children of the body carrying a record key. */
+        recordRows(tbody) {
+            return Array.from(tbody.children).filter((tr) => tr.matches('tr[data-row-key]'));
+        },
+
         // ── Row Reordering ──────────────────────────────────
 
         initRowSortable() {
-            const tbody = this.$root.querySelector('tbody');
+            const tbody = this.recordBody();
             if (!tbody) return;
 
             this.addRowDragHandles(tbody);
 
             this.rowSortableInstance = new Sortable(tbody, {
                 handle: '.wire-sortable-handle',
+                // Only a record row moves. A sub-row panel, a group header or a
+                // subtotal is a direct child of the same <tbody>, and dragging
+                // one would send its non-record key to the server.
+                draggable: '>tr[data-row-key]',
                 animation: this.config.animation,
                 easing: 'cubic-bezier(0.25, 1, 0.5, 1)',
                 ghostClass: 'wire-sortable-ghost',
@@ -319,23 +361,31 @@ export function wireSortable(config = {}) {
             const table = tbody.closest('table');
             if (!table) return;
 
-            // Lock header widths
-            table.querySelectorAll('thead th').forEach(th => {
-                th.style.width = th.offsetWidth + 'px';
+            // Every width is read before any is written. Interleaving the two
+            // made each read force a fresh layout of the table the previous
+            // write had just invalidated — one reflow per cell, rows × columns
+            // of them, on the pointerdown that starts a drag.
+            const heads = Array.from(table.querySelectorAll(':scope > thead th'));
+            const cells = this.recordRows(tbody).flatMap((tr) => Array.from(tr.children).filter((el) => el.tagName === 'TD'));
+
+            const headWidths = heads.map((th) => th.offsetWidth);
+            const cellWidths = cells.map((td) => td.offsetWidth);
+            const tableWidth = table.offsetWidth;
+
+            heads.forEach((th, i) => {
+                th.style.width = headWidths[i] + 'px';
             });
 
-            // Lock body cell widths
-            tbody.querySelectorAll('tr').forEach(tr => {
-                tr.querySelectorAll('td').forEach(td => {
-                    td.style.width = td.offsetWidth + 'px';
-                    td.style.minWidth = td.offsetWidth + 'px';
-                    td.style.maxWidth = td.offsetWidth + 'px';
-                });
+            cells.forEach((td, i) => {
+                const width = cellWidths[i] + 'px';
+                td.style.width = width;
+                td.style.minWidth = width;
+                td.style.maxWidth = width;
             });
 
             // Lock table width to prevent reflow
             table.style.tableLayout = 'fixed';
-            table.style.width = table.offsetWidth + 'px';
+            table.style.width = tableWidth + 'px';
         },
 
         unlockTableCellWidths(tbody) {
@@ -345,21 +395,30 @@ export function wireSortable(config = {}) {
             table.style.tableLayout = '';
             table.style.width = '';
 
-            table.querySelectorAll('thead th').forEach(th => {
+            table.querySelectorAll(':scope > thead th').forEach(th => {
                 th.style.width = '';
             });
 
-            tbody.querySelectorAll('td').forEach(td => {
-                td.style.width = '';
-                td.style.minWidth = '';
-                td.style.maxWidth = '';
+            this.recordRows(tbody).forEach((tr) => {
+                Array.from(tr.children).forEach((td) => {
+                    td.style.width = '';
+                    td.style.minWidth = '';
+                    td.style.maxWidth = '';
+                });
             });
         },
 
-        /** The record keys currently in the tbody, in visual order. */
+        /**
+         * The record keys currently in the tbody, in visual order.
+         *
+         * Read from `data-row-key` on the body's own rows. It used to be every
+         * `tr[wire:key]` anywhere below, with `row-` stripped off — which took
+         * in a sub-row panel (`sub-rows-5`) and the rows of the table nested in
+         * it, and sent those to the server as record keys.
+         */
         rowKeys(tbody) {
-            return Array.from(tbody.querySelectorAll('tr[wire\\:key]'))
-                .map((row) => (row.getAttribute('wire:key') ?? '').replace('row-', ''))
+            return this.recordRows(tbody)
+                .map((row) => row.dataset.rowKey ?? '')
                 .filter(Boolean);
         },
 
@@ -423,15 +482,101 @@ export function wireSortable(config = {}) {
                 });
             }
 
-            // Add drag handle cells to body rows
-            tbody.querySelectorAll('tr').forEach((tr) => {
-                if (tr.querySelector('.wire-sortable-handle')) return;
+            // Every direct row of the body gets a leading cell, so the columns
+            // stay aligned under the header's extra one — but only a record row
+            // gets a handle in it. A sub-row panel, a group header, a subtotal
+            // or the empty state is a spacer. Rows of a table nested inside a
+            // sub-row panel are not the body's rows and are left alone.
+            Array.from(tbody.children).forEach((tr) => {
+                if (tr.tagName !== 'TR') return;
+
+                // A morph can leave a handle cell somewhere other than first;
+                // anything but the leading one is debris.
+                tr.querySelectorAll(':scope > .wire-sortable-handle-cell').forEach((cell) => {
+                    if (cell !== tr.firstElementChild) cell.remove();
+                });
+
+                const first = tr.firstElementChild;
+                if (first && first.classList.contains('wire-sortable-handle-cell')) return;
 
                 const td = document.createElement('td');
                 td.className = 'wire-sortable-handle-cell';
-                td.innerHTML = this.getDragHandleHtml();
+                if (tr.matches('tr[data-row-key]')) td.innerHTML = this.getDragHandleHtml();
                 tr.prepend(td);
             });
+        },
+
+        // ── Keyboard ────────────────────────────────────────
+
+        /**
+         * ArrowUp / ArrowDown on a focused handle moves its row one place.
+         *
+         * The move is the same as a drop: the DOM is changed, the before/after
+         * key lists are diffed into the same payload a drag sends, and the
+         * server redistributes the two rows' slots. The focus is put back on
+         * the moved row's handle once the render lands.
+         */
+        onHandleKeydown(event) {
+            if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+            if (!this.config.rowReorderable || !this.isReordering || this.isDragging) return;
+
+            const handle = event.target.closest?.('.wire-sortable-handle');
+            const row = handle?.closest('tr[data-row-key]');
+            const tbody = this.recordBody();
+            if (!row || !tbody || row.parentElement !== tbody) return;
+
+            const rows = this.recordRows(tbody);
+            const index = rows.indexOf(row);
+            const target = rows[index + (event.key === 'ArrowUp' ? -1 : 1)];
+
+            event.preventDefault();
+            if (!target) return;
+
+            const before = this.rowKeys(tbody);
+
+            // A row moves with the sub-row panel that follows it, so the panel
+            // stays under its record until the server's render lands.
+            const block = (tr) => {
+                const rows = [tr];
+                let next = tr.nextElementSibling;
+
+                while (next && next.matches('tr[wire\\:key^="sub-rows-"]')) {
+                    rows.push(next);
+                    next = next.nextElementSibling;
+                }
+
+                return rows;
+            };
+
+            const moving = block(row);
+            const anchor = event.key === 'ArrowUp'
+                ? target
+                : block(target).at(-1).nextElementSibling;
+
+            moving.forEach((tr) => tbody.insertBefore(tr, anchor));
+
+            this._focusKey = row.dataset.rowKey;
+            handle.focus();
+
+            const items = this.reorderPayload(before, this.rowKeys(tbody));
+
+            if (items.length > 0) {
+                this.getLivewireComponent()?.call('reorderRows', items);
+            }
+        },
+
+        /** After a re-render, focus the handle of the row a key press moved. */
+        restoreHandleFocus(tbody) {
+            if (!this._focusKey) return;
+
+            const key = this._focusKey;
+            const row = this.recordRows(tbody).find((tr) => tr.dataset.rowKey === key);
+            const handle = row?.querySelector(':scope > .wire-sortable-handle-cell .wire-sortable-handle');
+
+            if (!handle) return;
+            if (document.activeElement !== handle) handle.focus();
+
+            this._focusKey = null;
         },
 
         destroyRowSortable() {
@@ -440,10 +585,10 @@ export function wireSortable(config = {}) {
                 this.rowSortableInstance = null;
             }
 
-            const tbody = this.$root.querySelector('tbody');
+            const tbody = this.recordBody();
             if (tbody) {
                 this.unlockTableCellWidths(tbody);
-                tbody.querySelectorAll('.wire-sortable-handle-cell').forEach(el => el.remove());
+                tbody.querySelectorAll(':scope > tr > .wire-sortable-handle-cell').forEach(el => el.remove());
             }
 
             const thead = this.$root.querySelector('thead');
@@ -481,6 +626,11 @@ export function wireSortable(config = {}) {
                 chosenClass: 'wire-sortable-column-chosen',
                 dragClass: 'wire-sortable-column-drag',
                 direction: 'horizontal',
+                // The resize grip sits inside the header cell; a pointerdown on
+                // it is a resize, not the start of a column drag. preventOnFilter
+                // off, so the grip's own pointerdown still runs.
+                filter: '[data-column-resize]',
+                preventOnFilter: false,
                 forceFallback: true,
                 fallbackClass: 'wire-sortable-column-fallback',
                 fallbackTolerance: 3,
@@ -572,7 +722,7 @@ export function wireSortable(config = {}) {
          * data itself never moved.
          */
         reorderBodyColumns(columnOrder) {
-            const tbody = this.$root.querySelector('tbody');
+            const tbody = this.recordBody();
             if (!tbody || !columnOrder || columnOrder.length === 0) return;
 
             // Direct children only: a sub-row lives in a nested table with
@@ -619,24 +769,34 @@ export function wireSortable(config = {}) {
 
         // ── Helpers ──────────────────────────────────────────
 
+        /**
+         * Take every `wire:poll…` off the component for the length of a drag.
+         *
+         * Livewire pauses a poll whose directive has left its element. The old
+         * lookup was `[wire:poll]`, an exact attribute name — so a table polling
+         * on an interval (`wire:poll.10s`, which is every table that polls on
+         * one) was never matched and kept polling through the drag. Matched by
+         * prefix now, and every poll in the component, not the first.
+         */
         pausePolling() {
             const wrapper = this.$root.closest('[wire\\:id]');
             if (!wrapper) return;
 
-            const pollEl = wrapper.querySelector('[wire\\:poll]')
-                || (wrapper.hasAttribute('wire:poll') ? wrapper : null);
-            if (!pollEl) return;
+            const paused = [];
+            const walker = document.createTreeWalker(wrapper, NodeFilter.SHOW_ELEMENT);
 
-            const attrs = pollEl.getAttributeNames().filter(a => a.startsWith('wire:poll'));
-            if (attrs.length === 0) return;
+            for (let el = wrapper; el; el = walker.nextNode()) {
+                for (const attr of el.getAttributeNames()) {
+                    if (attr === 'wire:poll' || attr.startsWith('wire:poll.')) {
+                        paused.push({ el, attr, value: el.getAttribute(attr) });
+                    }
+                }
+            }
 
-            this._pausedPoll = attrs.map(attr => ({
-                el: pollEl,
-                attr,
-                value: pollEl.getAttribute(attr),
-            }));
+            if (paused.length === 0) return;
 
-            attrs.forEach(attr => pollEl.removeAttribute(attr));
+            paused.forEach(({ el, attr }) => el.removeAttribute(attr));
+            this._pausedPoll = paused;
         },
 
         resumePolling() {
@@ -664,6 +824,7 @@ export function wireSortable(config = {}) {
             // blocking morphs for the whole page. Removed by element, since
             // `this` here is not the instance that registered (see above).
             controllers.delete(this.$root);
+            this.$root.removeEventListener('keydown', this._onHandleKeydown);
 
             this.destroyRowSortable();
             if (this.columnSortableInstance) {

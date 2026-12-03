@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation as EloquentRelation;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
+use NyonCode\WireCore\Foundation\Attributes\ServerOnly;
 use NyonCode\WireTable\Filters\Filter;
 use NyonCode\WireTable\Services\SubRowFilters;
 
@@ -65,6 +66,7 @@ trait CanExpandSubRows
      * Whether rows start expanded: the user's own choice when they made one,
      * the table's subRowsDefaultExpanded() config otherwise.
      */
+    #[ServerOnly]
     public function expandsSubRowsByDefault(): bool
     {
         if (! $this->getTable()->isSubRowsExpandable()) {
@@ -149,6 +151,7 @@ trait CanExpandSubRows
     /**
      * Check if a row is expanded.
      */
+    #[ServerOnly]
     public function isRowExpanded(mixed $recordKey): bool
     {
         // subRowsExpandable(false) means "always open, no toggle". Without this
@@ -209,6 +212,7 @@ trait CanExpandSubRows
      * Applies sub-row filters if enabled.
      * When no relation is set, returns the record itself as a single-item collection.
      */
+    #[ServerOnly]
     public function getSubRows(mixed $record): Collection
     {
         $table = $this->getTable();
@@ -458,6 +462,7 @@ trait CanExpandSubRows
      *
      * @return array<string, mixed>
      */
+    #[ServerOnly]
     public function getSubRowFilterValues(): array
     {
         return $this->tableState->get('rows.subRowFilters', []) ?? [];
@@ -467,6 +472,7 @@ trait CanExpandSubRows
      * Whether at least one interactive sub-row filter is active. Disables the
      * eager-load / in-memory fast paths, which would bypass per-parent filtering.
      */
+    #[ServerOnly]
     public function hasActiveSubRowFilters(): bool
     {
         return app(SubRowFilters::class)->hasActiveInteractive($this->getTable(), $this->getSubRowFilterValues());
@@ -485,6 +491,7 @@ trait CanExpandSubRows
      *
      * @return array{column: string, direction: string}|null
      */
+    #[ServerOnly]
     public function getSubRowSort(): ?array
     {
         $sort = $this->tableState->get('rows.subRowSort');
@@ -540,6 +547,7 @@ trait CanExpandSubRows
     /**
      * Whether a parent currently has its sub-rows fully expanded (show-all).
      */
+    #[ServerOnly]
     public function isSubRowsShowAll(string|int $parentKey): bool
     {
         return (bool) ($this->tableState->get('rows.subRowsShowAll', [])[$parentKey] ?? false);
@@ -549,6 +557,7 @@ trait CanExpandSubRows
      * Total (unlimited) count of a parent's sub-rows, honouring sub-row filters.
      * Used to decide whether a "show more" affordance is needed.
      */
+    #[ServerOnly]
     public function getSubRowsTotalCount(mixed $record): int
     {
         $table = $this->getTable();
@@ -598,6 +607,7 @@ trait CanExpandSubRows
      * card's collapsed "N items" label) asks this directly and renders nothing
      * when the answer is null.
      */
+    #[ServerOnly]
     public function getLoadedSubRowCount(mixed $record): ?int
     {
         $relation = $this->getTable()->getSubRowRelation();

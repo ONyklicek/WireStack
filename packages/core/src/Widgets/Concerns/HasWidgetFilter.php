@@ -119,7 +119,7 @@ trait HasWidgetFilter
             return null;
         }
 
-        return "filterWidget('".$this->getKey()."', \$event.target.value)";
+        return "filterWidget('".addslashes($this->getKey())."', \$event.target.value)";
     }
 
     abstract public function getKey(): ?string;

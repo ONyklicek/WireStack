@@ -129,6 +129,13 @@ Hostitel musí vystavit search endpoint — jakákoli `WithForms` komponenta neb
 action modal to dělá. [`BelongsToSelect`](belongs-to-select.md) dostane remote hledání
 řízené relací automaticky.
 
+Endpoint odpoví jen pro select, který uživatel vidí a smí upravit; skrytý nebo
+disabled select žádné hledání neobslouží. Obyčejný select s remote hledáním navíc
+nemá implicitní pravidlo `in:` — server nikdy neviděl celý seznam, takže výsledek
+hledání nerozezná od podvrženého klíče. Hodnotu validujte sami (`->rules([Rule::exists(...)])`),
+nebo použijte [`BelongsToSelect`](belongs-to-select.md), jehož vlastní hledání přes
+relaci kontroluje každou hodnotu proti zúženému dotazu.
+
 <a id="create--edit-options"></a>
 ## Vytvoření a úprava možností
 
@@ -162,6 +169,12 @@ chybami; při úspěchu se nová hodnota vybere (přidá u multi-selectu).
 - Vytvořená/upravená možnost se okamžitě sloučí do otevřeného comboboxu (hostitel
   odesílá browser události `select-option-created` / `select-option-updated`) — žádné
   obnovení stránky není potřeba.
+- `createOptionUsing()` dostane `$data` omezená na to, co formulář možnosti
+  zapisuje — klíče, které jeho pole deklarují, bez čehokoli skrytého, disabled
+  nebo read-only a s `->default()` zamčeného pole — takže do `Category::create($data)`
+  se nedostane klíč, na který se formulář nikdy neptal.
+- Žádný z modalů se neotevře pro select, který uživatel nevidí nebo nesmí
+  upravit: co modal uloží, skončí jako hodnota pole.
 
 ### Plnohodnotný formulář, ne seznam polí
 
@@ -266,6 +279,12 @@ Select::make('tags')
     ->options([...])
 ```
 
+S literálním seznamem možností (nebo třídou enumu) se každá vybraná položka
+kontroluje proti němu: pravidlo se připojí na každou položku (`tags.*`), takže
+hodnota, kterou select nikdy nenabídl, neprojde validací místo toho, aby se
+uložila. Viz
+[Výběrová pole se drží svých možností](../validation.md#vyberova-pole-se-drzi-svych-moznosti).
+
 ## Relace
 
 ```php
@@ -273,6 +292,11 @@ Select::make('author_id')
     ->relationship('author', 'name')
     ->searchable()
 ```
+
+Pro select navázaný na relaci použijte [`BelongsToSelect`](belongs-to-select.md): ten
+kontroluje každou ukládanou hodnotu — u `multiple()` každou položku — proti svému
+zúženému dotazu na možnosti, což pravidlo `in:` obyčejného selectu u remote
+hledání nebo formuláře pro vytvoření možnosti udělat neumí.
 
 ## Nativní vs vlastní
 

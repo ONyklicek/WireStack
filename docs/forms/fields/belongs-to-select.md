@@ -54,6 +54,25 @@ BelongsToSelect::make('company_id')
     ->modifyOptionsQueryUsing(fn ($query) => $query->where('active', true))
 ```
 
+The scope is what the field accepts, not only what it lists. Every value it
+saves — each item, when `multiple()` — must be a row the options query returns,
+`modifyOptionsQueryUsing()` included. That matters most where the browser never
+held the whole list: a server-searched select, or one with a create-option form.
+A key outside the scope (an inactive company, another tenant's row typed into
+the request by hand) fails validation with the `in` message, and an empty value
+is left to `required()` / nullable as usual.
+
+The check steps aside only where you took the options over yourself: a literal
+`options()` array gets the plain `in:` rule instead, and an explicit
+`getSearchResultsUsing()` may return values the relation does not, so it is
+yours to validate.
+
+The option modals keep to the same scope. *Edit* opens only for a selected row
+inside it, loads and saves that row through the scoped query rather than a bare
+`find()`, and never runs `updateOptionUsing()` for a row outside it. The options
+are queried once per request, and a multiple select's labels come from one
+`whereIn` query instead of one lookup per value.
+
 ## Inline Create
 
 ```php
@@ -69,6 +88,8 @@ BelongsToSelect::make('company_id')
 Inline create uses the same modal flow as [Select](select.md#create-edit-options): a "+ Create" button in the combobox panel opens a modal form, and on save the new record is created on the relationship (or via `createOptionUsing()`), selected, and merged into the dropdown without a page refresh. `editOptionForm()` from `Select` works here too.
 
 With a relationship set, `createOptionForm()` **auto-creates the related model** even without `createOptionUsing()` — it introspects the `belongsTo` relation to find the related class and creates a record from the modal data. The field is handed the form's parent record by the runtime, which is what makes this (and every write-back below) work with no wiring.
+
+What the new record is created from is the option form's writable data: the keys its fields declare, minus anything hidden, disabled or read-only, with a locked field's `->default()` — the same rule a form's save applies. A key the modal never showed cannot be mass-assigned into the related model. `createOptionUsing()` receives the same filtered `$data`.
 
 ## Relationship write-back
 

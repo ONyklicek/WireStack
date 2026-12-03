@@ -82,9 +82,28 @@ it('forgets both model and relation metadata', function () {
         ->and($cache->getRelations('App\\Post'))->toBeNull();
 });
 
-it('flush is a safe no-op', function () {
+it('flush is safe on an empty cache', function () {
     $cache = metadataCache();
     $cache->flush();
 
-    expect(true)->toBeTrue();
+    expect($cache->getModelMetadata('App\\Post'))->toBeNull();
+});
+
+it('flush forgets every model it stored', function () {
+    $cache = metadataCache();
+    $cache->putModelMetadata('App\\Post', sampleModelMetadata());
+    $cache->putRelations('App\\Post', ['author' => sampleRelationMetadata()]);
+    $cache->putModelMetadata('App\\User', sampleModelMetadata());
+
+    $cache->flush();
+
+    expect($cache->getModelMetadata('App\\Post'))->toBeNull()
+        ->and($cache->getRelations('App\\Post'))->toBeNull()
+        ->and($cache->getModelMetadata('App\\User'))->toBeNull();
+
+    // The index is gone too: a second flush has nothing left to walk.
+    $cache->putModelMetadata('App\\Post', sampleModelMetadata());
+    $cache->flush();
+
+    expect($cache->getModelMetadata('App\\Post'))->toBeNull();
 });

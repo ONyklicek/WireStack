@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace NyonCode\WireForms\Components;
 
+use Illuminate\Validation\ValidationException;
+
 /**
  * MorphTo relationship select — renders two selects: type selector + ID selector.
  *
@@ -139,6 +141,49 @@ class MorphToSelect extends Field
         }
 
         return null;
+    }
+
+    /**
+     * The `{name}_type` / `{name}_id` pair to write, read from the state the
+     * browser sent back and checked against what this field offers: a declared
+     * type, and a record that type's query returns. An empty pair (both blank)
+     * clears the relation.
+     *
+     * @param  array<string, mixed>  $state  The form's raw state.
+     * @return array<string, mixed> Column => value, only for the keys the state carries.
+     *
+     * @throws ValidationException
+     */
+    public function columnsFromState(array $state): array
+    {
+        $typeColumn = $this->getTypeColumn();
+        $idColumn = $this->getIdColumn();
+
+        $columns = array_intersect_key($state, [$typeColumn => true, $idColumn => true]);
+
+        $type = $columns[$typeColumn] ?? null;
+        $id = $columns[$idColumn] ?? null;
+
+        if (($type === null || $type === '') && ($id === null || $id === '')) {
+            return $columns;
+        }
+
+        $label = $this->getLabel() ?? $this->getName();
+        $declared = is_string($type) ? $this->findType($type) : null;
+
+        if ($declared === null) {
+            throw ValidationException::withMessages([
+                $this->getTypeStatePath() => __('validation.in', ['attribute' => $label]),
+            ]);
+        }
+
+        if (! $declared->hasOption($id)) {
+            throw ValidationException::withMessages([
+                $this->getIdStatePath() => __('validation.in', ['attribute' => $label]),
+            ]);
+        }
+
+        return $columns;
     }
 
     protected function viewName(): string

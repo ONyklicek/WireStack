@@ -94,7 +94,23 @@ function swallowNextClick() {
 // no off switch, so registering inside init() would stack a fresh hook every
 // time a table re-initialises. Same pattern as the fill handle's guard — a poll
 // landing mid-sweep would morph the rows out from under the pointer.
-const sweepingControllers = new Set()
+//
+// Keyed by the controller's element, not the controller: Alpine calls destroy()
+// with a merge proxy of the scope rather than the object init() saw, so a Set of
+// controllers could not lose one that was torn down mid-sweep — and a leftover
+// entry skips every morph on the page for good. A detached element is dropped
+// on sight, for the same reason.
+const sweepingControllers = new Map()
+
+const anySweeping = () => {
+    for (const el of sweepingControllers.keys()) {
+        if (el.isConnected) return true
+
+        sweepingControllers.delete(el)
+    }
+
+    return false
+}
 let morphGuardsInstalled = false
 
 const installMorphGuards = () => {
@@ -103,7 +119,7 @@ const installMorphGuards = () => {
     morphGuardsInstalled = true
 
     window.Livewire.hook('morph.updating', ({ skip }) => {
-        if (sweepingControllers.size > 0) skip()
+        if (anySweeping()) skip()
     })
 
     // Put the open menu back after every morph. Deliberately a restore rather
@@ -126,8 +142,8 @@ const installMorphGuards = () => {
 function restoreRecordMenu() {
     if (! openRecordMenuState) return
 
-    const { key, left, top, touch } = openRecordMenuState
-    const panel = document.querySelector(`[data-record-menu="${CSS.escape(key)}"]`)
+    const { key, owner, left, top, touch } = openRecordMenuState
+    const panel = rowMenuPanel(recordRow(owner, key))
 
     if (! panel) {
         openRecordMenu = null
@@ -152,6 +168,35 @@ function restoreRecordMenu() {
     }
 
     openRecordMenu = panel
+}
+
+/**
+ * The context-menu panel of one row, or null when the row has none.
+ *
+ * Every panel is teleported to <body>, where nothing says which table it came
+ * from — and two tables listing the same records render the same keys. A lookup
+ * by `[data-record-menu="key"]` therefore answered for whichever table came
+ * first in the document: right-clicking a row of the second table opened the
+ * first table's panel, and its items ran against the first table's component.
+ *
+ * The row's own `<template x-teleport>` knows its panel: Alpine keeps the
+ * teleported clone on it as `_x_teleport`, and re-points it when a morph
+ * re-creates either side.
+ */
+function rowMenuPanel(row) {
+    const template = row?.querySelector(':scope > template[x-teleport]')
+    const panel = template?._x_teleport
+
+    return panel && panel.isConnected ? panel : null
+}
+
+/** A record row of one Livewire component, found by its key. */
+function recordRow(owner, key) {
+    const host = owner ? document.querySelector(`[wire\\:id="${CSS.escape(owner)}"]`) : null
+    if (! host) return null
+
+    return [...host.querySelectorAll(`tr[data-row-key="${CSS.escape(key)}"]`)]
+        .find((row) => row.closest('[wire\\:id]') === host) ?? null
 }
 
 function showTouchItems(panel, touch) {
@@ -346,7 +391,7 @@ const wireRecordActions = (config = {}) => ({
     },
 
     menuFor(row) {
-        return document.querySelector(`[data-record-menu="${CSS.escape(row.dataset.rowKey)}"]`)
+        return rowMenuPanel(row)
     },
 
     // The row's menu with the touch items showing.
@@ -407,7 +452,7 @@ const wireRecordActions = (config = {}) => ({
                 if (current === startIdx) return
 
                 sweep.engaged = true
-                sweepingControllers.add(this)
+                sweepingControllers.set(this.$el, true)
                 installMorphGuards()
                 sweep.scroller = createAutoScroller(rows[0])
                 sweep.scroller.start()
@@ -466,7 +511,7 @@ const wireRecordActions = (config = {}) => ({
         if (! this._sweep) return
 
         this._sweep.scroller?.stop()
-        sweepingControllers.delete(this)
+        sweepingControllers.delete(this.$el)
         this.restoreSweepTransitions()
         this._sweep = null
     },
@@ -861,7 +906,7 @@ const wireRecordActions = (config = {}) => ({
     },
 
     openMenuForRow(row) {
-        const panel = document.querySelector(`[data-record-menu="${CSS.escape(row.dataset.rowKey)}"]`)
+        const panel = rowMenuPanel(row)
         if (! panel) return
 
         // In a real (headed) browser, Shift+F10 and the ContextMenu key also
@@ -1095,9 +1140,7 @@ const wireRecordActions = (config = {}) => ({
         const row = this.row(event)
         if (! row || this.blocked(event, row, { menu: true })) return
 
-        const panel = document.querySelector(
-            `[data-record-menu="${CSS.escape(row.dataset.rowKey)}"]`
-        )
+        const panel = rowMenuPanel(row)
 
         // No panel means this row has no visible menu action — let the browser's
         // own context menu through, and leave the active row where it was.
@@ -1132,6 +1175,9 @@ const wireRecordActions = (config = {}) => ({
         // against a re-measured panel could put it somewhere else.
         openRecordMenuState = {
             key: panel.dataset.recordMenu,
+            // Which table the menu belongs to: the key alone is shared by
+            // every table on the page that lists the same record.
+            owner: this.$el.closest('[wire\\:id]')?.getAttribute('wire:id') ?? null,
             left: panel.style.left,
             top: panel.style.top,
             touch,

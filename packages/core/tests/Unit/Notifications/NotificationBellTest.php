@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 use NyonCode\WireCore\Foundation\Routing\Contracts\ResolvesPageUrls;
 use NyonCode\WireCore\Notifications\Contracts\ResolvesNotifiable;
@@ -513,4 +514,19 @@ it('does not print the same sentence twice in two weights', function () {
     $html = Livewire::test('wire-notification-bell')->html();
 
     expect(substr_count($html, 'Export ready'))->toBe(1);
+});
+
+it('does not let the browser rewrite how many notifications the panel loads', function () {
+    // $limit decides the size of the query on every render; a forged update
+    // must not turn the bell into a request for every row the user ever had.
+    $component = Livewire::test('wire-notification-bell');
+
+    expect(fn () => $component->set('limit', 1000000))
+        ->toThrow(CannotUpdateLockedPropertyException::class);
+});
+
+it('clamps the limit an application mounts the bell with', function () {
+    expect(Livewire::test('wire-notification-bell', ['limit' => 1000000])->get('limit'))->toBe(100)
+        ->and(Livewire::test('wire-notification-bell', ['limit' => 0])->get('limit'))->toBe(1)
+        ->and(Livewire::test('wire-notification-bell', ['limit' => 25])->get('limit'))->toBe(25);
 });

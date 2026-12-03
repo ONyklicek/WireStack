@@ -39,3 +39,16 @@ it('prefixes paths correctly', function () {
     expect(ArrayDotHelper::prefix('data', 'name'))->toBe('data.name')
         ->and(ArrayDotHelper::prefix('', 'name'))->toBe('name');
 });
+
+it('writes and forgets a literal dotted key where get reads it', function () {
+    $data = ['price.net' => 10];
+
+    ArrayDotHelper::set($data, 'price.net', 12);
+
+    expect($data)->toBe(['price.net' => 12])
+        ->and(ArrayDotHelper::get($data, 'price.net'))->toBe(12);
+
+    ArrayDotHelper::forget($data, 'price.net');
+
+    expect($data)->toBe([]);
+});

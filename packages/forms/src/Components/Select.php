@@ -21,6 +21,7 @@ use NyonCode\WireForms\Concerns\HasItemLimits;
 use NyonCode\WireForms\Concerns\HasOptions;
 use NyonCode\WireForms\Concerns\InteractsWithSelectCreation;
 use NyonCode\WireForms\Contracts\ProvidesImplicitValidationRules;
+use NyonCode\WireForms\Contracts\ProvidesItemValidationRules;
 use NyonCode\WireForms\Forms\Form;
 
 /**
@@ -37,7 +38,7 @@ use NyonCode\WireForms\Forms\Form;
  *  - {@see createOptionForm()} / {@see createOptionUsing()} let the user create a
  *    new option from a modal form and have it selected immediately.
  */
-class Select extends Field implements DehydratesState, ProvidesImplicitValidationRules
+class Select extends Field implements DehydratesState, ProvidesImplicitValidationRules, ProvidesItemValidationRules
 {
     use CanBeMultiple;
     use CanBeSearchable;

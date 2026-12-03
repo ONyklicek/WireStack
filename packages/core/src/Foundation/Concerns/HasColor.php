@@ -30,7 +30,13 @@ trait HasColor
 {
     use ResolvesColorClasses;
 
-    /** @var array<string, string> */
+    /**
+     * @var array<string, string>
+     *
+     * @deprecated Never read: colour classes are resolved by the shared
+     *             resolver and not cached per host. Kept only so a class that
+     *             referenced it keeps compiling; removed in the next major.
+     */
     protected static array $colorClassCache = [];
 
     /**

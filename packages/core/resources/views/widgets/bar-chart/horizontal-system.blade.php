@@ -1,7 +1,7 @@
 {{-- Horizontal progress bars: label left, value right, colored fill on a light track. --}}
 <div class="flex flex-col gap-5">
     @foreach($items as $item)
-        @php $percent = $widget->percentageFor($item); @endphp
+        @php $percent = $widget->percentageFor($item, $ceiling ?? null); @endphp
         <div>
             <div class="mb-2 flex items-center justify-between gap-3">
                 <span class="flex min-w-0 items-center gap-2 text-sm font-medium text-slate-600 dark:text-slate-300">

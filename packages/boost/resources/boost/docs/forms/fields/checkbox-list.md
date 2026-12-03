@@ -86,6 +86,15 @@ list it summarises. With nothing selected the row is absent entirely, and a
 Off by default — on a list of five options it is a second copy of the same five
 words.
 
+The state is an array the browser sends back, so with a literal option list (or
+an enum class) every item in it is validated against the options: an `in:` rule
+is mounted on each item (`permissions.*`). A grouped list counts its groups'
+values too, when `groups()` is a literal map. A key the list never offered fails
+validation instead of being saved. Options given by a Closure are not checked
+this way — their set may depend on state you did not mean to freeze — so add
+`->rules()` of your own there. See
+[Choice Fields Hold To Their Options](../validation.md#choice-fields-hold-to-their-options).
+
 ## Bulk Toggle
 
 ```php

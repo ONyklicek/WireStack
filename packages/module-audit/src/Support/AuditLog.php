@@ -83,10 +83,22 @@ final class AuditLog
 
         try {
             $instance = new $model;
+            $key = $instance->getConnectionName().'|'.$instance->getTable();
+            $tables = app(LogTables::class);
 
-            return $instance->getConnection()
+            if ($tables->found($key)) {
+                return true;
+            }
+
+            $exists = $instance->getConnection()
                 ->getSchemaBuilder()
                 ->hasTable($instance->getTable());
+
+            if ($exists) {
+                $tables->remember($key);
+            }
+
+            return $exists;
         } catch (Throwable) {
             // No connection, no database, a table this user may not describe:
             // all of them mean "there is nothing to read here", and none is

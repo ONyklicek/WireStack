@@ -12,13 +12,21 @@ use Laravel\Mcp\Server\Attributes\Name;
 use Throwable;
 
 #[Name('tinker')]
-#[Description('Evaluate a snippet of PHP within the application context and return its result and any echoed output. Disabled by default; enable with WIRE_BOOST_TINKER=true.')]
+#[Description('Evaluate a snippet of PHP within the application context and return its result and any echoed output. Disabled by default; enable with WIRE_BOOST_TINKER=true. Runs on a local application only unless WIRE_BOOST_TINKER_OUTSIDE_LOCAL=true.')]
 class Tinker extends BoostTool
 {
     protected function run(Request $request): Response
     {
         if (! config('wire-boost.tools.tinker', false)) {
             return Response::error('The tinker tool is disabled. Set WIRE_BOOST_TINKER=true to enable it.');
+        }
+
+        // Switched on in a .env that travels — to staging, to production — the
+        // tool would hand that box to whatever is on the other end of the MCP
+        // connection. So it runs on a local application only, unless the
+        // application says otherwise in so many words.
+        if (! app()->isLocal() && ! config('wire-boost.tools.tinker_outside_local', false)) {
+            return Response::error('The tinker tool runs on a local application only (APP_ENV=local). Set WIRE_BOOST_TINKER_OUTSIDE_LOCAL=true to allow it elsewhere.');
         }
 
         $code = trim((string) $request->get('code'));

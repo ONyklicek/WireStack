@@ -72,16 +72,18 @@ final class TableTestingMacros
             /** @var Testable<Component> $this */
             $key = TableTestingMacros::keys([$record])[0];
 
-            return $data === []
-                ? $this->call('executeTableAction', $key, $action, true)
-                : $this->call('executeTableActionWithData', $key, $action, $data, true);
+            if ($data === []) {
+                return $this->call('executeTableAction', $key, $action);
+            }
+
+            return TableTestingMacros::submitModal($this->call('openActionModal', $key, $action), $data);
         });
 
         Testable::macro('callTableBulkAction', function (string $action, iterable $records, array $data = []): Testable {
             /** @var Testable<Component> $this */
             $this->selectTableRecords($records);
 
-            return $this->call('executeBulkActionWithData', $action, $data, true);
+            return TableTestingMacros::submitModal($this->call('openBulkActionModal', $action), $data);
         });
 
         Testable::macro('assertCanSeeTableRecords', function (iterable $records, bool $inOrder = false): Testable {
@@ -120,6 +122,32 @@ final class TableTestingMacros
 
             return $this;
         });
+    }
+
+    /**
+     * Fill the modal an open call just mounted and submit it — the browser's
+     * path, so the form's validation and the action's before-hooks run as they
+     * would for a user. An action without a modal ran on the open call already,
+     * and there is nothing left to submit.
+     *
+     * @param  Testable<Component>  $testable
+     * @param  array<string, mixed>  $data
+     * @return Testable<Component>
+     */
+    public static function submitModal(Testable $testable, array $data): Testable
+    {
+        $frames = $testable->get('tableState.modal.actions');
+        $depth = is_array($frames) ? count($frames) - 1 : -1;
+
+        if ($depth < 0) {
+            return $testable;
+        }
+
+        foreach ($data as $field => $value) {
+            $testable->set("tableState.modal.actions.{$depth}.data.{$field}", $value);
+        }
+
+        return $testable->call('submitActionModal');
     }
 
     /**

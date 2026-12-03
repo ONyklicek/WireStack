@@ -17,6 +17,7 @@ use NyonCode\WireModuleTenants\Pages\CompanyProfile;
 use NyonCode\WireModuleTenants\Pages\ListMembers;
 use NyonCode\WireModuleTenants\Routing\TenantRoutes;
 use NyonCode\WireModuleTenants\Support\Membership;
+use NyonCode\WireModuleTenants\Support\MembershipRoles;
 
 /**
  * Companies as a ready-made area (ADR 0040 §8): registering one, its profile,
@@ -45,6 +46,10 @@ class WireModuleTenantsServiceProvider extends PackageServiceProvider
                 // entry (ADR 0041) — never registered from here.
                 RouteGroups::instance()->register(TenantRoutes::class);
                 SetupRegistry::instance()->register(RouteTenantScreens::class);
+
+                // Who is what in a company, read once a request rather than once
+                // a row — scoped, so it never outlives the request.
+                $this->app->scoped(MembershipRoles::class);
 
                 $this->app->resolving(PluginManager::class, function (PluginManager $manager): void {
                     if (! $manager->has('tenants')) {

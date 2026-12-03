@@ -205,3 +205,22 @@ test('the shipped bundle registers the row context-menu Alpine data', function (
     // dist drifts from source (needs a rebuild via `npm run build:core-assets`).
     expect(file_get_contents($bundle))->toContain('wireContextMenu');
 });
+
+test('the partial patcher hooks Livewire even when the bundle arrives after it started', function () {
+    $source = file_get_contents(
+        dirname(WireCoreServiceProvider::ASSETS_PATH).'/resources/js/support/partials.js'
+    );
+
+    // `livewire:init` fires once per document. A bundle loaded after it — the
+    // first page with a table, reached by `wire:navigate` — would wait for an
+    // event that already fired, and every row patch after it would be lost.
+    expect($source)
+        ->not->toMatch("/addEventListener\('livewire:init',\s*\(\s*\)\s*=>/")
+        ->toMatch("/if \(window\.Livewire\) registerWirePartials\(\)/")
+        ->toMatch("/document\.addEventListener\('livewire:init', registerWirePartials\)/")
+        // Idempotent, so a second copy of the bundle does not patch twice.
+        ->toContain('window.__wirePartialsRegistered');
+
+    expect(file_get_contents(WireCoreServiceProvider::ASSETS_PATH.'/wire-core-dropdown.js'))
+        ->toContain('__wirePartialsRegistered');
+});

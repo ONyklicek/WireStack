@@ -129,3 +129,9 @@ it('throws on empty path', function () {
 it('throws on invalid aggregate syntax', function () {
     RelationPath::parse('orders->invalid(');
 })->throws(InvalidArgumentException::class);
+
+it('names the full relation an aggregate counts over, and nothing for a plain column', function () {
+    expect(RelationPath::parse('company.users->count()')->getAggregateRelationPath())->toBe('company.users')
+        ->and(RelationPath::parse('orders->count()')->getAggregateRelationPath())->toBe('orders')
+        ->and(RelationPath::parse('user.email')->getAggregateRelationPath())->toBeNull();
+});
