@@ -27,6 +27,13 @@ trait InteractsWithTableModals
 {
     /**
      * Execute bulk action
+     *
+     * `$confirmed` is not honoured here: this is what a button calls, and the
+     * confirmed pass skips the action's before() hooks — where a halt, and
+     * often a guard, lives. Only {@see submitHaltModal()} starts that pass,
+     * after the halt's own form validated; code that must run it directly
+     * calls the `*WithData()` method with `confirmed: true`. The parameter
+     * stays for the signature.
      */
     public function executeBulkAction(string $actionName, bool $confirmed = false): void
     {
@@ -50,7 +57,7 @@ trait InteractsWithTableModals
         $this->executeActionPipeline($action, [
             'records' => $this->getSelectedRecords(),
             'data' => [],
-        ], '__bulk__', 'bulk', $confirmed);
+        ], '__bulk__', 'bulk');
     }
 
     /**

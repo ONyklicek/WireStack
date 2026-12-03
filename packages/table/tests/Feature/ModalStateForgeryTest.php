@@ -149,3 +149,13 @@ it('refuses a forged write that replaces the whole table state', function () {
 
     expect(MsfRow::find(2)->name)->toBe('two');
 });
+
+it('does not let the browser claim a halt was already confirmed', function () {
+    // The confirmed pass skips the before() hooks; only submitHaltModal() may
+    // start it, after the halt's own form has validated.
+    Livewire::test(MsfHost::class)
+        ->call('executeTableAction', '1', 'archive', true)
+        ->assertSet('tableState.modal.halt.show', true);
+
+    expect(MsfRow::find(1)->name)->toBe('one');
+});
