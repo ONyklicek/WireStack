@@ -112,3 +112,52 @@ it('applies multiple joins', function () {
     expect($sql)->toContain('left join')
         ->and($sql)->toContain('inner join');
 });
+
+function arJoinPlan(): QueryPlan
+{
+    return new QueryPlan(joins: [new JoinClause(
+        table: 'test_companies',
+        alias: 'test_users_company',
+        firstColumn: 'test_users.company_id',
+        operator: '=',
+        secondColumn: 'test_users_company.id',
+        type: 'left',
+    )]);
+}
+
+it('keeps the developer\'s own select and aggregate columns when a join is added', function () {
+    // The table's query() may select columns and add counts of its own; the
+    // join used to replace all of it with `test_users.*`, so `orders_count`
+    // and the rest vanished the moment a column sorted through a relation.
+    $model = new class extends Model
+    {
+        protected $table = 'test_users';
+    };
+    $model->newQuery()->insert(['name' => 'Ada', 'company_id' => null]);
+
+    $builder = $model->newQuery()
+        ->select('id', 'name as label', 'test_users.company_id')
+        ->selectRaw('42 as answer');
+
+    $result = (new ApplyRelations)->handle($builder, arJoinPlan(), fn (Builder $b) => $b);
+    $sql = $result->toSql();
+    $row = $result->first();
+
+    expect($sql)->toContain('"test_users"."id"')
+        ->and($sql)->toContain('"test_users"."name" as "label"')
+        ->and($sql)->not->toContain('"test_users".*')
+        ->and($row?->getAttributes())->toMatchArray(['label' => 'Ada', 'answer' => 42]);
+});
+
+it('qualifies a bare star the developer selected', function () {
+    $model = new class extends Model
+    {
+        protected $table = 'test_users';
+    };
+
+    $builder = $model->newQuery()->select('*')->selectRaw('1 as one');
+    $sql = (new ApplyRelations)->handle($builder, arJoinPlan(), fn (Builder $b) => $b)->toSql();
+
+    expect($sql)->toContain('"test_users".*')
+        ->and($sql)->toContain('1 as one');
+});

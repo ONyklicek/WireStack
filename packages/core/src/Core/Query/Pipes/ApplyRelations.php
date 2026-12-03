@@ -32,7 +32,11 @@ final class ApplyRelations implements QueryPipe
         // Qualify the select to the base table's own columns; the joined columns
         // exist only to be sorted/filtered on, not selected (their values are
         // shown through eager loading, not this join).
-        $builder->select($builder->getModel()->getTable().'.*');
+        //
+        // A select the developer's query() already made is kept, not replaced:
+        // replacing it dropped every withCount() and addSelect() the moment a
+        // column sorted through a relation. Only its bare names are qualified.
+        $this->qualifySelect($builder);
 
         foreach ($plan->joins as $join) {
             if ($join->scope === null) {
@@ -62,6 +66,31 @@ final class ApplyRelations implements QueryPipe
         }
 
         return $next($builder, $plan);
+    }
+
+    /**
+     * Qualify the select to the base table — all of it when nothing was
+     * selected, otherwise each bare column (`name`, `name as label`, `*`) of
+     * the developer's own select, leaving expressions and qualified names alone.
+     *
+     * @param  Builder<Model>  $builder
+     */
+    private function qualifySelect(Builder $builder): void
+    {
+        $columns = $builder->getQuery()->columns;
+
+        if ($columns === null) {
+            $builder->select($builder->qualifyColumn('*'));
+
+            return;
+        }
+
+        $builder->getQuery()->columns = array_map(
+            static fn (mixed $column): mixed => is_string($column) && preg_match('/^(\w+|\*)(\s+as\s+\w+)?$/i', $column, $parts) === 1
+                ? $builder->qualifyColumn($parts[1]).($parts[2] ?? '')
+                : $column,
+            $columns,
+        );
     }
 
     /**
