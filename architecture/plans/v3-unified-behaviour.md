@@ -173,3 +173,105 @@ nechtěl zmrazit. Rozhodnutí do v3:
   otázky (sloupec jde skrýt, ale ne zakázat) a tak to zůstane.
 - **Neruší per-row stav buňky přes `disabled(fn ($record))`** — to je
   `InteractsWithRecordDisabledState` a funguje.
+
+---
+
+## 8. Bezpečné výchozí chování (z auditu 2026-12-03)
+
+Audit 2026-12-03 našel díry, které mají jeden kořen: framework věří stavu
+a voláním z prohlížeče. Livewire zpřístupní klientovi každou veřejnou metodu
+komponenty i jejích traitů a dovolí mu přepsat každou veřejnou vlastnost bez
+`#[Locked]`. Ve 2.x se díry opravují bez breaku: `#[ServerOnly]` na metodách,
+`#[Locked]` na vlastnostech, kontroly opakované na serveru a test allowlistu
+volatelných metod. V3 obrací výchozí stav, takže bezpečná je cesta, na kterou
+nikdo nemusí myslet.
+
+### 8.1 Volatelný povrch: allowlist místo denylistu
+
+| Dnes (2.x) | V3 |
+|---|---|
+| Metody, které klient nesmí volat, nesou `#[ServerOnly]` (denylist); nová veřejná metoda je volatelná, dokud si jí někdo nevšimne | Metody frameworkových traitů (`WithTable`, `WithForms`, `WithActions`, `WithWidgets`, panel pages) jsou volatelné **jen** s `#[WireCallable]`. Guard odmítne vše ostatní. Test allowlistu zůstane jako kontrola |
+| Ladicí metody na komponentě (`getTableRawSql`, `getTableSql`, `dump*`, `dd*`, `getTableDatabaseColumns*`) | Přesun do služby `TableDebugger`, která na komponentě nebude |
+| Datové gettery jsou veřejné (`getRecord`, `resolveRecordsByKey`, `getTableRecords`, `getSelectedRecords`, `getSubRows`) | `protected`; kdo je potřebuje z PHP, jde přes `$component->table()` |
+| Vstupy s ověřenými daty jsou veřejné (`executeTableActionWithData`, `executeHeaderActionWithData`, `executeBulkActionWithData`, `submitHaltModal(array $formData)`) | `protected`; testovací makra je volají přes vlastní šev |
+| Stav modalu, haltu a mountovaných akcí žije ve veřejném stavu, který jde přes wire (`tableState.modal.*`, `mountedActions`, `mountedHalt`); 2.x ho uzamyká nebo drží serverovou kopii | Konfigurace modalu a haltu se do klienta vůbec neposílá. Klient dostane jen neprůhledný token, server si data drží sám (podepsaný snapshot nebo cache s klíčem komponenty) |
+
+### 8.2 Autorizace zapnutá ve výchozím stavu
+
+| Dnes | V3 |
+|---|---|
+| Edit/View/Create stránky resource se policy ptají jen tehdy, když nějaká existuje (2.x oprava); `Form::authorize()` je opt-in | Policy je povinná. Bez ní stránka odmítne přístup, pokud resource neřekne `->withoutAuthorization()` výslovně |
+| Panel nemá bránu „smí do panelu“; `['web','auth']` pustí každého přihlášeného | `canAccessPanel()` na uživateli nebo gate `wire-panels.access`, default deny |
+| `wire-module-audit`, `-settings`, `-media` mají `permission => null` (kdokoli přihlášený) | Výchozí oprávnění (`audit.view`, `settings.manage`, `media.viewAny`), installer je přidělí roli správce |
+| `canReorder()`, `canMoveBoardCard()` vracejí `true` | Ptají se policy (`reorder`, `update`); bez policy jen s výslovným `->reorderable(authorize: false)` |
+| `exportTable()` a `importTable()` jdou spustit i bez deklarované `ExportAction` / `ImportAction` | Export a import existují jen přes deklarovanou akci a dědí její `authorize` / `permission` |
+| Impersonace: kdo má `users.impersonate`, může převzít kohokoli kromě super-admina | `canBeImpersonated()` na uživateli; default false pro každého, kdo má oprávnění, která impersonátor nemá |
+| `wire:install` nabízí Fortify registraci a tenants mají `registration => anyone` | Obojí ve výchozím stavu vypnuté; zapnutí je vědomá volba v installeru |
+
+### 8.3 Soubory a cesty
+
+- **Media:** allowlist typů místo denylistu (2.x odmítá jen typy schopné
+  spustit skript). Výchozí disk privátní, soubory se servírují přes controller
+  s `Content-Disposition` a CSP. Veřejný disk je opt-in.
+- **`FileUpload`:** stav pole přijme jen dočasný upload Livewire nebo referenci
+  na soubor, který už na disku pole leží. Kompatibilní větev pro staré
+  „zachraňování“ cest z 2.x zmizí.
+- **`importTable(string $filePath)`** → `importTable(UploadedFile|StoredFile $file)`.
+  Disk a cesta nikdy nepřijdou od klienta.
+- **`queueTableExport($format, $disk, $path)`:** disk a cesta ze signatury
+  zmizí. Rozhoduje konfigurace nebo `ExportAction`.
+
+### 8.4 Routy jen jako route groups
+
+`wire-media.show` / `wire-media.download` a tiptap route ve wire-forms dnes
+registruje service provider. Ve 2.x existují i jako route group s kompatibilní
+registrací, ve v3 zbude jen route group, kterou aplikace umístí přes
+`Route::wire()` nebo `wire-core.routes.groups`. Upgrade guide: jeden řádek
+v `routes/web.php`.
+
+### 8.5 Fronta nese kontext
+
+Kontrakt `Foundation\Contracts\RebuildsForQueue`: host řekne, jak se postaví
+na workeru (mount parametry, vlastnický záznam relation manageru, tenant).
+`RunActionJob`, `RunExportJob` a `RunImportJob` berou v konstruktoru
+`QueuedInitiator` (uživatel, guard, tenant) a na workeru jednají jeho jménem.
+`queued()` na hostu bez kontraktu vyhodí výjimku už při deklaraci, ne až po
+dispatchi. Mění konstruktory jobů a to, co hosty musí implementovat.
+
+### 8.6 Jeden vlastník převodu typů
+
+Hodnotu dnes převádějí čtyři třídy: `Core/State/StateSerializer`,
+`Core/State/StateHydrator`, `Core/Hydration/ValueTransformer`
+a `Core/Hydration/CastResolver`. Každá to dělá jinak, například `'false'` je
+v jedné `true` a v druhé `false`, `''` je `0`, `null` nebo `now()`. V3 je
+sloučí do `Foundation\Casting\Caster` s jednou tabulkou. Mění výsledky
+okrajových vstupů, a proto patří do major verze.
+
+### 8.7 Kontrakty a mrtvé API
+
+| Dnes | V3 |
+|---|---|
+| `EloquentRecord::getKey(): int\|string` (TypeError u neuloženého modelu), `ArrayRecord` vrací `''` (záznamy pak sdílejí klíč) | `getKey(): int\|string\|null`, oba stejně |
+| `ArrayDotHelper` (kopie `StatePathResolver`), `Core/Metadata/MetadataCache` (bez uživatele), `HasColor::$colorClassCache` (nikdo nečte) | Odstranit |
+| `ModalFooterAction` nemá `visible` / `disabled` / `authorize` (2.x doplní concerns) | Patička modalu je plnohodnotná `Action` se stejným povrchem |
+| `HeaderAction` a `BulkAction` v core renderují view `wire-table::` | Přesun do wire-table (váže na § 2) |
+| `disabled()` na layoutu (Section, Tabs, Repeater) | Zakázaný layout zakáže všechny potomky na serveru i v UI; dokumentovaný jeden model s `CanBeDisabled` |
+| `Tags::relationship()` existuje, ale nic nedělá | Buď plná implementace (načtení + sync), nebo odstranit; nenechat API, které tiše nic nedělá |
+| `ActionPipeline::pipe()` nahradí výchozí stages | `pipe()` přidává, `withStages()` nahrazuje — dvě jména pro dvě věci |
+| Klávesová zkratka `mod+s` znamená jen Ctrl | `mod` = Cmd na macOS, Ctrl jinde (mění chování pro toho, kdo spoléhal na Ctrl) |
+
+### 8.8 Pořadí a kritéria
+
+Do tabulky § 5 patří za krok 5:
+
+| # | Krok | Proč v tomhle pořadí |
+|---|---|---|
+| 6 | allowlist volatelných metod (§ 8.1) + stav modalu mimo wire | největší dopad na vlastní komponenty aplikací; nástroj na migraci: test allowlistu vypíše, co přidat |
+| 7 | autorizace ve výchozím stavu (§ 8.2) | po kroku 6, aby se policy nedaly obejít voláním |
+| 8 | soubory, routy, fronta (§ 8.3–8.5) | mění signatury a konfiguraci, upgrade guide po řádcích |
+| 9 | převod typů a mrtvé API (§ 8.6–8.7) | nejmenší dopad, uzavírá |
+
+Hotovo, až: test allowlistu běží pro všechny hosty a žádná metoda nemá
+`#[ServerOnly]` (atribut zůstane jen jako alias), adversariální sada (každý
+nález auditu 2026-12-03 jako `->set()` / `->call()` test) je zelená, upgrade
+guide má řádek pro každou položku § 8.
