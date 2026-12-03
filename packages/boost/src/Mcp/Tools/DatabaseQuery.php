@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace NyonCode\WireBoost\Mcp\Tools;
 
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -30,7 +31,7 @@ class DatabaseQuery extends BoostTool
 
         try {
             $connection = trim((string) $request->get('connection'));
-            $rows = DB::connection($connection !== '' ? $connection : null)->select($query);
+            $rows = $this->selectReadOnly(DB::connection($connection !== '' ? $connection : null), $query);
 
             return $this->json([
                 'count' => count($rows),
@@ -38,6 +39,52 @@ class DatabaseQuery extends BoostTool
             ]);
         } catch (Throwable $e) {
             return Response::error($e->getMessage());
+        }
+    }
+
+    /**
+     * Run the query where the database itself refuses to write.
+     *
+     * The keyword list below is a first line and nothing more: a function a
+     * SELECT calls can write, and so can `INTO OUTFILE`, `setval()` and their
+     * kind. So the query runs in a read-only transaction that is always rolled
+     * back — Postgres and MySQL say so of the transaction, SQLite of the
+     * connection (`query_only`, put back as it was) — and any other driver
+     * still gets the rollback.
+     *
+     * @return array<int, object>
+     */
+    private function selectReadOnly(Connection $connection, string $query): array
+    {
+        $driver = $connection->getDriverName();
+
+        if ($driver === 'sqlite') {
+            $previous = (int) ($connection->selectOne('PRAGMA query_only')->query_only ?? 0);
+            $connection->statement('PRAGMA query_only = ON');
+
+            try {
+                return $connection->select($query);
+            } finally {
+                $connection->statement('PRAGMA query_only = '.($previous === 1 ? 'ON' : 'OFF'));
+            }
+        }
+
+        // MySQL's applies to the next transaction, so it is said before one
+        // starts; Postgres's to the one it is said in.
+        if (in_array($driver, ['mysql', 'mariadb'], true)) {
+            $connection->statement('SET TRANSACTION READ ONLY');
+        }
+
+        $connection->beginTransaction();
+
+        try {
+            if ($driver === 'pgsql') {
+                $connection->statement('SET TRANSACTION READ ONLY');
+            }
+
+            return $connection->select($query);
+        } finally {
+            $connection->rollBack();
         }
     }
 
