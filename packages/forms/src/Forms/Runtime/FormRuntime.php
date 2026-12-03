@@ -642,21 +642,49 @@ final class FormRuntime
      */
     public function findComponentByStatePath(string $absolutePath): ?Component
     {
-        foreach ($this->getFlatComponents() as $component) {
+        return $this->findComponent($absolutePath, shownOnly: false);
+    }
+
+    /**
+     * {@see findComponentByStatePath()}, but only for a component the user can
+     * see: shown itself, and not inside a hidden layout or repeater.
+     *
+     * What every browser-called endpoint resolves through. Rendering a field
+     * hidden is only a promise in the markup; the endpoint is still callable
+     * with any path, so a field the user was never shown must not answer it.
+     */
+    public function findShownComponentByStatePath(string $absolutePath): ?Component
+    {
+        $component = $this->findComponent($absolutePath, shownOnly: true);
+
+        return $component !== null && StateAccess::isShown($component) ? $component : null;
+    }
+
+    private function findComponent(string $absolutePath, bool $shownOnly): ?Component
+    {
+        $this->prepare();
+
+        $flat = $shownOnly ? $this->flattenComponents($this->config->schema, shownOnly: true) : $this->getFlatComponents();
+
+        foreach ($flat as $component) {
             if ($component->getStatePath() === $absolutePath) {
                 return $component;
             }
         }
 
-        return $this->findInRepeaters($this->getRepeaters(), $absolutePath);
+        return $this->findInRepeaters($this->collectRepeaters($this->config->schema, $shownOnly), $absolutePath, $shownOnly);
     }
 
     /**
      * @param  array<int, Repeater>  $repeaters
      */
-    private function findInRepeaters(array $repeaters, string $absolutePath): ?Component
+    private function findInRepeaters(array $repeaters, string $absolutePath, bool $shownOnly): ?Component
     {
         foreach ($repeaters as $repeater) {
+            if ($shownOnly && ! StateAccess::isShown($repeater)) {
+                continue;
+            }
+
             $base = $repeater->getStatePath().'.';
 
             if (! str_starts_with($absolutePath, $base)) {
@@ -670,7 +698,7 @@ final class FormRuntime
                 continue;
             }
 
-            $found = $this->searchItemComponents($repeater->getItemSchema((int) $index), $absolutePath);
+            $found = $this->searchItemComponents($repeater->getItemSchema((int) $index), $absolutePath, $shownOnly);
 
             if ($found !== null) {
                 return $found;
@@ -686,7 +714,7 @@ final class FormRuntime
      *
      * @param  array<int, mixed>  $components
      */
-    private function searchItemComponents(array $components, string $absolutePath): ?Component
+    private function searchItemComponents(array $components, string $absolutePath, bool $shownOnly): ?Component
     {
         $nestedRepeaters = [];
 
@@ -698,7 +726,11 @@ final class FormRuntime
             }
 
             if ($component instanceof LayoutComponent) {
-                $found = $this->searchItemComponents($component->getSchema(), $absolutePath);
+                if ($shownOnly && ! StateAccess::isShown($component)) {
+                    continue;
+                }
+
+                $found = $this->searchItemComponents($component->getSchema(), $absolutePath, $shownOnly);
 
                 if ($found !== null) {
                     return $found;
@@ -712,7 +744,7 @@ final class FormRuntime
             }
         }
 
-        return $this->findInRepeaters($nestedRepeaters, $absolutePath);
+        return $this->findInRepeaters($nestedRepeaters, $absolutePath, $shownOnly);
     }
 
     /**
@@ -725,15 +757,30 @@ final class FormRuntime
      */
     public function findRepeaterByStatePath(string $absolutePath): ?Repeater
     {
-        return $this->findRepeaterIn($this->getRepeaters(), $absolutePath);
+        return $this->findRepeaterIn($this->getRepeaters(), $absolutePath, shownOnly: false);
+    }
+
+    /**
+     * {@see findRepeaterByStatePath()}, but only for a repeater the user can
+     * see — itself, every layout around it and every row it is nested in.
+     */
+    public function findShownRepeaterByStatePath(string $absolutePath): ?Repeater
+    {
+        $this->prepare();
+
+        return $this->findRepeaterIn($this->collectRepeaters($this->config->schema, shownOnly: true), $absolutePath, shownOnly: true);
     }
 
     /**
      * @param  array<int, Repeater>  $repeaters
      */
-    private function findRepeaterIn(array $repeaters, string $absolutePath): ?Repeater
+    private function findRepeaterIn(array $repeaters, string $absolutePath, bool $shownOnly): ?Repeater
     {
         foreach ($repeaters as $repeater) {
+            if ($shownOnly && ! StateAccess::isShown($repeater)) {
+                continue;
+            }
+
             $path = $repeater->getStatePath();
 
             if ($path === $absolutePath) {
@@ -751,7 +798,7 @@ final class FormRuntime
                 continue;
             }
 
-            $found = $this->findRepeaterIn($this->collectRepeaters($repeater->getItemSchema((int) $index)), $absolutePath);
+            $found = $this->findRepeaterIn($this->collectRepeaters($repeater->getItemSchema((int) $index), $shownOnly), $absolutePath, $shownOnly);
 
             if ($found !== null) {
                 return $found;

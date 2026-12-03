@@ -40,7 +40,7 @@ class WtrComponent extends Component
             ->headerActions([
                 HeaderAction::make('create')
                     ->form(fn () => Form::make()->schema([
-                        Repeater::make('contacts')->schema([
+                        Repeater::make('contacts')->reorderable()->schema([
                             TextInput::make('label'),
                         ]),
                     ]))

@@ -20,6 +20,7 @@ use NyonCode\WireCore\Core\Plugin\Hooks\FormFillingPayload;
 use NyonCode\WireCore\Core\Plugin\HookTarget;
 use NyonCode\WireCore\Foundation\Enums\Hook;
 use NyonCode\WireCore\Foundation\Schema\Wizard;
+use NyonCode\WireForms\Components\Repeater;
 use NyonCode\WireForms\Contracts\SavesAfterRecord;
 use NyonCode\WireForms\Forms\Config\ConfigBuilder;
 use NyonCode\WireForms\Forms\Config\FormConfig;
@@ -527,6 +528,25 @@ class Form implements Htmlable, ModalForm
     public function findComponentByStatePath(string $absolutePath): ?\NyonCode\WireCore\Foundation\Components\Component
     {
         return $this->getRuntime()->findComponentByStatePath($absolutePath);
+    }
+
+    /**
+     * {@see findComponentByStatePath()}, limited to a component the user can
+     * see — itself shown, and not inside a hidden layout or repeater. What a
+     * browser-called endpoint resolves its field through.
+     */
+    public function findShownComponentByStatePath(string $absolutePath): ?\NyonCode\WireCore\Foundation\Components\Component
+    {
+        return $this->getRuntime()->findShownComponentByStatePath($absolutePath);
+    }
+
+    /**
+     * The repeater (or builder) bound to `$repeaterStatePath`, if the user can
+     * see it — what the add / remove / move endpoints act on.
+     */
+    public function findShownRepeaterByStatePath(string $repeaterStatePath): ?Repeater
+    {
+        return $this->getRuntime()->findShownRepeaterByStatePath($repeaterStatePath);
     }
 
     /**

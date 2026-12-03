@@ -11,6 +11,7 @@ use NyonCode\WireCore\Core\State\StateContainer;
 use NyonCode\WireForms\Components\FileUpload;
 use NyonCode\WireForms\Forms\Form;
 use NyonCode\WireForms\Forms\WithForms;
+use NyonCode\WireForms\Support\StateAccess;
 
 /**
  * File-upload plumbing shared by every host that embeds a form — standalone
@@ -48,9 +49,21 @@ trait InteractsWithFileUploads
      * opts in via {@see FileUpload::deletesFromDisk()} / {@see FileUpload::deleteUsing()},
      * in which case it is torn down here; a pending upload is simply dropped and
      * its temporary file expires on its own.
+     *
+     * The path is the browser's, so it must name a FileUpload of the form that
+     * the user can see and edit, and whose remove button renders
+     * ({@see FileUpload::isDeletable()}); any other call changes nothing. The
+     * state is the browser's too, so the file torn down must be one the record
+     * actually held — see {@see deleteRemovedStoredFile()}.
      */
     public function removeUploadedFile(string $statePath, int $index): void
     {
+        $field = $this->resolveFileUploadField($statePath);
+
+        if ($field === null || ! StateAccess::isEditable($field) || ! $field->isDeletable()) {
+            return;
+        }
+
         $state = data_get($this, $statePath);
 
         if (is_array($state)) {
@@ -73,27 +86,44 @@ trait InteractsWithFileUploads
 
     /**
      * Physically tear down a just-removed stored file when its field opts into
-     * disk cleanup. A pending {@see TemporaryUploadedFile}
-     * or an empty slot is never a stored reference, so it is left alone — the
-     * field itself decides whether (and how) a real stored file is deleted.
+     * disk cleanup — and only a file the record held.
+     *
+     * A pending {@see TemporaryUploadedFile} or an empty slot is never a stored
+     * reference, so it is left alone. A path is deleted only when the field's
+     * record carries it in its persisted value: the state is the browser's, and
+     * a path put there by hand would otherwise name any file on the disk. A
+     * field with no record to compare against (a create form, a row of a
+     * repeater) deletes nothing; the reference still leaves the state.
      */
     protected function deleteRemovedStoredFile(string $statePath, mixed $removed): void
     {
-        if (! is_string($removed) || $removed === '') {
+        $field = $this->resolveFileUploadField($statePath);
+
+        if (! $field instanceof FileUpload || ! is_string($removed) || ! $field->isStoredReference($removed)) {
             return;
         }
 
-        $field = $this->resolveFileUploadField($statePath);
-
-        if ($field instanceof FileUpload && $field->isStoredReference($removed)) {
+        if (in_array($removed, $this->persistedFilePaths($field), true)) {
             $field->deleteStoredFile($removed);
         }
+    }
+
+    /**
+     * The paths the field's record holds for it, as persisted.
+     *
+     * @return array<int, mixed>
+     */
+    private function persistedFilePaths(FileUpload $field): array
+    {
+        $original = $field->getRecord()?->getOriginal($field->getName());
+
+        return is_array($original) ? array_values($original) : [$original];
     }
 
     private function resolveFileUploadField(string $statePath): ?FileUpload
     {
         foreach ($this->fileUploadForms() as $form) {
-            $component = $form->findComponentByStatePath($statePath);
+            $component = $form->findShownComponentByStatePath($statePath);
 
             if ($component instanceof FileUpload) {
                 return $component;
