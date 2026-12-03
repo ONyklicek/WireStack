@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace NyonCode\WireCore\Foundation\Support;
 
+use Illuminate\Contracts\Auth\Factory as AuthFactory;
 use Illuminate\Contracts\Auth\StatefulGuard;
 use Illuminate\Support\Facades\Auth;
 
@@ -48,7 +49,9 @@ final class QueuedInitiator
             return true;
         }
 
-        $guard = Auth::guard($this->guard);
+        // Through the factory contract: a guard may be a token guard that
+        // keeps no users to sign in, and the facade's docblock says otherwise.
+        $guard = app(AuthFactory::class)->guard($this->guard);
 
         if (! $guard instanceof StatefulGuard || $guard->onceUsingId($this->id) === false) {
             return false;
