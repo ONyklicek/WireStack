@@ -10,6 +10,7 @@ use NyonCode\WireCore\Actions\Action;
 use NyonCode\WireCore\Actions\Concerns\InteractsWithActions;
 use NyonCode\WireCore\Actions\Concerns\InteractsWithHalt;
 use NyonCode\WireCore\Actions\Support\ModalIslandHook;
+use NyonCode\WireCore\Foundation\Support\StateSeal;
 use NyonCode\WireCore\Notifications\Concerns\InteractsWithNotifications;
 use NyonCode\WireForms\Forms\Form;
 
@@ -149,11 +150,11 @@ trait WithActions
     /**
      * Resolve a declared action by name. Override for lazy/large registries.
      */
-    protected function resolveAction(string $name): ?Action
+    protected function resolveAction(string $name, ?Model $record = null): ?Action
     {
         foreach ($this->actions() as $action) {
             if ($action instanceof Action) {
-                $found = $this->matchRegisteredAction($action, $name);
+                $found = $this->matchRegisteredAction($action, $name, $record);
 
                 if ($found instanceof Action) {
                     return $found;
@@ -262,10 +263,10 @@ trait WithActions
 
     public function mountAction(string $name, array $arguments = []): void
     {
-        $action = $this->resolveAction($name);
-
         $record = $arguments['record'] ?? null;
         $record = $record instanceof Model ? $record : null;
+
+        $action = $this->resolveAction($name, $record);
 
         if ($action === null || ! $action->canExecute($record) || $action->isDisabled($record)) {
             return;
@@ -385,6 +386,9 @@ trait WithActions
             if (($this->mountedHalt['show'] ?? false) && ! array_key_exists('record', $this->mountedHalt)) {
                 $this->mountedHalt['record'] = $this->describeFrameRecord($record);
                 $this->mountedHalt['arguments'] = $arguments;
+
+                // The resume now reads these too, so they are sealed with the rest.
+                $this->sealHalt();
             }
         }
     }
@@ -481,6 +485,10 @@ trait WithActions
      */
     protected function pushActionFrame(array $frame): void
     {
+        // What the frame is — its action, record and arguments — is the
+        // server's; only its form data and step are the browser's to change.
+        $frame['seal'] = StateSeal::sign($this->frameSealPayload($frame), $this->frameSealScope());
+
         $this->mountedActions[] = $frame;
         $this->actionModalOpen = true;
         $this->actionStackVersion++;
@@ -623,20 +631,45 @@ trait WithActions
             return $this->resolvedActionFrameCache[$depth];
         }
 
-        $name = $this->mountedActions[$depth]['name'] ?? null;
+        $frame = $this->mountedActions[$depth] ?? [];
+        $name = $frame['name'] ?? null;
 
-        if (! $name) {
+        // A frame whose action, record or arguments were rewritten since the
+        // server pushed it resolves to nothing — as if it named no action.
+        if (! $name || ! StateSeal::verify($frame['seal'] ?? null, $this->frameSealPayload($frame), $this->frameSealScope())) {
             return [null, null];
         }
 
-        $action = $this->resolveAction((string) $name);
+        $record = $this->resolveFrameRecord($frame['record'] ?? null);
+        $action = $this->resolveAction((string) $name, $record);
 
         if ($action === null) {
             return [null, null];
         }
 
-        return $this->resolvedActionFrameCache[$depth]
-            = [$action, $this->resolveFrameRecord($this->mountedActions[$depth]['record'] ?? null)];
+        return $this->resolvedActionFrameCache[$depth] = [$action, $record];
+    }
+
+    /**
+     * The part of a frame the server decided.
+     *
+     * @param  array<string, mixed>  $frame
+     * @return array<string, mixed>
+     */
+    private function frameSealPayload(array $frame): array
+    {
+        return [
+            'name' => $frame['name'] ?? null,
+            'record' => $frame['record'] ?? null,
+            'arguments' => $frame['arguments'] ?? [],
+            'isBulk' => $frame['isBulk'] ?? false,
+            'isHeaderAction' => $frame['isHeaderAction'] ?? false,
+        ];
+    }
+
+    private function frameSealScope(): string
+    {
+        return 'frame|'.$this->getId();
     }
 
     /**
