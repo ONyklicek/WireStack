@@ -46,6 +46,45 @@ class SogHost extends Component
     }
 }
 
+class SogOverridingHost extends SogHost
+{
+    // Redefines a marked method without repeating the attribute.
+    public function internal(): string
+    {
+        return 'overridden';
+    }
+}
+
+class SogTraitOverridingHost extends Component
+{
+    use SogTraitMethods {
+        fromTrait as protected traitVersion;
+    }
+
+    public bool $classRan = false;
+
+    // The class's own method replaces the marked trait method.
+    public function fromTrait(): void
+    {
+        $this->classRan = true;
+    }
+
+    public function render(): string
+    {
+        return '<div></div>';
+    }
+}
+
+it('keeps refusing a marked method that a subclass overrides', function () {
+    expect(fn () => Livewire::test(SogOverridingHost::class)->call('internal'))
+        ->toThrow(MethodNotFoundException::class);
+});
+
+it('keeps refusing a marked trait method that the class replaces', function () {
+    expect(fn () => Livewire::test(SogTraitOverridingHost::class)->call('fromTrait'))
+        ->toThrow(MethodNotFoundException::class);
+});
+
 it('refuses a wire call to a #[ServerOnly] method as if it did not exist', function () {
     expect(fn () => Livewire::test(SogHost::class)->call('internal'))
         ->toThrow(MethodNotFoundException::class);

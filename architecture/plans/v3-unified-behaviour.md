@@ -355,11 +355,10 @@ Tři věci bez breaku nejdou:
    Pro „sloupec všude" existuje `table.composing`. v3: `table.configuring`
    přestane přijímat sloupce (zůstanou filtry a dotaz), změna sloupců jen přes
    `table.composing`.
-2. **`#[ServerOnly]` je denylist a přepsání ho ztratí.** `ServerOnlyCallGuard`
-   čte atribut jen z metody, kterou PHP najde — podtřída, která metodu přepíše,
-   ho zahodí a metoda je zase volatelná. Krátkodobě by guard mohl číst i rodiče
-   a traity (bez BC breaku); v3: obrátit na allowlist — volatelné jsou jen
-   metody označené jako akce prohlížeče, zbytek veřejných metod hostitele ne.
+2. **`#[ServerOnly]` je denylist.** Guard od 2.x čte atribut i z rodičů a
+   traitů, takže přepsání metody v podtřídě ji znovu neotevře. Pořád ale platí,
+   že nová veřejná metoda je volatelná, dokud ji někdo neoznačí. v3: obrátit na
+   allowlist (§ 8.1) — volatelné jsou jen metody označené jako akce prohlížeče.
    `WireCallableSurfaceTest` už oba seznamy drží.
 3. **Celý `tableState` je jedna veřejná vlastnost.** Serverová část (rámce
    modalů, halt, verze záznamů) a klientská část (hledání, filtry, výběr) žijí

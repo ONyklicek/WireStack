@@ -7,7 +7,7 @@ namespace NyonCode\WireCore\Foundation\Support;
 use Livewire\ComponentHook;
 use Livewire\Exceptions\MethodNotFoundException;
 use NyonCode\WireCore\Foundation\Attributes\ServerOnly;
-use ReflectionMethod;
+use ReflectionClass;
 
 /**
  * Refuses a wire call to a method marked {@see ServerOnly}.
@@ -41,9 +41,46 @@ final class ServerOnlyCallGuard extends ComponentHook
 
         if (! array_key_exists($key, self::$marked)) {
             self::$marked[$key] = method_exists($component, $method)
-                && (new ReflectionMethod($component, $method))->getAttributes(ServerOnly::class) !== [];
+                && self::markedAnywhere(new ReflectionClass($component), $method);
         }
 
         return self::$marked[$key];
+    }
+
+    /**
+     * Marked on the method PHP calls, or on any declaration it overrides.
+     *
+     * An override does not inherit attributes, so a subclass that redefines a
+     * marked method — or a class whose own method replaces a marked trait
+     * method — would otherwise reopen it to the browser without saying so.
+     */
+    private static function markedAnywhere(ReflectionClass $class, string $method): bool
+    {
+        for ($current = $class; $current !== false; $current = $current->getParentClass()) {
+            foreach ([$current, ...self::traitsOf($current)] as $owner) {
+                if ($owner->hasMethod($method)
+                    && $owner->getMethod($method)->getAttributes(ServerOnly::class) !== []) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  ReflectionClass<object>  $class
+     * @return list<ReflectionClass<object>>
+     */
+    private static function traitsOf(ReflectionClass $class): array
+    {
+        $traits = [];
+
+        foreach ($class->getTraits() as $trait) {
+            $traits[] = $trait;
+            array_push($traits, ...self::traitsOf($trait));
+        }
+
+        return $traits;
     }
 }
