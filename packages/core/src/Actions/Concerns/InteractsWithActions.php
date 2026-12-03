@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace NyonCode\WireCore\Actions\Concerns;
 
 use Closure;
+use Illuminate\Support\Facades\Auth;
 use NyonCode\WireCore\Actions\Action;
 use NyonCode\WireCore\Actions\ActionHalt;
 use NyonCode\WireCore\Actions\BaseAction;
@@ -25,6 +26,7 @@ use NyonCode\WireCore\Core\Plugin\Hooks\ActionExecutedPayload;
 use NyonCode\WireCore\Core\Plugin\Hooks\ActionExecutingPayload;
 use NyonCode\WireCore\Core\Plugin\HookTarget;
 use NyonCode\WireCore\Core\Support\Trans;
+use NyonCode\WireCore\Exceptions\QueuedActionException;
 use NyonCode\WireCore\Foundation\Components\LayoutComponent;
 use NyonCode\WireCore\Foundation\Contracts\HasFieldActions;
 use NyonCode\WireCore\Foundation\Enums\Hook;
@@ -350,12 +352,25 @@ trait InteractsWithActions
      */
     protected function dispatchQueuedAction(object $action, array $recordIds, array $data): void
     {
+        // Refused here, in the request, rather than on the worker after the
+        // user has been told the action is on its way.
+        if (! method_exists($this, 'resolveActionByName')) {
+            throw QueuedActionException::hostCannotQueue($action->getName(), static::class);
+        }
+
+        // Who started it travels as a key: the worker signs them in for the
+        // job, so the action's own checks see them and the completion notice
+        // is theirs rather than nobody's.
+        $guard = Auth::getDefaultDriver();
+
         $job = new RunActionJob(
             host: static::class,
             actionName: $action->getName(),
             recordKeys: $recordIds,
             formData: $data,
             completionMessage: $this->queuedActionCompletionMessage($action),
+            userId: Auth::guard($guard)->id(),
+            guard: $guard,
         );
 
         $connection = method_exists($action, 'getQueueConnection') ? $action->getQueueConnection() : null;
@@ -363,7 +378,7 @@ trait InteractsWithActions
 
         dispatch($job->onConnection($connection)->onQueue($queue));
 
-        $this->sendNotification(Notification::info(
+        $this->sendActionNotification(Notification::info(
             Trans::get('wire-core::messages.action_queued', ['action' => $action->getLabel() ?? $action->getName()])
         ));
     }
