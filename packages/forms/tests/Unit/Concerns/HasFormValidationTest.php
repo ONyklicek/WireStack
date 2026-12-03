@@ -104,6 +104,26 @@ test('requiredIf accepts a set of accepted values', function () {
     expect($field->isRequired())->toBeTrue();
 });
 
+test('requiredIf matches a select value the browser sent back as a string', function () {
+    // A record loads a foreign key as 5; once the user picks the same option
+    // again the browser sends "5". The condition must not flip between them.
+    $host = new HasFormValidationHost;
+    $host->data['category_id'] = '5';
+
+    $field = TextInput::make('reason')
+        ->statePath('data')
+        ->livewire($host)
+        ->requiredIf('category_id', 5);
+
+    $unless = TextInput::make('reason')
+        ->statePath('data')
+        ->livewire($host)
+        ->requiredUnless('category_id', 5);
+
+    expect($field->isRequired())->toBeTrue()
+        ->and($unless->isRequired())->toBeFalse();
+});
+
 test('requiredUnless inverts the match', function () {
     $required = TextInput::make('company')
         ->statePath('data')

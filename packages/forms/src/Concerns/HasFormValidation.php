@@ -70,7 +70,7 @@ trait HasFormValidation
      */
     public function requiredIf(string $field, mixed $value = true): static
     {
-        return $this->required(fn (callable $get): bool => StateMatcher::matches($get($field), $value));
+        return $this->required(fn (callable $get): bool => StateMatcher::matchesState($get($field), $value));
     }
 
     /**
@@ -79,7 +79,7 @@ trait HasFormValidation
      */
     public function requiredUnless(string $field, mixed $value = true): static
     {
-        return $this->required(fn (callable $get): bool => ! StateMatcher::matches($get($field), $value));
+        return $this->required(fn (callable $get): bool => ! StateMatcher::matchesState($get($field), $value));
     }
 
     /**
