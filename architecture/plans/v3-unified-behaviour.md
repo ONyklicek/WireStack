@@ -173,3 +173,38 @@ nechtěl zmrazit. Rozhodnutí do v3:
   otázky (sloupec jde skrýt, ale ne zakázat) a tak to zůstane.
 - **Neruší per-row stav buňky přes `disabled(fn ($record))`** — to je
   `InteractsWithRecordDisabledState` a funguje.
+
+## 8. Plocha volatelná z prohlížeče a hooky tabulky (audit 2026-12-03)
+
+Ve 2.x se opravilo, co šlo bez změny signatur: PHP-only metody tabulky nesou
+`#[ServerOnly]`, zápisy do `tableState.modal` mimo pole formuláře a zavírací
+tlačítko se odmítají, buněčné zápisy hlídá jedna `CellEditPipeline::guardRecord()`.
+Tři věci bez breaku nejdou:
+
+1. **`table.configuring` mění sloupce jen pro dotaz.** Sloupec, který plugin
+   přidá nebo odebere v `table.configuring`, se projeví v hledání, řazení
+   a filtrech, ale `Table::findColumn()`, export a zápis buňky (`updateTableCell`,
+   `fillTableCells`, `validateTableCell`) dál čtou složenou instanci. Plugin,
+   který tam sloupec *odebere*, ho tedy z exportu ani z inline zápisu neodebere.
+   Pro „sloupec všude" existuje `table.composing`. v3: `table.configuring`
+   přestane přijímat sloupce (zůstanou filtry a dotaz), změna sloupců jen přes
+   `table.composing`.
+2. **`#[ServerOnly]` je denylist a přepsání ho ztratí.** `ServerOnlyCallGuard`
+   čte atribut jen z metody, kterou PHP najde — podtřída, která metodu přepíše,
+   ho zahodí a metoda je zase volatelná. Krátkodobě by guard mohl číst i rodiče
+   a traity (bez BC breaku); v3: obrátit na allowlist — volatelné jsou jen
+   metody označené jako akce prohlížeče, zbytek veřejných metod hostitele ne.
+   `WireCallableSurfaceTest` už oba seznamy drží.
+3. **Celý `tableState` je jedna veřejná vlastnost.** Serverová část (rámce
+   modalů, halt, verze záznamů) a klientská část (hledání, filtry, výběr) žijí
+   v jednom poli a hranici drží `updatingTableState()` přes `ModalStateWrites`;
+   zápis celé vlastnosti odmítne až `TypeError` z podpisu hooku. v3: serverovou
+   část přesunout do samostatné `#[Locked]` vlastnosti a hranici dát typem,
+   ne cestou.
+
+Co se ve 2.x změnilo a aplikace to může pocítit (do upgrade guide 3.0 jako
+„už od 2.x"): `executeTableActionWithData()`, `executeBulkActionWithData()`,
+`executeHeaderActionWithData()`, `queueTableExport()`, `queueTableImport()`
+a `importTable()` nejdou volat z prohlížeče; testovací makra
+`callTableAction(..., data:)` a `callTableBulkAction(..., data:)` jdou přes
+modal a `submitActionModal`.
