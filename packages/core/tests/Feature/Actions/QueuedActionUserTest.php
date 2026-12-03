@@ -12,6 +12,8 @@ use Livewire\Livewire;
 use NyonCode\WireCore\Actions\Action;
 use NyonCode\WireCore\Actions\Concerns\InteractsWithActions;
 use NyonCode\WireCore\Actions\Jobs\RunActionJob;
+use NyonCode\WireCore\Exceptions\QueuedActionException;
+use NyonCode\WireCore\Foundation\Support\QueuedInitiator;
 use NyonCode\WireCore\Notifications\Contracts\NotificationDriver;
 use NyonCode\WireCore\Notifications\Notification;
 use NyonCode\WireCore\Notifications\NotificationManager;
@@ -129,8 +131,8 @@ it('carries the user who started a queued action into the job', function () {
     $this->actingAs($this->ada);
     Livewire::test(QauLivewireHost::class)->call('fire');
 
-    Queue::assertPushed(RunActionJob::class, fn (RunActionJob $job): bool => $job->userId === $this->ada->getKey()
-        && $job->guard === Auth::getDefaultDriver());
+    Queue::assertPushed(RunActionJob::class, fn (RunActionJob $job): bool => $job->initiator->id === $this->ada->getKey()
+        && $job->initiator->guard === Auth::getDefaultDriver());
 });
 
 it('runs the job as that user and signs them out again afterwards', function () {
@@ -149,7 +151,7 @@ it('runs the job as that user and signs them out again afterwards', function () 
 
     expect(Auth::check())->toBeFalse();
 
-    (new RunActionJob(QauHost::class, 'report', [], [], 'Done.', $this->ada->getKey(), 'web'))->handle();
+    (new RunActionJob(QauHost::class, 'report', [], [], 'Done.', new QueuedInitiator($this->ada->getKey(), 'web')))->handle();
 
     expect(QauHost::$seen)->toBe([$this->ada->getKey()])
         ->and($sentTo)->toBe([$this->ada->getKey()])
@@ -157,10 +159,12 @@ it('runs the job as that user and signs them out again afterwards', function () 
         ->and(Auth::guard('web')->check())->toBeFalse();
 });
 
-it('runs a job whose user no longer exists as nobody', function () {
-    (new RunActionJob(QauHost::class, 'report', [], [], null, 999, 'web'))->handle();
+it('refuses a job whose user no longer exists instead of running it as nobody', function () {
+    expect(fn () => (new RunActionJob(QauHost::class, 'report', [], [], null, new QueuedInitiator(999, 'web')))->handle())
+        ->toThrow(QueuedActionException::class, 'can no longer be signed in');
 
-    expect(QauHost::$seen)->toBe([null]);
+    expect(QauHost::$seen)->toBe([])
+        ->and(Auth::guard('web')->check())->toBeFalse();
 });
 
 it('signs the user out even when the action throws', function () {
@@ -173,7 +177,7 @@ it('signs the user out even when the action throws', function () {
     };
     app()->instance($host::class, $host);
 
-    expect(fn () => (new RunActionJob($host::class, 'boom', [], [], null, $this->ada->getKey(), 'web'))->handle())
+    expect(fn () => (new RunActionJob($host::class, 'boom', [], [], null, new QueuedInitiator($this->ada->getKey(), 'web')))->handle())
         ->toThrow(RuntimeException::class, 'boom');
 
     expect(Auth::guard('web')->check())->toBeFalse();

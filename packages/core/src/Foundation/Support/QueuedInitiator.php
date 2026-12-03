@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace NyonCode\WireCore\Foundation\Support;
 
+use Closure;
 use Illuminate\Contracts\Auth\Factory as AuthFactory;
 use Illuminate\Contracts\Auth\StatefulGuard;
 use Illuminate\Support\Facades\Auth;
@@ -60,5 +61,31 @@ final class QueuedInitiator
         Auth::shouldUse((string) $this->guard);
 
         return true;
+    }
+
+    /**
+     * Run the work signed in as the initiator, and sign out however it ends.
+     *
+     * A worker process runs job after job; a user signed in for one and left
+     * there would be who the next job — somebody else's — runs as. When the
+     * initiator cannot be signed in again, the work does not run as nobody:
+     * `$unavailable` decides what happens instead, usually by throwing.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $work
+     * @param  Closure(): T  $unavailable
+     * @return T
+     */
+    public function runAs(Closure $work, Closure $unavailable): mixed
+    {
+        $previous = Auth::getDefaultDriver();
+
+        try {
+            return $this->actAs() ? $work() : $unavailable();
+        } finally {
+            Auth::forgetGuards();
+            Auth::shouldUse($previous);
+        }
     }
 }

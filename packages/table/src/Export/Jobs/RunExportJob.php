@@ -68,10 +68,14 @@ class RunExportJob implements ShouldQueue
 
         // Before the host is built: its query may be scoped by auth(), and an
         // export run as nobody would read whatever nobody may see.
-        if (! $this->initiator->actAs()) {
-            throw ExportException::initiatorUnavailable($this->host);
-        }
+        $this->initiator->runAs(
+            fn () => $this->export($host),
+            fn () => throw ExportException::initiatorUnavailable($this->host),
+        );
+    }
 
+    private function export(object $host): void
+    {
         // Mounted, then given back the state it was queued under. Mounting seeds
         // the defaults every component needs; replacing puts the user's filters
         // over them.

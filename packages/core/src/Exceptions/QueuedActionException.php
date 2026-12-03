@@ -48,6 +48,15 @@ final class QueuedActionException extends RuntimeException implements WireExcept
         );
     }
 
+    public static function initiatorUnavailable(string $action, string $host): self
+    {
+        return new self(
+            "The queued action [{$action}] from [{$host}] cannot run: the user who ".
+            'started it can no longer be signed in (the account is gone, or the guard '.
+            'keeps no users). It is refused rather than run as nobody.'
+        );
+    }
+
     public static function actionGone(string $action, string $host): self
     {
         return new self(

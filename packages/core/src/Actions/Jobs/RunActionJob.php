@@ -10,12 +10,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
-use Illuminate\Support\Facades\Auth;
 use NyonCode\WireCore\Actions\Concerns\HasLifecycle;
 use NyonCode\WireCore\Core\Actions\ActionContext;
 use NyonCode\WireCore\Core\Actions\ActionPipeline;
 use NyonCode\WireCore\Core\Actions\ActionResult;
 use NyonCode\WireCore\Exceptions\QueuedActionException;
+use NyonCode\WireCore\Foundation\Support\QueuedInitiator;
 
 /**
  * Runs one action on a worker.
@@ -52,8 +52,7 @@ class RunActionJob implements ShouldQueue
      * @param  array<int, mixed>  $recordKeys  Keys, not models — resolved fresh in the job.
      * @param  array<string, mixed>  $formData  Whatever the modal submitted.
      * @param  string|null  $completionMessage  Sent when the action finishes, if set.
-     * @param  int|string|null  $userId  Who started it — signed in for the job's duration.
-     * @param  string|null  $guard  The guard they were signed in on.
+     * @param  QueuedInitiator  $initiator  Who started it — signed in for the job's duration.
      */
     public function __construct(
         public readonly string $host,
@@ -61,8 +60,7 @@ class RunActionJob implements ShouldQueue
         public readonly array $recordKeys = [],
         public readonly array $formData = [],
         public readonly ?string $completionMessage = null,
-        public readonly int|string|null $userId = null,
-        public readonly ?string $guard = null,
+        public readonly QueuedInitiator $initiator = new QueuedInitiator,
     ) {}
 
     /**
@@ -75,23 +73,10 @@ class RunActionJob implements ShouldQueue
      */
     public function handle(): void
     {
-        $guard = $this->guard ?? Auth::getDefaultDriver();
-
-        if ($this->userId !== null) {
-            $provider = config("auth.guards.{$guard}.provider");
-            $user = Auth::createUserProvider(is_string($provider) ? $provider : null)?->retrieveById($this->userId);
-
-            if ($user !== null) {
-                Auth::guard($guard)->setUser($user);
-            }
-        }
-
-        try {
-            $this->run();
-        } finally {
-            // Drops every resolved guard, and with it the user set above.
-            Auth::forgetGuards();
-        }
+        $this->initiator->runAs(
+            fn () => $this->run(),
+            fn () => throw QueuedActionException::initiatorUnavailable($this->actionName, $this->host),
+        );
     }
 
     private function run(): void

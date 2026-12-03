@@ -62,10 +62,14 @@ class RunImportJob implements ShouldQueue
 
         // As the user who asked: the ImportAction's authorize() and any scope in
         // the mapping ask auth(), and a worker has nobody signed in.
-        if (! $this->initiator->actAs()) {
-            throw ImportException::initiatorUnavailable($this->host);
-        }
+        $this->initiator->runAs(
+            fn () => $this->import($host),
+            fn () => throw ImportException::initiatorUnavailable($this->host),
+        );
+    }
 
+    private function import(object $host): void
+    {
         // Mounting builds the table, which is where the ImportAction — and with
         // it the mapping and the authorization gate — is declared.
         if (method_exists($host, 'mountWithTable')) {
