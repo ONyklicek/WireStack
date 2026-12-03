@@ -73,7 +73,7 @@ trait HasPolling
             // and the tick keeps working exactly as it did.
             expression: $this->getKey() === null
                 ? null
-                : "refreshWidget('".$this->getKey()."')",
+                : "refreshWidget('".addslashes($this->getKey())."')",
         );
     }
 }
