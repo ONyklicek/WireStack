@@ -87,6 +87,33 @@ final class Type
     }
 
     /**
+     * Whether the record keyed `$key` is one this type offers — the type's
+     * query, scoped by {@see modifyOptionsQueryUsing()}, returns it.
+     *
+     * The scope is applied as a subquery rather than by adding a key condition
+     * to it: a scope ending in `orWhere()` would otherwise let the key
+     * condition widen it instead of narrowing it.
+     */
+    public function hasOption(mixed $key): bool
+    {
+        if ($key === null || $key === '' || is_array($key)) {
+            return false;
+        }
+
+        $model = new $this->modelClass;
+        $scoped = $model::query();
+
+        if ($this->modifyOptionsQueryUsing) {
+            $scoped = ($this->modifyOptionsQueryUsing)($scoped) ?? $scoped;
+        }
+
+        return $model::query()
+            ->whereKey($key)
+            ->whereIn($model->getQualifiedKeyName(), $scoped->select($model->getQualifiedKeyName()))
+            ->exists();
+    }
+
+    /**
      * Get options for this morph type (ID => title).
      *
      * @return array<string|int, string>

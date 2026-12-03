@@ -6,7 +6,9 @@ namespace NyonCode\WireForms\Concerns;
 
 use Livewire\Component;
 use NyonCode\WireCore\Core\State\StateContainer;
+use NyonCode\WireForms\Components\Builder;
 use NyonCode\WireForms\Components\Repeater;
+use NyonCode\WireForms\Forms\Form;
 use NyonCode\WireForms\Forms\WithForms;
 
 /**
@@ -30,6 +32,12 @@ trait InteractsWithRepeaters
 {
     public function addRepeaterItem(string $statePath): void
     {
+        $repeater = $this->resolveRepeaterForEndpoint($statePath);
+
+        if ($repeater === null || ! $this->canAddRepeaterItem($repeater, $statePath)) {
+            return;
+        }
+
         $items = data_get($this, $statePath, []);
         if (! is_array($items)) {
             $items = [];
@@ -46,27 +54,18 @@ trait InteractsWithRepeaters
      *
      * Without it a row's defaults were promised and never given — a required
      * `Select` with a default arrived empty and the save failed on it, so a
-     * host had to override this endpoint to put them in by hand. A host with no
-     * forms to ask (or a repeater none of them knows) gets the empty row it
-     * always got.
+     * host had to override this endpoint to put them in by hand.
      *
      * @return array<string, mixed>
      */
     private function newRepeaterItem(string $statePath): array
     {
-        if (! method_exists($this, 'fieldActionForms')) {
-            return [];
-        }
+        $states = array_filter(array_map(
+            static fn (Form $form): ?array => $form->newRepeaterItemState($statePath),
+            $this->fieldActionForms(),
+        ));
 
-        foreach ($this->fieldActionForms() as $form) {
-            $state = $form->newRepeaterItemState($statePath);
-
-            if ($state !== null) {
-                return $state;
-            }
-        }
-
-        return [];
+        return reset($states) ?: [];
     }
 
     /**
@@ -75,6 +74,12 @@ trait InteractsWithRepeaters
      */
     public function addBuilderItem(string $statePath, string $block): void
     {
+        $builder = $this->resolveRepeaterForEndpoint($statePath);
+
+        if (! $builder instanceof Builder || $builder->getBlock($block) === null || ! $this->canAddRepeaterItem($builder, $statePath)) {
+            return;
+        }
+
         $items = data_get($this, $statePath, []);
         if (! is_array($items)) {
             $items = [];
@@ -88,19 +93,25 @@ trait InteractsWithRepeaters
     /**
      * Duplicate one row and put the copy directly below its original.
      *
-     * `$keyName` is stripped from the copy rather than kept, because a
-     * relationship repeater's rows carry the child's primary key and the save
-     * handler matches on it: two rows holding the same key would both `fill()`
-     * the same record, the second overwriting the first, and one of the two would
-     * be gone on reload. Passed in rather than assumed, since the component owns
-     * the name ({@see Repeater::itemKeyName()})
-     * and this endpoint serves every repeater on the page.
+     * The repeater's {@see Repeater::itemKeyName()} is stripped from the copy,
+     * because a relationship repeater's rows carry the child's primary key and
+     * the save handler matches on it: two rows holding the same key would both
+     * `fill()` the same record, the second overwriting the first, and one of the
+     * two would be gone on reload. The name is the component's; `$keyName` is
+     * accepted for compatibility and not used — taken from the request, it
+     * would let the copy keep the key.
      *
      * A non-array row is copied as-is: there is nothing to strip, and refusing it
      * would make the button silently do nothing on data the repeater does render.
      */
     public function cloneRepeaterItem(string $statePath, int $index, string $keyName = 'id'): void
     {
+        $repeater = $this->resolveRepeaterForEndpoint($statePath);
+
+        if ($repeater === null || ! $repeater->isCloneable() || ! $this->canAddRepeaterItem($repeater, $statePath)) {
+            return;
+        }
+
         $items = data_get($this, $statePath, []);
         if (! is_array($items) || ! array_key_exists($index, $items)) {
             return;
@@ -109,7 +120,7 @@ trait InteractsWithRepeaters
         $copy = $items[$index];
 
         if (is_array($copy)) {
-            unset($copy[$keyName]);
+            unset($copy[$repeater->getItemKeyName()]);
         }
 
         array_splice($items, $index + 1, 0, [$copy]);
@@ -128,6 +139,10 @@ trait InteractsWithRepeaters
      */
     public function moveRepeaterItem(string $statePath, int $from, int $to): void
     {
+        if (! $this->resolveRepeaterForEndpoint($statePath)?->isReorderable()) {
+            return;
+        }
+
         $items = data_get($this, $statePath, []);
         if (! is_array($items) || ! array_key_exists($from, $items)) {
             return;
@@ -148,6 +163,10 @@ trait InteractsWithRepeaters
 
     public function removeRepeaterItem(string $statePath, int $index): void
     {
+        if (! $this->resolveRepeaterForEndpoint($statePath)?->isDeletable()) {
+            return;
+        }
+
         $items = data_get($this, $statePath, []);
         if (! is_array($items)) {
             return;
@@ -163,6 +182,10 @@ trait InteractsWithRepeaters
      */
     public function reorderRepeaterItems(string $statePath, array $order): void
     {
+        if (! $this->resolveRepeaterForEndpoint($statePath)?->isReorderable()) {
+            return;
+        }
+
         $items = data_get($this, $statePath, []);
         if (! is_array($items)) {
             return;
@@ -184,6 +207,53 @@ trait InteractsWithRepeaters
 
         $this->writeRepeaterItems($statePath, $reordered);
     }
+
+    /**
+     * The repeater (or builder) an endpoint call names — one of the host's
+     * forms holds it at that path and the user can see it — or null.
+     *
+     * The path arrives from the browser and the write goes through
+     * {@see StateContainer::writeInto()}, which reaches any property of the
+     * host. So the path is never trusted as a location: it must name a
+     * repeater, and one that is not disabled, before anything is read or
+     * written there.
+     */
+    private function resolveRepeaterForEndpoint(string $statePath): ?Repeater
+    {
+        foreach ($this->fieldActionForms() as $form) {
+            $repeater = $form->findShownRepeaterByStatePath($statePath);
+
+            if ($repeater !== null) {
+                return $repeater->isDisabled() ? null : $repeater;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Whether one more row fits: the repeater takes new rows and is below its
+     * `maxItems()` — the same two conditions the add button renders on.
+     */
+    private function canAddRepeaterItem(Repeater $repeater, string $statePath): bool
+    {
+        if (! $repeater->isAddable()) {
+            return false;
+        }
+
+        $max = $repeater->getMaxItems();
+        $items = data_get($this, $statePath, []);
+
+        return $max === null || count(is_array($items) ? $items : []) < $max;
+    }
+
+    /**
+     * Provided by {@see InteractsWithFieldActions}, which every forms host also
+     * composes: the live forms whose repeaters these endpoints serve.
+     *
+     * @return array<int, Form>
+     */
+    abstract protected function fieldActionForms(): array;
 
     /**
      * Write the items array back to the host at the given dot-notation path.
