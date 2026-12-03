@@ -59,6 +59,10 @@ class SpaTablePreview extends Component
 
     public function table(Table $table): Table
     {
+        if ($this->variant === 'pinned') {
+            return $this->pinnedTable($table);
+        }
+
         return $table
             ->model(GestureRow::class)
             ->columns([
@@ -103,6 +107,30 @@ class SpaTablePreview extends Component
                 BulkAction::make('activate')->label('Activate')->icon('check')->color('success'),
                 DeleteBulkAction::make(),
             ])
+            ->defaultSort('name')
+            ->paginated(false);
+    }
+
+    /**
+     * A pinned column on a page reached by wire:navigate.
+     *
+     * The pinned offsets are measured in the browser and written onto every
+     * cell; a morph puts the server's styles back and drops them, so they are
+     * measured again after each one — from a hook that wire-table-columns.js
+     * used to install only on `livewire:init`, which a bundle arriving with a
+     * navigated page never hears.
+     */
+    private function pinnedTable(Table $table): Table
+    {
+        return $table
+            ->model(GestureRow::class)
+            ->selectable()
+            ->columns([
+                TextColumn::make('name')->label('Name')->sortable()->pinned(),
+                TextColumn::make('status')->label('Status')->width('420px'),
+                TextColumn::make('amount')->label('Amount')->sortable()->width('420px'),
+            ])
+            ->resizableColumns()
             ->defaultSort('name')
             ->paginated(false);
     }

@@ -141,6 +141,7 @@ $screens = [
     'sortable-partials' => ['title' => 'Wire Sortable Partials', 'subtitle' => 'Row reordering and rowPartials() on one table: an inline save answers with the row alone, morphed by a path that never reaches the hook the drag handles are rebuilt from.', 'component' => SortablePreview::class, 'variant' => 'partials'],
     'sortable-grid-partials' => ['title' => 'Wire Sortable · grid, row partials', 'subtitle' => 'Draggable headers over two editable columns with rowPartials(): the save of one cell comes back while the next is being typed into, and must not take its focus.', 'component' => SortablePreview::class, 'variant' => 'grid-partials'],
     'sortable-grid-region' => ['title' => 'Wire Sortable · grid, data region', 'subtitle' => 'The same grid without rowPartials(): the save answers with the data region, through Livewire\'s own morph.', 'component' => SortablePreview::class, 'variant' => 'grid-region'],
+    'sortable-subrows' => ['title' => 'Wire Sortable · sub-rows', 'subtitle' => 'An always-reorderable table whose rows open a nested sub-row table, with draggable, resizable headers and a 10s poll: only the record rows get a handle, only their keys reach the server, and the poll stands still during a drag.', 'component' => SortablePreview::class, 'variant' => 'subrows'],
     'sortable-everything' => ['title' => 'Wire Sortable · every control', 'subtitle' => 'Row handles, draggable headers, search, pagination and a 3s poll on one table: search and paging stay live inside reorder mode, and a drag on page two only permutes page two.', 'component' => SortablePreview::class, 'variant' => 'everything'],
     'gesture-lab' => ['title' => 'Gesture Lab', 'subtitle' => 'Every selection gesture, record action, the shortcut help and column reordering on one table, with a live state read-out.', 'component' => GestureLabPreview::class, 'variant' => 'lab'],
     'gesture-lab-paged' => ['title' => 'Gesture Lab (paged)', 'subtitle' => 'The same lab over 20 rows a page — what "select all matching" needs to mean anything.', 'component' => GestureLabPreview::class, 'variant' => 'paged'],
@@ -148,6 +149,7 @@ $screens = [
     'gesture-lab-default' => ['title' => 'Gesture Lab (shipped default)', 'subtitle' => 'The same table with no gestures() call at all — what a consumer gets out of the box: checkboxes, the declared record actions and the right-click menu, but no keyboard grid, no ranges and no sweep.', 'component' => GestureLabPreview::class, 'variant' => 'default'],
     'gesture-lab-plain' => ['title' => 'Gesture Lab (gestures off)', 'subtitle' => 'The same table with gestures(false): no keyboard grid, no ranges, no sweep, no right-click menu, no ? help — the declared record actions and the checkboxes stay.', 'component' => GestureLabPreview::class, 'variant' => 'plain'],
     'spa-navigate' => ['title' => 'SPA Navigation · page A', 'subtitle' => 'A page with no table, no dropdown and no sortable surface — none of the package bundles are in this document. It links to page B with wire:navigate.', 'component' => SpaPlainPreview::class, 'variant' => 'plain'],
+    'spa-navigate-pinned' => ['title' => 'SPA Navigation · pinned columns', 'subtitle' => 'A table with a pinned column and resizable headers, first arriving on a wire:navigate: the pinned offsets have to survive the first sort.', 'component' => SpaTablePreview::class, 'variant' => 'pinned'],
     'spa-navigate-table' => ['title' => 'SPA Navigation · page B', 'subtitle' => 'Selection, record actions, the fill handle, the context menu and column reordering on one table — every client-side controller at once, first arriving on a wire:navigate.', 'component' => SpaTablePreview::class, 'variant' => 'table'],
     'actions-modal-stacking' => ['title' => 'Wire Actions · Nested Modal Stacking', 'subtitle' => 'Six live configurations of the nested-modal frame stack — create-and-select ($setParent), deep $setFrame, inline registerActions, slide-over, and a stacked wizard.', 'component' => ModalStackingPreview::class, 'variant' => 'gallery'],
     'core-overview' => ['title' => 'Wire Core', 'subtitle' => 'Stats, actions, and shared primitives.', 'component' => CorePreview::class, 'variant' => 'overview'],
@@ -637,6 +639,13 @@ foreach ($fieldPreviews as $field => $label) {
         'variant' => $field,
     ]));
 }
+
+// Two tables listing the same records on one page. Not in the capture list:
+// it mounts three components rather than one, which is the point of it.
+Route::get('/previews/table-two-tables', fn () => view('previews.two-tables', [
+    'title' => 'Wire Table · three tables, one page',
+    'subtitle' => 'The same users in three tables: a right-click opens the menu of the row it was on, never another table\'s menu for the same record, and the cell filter menu is not put off by a menu another table owns.',
+]));
 
 Route::redirect('/previews/forms', '/previews/forms-overview');
 Route::redirect('/previews/table', '/previews/table-overview');
