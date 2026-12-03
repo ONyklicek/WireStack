@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use NyonCode\WireCore\Audit\AuditEntry;
 use NyonCode\WireModuleAudit\Support\Actors;
@@ -220,3 +221,31 @@ it('says in php artisan about whether it records and whether the log table is th
     'recording' => [true, 'on'],
     'switched off' => [false, 'off'],
 ]);
+
+it('asks the schema whether the log is there once a request, not once a question', function () {
+    // Every filter, every option list and the screen itself asked — each a
+    // round trip to the schema.
+    auditLogTable();
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    foreach (range(1, 5) as $_) {
+        AuditLog::available();
+    }
+
+    $asked = array_filter(
+        DB::getQueryLog(),
+        static fn (array $query): bool => str_contains($query['query'], 'sqlite_master') || str_contains($query['query'], 'information_schema'),
+    );
+
+    expect($asked)->toHaveCount(1)->and(AuditLog::available())->toBeTrue();
+});
+
+it('asks again while the table is missing, so a migration run mid-request is seen', function () {
+    expect(AuditLog::available())->toBeFalse();
+
+    auditLogTable();
+
+    expect(AuditLog::available())->toBeTrue();
+});
