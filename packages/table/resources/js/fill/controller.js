@@ -44,7 +44,23 @@ const HANDLE_INSET = 12
 // One morph guard for the page rather than one per table: Livewire's hook() has
 // no off switch, so registering inside init() would stack a fresh hook every time
 // a table re-initialises.
-const draggingControllers = new Set()
+//
+// Keyed by the controller's element, not the controller: Alpine calls destroy()
+// with a merge proxy of the scope rather than the object init() saw, so a Set of
+// controllers could not lose one torn down mid-drag — and the leftover entry
+// skipped every morph on the page from then on. A detached element is dropped
+// on sight, for the same reason.
+const draggingControllers = new Map()
+
+const anyDragging = () => {
+    for (const el of draggingControllers.keys()) {
+        if (el.isConnected) return true
+
+        draggingControllers.delete(el)
+    }
+
+    return false
+}
 let morphGuardInstalled = false
 
 const installMorphGuard = () => {
@@ -54,7 +70,7 @@ const installMorphGuard = () => {
 
     // A poll landing mid-drag would morph the rows out from under the pointer.
     window.Livewire.hook('morph.updating', ({ skip }) => {
-        if (draggingControllers.size > 0) skip()
+        if (anyDragging()) skip()
     })
 }
 
@@ -241,7 +257,7 @@ const wireFillHandle = () => ({
 
         this.dragging = true
         this.range = makeRange(this.active)
-        draggingControllers.add(this)
+        draggingControllers.set(this.$el, true)
         // Load-bearing, not decoration. The registry above is visible only inside
         // this bundle; wire-core's partial morph runs in another IIFE and asks the
         // document instead (`support/partials.js`). Skipping that guard is what
@@ -331,7 +347,7 @@ const wireFillHandle = () => ({
         }
 
         this.dragging = false
-        draggingControllers.delete(this)
+        draggingControllers.delete(this.$el)
         document.body.classList.remove('wire-filling')
         this.scroller?.stop()
         this.clearPaint()
