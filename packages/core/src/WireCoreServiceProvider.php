@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace NyonCode\WireCore;
 
+use Illuminate\Filesystem\Filesystem;
 use Illuminate\Notifications\ChannelManager;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Event;
@@ -67,6 +68,7 @@ use NyonCode\WireCore\Foundation\Mentions\MentionRegistry;
 use NyonCode\WireCore\Foundation\Mentions\MentionRenderer;
 use NyonCode\WireCore\Foundation\Registration\Catalog;
 use NyonCode\WireCore\Foundation\Registration\ClassDiscovery;
+use NyonCode\WireCore\Foundation\Registration\DiscoveryCache;
 use NyonCode\WireCore\Foundation\Routing\ClientNavigation;
 use NyonCode\WireCore\Foundation\Routing\Contracts\AuthorizesUrls;
 use NyonCode\WireCore\Foundation\Routing\Contracts\ResolvesPageUrls;
@@ -524,6 +526,11 @@ class WireCoreServiceProvider extends PackageServiceProvider
         $this->app->singleton(ValidationPipeline::class);
         $this->app->singleton(ActionRegistry::class);
         $this->app->singleton(MetadataRegistry::class);
+        $this->app->singleton(DiscoveryCache::class, fn (): DiscoveryCache => new DiscoveryCache(
+            $this->app->make(Filesystem::class),
+            $this->app->bootstrapPath('cache/wire-discovery.php'),
+            $this->app->getCachedConfigPath(),
+        ));
         $this->app->singleton(ActionCallbackInvoker::class);
 
         // The way across a module boundary the layers forbid importing over: a
@@ -863,15 +870,20 @@ class WireCoreServiceProvider extends PackageServiceProvider
         }
 
         $discovery = $this->app->make(ClassDiscovery::class);
-        $found = [];
 
-        foreach ($directories as $namespace => $directory) {
-            if (is_string($namespace) && is_string($directory)) {
-                array_push($found, ...$discovery->in($directory, $namespace, $kind));
+        // Walked on every boot while developing; kept beside the cached
+        // configuration in production, and rescanned when that is cached again.
+        return $this->app->make(DiscoveryCache::class)->remember($key, function () use ($directories, $discovery, $kind): array {
+            $found = [];
+
+            foreach ($directories as $namespace => $directory) {
+                if (is_string($namespace) && is_string($directory)) {
+                    array_push($found, ...$discovery->in($directory, $namespace, $kind));
+                }
             }
-        }
 
-        return $found;
+            return $found;
+        });
     }
 
     /**
