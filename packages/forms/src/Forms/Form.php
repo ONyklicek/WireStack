@@ -552,8 +552,9 @@ class Form implements Htmlable, ModalForm
      * keys no field declared; written straight into `create()`/`update()` they
      * reach any attribute the model leaves fillable. What is kept is the set
      * the save lifecycle writes: the keys of the form's fields and repeaters,
-     * minus a field that says it is no column (`dehydrated(false)`) and one
-     * that writes itself against the saved record ({@see SavesAfterRecord}).
+     * minus a field that says it is no column (`dehydrated(false)`), one
+     * that writes itself against the saved record ({@see SavesAfterRecord}),
+     * and one the user could not edit — hidden, disabled or read-only.
      *
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
@@ -561,9 +562,16 @@ class Form implements Htmlable, ModalForm
     public function writableData(array $data): array
     {
         $writable = [];
+        $dehydrator = new StateDehydrator;
 
-        foreach ((new StateDehydrator)->payloadComponents($this->getSchema()) as $component) {
-            if ($component instanceof SavesAfterRecord || ! $component->isDehydrated()) {
+        // Prepared first, so a disabled layout has cascaded into its fields.
+        $this->getRuntime()->prepare();
+
+        $unwritable = $dehydrator->unwritableComponents($this->getSchema());
+        $skip = array_flip(array_map('spl_object_id', [...$unwritable['hidden'], ...$unwritable['locked']]));
+
+        foreach ($dehydrator->payloadComponents($this->getSchema()) as $component) {
+            if ($component instanceof SavesAfterRecord || ! $component->isDehydrated() || isset($skip[spl_object_id($component)])) {
                 continue;
             }
 

@@ -16,6 +16,7 @@ use NyonCode\WireCore\Foundation\Support\EnumResolver;
 use NyonCode\WireForms\Components\Field;
 use NyonCode\WireForms\Components\Repeater;
 use NyonCode\WireForms\Forms\Config\FormConfig;
+use NyonCode\WireForms\Support\StateAccess;
 use NyonCode\WireForms\Validation\FormValidationResolver;
 
 /**
@@ -47,11 +48,16 @@ final class FormRuntime
      */
     public function validate(): array
     {
+        $this->prepare();
+
+        // Shown layouts only: a field inside a hidden section or tab is as
+        // unseen as a hidden field, so its rules must not block the submit and
+        // its value must not reach the validated data the save writes.
         return $this->runValidation(new FormValidationResolver(
-            $this->getFlatComponents(),
+            $this->flattenComponents($this->config->schema, shownOnly: true),
             $this->config->statePath,
             $this->config->validationMessages,
-            $this->getRepeaters(),
+            $this->collectRepeaters($this->config->schema, shownOnly: true),
         ));
     }
 
@@ -73,10 +79,10 @@ final class FormRuntime
         }
 
         return $this->runValidation(new FormValidationResolver(
-            $this->flattenComponents($step->getSchema()),
+            $this->flattenComponents($step->getSchema(), shownOnly: true),
             $this->config->statePath,
             $this->config->validationMessages,
-            $this->collectRepeaters($step->getSchema()),
+            $this->collectRepeaters($step->getSchema(), shownOnly: true),
         ));
     }
 
@@ -597,7 +603,7 @@ final class FormRuntime
      * @param  array<int, mixed>  $components
      * @return array<int, Component>
      */
-    private function flattenComponents(array $components): array
+    private function flattenComponents(array $components, bool $shownOnly = false): array
     {
         $flat = [];
 
@@ -610,7 +616,11 @@ final class FormRuntime
             }
 
             if ($component instanceof LayoutComponent) {
-                $flat = array_merge($flat, $this->flattenComponents($component->getSchema()));
+                if ($shownOnly && ! StateAccess::isShown($component)) {
+                    continue;
+                }
+
+                $flat = array_merge($flat, $this->flattenComponents($component->getSchema(), $shownOnly));
             } elseif ($component instanceof Component) {
                 $flat[] = $component;
             }
@@ -768,7 +778,7 @@ final class FormRuntime
      * @param  array<int, mixed>  $components
      * @return array<int, Repeater>
      */
-    private function collectRepeaters(array $components): array
+    private function collectRepeaters(array $components, bool $shownOnly = false): array
     {
         $repeaters = [];
 
@@ -776,7 +786,11 @@ final class FormRuntime
             if ($component instanceof Repeater) {
                 $repeaters[] = $component;
             } elseif ($component instanceof LayoutComponent) {
-                $repeaters = array_merge($repeaters, $this->collectRepeaters($component->getSchema()));
+                if ($shownOnly && ! StateAccess::isShown($component)) {
+                    continue;
+                }
+
+                $repeaters = array_merge($repeaters, $this->collectRepeaters($component->getSchema(), $shownOnly));
             }
         }
 

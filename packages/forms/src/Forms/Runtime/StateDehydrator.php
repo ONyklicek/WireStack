@@ -9,6 +9,7 @@ use NyonCode\WireCore\Foundation\Components\LayoutComponent;
 use NyonCode\WireCore\Foundation\Contracts\DehydratesState;
 use NyonCode\WireForms\Components\Field;
 use NyonCode\WireForms\Components\Repeater;
+use NyonCode\WireForms\Support\StateAccess;
 
 /**
  * A form's state on its way out: every field's own dehydration, then its
@@ -120,6 +121,56 @@ final class StateDehydrator
         }
 
         return $components;
+    }
+
+    /**
+     * The payload components whose browser value a save must not take, split
+     * by why.
+     *
+     * `hidden` — not shown, on their own or because a layout around them is
+     * not: the value is nobody's, so it is neither validated nor written.
+     * `locked` — shown, but not editable (disabled, read-only, or inside a
+     * disabled layout or form) and not explicitly `dehydrated()`: the record
+     * keeps its value, a new record gets the field's default.
+     *
+     * Asked of the prepared schema, so a layout's `disabled()` has already
+     * cascaded into its fields.
+     *
+     * @param  array<int, mixed>  $schema
+     * @return array{hidden: array<int, Field|Repeater>, locked: array<int, Field|Repeater>}
+     */
+    public function unwritableComponents(array $schema): array
+    {
+        $unwritable = ['hidden' => [], 'locked' => []];
+
+        $this->collectUnwritable($schema, true, $unwritable);
+
+        return $unwritable;
+    }
+
+    /**
+     * @param  array<int, mixed>  $schema
+     * @param  array{hidden: array<int, Field|Repeater>, locked: array<int, Field|Repeater>}  $unwritable
+     */
+    private function collectUnwritable(array $schema, bool $shown, array &$unwritable): void
+    {
+        foreach ($schema as $component) {
+            if ($component instanceof LayoutComponent && ! $component instanceof Repeater) {
+                $this->collectUnwritable($component->getSchema(), $shown && StateAccess::isShown($component), $unwritable);
+
+                continue;
+            }
+
+            if (! $component instanceof Field && ! $component instanceof Repeater) {
+                continue;
+            }
+
+            if (! $shown || ! StateAccess::isShown($component)) {
+                $unwritable['hidden'][] = $component;
+            } elseif (! StateAccess::acceptsBrowserValue($component)) {
+                $unwritable['locked'][] = $component;
+            }
+        }
     }
 
     /**

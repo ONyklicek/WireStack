@@ -34,6 +34,14 @@ final class SaveHandler
 {
     private readonly StateDehydrator $dehydrator;
 
+    /**
+     * Object ids of the schema components whose browser value this save does
+     * not take ({@see StateDehydrator::unwritableComponents()}).
+     *
+     * @var array<int, true>
+     */
+    private array $unwritable = [];
+
     public function __construct(
         private readonly FormConfig $config,
         private readonly FormRuntime $runtime,
@@ -51,6 +59,11 @@ final class SaveHandler
         if ($this->config->statePath && array_key_exists($this->config->statePath, $data)) {
             $data = (array) $data[$this->config->statePath];
         }
+
+        // 1b. What the user could not edit is not taken from the browser: a
+        // hidden field's value is nobody's, a disabled or read-only one keeps
+        // the record's (or, for a new record, its own default).
+        $data = $this->withoutUnwritableState($data);
 
         // 2. Mutate data
         if ($this->config->mutateDataBeforeSave) {
@@ -110,7 +123,7 @@ final class SaveHandler
             $data = $this->restoreRelationshipRepeaterKeys($record, $data);
 
             $relationHandler = new RelationshipSaveHandler;
-            $relationHandler->save($record, $this->config->schema, $data);
+            $relationHandler->save($record, $this->writable($this->collectRelationshipRepeaterFields($this->config->schema)), $data);
         }
 
         // 6b. Fields that persist themselves against the saved record.
@@ -119,7 +132,7 @@ final class SaveHandler
         // written, and a pivot row needs that key. Given the raw state rather
         // than the validated data, because these fields carry no rule of their
         // own and validate() drops what it was not asked about.
-        foreach ($this->afterRecordFields() as $field) {
+        foreach ($this->writable($this->afterRecordFields()) as $field) {
             $field->saveAfterRecord($record, $this->runtime->getStateManager()->getState()[$field->getName()] ?? null);
         }
 
@@ -184,7 +197,7 @@ final class SaveHandler
         // state: those sub-fields carry no validation rule of their own, so
         // validate() dropped them from $data.
         $rawState = $this->runtime->getStateManager()->getState();
-        foreach ($this->morphToSelectFields() as $field) {
+        foreach ($this->writable($this->morphToSelectFields()) as $field) {
             foreach ([$field->getTypeColumn(), $field->getIdColumn()] as $column) {
                 if (array_key_exists($column, $rawState)) {
                     $data[$column] = $rawState[$column];
@@ -210,6 +223,51 @@ final class SaveHandler
         $instance->save();
 
         return $instance;
+    }
+
+    /**
+     * Drop the state of every component the user could not have edited.
+     *
+     * A new record still gets what a disabled or read-only field was going to
+     * show it: the field's own default, taken from the schema rather than from
+     * the state that carried it.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function withoutUnwritableState(array $data): array
+    {
+        $unwritable = $this->dehydrator->unwritableComponents($this->config->schema);
+        $creating = ! $this->config->model instanceof Model || ! $this->config->model->exists;
+
+        foreach ([...$unwritable['hidden'], ...$unwritable['locked']] as $component) {
+            $this->unwritable[spl_object_id($component)] = true;
+
+            unset($data[$component->getName()]);
+        }
+
+        if ($creating) {
+            $data = $this->runtime->getDefaultStateFor($unwritable['locked']) + $data;
+        }
+
+        return $data;
+    }
+
+    /**
+     * The given components minus those whose browser value this save does not
+     * take.
+     *
+     * @template T of object
+     *
+     * @param  array<int, T>  $components
+     * @return array<int, T>
+     */
+    private function writable(array $components): array
+    {
+        return array_values(array_filter(
+            $components,
+            fn (object $component): bool => ! isset($this->unwritable[spl_object_id($component)]),
+        ));
     }
 
     /**

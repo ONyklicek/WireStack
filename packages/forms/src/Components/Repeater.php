@@ -35,6 +35,7 @@ use NyonCode\WireForms\Forms\Runtime\RelationshipSaveHandler;
 class Repeater extends LayoutComponent implements CanBeDehydratedContract, HasValidation
 {
     use CanBeDehydrated {
+        dehydrated as private declareDehydrated;
         isDehydrated as isDehydratedByDeclaration;
     }
     use ClonesItemSchema;
@@ -72,6 +73,9 @@ class Repeater extends LayoutComponent implements CanBeDehydratedContract, HasVa
 
     protected bool|Closure $isDisabled = false;
 
+    /** Whether the owner called {@see dehydrated()} rather than leaving the default. */
+    protected bool $dehydratedExplicitly = false;
+
     /** @var Closure|null fn(array): array — mutate item data before saving */
     protected ?Closure $mutateRelationshipDataBeforeSaveUsing = null;
 
@@ -100,6 +104,23 @@ class Repeater extends LayoutComponent implements CanBeDehydratedContract, HasVa
     public function isDehydrated(): bool
     {
         return $this->relationship === null && $this->isDehydratedByDeclaration();
+    }
+
+    /**
+     * Whether the rows are written on save. Said explicitly, it also lets a
+     * disabled repeater's rows be taken from the browser.
+     */
+    public function dehydrated(bool|Closure $condition = true): static
+    {
+        $this->dehydratedExplicitly = true;
+
+        return $this->declareDehydrated($condition);
+    }
+
+    /** Whether {@see dehydrated()} was called on this repeater. */
+    public function isDehydratedExplicitly(): bool
+    {
+        return $this->dehydratedExplicitly;
     }
 
     /** Whether the user can add rows. */
