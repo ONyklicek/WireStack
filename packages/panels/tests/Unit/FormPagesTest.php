@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Component;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 use NyonCode\WireCore\Core\Resources\Concerns\DescribesRecords;
 use NyonCode\WireCore\Core\Resources\Contracts\DescribesResource;
@@ -529,7 +530,7 @@ it('refuses a record key the browser rewrites after mount', function () {
     expect(fn () => Livewire::test(FpEditOrder::class, ['record' => 1])
         ->set('record', 2)
         ->set('data.customer', 'Hijacked')
-        ->call('save'))->toThrow(\Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException::class);
+        ->call('save'))->toThrow(CannotUpdateLockedPropertyException::class);
 
     expect(FpOrder::find(2)->customer)->toBe('Globex');
 });

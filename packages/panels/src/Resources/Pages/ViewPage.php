@@ -17,6 +17,7 @@ use NyonCode\WirePanels\Pages\Contracts\HasHeaderActions;
 use NyonCode\WirePanels\Resources\Concerns\BelongsToResource;
 use NyonCode\WirePanels\Resources\Concerns\CanDeleteRecord;
 use NyonCode\WirePanels\Resources\Concerns\EmbedsRelationManagers;
+use NyonCode\WirePanels\Resources\Concerns\InteractsWithModelPolicy;
 use NyonCode\WirePanels\Resources\Concerns\LinksToRecordPages;
 use NyonCode\WirePanels\Resources\Concerns\ResolvesOneRecord;
 
@@ -44,6 +45,7 @@ abstract class ViewPage extends Component implements HasHeaderActions, Identifie
     use CanDeleteRecord;
     use EmbedsRelationManagers;
     use HostsPageActions;
+    use InteractsWithModelPolicy;
     use InteractsWithPageWidgets;
     use LinksToRecordPages;
     use ResolvesOneRecord;
@@ -90,6 +92,16 @@ abstract class ViewPage extends Component implements HasHeaderActions, Identifie
         $modal = $this->getActionModalInfolistInstance();
 
         return [...($modal instanceof Infolist ? [$modal] : []), $this->infolist()];
+    }
+
+    /** Opening a record's page is viewing it: the policy's `view`. */
+    protected function authorizeRecordAccess(): void
+    {
+        $record = $this->headerActionRecord();
+
+        if ($record !== null) {
+            $this->authorizeModelAbility('view', $record);
+        }
     }
 
     /** A view page is titled by the singular. */

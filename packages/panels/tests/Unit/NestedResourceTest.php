@@ -2,13 +2,17 @@
 
 declare(strict_types=1);
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Foundation\Auth\User;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\View;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 use NyonCode\WireCore\Core\Resources\Concerns\DescribesRecords;
 use NyonCode\WireCore\Core\Resources\Contracts\DescribesResource;
@@ -21,6 +25,7 @@ use NyonCode\WireForms\Components\TextInput;
 use NyonCode\WireForms\Contracts\ProvidesResourceForm;
 use NyonCode\WireForms\Forms\Form;
 use NyonCode\WirePanels\Exceptions\ResourceRoutingException;
+use NyonCode\WirePanels\Resources\Concerns\ResolvesScopedRecord;
 use NyonCode\WirePanels\Resources\Contracts\NestedResource;
 use NyonCode\WirePanels\Resources\Contracts\ProvidesResourceTable;
 use NyonCode\WirePanels\Resources\Navigation\RecordPages;
@@ -346,7 +351,112 @@ it('refuses a parent key the browser rewrites after mount', function () {
     expect(fn () => Livewire::test(NrCreateLine::class, ['parent' => 1])
         ->set('parent', 2)
         ->set('data.name', 'Ribbon')
-        ->call('save'))->toThrow(\Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException::class);
+        ->call('save'))->toThrow(CannotUpdateLockedPropertyException::class);
 
     expect(NrLine::query()->where('name', 'Ribbon')->exists())->toBeFalse();
+});
+
+// ─── The parent is found the way its own page finds it ───────────────────────
+
+/** A parent whose own record page sees only some orders. */
+class NrScopedOrderResource extends NrOrderResource
+{
+    public static function key(): string
+    {
+        return 'nr-scoped-orders';
+    }
+
+    public static function pages(): array
+    {
+        return ['index' => NrListOrders::class, 'view' => NrScopedViewOrder::class];
+    }
+}
+
+class NrScopedViewOrder extends ViewPage
+{
+    use ResolvesScopedRecord;
+
+    protected static ?string $resource = NrScopedOrderResource::class;
+
+    protected function scopeRecordQuery(Builder $query): Builder
+    {
+        return $query->where('number', '!=', 'ORD-2');
+    }
+}
+
+class NrScopedLineResource extends NrLineResource
+{
+    public static function key(): string
+    {
+        return 'nr-scoped-lines';
+    }
+
+    public static function parentResource(): string
+    {
+        return NrScopedOrderResource::class;
+    }
+
+    public static function pages(): array
+    {
+        return ['index' => NrListScopedLines::class];
+    }
+}
+
+class NrListScopedLines extends ListPage
+{
+    protected static ?string $resource = NrScopedLineResource::class;
+}
+
+class NrOrderPolicy
+{
+    public function view(User $user, NrOrder $order): bool
+    {
+        return $order->getAttribute('number') !== 'ORD-2';
+    }
+}
+
+it('finds the parent through the scope its own record page applies', function () {
+    // The parent's page would not open order 2 for this user, so neither does
+    // the list of its lines.
+    Livewire::test(NrListScopedLines::class, ['parent' => 1])->assertOk()->assertSee('Paper');
+    Livewire::test(NrListScopedLines::class, ['parent' => 2])->assertNotFound();
+});
+
+it('refuses the children of a parent the policy does not let the user see', function () {
+    Gate::policy(NrOrder::class, NrOrderPolicy::class);
+    $this->be((new User)->forceFill(['id' => 1]));
+
+    Livewire::test(NrListLines::class, ['parent' => 1])->assertOk();
+    Livewire::test(NrListLines::class, ['parent' => 2])->assertForbidden();
+});
+
+class NrIndexOnlyOrderResource extends NrOrderResource
+{
+    public static function key(): string
+    {
+        return 'nr-index-only-orders';
+    }
+
+    public static function pages(): array
+    {
+        return ['index' => NrListOrders::class];
+    }
+}
+
+class NrIndexOnlyLineResource extends NrScopedLineResource
+{
+    public static function parentResource(): string
+    {
+        return NrIndexOnlyOrderResource::class;
+    }
+}
+
+class NrListIndexOnlyLines extends ListPage
+{
+    protected static ?string $resource = NrIndexOnlyLineResource::class;
+}
+
+it('looks a parent with no record page of its own up by key', function () {
+    Livewire::test(NrListIndexOnlyLines::class, ['parent' => 2])->assertOk()->assertSee('Stapler');
+    Livewire::test(NrListIndexOnlyLines::class, ['parent' => 9])->assertNotFound();
 });
