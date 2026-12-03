@@ -63,7 +63,7 @@ abstract class ManagePage extends ListPage
             ->icon('plus')
             ->modalHeading(__('wire-panels::messages.create', ['label' => $this->resourceLabel() ?? '']))
             ->form(fn (): Form => $this->manageForm())
-            ->action(fn (array $data) => $model::query()->create($this->manageForm()->writableData($data)))
+            ->action(fn (array $data) => $model::query()->create($this->manageForm()->writableData($data, creating: true)))
             ->successNotification(__('wire-panels::messages.created', ['label' => $this->resourceLabel() ?? '']));
     }
 
