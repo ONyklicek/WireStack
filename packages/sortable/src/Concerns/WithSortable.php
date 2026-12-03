@@ -11,6 +11,7 @@ use Illuminate\Support\Collection;
 use NyonCode\WireCore\Foundation\Attributes\ServerOnly;
 use NyonCode\WireSortable\Actions\ReorderRows;
 use NyonCode\WireSortable\Models\ReorderableColumnOrder;
+use NyonCode\WireSortable\Support\ReorderSort;
 use NyonCode\WireTable\Columns\Column;
 use NyonCode\WireTable\Table;
 
@@ -135,24 +136,32 @@ trait WithSortable
     protected function interceptTableRecords(): LengthAwarePaginator|Paginator|CursorPaginator|Collection|null
     {
         $table = $this->getTable();
+        $column = ReorderSort::column($table, $this);
 
-        if (
-            $this->isReordering
-            && $table->isReorderable()
-            && ! $table->isPaginatedWhileReordering()
-        ) {
-            // WithTable owns search, filters and the query cache; fall back to the
-            // bare table query for a host that composes this trait on its own.
-            $query = method_exists($this, 'buildTableQuery')
-                ? $this->buildTableQuery()
-                : $table->getQuery();
-
-            // reorder() rather than orderBy(): the sort the user picked from a
-            // header, and any grouping order, have to give way to the drag order.
-            return $query->reorder($table->getOrderColumn(), 'asc')->get();
+        if ($column === null || $table->isPaginatedWhileReordering()) {
+            return null;
         }
 
-        return null;
+        // WithTable owns search, filters and the query cache; fall back to the
+        // bare table query for a host that composes this trait on its own.
+        $query = method_exists($this, 'buildTableQuery')
+            ? $this->buildTableQuery()
+            : $table->getQuery();
+
+        // reorder() rather than orderBy(): the sort the user picked from a
+        // header, and any grouping order, have to give way to the drag order.
+        $query->reorder($column, 'asc');
+
+        // Unpaginated is not unbounded. A drop only ever exchanges the slots of
+        // the rows it moved, so the first N rows are as safe to drag as all of
+        // them — and a search or a filter still reaches the rest.
+        $limit = (int) config('wire-sortable.reorder_limit', 1000);
+
+        if ($limit > 0) {
+            $query->limit($limit);
+        }
+
+        return $query->get();
     }
 
     // ==========================================

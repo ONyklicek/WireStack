@@ -43,6 +43,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Reorder Mode Row Limit
+    |--------------------------------------------------------------------------
+    |
+    | Reorder mode drops pagination (unless the table asks for
+    | `paginatedWhileReordering()`), so it would otherwise load every row of
+    | the table at once. It loads at most this many, in order-column order. A
+    | drop only exchanges the positions of the rows it moved, so dragging the
+    | first N rows never disturbs the rest, and search and filters stay
+    | applied to reach them. Set to 0 or null to load everything.
+    |
+    */
+    'reorder_limit' => 1000,
+
+    /*
+    |--------------------------------------------------------------------------
     | User Model
     |--------------------------------------------------------------------------
     |

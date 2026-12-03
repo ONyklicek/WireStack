@@ -9,6 +9,7 @@ use NyonCode\WireCore\Core\Plugin\Contracts\Plugin;
 use NyonCode\WireCore\Core\Plugin\Hooks\TableComposingPayload;
 use NyonCode\WireCore\Core\Plugin\PluginManager;
 use NyonCode\WireCore\Foundation\Enums\Hook;
+use NyonCode\WireSortable\Support\ReorderSort;
 use NyonCode\WireTable\Table;
 
 /**
@@ -63,17 +64,10 @@ class SortablePlugin implements HasDependencies, Plugin
                 return $payload;
             }
 
-            $hasMethod = $table instanceof SortableTable || Table::hasMacro('isReorderable');
+            $column = ReorderSort::column($table, $table->getLivewireComponent());
 
-            if (! $hasMethod || ! $table->isReorderable()) {
-                return $payload;
-            }
-
-            // Check if the component is in reorder mode
-            $component = $table->getLivewireComponent();
-
-            if ($component !== null && method_exists($component, 'isTableReordering') && $component->isTableReordering()) {
-                $payload['force_sort_column'] = $table->getOrderColumn();
+            if ($column !== null) {
+                $payload['force_sort_column'] = $column;
                 $payload['force_sort_direction'] = 'asc';
             }
 
