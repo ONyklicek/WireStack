@@ -17,6 +17,7 @@ use NyonCode\WireForms\Concerns\ClonesItemSchema;
 use NyonCode\WireForms\Concerns\HasFormValidation;
 use NyonCode\WireForms\Concerns\HasItemLimits;
 use NyonCode\WireForms\Contracts\HasValidation;
+use NyonCode\WireForms\Contracts\ProvidesItemValidationRules;
 use NyonCode\WireForms\Forms\Runtime\RelationshipSaveHandler;
 
 /**
@@ -498,6 +499,12 @@ class Repeater extends LayoutComponent implements CanBeDehydratedContract, HasVa
      * components (Grid, Section, Fieldset, …) so fields wrapped in a layout are
      * validated the same as direct children.
      *
+     * A repeater nested in a row is not a layout here: its children live in
+     * its own rows, one level further down, so its rules are keyed the way the
+     * form keys a top-level repeater's — container rules at its name, child
+     * rules at `{name}.*.{child}`. A list field's per-item rules mount at
+     * `{name}.*`, as they do at the top level.
+     *
      * @param  array<int, Component|LayoutComponent>  $components
      * @return array<string, array<int, mixed>>
      */
@@ -506,6 +513,21 @@ class Repeater extends LayoutComponent implements CanBeDehydratedContract, HasVa
         $rules = [];
 
         foreach ($components as $component) {
+            if ($component instanceof self) {
+                $name = $component->getName();
+                $containerRules = $component->getContainerValidationRules();
+
+                if ($containerRules !== []) {
+                    $rules[$name] = $containerRules;
+                }
+
+                foreach ($component->getItemValidationRules() as $childName => $childRules) {
+                    $rules["{$name}.*.{$childName}"] = $childRules;
+                }
+
+                continue;
+            }
+
             if ($component instanceof LayoutComponent) {
                 $rules = array_merge($rules, $this->collectItemValidationRules($component->getSchema()));
 
@@ -519,6 +541,12 @@ class Repeater extends LayoutComponent implements CanBeDehydratedContract, HasVa
                 // validate() omits it from the validated data and its value is
                 // silently dropped before it reaches the relationship save.
                 $rules[$component->getName()] = $childRules !== [] ? $childRules : ['nullable'];
+
+                $itemRules = $component instanceof ProvidesItemValidationRules ? $component->itemValidationRules() : [];
+
+                if ($itemRules !== []) {
+                    $rules["{$component->getName()}.*"] = $itemRules;
+                }
             }
         }
 

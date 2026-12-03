@@ -67,31 +67,31 @@ final class StateDehydrator
         foreach ($this->payloadRepeaters($schema) as $repeater) {
             $name = $repeater->getName();
 
-            if (! isset($data[$name]) || ! is_array($data[$name])) {
-                continue;
-            }
-
-            $childFields = array_filter(
-                $this->payloadComponents($repeater->getSchema()),
-                static fn (Field|Repeater $child): bool => $child instanceof Field,
-            );
-
-            foreach ($data[$name] as $index => $item) {
-                if (! is_array($item)) {
-                    continue;
-                }
-
-                foreach ($childFields as $child) {
-                    $childName = $child->getName();
-
-                    if (array_key_exists($childName, $item)) {
-                        $data[$name][$index][$childName] = $this->dehydrateValue($child, $item[$childName], $record);
-                    }
-                }
+            if (isset($data[$name]) && is_array($data[$name])) {
+                $data[$name] = $this->dehydrateRows($repeater, $data[$name], $record);
             }
         }
 
         return $data;
+    }
+
+    /**
+     * Every row of one repeater: its fields, then any repeater nested in the
+     * row — however deep, since a nested row's file is as unsaved as a
+     * top-level one until it is stored.
+     *
+     * @param  array<int|string, mixed>  $rows
+     * @return array<int|string, mixed>
+     */
+    private function dehydrateRows(Repeater $repeater, array $rows, ?Model $record): array
+    {
+        foreach ($rows as $index => $row) {
+            if (is_array($row)) {
+                $rows[$index] = $this->dehydrate($row, $repeater->getSchema(), $record);
+            }
+        }
+
+        return $rows;
     }
 
     /**
