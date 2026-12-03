@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace NyonCode\WireCore\Core\State;
 
-use Illuminate\Support\Arr;
+use NyonCode\WireCore\Foundation\Support\ArrayDotHelper;
 
 /**
  * Resolves dot-notation paths to nested array access.
  *
  * Provides static utilities for reading, writing, and removing
  * values from nested arrays using dot-separated path strings.
+ *
+ * The path rules have one owner, {@see ArrayDotHelper} in Foundation, so the
+ * engine's state and every other caller read and write a path the same way;
+ * this class keeps the engine-facing names and delegates.
  */
 final class StatePathResolver
 {
@@ -24,7 +28,7 @@ final class StatePathResolver
      */
     public static function resolve(array $state, string $path, mixed $default = null): mixed
     {
-        return Arr::get($state, $path, $default);
+        return ArrayDotHelper::get($state, $path, $default);
     }
 
     /**
@@ -37,21 +41,7 @@ final class StatePathResolver
      */
     public static function set(array &$state, string $path, mixed $value): void
     {
-        if (array_key_exists($path, $state)) {
-            $state[$path] = $value;
-
-            return;
-        }
-
-        $keys = explode('.', $path);
-        $ref = &$state;
-        foreach ($keys as $key) {
-            if (! is_array($ref[$key] ?? null)) {
-                $ref[$key] = [];
-            }
-            $ref = &$ref[$key];
-        }
-        $ref = $value;
+        ArrayDotHelper::set($state, $path, $value);
     }
 
     /**
@@ -61,7 +51,7 @@ final class StatePathResolver
      */
     public static function has(array $state, string $path): bool
     {
-        return Arr::has($state, $path);
+        return ArrayDotHelper::has($state, $path);
     }
 
     /**
@@ -73,22 +63,7 @@ final class StatePathResolver
      */
     public static function forget(array &$state, string $path): void
     {
-        if (array_key_exists($path, $state)) {
-            unset($state[$path]);
-
-            return;
-        }
-
-        $keys = explode('.', $path);
-        $ref = &$state;
-        $last = array_pop($keys);
-        foreach ($keys as $key) {
-            if (! isset($ref[$key]) || ! is_array($ref[$key])) {
-                return;
-            }
-            $ref = &$ref[$key];
-        }
-        unset($ref[$last]);
+        ArrayDotHelper::forget($state, $path);
     }
 
     /**

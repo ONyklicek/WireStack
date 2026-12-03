@@ -9,6 +9,11 @@ use Illuminate\Support\Arr;
 /**
  * Helper for working with dot-notation array paths.
  * Wraps Laravel's Arr helpers with Wire-specific conventions.
+ *
+ * The one owner of these path rules: the engine's `StatePathResolver`
+ * delegates here. Reads follow `Arr::get()` — an existing literal dotted key
+ * wins over a nested path — and writes and removals address that same key, so
+ * a value read from a path is the value written back to it.
  */
 final class ArrayDotHelper
 {
@@ -30,6 +35,12 @@ final class ArrayDotHelper
      */
     public static function set(array &$data, string $path, mixed $value): array
     {
+        if (array_key_exists($path, $data)) {
+            $data[$path] = $value;
+
+            return $data;
+        }
+
         $keys = explode('.', $path);
         $ref = &$data;
         foreach ($keys as $key) {
@@ -60,6 +71,12 @@ final class ArrayDotHelper
      */
     public static function forget(array &$data, string $path): void
     {
+        if (array_key_exists($path, $data)) {
+            unset($data[$path]);
+
+            return;
+        }
+
         $keys = explode('.', $path);
         $ref = &$data;
         $last = array_pop($keys);
