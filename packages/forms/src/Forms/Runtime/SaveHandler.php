@@ -65,6 +65,11 @@ final class SaveHandler
         // the record's (or, for a new record, its own default).
         $data = $this->withoutUnwritableState($data);
 
+        // 1c. A morph select's two columns carry no rule of their own; they are
+        // checked against the types and records the field offers here, before
+        // anything is written.
+        $morphColumns = $this->morphColumns();
+
         // 2. Mutate data
         if ($this->config->mutateDataBeforeSave) {
             $data = ($this->config->mutateDataBeforeSave)($data);
@@ -111,7 +116,7 @@ final class SaveHandler
         }
 
         // 5. Persist
-        $record = $this->persist($data);
+        $record = $this->persist($data, $morphColumns);
 
         // 6. Save relationships (Repeater cascade)
         if ($record instanceof Model) {
@@ -166,8 +171,9 @@ final class SaveHandler
 
     /**
      * @param  array<string, mixed>  $data
+     * @param  array<string, mixed>  $morphColumns
      */
-    private function persist(array $data): mixed
+    private function persist(array $data, array $morphColumns = []): mixed
     {
         // Custom persistence
         if ($this->config->using) {
@@ -192,18 +198,9 @@ final class SaveHandler
         }
 
         // A MorphToSelect is dropped by the sweep above with everything else that
-        // is not a column; what is particular to it is the replacement. The two
-        // real columns it manages (`{name}_type` / `{name}_id`) are read from raw
-        // state: those sub-fields carry no validation rule of their own, so
-        // validate() dropped them from $data.
-        $rawState = $this->runtime->getStateManager()->getState();
-        foreach ($this->writable($this->morphToSelectFields()) as $field) {
-            foreach ([$field->getTypeColumn(), $field->getIdColumn()] as $column) {
-                if (array_key_exists($column, $rawState)) {
-                    $data[$column] = $rawState[$column];
-                }
-            }
-        }
+        // is not a column; what is particular to it is the replacement — the two
+        // real columns it manages, checked in {@see morphColumns()}.
+        $data = $morphColumns + $data;
 
         $dehydrator = new Dehydrator(new ValueTransformer, new CastResolver);
 
@@ -268,6 +265,27 @@ final class SaveHandler
             $components,
             fn (object $component): bool => ! isset($this->unwritable[spl_object_id($component)]),
         ));
+    }
+
+    /**
+     * The `{name}_type` / `{name}_id` columns of every writable MorphToSelect.
+     *
+     * Read from raw state — those sub-fields carry no validation rule, so
+     * validate() dropped them — and checked by the field itself against what it
+     * offers ({@see MorphToSelect::columnsFromState()}).
+     *
+     * @return array<string, mixed>
+     */
+    private function morphColumns(): array
+    {
+        $rawState = $this->runtime->getStateManager()->getState();
+        $columns = [];
+
+        foreach ($this->writable($this->morphToSelectFields()) as $field) {
+            $columns += $field->columnsFromState($rawState);
+        }
+
+        return $columns;
     }
 
     /**
