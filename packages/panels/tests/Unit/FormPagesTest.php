@@ -518,3 +518,18 @@ it('takes the toast back when the save stayed put', function () {
 
     expect(session('table-notification'))->toBeNull();
 });
+
+// ─── The key is the server's ─────────────────────────────────────────────────
+
+it('refuses a record key the browser rewrites after mount', function () {
+    // The page was opened — and authorized — for #1. A key written back from the
+    // browser would point the save at a record nobody opened.
+    FpOrder::insert([['id' => 2, 'number' => 'A-2', 'customer' => 'Globex']]);
+
+    expect(fn () => Livewire::test(FpEditOrder::class, ['record' => 1])
+        ->set('record', 2)
+        ->set('data.customer', 'Hijacked')
+        ->call('save'))->toThrow(\Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException::class);
+
+    expect(FpOrder::find(2)->customer)->toBe('Globex');
+});

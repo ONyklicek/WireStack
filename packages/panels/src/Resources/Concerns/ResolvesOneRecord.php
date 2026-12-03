@@ -6,6 +6,7 @@ namespace NyonCode\WirePanels\Resources\Concerns;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Livewire\Attributes\Locked;
 use NyonCode\WireCore\Core\Data\RecordContract;
 use NyonCode\WirePanels\Exceptions\ResourcePageException;
 use NyonCode\WirePanels\Resources\Support\TrashedRecords;
@@ -25,7 +26,14 @@ use NyonCode\WirePanels\Resources\Support\TrashedRecords;
  */
 trait ResolvesOneRecord
 {
-    /** The record's key. Public because Livewire carries it across requests. */
+    /**
+     * The record's key. Public because Livewire carries it across requests.
+     *
+     * Locked: the page was opened, and authorized, for this key. One written back
+     * from the browser would point every later round trip at a record nobody
+     * opened.
+     */
+    #[Locked]
     public mixed $record = null;
 
     public function mount(mixed $record = null): void

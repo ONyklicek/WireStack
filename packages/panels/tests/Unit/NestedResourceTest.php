@@ -339,3 +339,14 @@ it('names a parent with nothing to be named by after its label and key', functio
 it('finds no children for a page with no resource', function () {
     expect(RecordPages::children(null))->toBe([]);
 });
+
+it('refuses a parent key the browser rewrites after mount', function () {
+    // Opened under order 1; a parent written back from the browser would file the
+    // new line under an order nobody opened.
+    expect(fn () => Livewire::test(NrCreateLine::class, ['parent' => 1])
+        ->set('parent', 2)
+        ->set('data.name', 'Ribbon')
+        ->call('save'))->toThrow(\Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException::class);
+
+    expect(NrLine::query()->where('name', 'Ribbon')->exists())->toBeFalse();
+});

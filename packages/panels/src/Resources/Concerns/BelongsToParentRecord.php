@@ -7,6 +7,7 @@ namespace NyonCode\WirePanels\Resources\Concerns;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Livewire\Attributes\Locked;
 use NyonCode\WireCore\Core\Resources\Navigation\NavigationItem;
 use NyonCode\WireCore\Foundation\Routing\Contracts\ResolvesPageUrls;
 use NyonCode\WirePanels\Exceptions\ResourcePageException;
@@ -24,7 +25,14 @@ use NyonCode\WireTable\Table;
  */
 trait BelongsToParentRecord
 {
-    /** The parent record's key. Public because Livewire carries it across requests. */
+    /**
+     * The parent record's key. Public because Livewire carries it across requests.
+     *
+     * Locked: the page was opened, and authorized, for this key. One written back
+     * from the browser would point every later round trip at a record nobody
+     * opened.
+     */
+    #[Locked]
     public mixed $parent = null;
 
     /** Per request, never in the snapshot. */
