@@ -62,7 +62,7 @@ class RunExportJob implements ShouldQueue
     {
         $host = app($this->host);
 
-        if (! is_object($host) || ! method_exists($host, 'buildTableExport')) {
+        if (! is_object($host)) {
             return;
         }
 
@@ -76,6 +76,10 @@ class RunExportJob implements ShouldQueue
 
     private function export(object $host): void
     {
+        if (! method_exists($host, 'buildTableExport')) {
+            return;
+        }
+
         // Mounted, then given back the state it was queued under. Mounting seeds
         // the defaults every component needs; replacing puts the user's filters
         // over them.

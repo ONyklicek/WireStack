@@ -228,6 +228,22 @@ it('keeps answering the cached value after a write the model did not make, until
     expect(Settings::get('logo', null, 'branding'))->toBe('new.png');
 });
 
+it('answers the next request from the cache store, without the database', function () {
+    Settings::set('logo', 'old.png', 'branding');
+    Settings::get('logo', null, 'branding');
+
+    // A new request: the per-request memo is gone, the cache store is not.
+    app()->forgetScopedInstances();
+
+    $queries = 0;
+    DB::listen(function () use (&$queries): void {
+        $queries++;
+    });
+
+    expect(Settings::get('logo', null, 'branding'))->toBe('old.png')
+        ->and($queries)->toBe(0);
+});
+
 // ─── The table it lives in ───────────────────────────────────────────────────
 
 it('creates the table the configuration names', function () {

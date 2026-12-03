@@ -176,6 +176,27 @@ it('lets exactly one of two requests spend the same right code', function () {
     expect($codes->verify(CodePurpose::Login, 'ann@example.com', $issued->code))->toBeNull();
 });
 
+it('lets the request that lost the delete come back empty, after its attempt was reserved', function () {
+    // The other request spends the code after this one has reserved its attempt
+    // and checked the hash, but before its own delete: the delete finds nothing,
+    // and finding nothing is a lost race, not a sign-in.
+    $codes = app(OneTimeCodes::class);
+    $issued = $codes->issue(CodePurpose::Login, 'ann@example.com');
+
+    $table = (string) config('wire-module-auth.codes.table', 'wire_auth_one_time_codes');
+    $wonElsewhere = false;
+
+    DB::listen(function ($query) use (&$wonElsewhere, $table): void {
+        if (! $wonElsewhere && str_starts_with($query->sql, 'update') && str_contains($query->sql, $table)) {
+            $wonElsewhere = true;
+            DB::table($table)->delete();
+        }
+    });
+
+    expect($codes->verify(CodePurpose::Login, 'ann@example.com', $issued->code))->toBeNull()
+        ->and($wonElsewhere)->toBeTrue();
+});
+
 it('does not throw away a newer code on the strength of an older one', function () {
     // An issue that lands between another request's read and its delete
     // replaces the code in place: same row, new hash. Spending must be tied to

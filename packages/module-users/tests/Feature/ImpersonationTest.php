@@ -193,3 +193,17 @@ it('asks the account itself whether it may be impersonated', function () {
     expect(Impersonation::mayImpersonate($guarded))->toBeFalse()
         ->and(Impersonation::mayImpersonate($this->customer))->toBeTrue();
 });
+
+it('has no permissions to compare on an account without the permission layer', function () {
+    // A user model without the roles trait carries nothing that could rank it
+    // above the person at the keyboard, so only the other checks decide.
+    $plain = new class extends Illuminate\Foundation\Auth\User
+    {
+        protected $table = 'users';
+    };
+    $plain = $plain->newQuery()->find($this->customer->getKey());
+
+    $this->be($this->support);
+
+    expect(Impersonation::mayImpersonate($plain))->toBeTrue();
+});

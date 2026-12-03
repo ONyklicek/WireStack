@@ -95,6 +95,23 @@ class LtOwnTable extends ListPage
     }
 }
 
+/** A table built from a prepared query names no model to count over. */
+class LtQueryTable extends ListPage
+{
+    public function table(Table $table): Table
+    {
+        return $table->query(LtTicket::query())->columns([TextColumn::make('subject')]);
+    }
+
+    protected function tabs(): array
+    {
+        return [
+            ListTab::make('everything'),
+            ListTab::make('open')->query(fn (Builder $query) => $query->where('status', 'open'))->showCount(),
+        ];
+    }
+}
+
 class LtUntabbed extends ListPage
 {
     protected static ?string $resource = LtTicketResource::class;
@@ -223,6 +240,13 @@ it('narrows a table the page wrote itself', function () {
     expect($html)->toContain('Old open one')
         ->and($html)->not->toContain('Screen')
         ->and($html)->toMatch(tabCount('Open', 3));
+});
+
+it('draws the tabs of a query-built table without a count it cannot take', function () {
+    $html = Livewire::test(LtQueryTable::class)->set('activeTab', 'open')->html();
+
+    expect($html)->toContain('panels-list-tabs')
+        ->and($html)->not->toMatch(tabCount('Open', 3));
 });
 
 it('draws no strip for a list that declares no tabs', function () {

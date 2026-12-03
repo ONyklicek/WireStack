@@ -56,7 +56,7 @@ class RunImportJob implements ShouldQueue
     {
         $host = app($this->host);
 
-        if (! is_object($host) || ! method_exists($host, 'importTable')) {
+        if (! is_object($host)) {
             return;
         }
 
@@ -70,6 +70,10 @@ class RunImportJob implements ShouldQueue
 
     private function import(object $host): void
     {
+        if (! method_exists($host, 'importTable')) {
+            return;
+        }
+
         // Mounting builds the table, which is where the ImportAction — and with
         // it the mapping and the authorization gate — is declared.
         if (method_exists($host, 'mountWithTable')) {
