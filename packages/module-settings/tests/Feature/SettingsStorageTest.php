@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Illuminate\Cache\Events\CacheHit;
+use Illuminate\Cache\Events\CacheMissed;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -289,4 +291,34 @@ it('reads the table on every call when caching is turned off', function () {
 
     expect(Settings::get('company_name', null, 'branding'))->toBe('Nyon')
         ->and(Cache::get('wire-settings.branding'))->toBeNull();
+});
+
+it('reads a group from the cache once a request, and again after a write', function () {
+    // A page that reads six values of one group went to the cache store six
+    // times — on Redis or a database store, six round trips.
+    Settings::set('site_name', 'Acme');
+
+    $reads = 0;
+    Event::listen(
+        [CacheHit::class, CacheMissed::class],
+        function () use (&$reads): void {
+            $reads++;
+        },
+    );
+
+    foreach (range(1, 6) as $_) {
+        expect(Settings::get('site_name'))->toBe('Acme');
+    }
+
+    expect($reads)->toBe(1);
+
+    Settings::set('site_name', 'Globex');
+
+    expect(Settings::get('site_name'))->toBe('Globex');
+
+    // Written behind the module's back, and forgotten as the docs say to.
+    DB::table('wire_settings')->where('key', 'site_name')->update(['value' => json_encode('Initech')]);
+    Settings::forget();
+
+    expect(Settings::get('site_name'))->toBe('Initech');
 });
