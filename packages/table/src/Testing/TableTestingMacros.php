@@ -73,7 +73,7 @@ final class TableTestingMacros
             $key = TableTestingMacros::keys([$record])[0];
 
             if ($data === []) {
-                return $this->call('executeTableAction', $key, $action, true);
+                return $this->call('executeTableAction', $key, $action);
             }
 
             return TableTestingMacros::submitModal($this->call('openActionModal', $key, $action), $data);

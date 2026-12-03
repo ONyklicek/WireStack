@@ -521,3 +521,18 @@ it('looks up a forged selection in one query, however many keys it names', funct
 
     expect($queriesFor(40))->toBe($queriesFor(1));
 });
+
+class InvPagedComponent extends InvComponent
+{
+    public function table(Table $table): Table
+    {
+        return parent::table($table)->paginated()->perPage(1);
+    }
+}
+
+it('takes a locked record off another page back out of an entangled write', function () {
+    // Record 2 is on page two: the page cannot answer for it, the source must.
+    Livewire::test(InvPagedComponent::class, ['lockSelection' => true])
+        ->set('tableState.selection.records', ['1', '2'])
+        ->assertSet('tableState.selection.records', ['1']);
+});
