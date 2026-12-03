@@ -139,6 +139,29 @@ nechtěl zmrazit. Rozhodnutí do v3:
 - Tabulkový `SelectColumn`, formulářový `Select` a `BulkEditAction` pak čtou
   jedno pravidlo z jednoho místa (`HasOptions::optionRules()`), ne tři kopie.
 
+Ve 2.x (2026-12-03) už dostal **vícehodnotový `Select` a `CheckboxList`**
+s pevnými volbami `in:` na každou položku a `BelongsToSelect` kontrolu
+příslušnosti k omezenému dotazu voleb (i při vzdáleném hledání). Zbývá z bodů
+výše jen closure a `allowAnyValue()`.
+
+---
+
+## 4a. Formuláře: co ve 2.x zůstalo napůl kvůli zpětné kompatibilitě
+
+Oprava zápisů z prohlížeče (2026-12-03) zavřela, co šlo bez změny signatur.
+Tohle mění chování, na které se aplikace mohly spolehnout, a patří do upgrade
+guide:
+
+| Dnes (2.x po opravě) | Proč to není „hotové" | Ve v3 |
+|---|---|---|
+| `readOnly()` pole se ze stavu prohlížeče nezapisuje (jako `disabled()`) | aplikace, která `readOnly()` používala jen vizuálně a hodnotu ukládala, ji teď ztratí, dokud nepřidá `->dehydrated()` | zdokumentovat jako zamýšlené; `readOnly()` = nezapisuje se |
+| `disabled()` / `readOnly()` pole s hodnotou nastavenou na serveru přes `$set` se uloží jen s explicitním `->dehydrated()` | dřív se zapsalo všechno, co prošlo validací | upgrade guide: „hodnotu z `$set` do zamčeného pole označ `->dehydrated()`" |
+| callback `createOptionUsing()` dostává jen deklarovaná, zapisovatelná pole formuláře (zamčená s výchozí hodnotou) | dřív dostal surový stav modálu včetně klíčů navíc | upgrade guide |
+| `disabled()` na layoutu (Section, Grid…) se propisuje do dětí; `Repeater::disabled()` zamyká vstupy řádků | u JSON repeateru se zamčení dětí uvnitř řádku zatím řeší jen tím, že se celý repeater nezapisuje — po jednotlivých dětech ne | ve v3 per-dítě zamčení i uvnitř řádku (`StateAccess` na úrovni řádku) |
+| `removeUploadedFile` maže z disku jen soubor, který je v **uloženém** záznamu; bez záznamu nemaže nic | dřív smazal cokoli, co bylo ve stavu | upgrade guide; zvážit úklid osiřelých souborů jako samostatnou službu |
+| klon řádku repeateru zahazuje klíč řádku (`getItemKeyName()`) | dřív klíč klonu poslal klient | beze změny, jen zdokumentovat |
+| `ManagePage` (panels) při vytváření předává do create-option / create toku `writableData()` jen tam, kde to forms dělá samo | panels si to musí převzít | sjednotit: jedno místo, kde se z dat formuláře stane zápis |
+
 ---
 
 ## 5. Pořadí
