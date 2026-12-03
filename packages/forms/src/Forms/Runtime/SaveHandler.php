@@ -8,6 +8,7 @@ use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasOneOrMany;
+use Illuminate\Support\Facades\DB;
 use NyonCode\WireCore\Core\Hydration\CastResolver;
 use NyonCode\WireCore\Core\Hydration\Dehydrator;
 use NyonCode\WireCore\Core\Hydration\ValueTransformer;
@@ -19,11 +20,13 @@ use NyonCode\WireCore\Foundation\Components\LayoutComponent;
 use NyonCode\WireCore\Foundation\Contracts\CanBeDehydrated;
 use NyonCode\WireCore\Foundation\Enums\Hook;
 use NyonCode\WireForms\Components\Field;
+use NyonCode\WireForms\Components\FileUpload;
 use NyonCode\WireForms\Components\MorphToSelect;
 use NyonCode\WireForms\Components\Repeater;
 use NyonCode\WireForms\Contracts\SavesAfterRecord;
 use NyonCode\WireForms\Exceptions\FormConfigurationException;
 use NyonCode\WireForms\Forms\Config\FormConfig;
+use Throwable;
 
 /**
  * Handles the save lifecycle: validate → mutate → beforeSave → persist → afterSave → notify.
@@ -78,6 +81,50 @@ final class SaveHandler
             }
         }
 
+        // 2.5 – 7. The write, as one unit: a failure anywhere from storing a
+        // file to afterSave() leaves neither a half-written record nor a stored
+        // file nothing points at.
+        try {
+            $record = $this->write($data, $morphColumns);
+        } catch (Throwable $e) {
+            $this->settleStoredUploads(discard: true);
+
+            throw $e;
+        }
+
+        $this->settleStoredUploads(discard: false);
+
+        // 8. Plugin hook: form.saved (observation)
+        $manager = HookDispatch::manager(Hook::FormSaved);
+
+        if ($manager !== null) {
+            $target = $this->hookTarget();
+
+            $manager->runHook('form.saved', [
+                'config' => $this->config,
+                'record' => $record,
+            ], $target);
+
+            $manager->runTypedHook(
+                'form.saved',
+                new FormSavedPayload($this->config, $record, $target),
+            );
+        }
+
+        // 9. Success notification
+        $this->notifySuccess($record);
+
+        return $record;
+    }
+
+    /**
+     * Steps 2.5 to 7: dehydrate, the saving hooks, and the transactional write.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  array<string, mixed>  $morphColumns
+     */
+    private function write(array $data, array $morphColumns): mixed
+    {
         // 2.5 Let each field shape its own value before it is persisted — the
         // write-path counterpart of getStateType() (ADR 0021). This is how a
         // FileUpload moves validated temporary uploads to permanent storage (so
@@ -115,58 +162,93 @@ final class SaveHandler
             ($this->config->beforeSave)($data);
         }
 
-        // 5. Persist
-        $record = $this->persist($data, $morphColumns);
+        // 5 – 7 run in one database transaction: the record, its relationship
+        // rows, the fields that save themselves and afterSave() commit together.
+        return $this->transaction(function () use ($data, $morphColumns): mixed {
+            // 5. Persist
+            $record = $this->persist($data, $morphColumns);
 
-        // 6. Save relationships (Repeater cascade)
-        if ($record instanceof Model) {
-            // Restore each relationship-repeater item's primary key, dropped by
-            // validate() (the key is not a schema field, so it carries no rule).
-            // Without it RelationshipSaveHandler matches no existing row and
-            // recreates every child on update — losing its identity and any
-            // column not present in the form.
-            $data = $this->restoreRelationshipRepeaterKeys($record, $data);
+            // 6. Save relationships (Repeater cascade)
+            if ($record instanceof Model) {
+                // Restore each relationship-repeater item's primary key, dropped by
+                // validate() (the key is not a schema field, so it carries no rule).
+                // Without it RelationshipSaveHandler matches no existing row and
+                // recreates every child on update — losing its identity and any
+                // column not present in the form.
+                $data = $this->restoreRelationshipRepeaterKeys($record, $data);
 
-            $relationHandler = new RelationshipSaveHandler;
-            $relationHandler->save($record, $this->writable($this->collectRelationshipRepeaterFields($this->config->schema)), $data);
+                $relationHandler = new RelationshipSaveHandler;
+                $relationHandler->save($record, $this->writable($this->collectRelationshipRepeaterFields($this->config->schema)), $data);
+            }
+
+            // 6b. Fields that persist themselves against the saved record.
+            //
+            // After the record, never before: a new one has no key until it is
+            // written, and a pivot row needs that key. Given the raw state rather
+            // than the validated data, because these fields carry no rule of their
+            // own and validate() drops what it was not asked about.
+            foreach ($this->writable($this->afterRecordFields()) as $field) {
+                $field->saveAfterRecord($record, $this->runtime->getStateManager()->getState()[$field->getName()] ?? null);
+            }
+
+            // 7. afterSave hook (void)
+            if ($this->config->afterSave) {
+                ($this->config->afterSave)($record);
+            }
+
+            return $record;
+        });
+    }
+
+    /**
+     * Run the write in a transaction on the record's own connection.
+     *
+     * @param  Closure(): mixed  $write
+     */
+    private function transaction(Closure $write): mixed
+    {
+        $model = $this->config->model;
+
+        $connection = match (true) {
+            $model instanceof Model => $model->getConnection(),
+            is_string($model) => (new $model)->getConnection(),
+            default => DB::connection(),
+        };
+
+        return $connection->transaction($write);
+    }
+
+    /**
+     * Files the dehydration stored for this save: kept once it succeeded,
+     * deleted again when it failed.
+     */
+    private function settleStoredUploads(bool $discard): void
+    {
+        foreach ($this->fileUploads($this->config->schema) as $field) {
+            $discard ? $field->discardFreshUploads() : $field->keepFreshUploads();
+        }
+    }
+
+    /**
+     * Every FileUpload in the schema, the template of a repeater row included
+     * — the instance a row's upload was stored through.
+     *
+     * @param  array<int, mixed>  $schema
+     * @return array<int, FileUpload>
+     */
+    private function fileUploads(array $schema): array
+    {
+        $fields = [];
+
+        foreach ($schema as $component) {
+            if ($component instanceof FileUpload) {
+                $fields[] = $component;
+            } elseif ($component instanceof LayoutComponent) {
+                $fields = [...$fields, ...$this->fileUploads($component->getSchema())];
+            }
         }
 
-        // 6b. Fields that persist themselves against the saved record.
-        //
-        // After the record, never before: a new one has no key until it is
-        // written, and a pivot row needs that key. Given the raw state rather
-        // than the validated data, because these fields carry no rule of their
-        // own and validate() drops what it was not asked about.
-        foreach ($this->writable($this->afterRecordFields()) as $field) {
-            $field->saveAfterRecord($record, $this->runtime->getStateManager()->getState()[$field->getName()] ?? null);
-        }
-
-        // 7. afterSave hook (void)
-        if ($this->config->afterSave) {
-            ($this->config->afterSave)($record);
-        }
-
-        // 8. Plugin hook: form.saved (observation)
-        $manager = HookDispatch::manager(Hook::FormSaved);
-
-        if ($manager !== null) {
-            $target = $this->hookTarget();
-
-            $manager->runHook('form.saved', [
-                'config' => $this->config,
-                'record' => $record,
-            ], $target);
-
-            $manager->runTypedHook(
-                'form.saved',
-                new FormSavedPayload($this->config, $record, $target),
-            );
-        }
-
-        // 9. Success notification
-        $this->notifySuccess($record);
-
-        return $record;
+        return $fields;
     }
 
     /**
@@ -486,8 +568,12 @@ final class SaveHandler
             return;
         }
 
+        // Read under a row lock, inside the save's transaction: a concurrent
+        // save waits here until this one commits, so the check and the write
+        // that follows it cannot interleave with another check-then-write.
         $current = $model->newQueryWithoutScopes()
             ->whereKey($model->getKey())
+            ->lockForUpdate()
             ->first()
             ?->getRawOriginal($column);
 

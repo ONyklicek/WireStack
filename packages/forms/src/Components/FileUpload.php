@@ -66,6 +66,14 @@ class FileUpload extends Field implements DehydratesState, ProvidesImplicitValid
     /** @var (Closure(UploadedFile, string): (string|null))|null */
     protected ?Closure $storeFileUsing = null;
 
+    /**
+     * Paths {@see dehydrateState()} stored on the disk for a save that has not
+     * settled yet — deleted again if the save fails, forgotten once it succeeds.
+     *
+     * @var array<int, string>
+     */
+    private array $freshUploads = [];
+
     protected ?int $imageResizeTargetWidth = null;
 
     protected ?int $imageResizeTargetHeight = null;
@@ -662,7 +670,7 @@ class FileUpload extends Field implements DehydratesState, ProvidesImplicitValid
 
         foreach ($values as $item) {
             if ($item instanceof UploadedFile) {
-                $paths[] = $this->storeUploadedFile($item);
+                $paths[] = $this->storeFreshUpload($item);
             } elseif (is_string($item) && $item !== '') {
                 if (TemporaryUploadedFile::canUnserialize($item)) {
                     // A pending upload serialised to Livewire's signed reference.
@@ -671,7 +679,7 @@ class FileUpload extends Field implements DehydratesState, ProvidesImplicitValid
                     $pending = TemporaryUploadedFile::unserializeFromLivewireRequest($item);
 
                     if ($pending instanceof TemporaryUploadedFile && $pending->exists()) {
-                        $paths[] = $this->storeUploadedFile($pending);
+                        $paths[] = $this->storeFreshUpload($pending);
                     }
                 } elseif ($this->isStoredReference($item)) {
                     // A legitimate disk-relative path or URL — keep as-is.
@@ -686,6 +694,43 @@ class FileUpload extends Field implements DehydratesState, ProvidesImplicitValid
         }
 
         return $this->isMultiple() ? $paths : ($paths[0] ?? null);
+    }
+
+    /**
+     * Store an upload for the save in progress, and remember the path until
+     * the save settles ({@see discardFreshUploads()} / {@see keepFreshUploads()}).
+     *
+     * A path a {@see storeFileUsing()} callback chose is the callback's: where
+     * it lives is not known here, so it is not tracked.
+     */
+    private function storeFreshUpload(UploadedFile $file): string
+    {
+        $path = $this->storeUploadedFile($file);
+
+        if ($this->storeFileUsing === null && $path !== '') {
+            $this->freshUploads[] = $path;
+        }
+
+        return $path;
+    }
+
+    /**
+     * The save these uploads were stored for failed: delete them, since no
+     * record will ever point at them.
+     */
+    public function discardFreshUploads(): void
+    {
+        foreach ($this->freshUploads as $path) {
+            Storage::disk($this->getDisk())->delete($path);
+        }
+
+        $this->freshUploads = [];
+    }
+
+    /** The save these uploads were stored for succeeded: they are the record's now. */
+    public function keepFreshUploads(): void
+    {
+        $this->freshUploads = [];
     }
 
     public function storeUploadedFile(UploadedFile $file): string
