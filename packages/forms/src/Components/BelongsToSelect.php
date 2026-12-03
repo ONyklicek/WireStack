@@ -282,11 +282,9 @@ class BelongsToSelect extends Select
 
     private function relatedMembershipRule(): Closure
     {
+        // Not an implicit rule: the validator never runs it on an empty value,
+        // which `nullable` / `required` already decide.
         return function (string $attribute, mixed $value, Closure $fail): void {
-            if ($value === null || $value === '') {
-                return;
-            }
-
             if (is_array($value) || $this->scopedToKeys([$value])?->exists() !== true) {
                 $fail('validation.in')->translate();
             }

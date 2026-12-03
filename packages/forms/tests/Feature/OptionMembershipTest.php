@@ -263,3 +263,25 @@ it('queries the relationship options once per request and the labels of a multip
     expect($remote->getOptionLabels([1, 2]))->toBe([1 => 'Mine'])
         ->and(DB::getQueryLog())->toHaveCount(1);
 });
+
+it('requires a related row of a required remote select, and refuses a list for a single one', function () {
+    OmHost::$schema = fn (): array => [omCompanySelect()->searchable()->required()];
+
+    Livewire::test(OmHost::class)
+        ->set('data.company_id', [1])
+        ->call('save')
+        ->assertHasErrors(['data.company_id'])
+        ->set('data.company_id', 2)
+        ->call('save')
+        ->assertHasErrors(['data.company_id'])
+        ->set('data.company_id', 1)
+        ->call('save')
+        ->assertHasNoErrors();
+});
+
+it('leaves the labels of a select with its own label callback to that callback', function () {
+    $field = omCompanySelect()->searchable()->multiple()->record(new OmContact)
+        ->getOptionLabelsUsing(fn (array $values): array => array_fill_keys($values, 'custom'));
+
+    expect($field->getOptionLabels([1, 2]))->toBe([1 => 'custom', 2 => 'custom']);
+});

@@ -50,7 +50,7 @@ class NrsHost extends Component
                 Repeater::make('contacts')->schema([
                     TextInput::make('name'),
                     CheckboxList::make('roles')->options(['owner' => 'Owner', 'billing' => 'Billing']),
-                    Repeater::make('phones')->schema([
+                    Repeater::make('phones')->maxItems(2)->schema([
                         TextInput::make('number')->required(),
                         FileUpload::make('card')->disk('public')->directory('cards'),
                     ]),
@@ -111,4 +111,13 @@ it('checks every item of a list field inside a repeater row', function () {
         ->set('data.contacts', [['name' => 'Ann', 'roles' => ['owner', 'god'], 'phones' => []]])
         ->call('save')
         ->assertHasErrors(['data.contacts.0.roles.1']);
+});
+
+it('holds a nested repeater to its own container rules', function () {
+    $phone = ['number' => '1', 'card' => null];
+
+    Livewire::test(NrsHost::class)
+        ->set('data.contacts', [['name' => 'Ann', 'roles' => [], 'phones' => [$phone, $phone, $phone]]])
+        ->call('save')
+        ->assertHasErrors(['data.contacts.0.phones']);
 });

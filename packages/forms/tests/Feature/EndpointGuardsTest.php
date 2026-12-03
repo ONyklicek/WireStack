@@ -9,7 +9,10 @@ use Illuminate\Support\Facades\Storage;
 use Livewire\Component;
 use Livewire\Livewire;
 use NyonCode\WireCore\Actions\Action;
+use NyonCode\WireCore\Foundation\Contracts\ActionContract;
 use NyonCode\WireCore\Foundation\Schema\Section;
+use NyonCode\WireForms\Components\Block;
+use NyonCode\WireForms\Components\Builder;
 use NyonCode\WireForms\Components\Button;
 use NyonCode\WireForms\Components\FileUpload;
 use NyonCode\WireForms\Components\Mention;
@@ -145,6 +148,36 @@ it('refuses a field action the user was not offered', function (Closure $schema)
     ],
 ]);
 
+it('runs an action of another kind only while it is not hidden', function (bool $hidden) {
+    $action = new class($hidden) implements ActionContract
+    {
+        public function __construct(private bool $hidden) {}
+
+        public function getName(): string
+        {
+            return 'run';
+        }
+
+        public function isHidden(): bool
+        {
+            return $this->hidden;
+        }
+
+        public function getActionCallback(): Closure
+        {
+            return function (): void {
+                EgHost::$ran++;
+            };
+        }
+    };
+
+    EgHost::$schema = fn (): array => [TextInput::make('title')->suffixAction($action)];
+
+    Livewire::test(EgHost::class)->call('callFieldAction', 'data.title', 'run');
+
+    expect(EgHost::$ran)->toBe($hidden ? 0 : 1);
+})->with(['shown' => false, 'hidden' => true]);
+
 it('runs a button only while it renders enabled', function (bool $disabled) {
     EgHost::$schema = fn (): array => [
         Button::make('go')->action(function (): void {
@@ -209,15 +242,27 @@ it('refuses what a repeater does not offer', function (Closure $repeater, string
         ->call($method, 'data.rows', ...$arguments)
         ->assertSet('data.rows', $rows);
 })->with([
-    'add to a non-addable' => [fn () => fn () => Repeater::make('rows')->addable(false)->schema([TextInput::make('title')]), 'addRepeaterItem', []],
-    'add past maxItems' => [fn () => fn () => Repeater::make('rows')->maxItems(2)->schema([TextInput::make('title')]), 'addRepeaterItem', []],
-    'remove from a non-deletable' => [fn () => fn () => Repeater::make('rows')->deletable(false)->schema([TextInput::make('title')]), 'removeRepeaterItem', [0]],
-    'move in a non-reorderable' => [fn () => fn () => Repeater::make('rows')->schema([TextInput::make('title')]), 'moveRepeaterItem', [0, 1]],
-    'reorder a non-reorderable' => [fn () => fn () => Repeater::make('rows')->schema([TextInput::make('title')]), 'reorderRepeaterItems', [[1, 0]]],
-    'clone in a non-cloneable' => [fn () => fn () => Repeater::make('rows')->schema([TextInput::make('title')]), 'cloneRepeaterItem', [0]],
-    'remove from a disabled' => [fn () => fn () => Repeater::make('rows')->disabled()->schema([TextInput::make('title')]), 'removeRepeaterItem', [0]],
-    'add to a hidden' => [fn () => fn () => Repeater::make('rows')->hidden()->schema([TextInput::make('title')]), 'addRepeaterItem', []],
+    'add to a non-addable' => [fn () => Repeater::make('rows')->addable(false)->schema([TextInput::make('title')]), 'addRepeaterItem', []],
+    'add past maxItems' => [fn () => Repeater::make('rows')->maxItems(2)->schema([TextInput::make('title')]), 'addRepeaterItem', []],
+    'remove from a non-deletable' => [fn () => Repeater::make('rows')->deletable(false)->schema([TextInput::make('title')]), 'removeRepeaterItem', [0]],
+    'move in a non-reorderable' => [fn () => Repeater::make('rows')->schema([TextInput::make('title')]), 'moveRepeaterItem', [0, 1]],
+    'reorder a non-reorderable' => [fn () => Repeater::make('rows')->schema([TextInput::make('title')]), 'reorderRepeaterItems', [[1, 0]]],
+    'clone in a non-cloneable' => [fn () => Repeater::make('rows')->schema([TextInput::make('title')]), 'cloneRepeaterItem', [0]],
+    'remove from a disabled' => [fn () => Repeater::make('rows')->disabled()->schema([TextInput::make('title')]), 'removeRepeaterItem', [0]],
+    'add to a hidden' => [fn () => Repeater::make('rows')->hidden()->schema([TextInput::make('title')]), 'addRepeaterItem', []],
 ]);
+
+it('adds no block a builder does not declare', function () {
+    EgHost::$schema = fn (): array => [
+        Builder::make('rows')->blocks([Block::make('text')->schema([TextInput::make('title')])]),
+    ];
+
+    Livewire::test(EgHost::class)
+        ->call('addBuilderItem', 'data.rows', 'forged')
+        ->assertSet('data.rows', [])
+        ->call('addBuilderItem', 'data.rows', 'text')
+        ->assertCount('data.rows', 1);
+});
 
 it('still does what a repeater offers', function () {
     EgHost::$schema = fn (): array => [
