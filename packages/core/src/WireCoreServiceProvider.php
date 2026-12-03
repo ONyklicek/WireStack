@@ -54,6 +54,7 @@ use NyonCode\WireCore\Exceptions\IconSetRegistrationException;
 use NyonCode\WireCore\Exceptions\PluginRegistrationException;
 use NyonCode\WireCore\Exceptions\TenancyException;
 use NyonCode\WireCore\Foundation\Assets\Bundle;
+use NyonCode\WireCore\Foundation\Colors\ButtonPalette;
 use NyonCode\WireCore\Foundation\Components\Component;
 use NyonCode\WireCore\Foundation\Contracts\ClassifiesComponentActions;
 use NyonCode\WireCore\Foundation\Contracts\ResolvesRecordUrls;
@@ -510,6 +511,8 @@ class WireCoreServiceProvider extends PackageServiceProvider
                 Component::flushViewRenderCache();
                 $this->app->make(PublishedAssets::class)->flush();
                 $this->app->make(RecordVersion::class)->flush();
+                ButtonPalette::flush();
+                $this->app->make(PluginManager::class)->flushRequestHooks();
             });
         }
     }
@@ -1026,6 +1029,13 @@ class WireCoreServiceProvider extends PackageServiceProvider
         if ($this->app->bound(PluginManager::class)) {
             $this->app->make(PluginManager::class)->boot();
         }
+
+        // Every provider has booted once this runs; a hook registered after it
+        // is registered while serving, and an Octane worker drops it when the
+        // request ends rather than adding it again on the next one.
+        $this->app->booted(function (): void {
+            $this->app->make(PluginManager::class)->beginRequestScope();
+        });
     }
 
     // ─── Assets ─────────────────────────────────────────────────
