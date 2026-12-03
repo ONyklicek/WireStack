@@ -15,6 +15,7 @@ use NyonCode\WireCore\Foundation\Schema\Wizard;
 use NyonCode\WireCore\Foundation\Support\EnumResolver;
 use NyonCode\WireForms\Components\Field;
 use NyonCode\WireForms\Components\Repeater;
+use NyonCode\WireForms\Contracts\LoadsStateFromRecord;
 use NyonCode\WireForms\Forms\Config\FormConfig;
 use NyonCode\WireForms\Support\StateAccess;
 use NyonCode\WireForms\Validation\FormValidationResolver;
@@ -216,6 +217,8 @@ final class FormRuntime
      */
     public function fill(array $data): void
     {
+        $data = $this->loadStateFromRecord($data);
+
         $definitions = $this->buildStateDefinitions();
 
         if (! empty($definitions)) {
@@ -245,6 +248,37 @@ final class FormRuntime
         $data = $this->captureOptimisticLockBaseline($data);
 
         $this->stateManager->fill($data);
+    }
+
+    /**
+     * Let a field the record's attributes do not carry read its state off the
+     * record ({@see LoadsStateFromRecord}) — only when the caller passed
+     * nothing for it, and only for a record that exists.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function loadStateFromRecord(array $data): array
+    {
+        $record = $this->config->model;
+
+        if (! $record instanceof Model || ! $record->exists) {
+            return $data;
+        }
+
+        foreach ($this->getFlatComponents() as $component) {
+            if (! $component instanceof LoadsStateFromRecord || array_key_exists($component->getName(), $data)) {
+                continue;
+            }
+
+            $state = $component->loadStateFromRecord($record);
+
+            if ($state !== null) {
+                $data[$component->getName()] = $state;
+            }
+        }
+
+        return $data;
     }
 
     /**

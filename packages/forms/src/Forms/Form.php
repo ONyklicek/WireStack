@@ -595,7 +595,7 @@ class Form implements Htmlable, ModalForm
         $skip = array_flip(array_map('spl_object_id', [...$unwritable['hidden'], ...$unwritable['locked']]));
 
         foreach ($dehydrator->payloadComponents($this->getSchema()) as $component) {
-            if ($component instanceof SavesAfterRecord || ! $component->isDehydrated() || isset($skip[spl_object_id($component)])) {
+            if ($dehydrator->savesAfterRecord($component) || ! $component->isDehydrated() || isset($skip[spl_object_id($component)])) {
                 continue;
             }
 
@@ -609,7 +609,7 @@ class Form implements Htmlable, ModalForm
         if ($creating) {
             $writable = $this->getRuntime()->getDefaultStateFor(array_values(array_filter(
                 $unwritable['locked'],
-                static fn (object $component): bool => ! $component instanceof SavesAfterRecord && $component->isDehydrated(),
+                fn (object $component): bool => ! $dehydrator->savesAfterRecord($component) && $component->isDehydrated(),
             ))) + $writable;
         }
 

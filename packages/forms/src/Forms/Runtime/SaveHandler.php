@@ -405,7 +405,7 @@ final class SaveHandler
         $names = [];
 
         foreach ($this->dehydrator->payloadComponents($this->config->schema) as $component) {
-            if ($component instanceof SavesAfterRecord || ! $component->isDehydrated()) {
+            if ($this->dehydrator->savesAfterRecord($component) || ! $component->isDehydrated()) {
                 $names[] = $component->getName();
             }
         }
@@ -513,7 +513,7 @@ final class SaveHandler
             // Both, because the name comes from the field and the behaviour
             // from the contract: something that implements one without the other
             // is not a form field and has no name to remove from the data.
-            if ($component instanceof Field && $component instanceof SavesAfterRecord) {
+            if ($component instanceof Field && $component instanceof SavesAfterRecord && $this->dehydrator->savesAfterRecord($component)) {
                 $fields[] = $component;
             } elseif ($component instanceof LayoutComponent) {
                 $fields = array_merge($fields, $this->collectAfterRecordFields($component->getSchema()));

@@ -9,6 +9,8 @@ use NyonCode\WireCore\Foundation\Components\LayoutComponent;
 use NyonCode\WireCore\Foundation\Contracts\DehydratesState;
 use NyonCode\WireForms\Components\Field;
 use NyonCode\WireForms\Components\Repeater;
+use NyonCode\WireForms\Contracts\SavesAfterRecord;
+use NyonCode\WireForms\Contracts\SavesAfterRecordConditionally;
 use NyonCode\WireForms\Support\StateAccess;
 
 /**
@@ -121,6 +123,20 @@ final class StateDehydrator
         }
 
         return $components;
+    }
+
+    /**
+     * Whether a component saves itself against the record after it is
+     * written — always for a {@see SavesAfterRecord}, and for a
+     * {@see SavesAfterRecordConditionally} while it says so.
+     */
+    public function savesAfterRecord(object $component): bool
+    {
+        if ($component instanceof SavesAfterRecordConditionally) {
+            return $component->savesAfterRecord();
+        }
+
+        return $component instanceof SavesAfterRecord;
     }
 
     /**
