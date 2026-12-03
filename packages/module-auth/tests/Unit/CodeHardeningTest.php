@@ -238,3 +238,41 @@ it('gives a replacement code its own attempts, not the ones spent on the last', 
 
     expect($codes->verify(CodePurpose::Login, 'ann@example.com', $fresh->code))->not->toBeNull();
 });
+
+it('reserves the attempt before it checks the hash', function () {
+    // A burst of parallel guesses all read the row while it still had attempts
+    // left. Counting after the hash let every one of them reach Hash::check —
+    // the limit bounded the counter, not the guesses. Here the other requests
+    // spend the last attempts the moment this one has read the row: it must
+    // be refused even with the right digits, because it was never given a try.
+    config()->set('wire-module-auth.codes.attempts', 3);
+
+    $codes = app(OneTimeCodes::class);
+    $issued = $codes->issue(CodePurpose::Login, 'ann@example.com');
+
+    $table = (string) config('wire-module-auth.codes.table', 'wire_auth_one_time_codes');
+    $spentElsewhere = false;
+
+    DB::listen(function ($query) use (&$spentElsewhere, $table): void {
+        if (! $spentElsewhere && str_starts_with($query->sql, 'select') && str_contains($query->sql, $table)) {
+            $spentElsewhere = true;
+            DB::table($table)->update(['attempts' => 3]);
+        }
+    });
+
+    expect($codes->verify(CodePurpose::Login, 'ann@example.com', $issued->code))->toBeNull()
+        // And the exhausted row goes, as it does after the last wrong guess.
+        ->and(DB::table($table)->count())->toBe(0);
+});
+
+it('spends the last attempt on a right code and still lets it in', function () {
+    config()->set('wire-module-auth.codes.attempts', 3);
+
+    $codes = app(OneTimeCodes::class);
+    $issued = $codes->issue(CodePurpose::Login, 'ann@example.com');
+
+    $codes->verify(CodePurpose::Login, 'ann@example.com', '000000');
+    $codes->verify(CodePurpose::Login, 'ann@example.com', '000000');
+
+    expect($codes->verify(CodePurpose::Login, 'ann@example.com', $issued->code))->not->toBeNull();
+});

@@ -98,8 +98,20 @@ final class DatabaseOneTimeCodes implements OneTimeCodes
             return null;
         }
 
+        // The attempt is reserved before the hash is asked, in one conditional
+        // statement the database decides. Counting after the check bounded the
+        // counter and not the guesses: a burst of parallel requests that all
+        // read the row with attempts to spare all reached Hash::check, however
+        // many there were. Now a request that cannot take an attempt never
+        // gets a try, and the row it found exhausted goes.
+        if (! $this->reserveAttempt($record)) {
+            $this->consume($record);
+
+            return null;
+        }
+
         if (! Hash::check($code, (string) $record->code)) {
-            $this->recordAttempt($purpose, $identifier);
+            $this->burnIfExhausted($record);
 
             return null;
         }
@@ -179,34 +191,42 @@ final class DatabaseOneTimeCodes implements OneTimeCodes
     }
 
     /**
-     * Count a wrong guess, and burn the code when there have been too many.
+     * Take one attempt from the code, or say there is none left to take.
+     *
+     * The database does the addition, and that is the whole point: N requests
+     * arriving at once cannot all read 0 and all write 1, and the condition on
+     * the same statement means at most `codes.attempts` of them ever get past
+     * here, however many there are. Named by key *and* hash, so a code issued in
+     * between keeps the fresh counter it was given.
+     */
+    private function reserveAttempt(stdClass $record): bool
+    {
+        return $this->table()
+            ->where('id', $record->id)
+            ->where('code', $record->code)
+            ->where('attempts', '<', $this->maxAttempts())
+            ->increment('attempts') > 0;
+    }
+
+    /**
+     * Burn the code once its last attempt has been spent on a wrong guess.
      *
      * The row goes rather than the counter stopping, because a code left in the
      * table after its last attempt is a code a slow attacker can come back to
      * once the route throttle has forgotten them.
      */
-    private function recordAttempt(CodePurpose $purpose, string $identifier): void
+    private function burnIfExhausted(stdClass $record): void
     {
-        $row = fn () => $this->table()
-            ->where('purpose', $purpose->value)
-            ->where('identifier', $identifier);
+        $this->table()
+            ->where('id', $record->id)
+            ->where('code', $record->code)
+            ->where('attempts', '>=', $this->maxAttempts())
+            ->delete();
+    }
 
-        // The database does the addition, and that is the whole point. This used
-        // to read `attempts`, add one in PHP and write the result back, which is
-        // only correct when the guesses arrive one at a time: N requests that all
-        // read 0 all write 1, and a burst of parallel guesses cost one attempt
-        // instead of N. The route throttle does not cover that case — it is keyed
-        // per IP, and this counter is what the design leans on precisely when the
-        // guesses come from a hundred addresses at once.
-        $row()->increment('attempts');
-
-        // Read back rather than assume: another request may have incremented
-        // between the two statements, and the limit is about the total.
-        $attempts = (int) ($row()->value('attempts') ?? 0);
-
-        if ($attempts >= (int) config('wire-module-auth.codes.attempts', 5)) {
-            $this->invalidate($purpose, $identifier);
-        }
+    private function maxAttempts(): int
+    {
+        return (int) config('wire-module-auth.codes.attempts', 5);
     }
 
     /**
