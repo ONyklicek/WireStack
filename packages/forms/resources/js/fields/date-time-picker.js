@@ -65,11 +65,15 @@ const wireDateTimePicker = (config = {}) => mix(typing(), calendar(), clockDial(
     seconds: 0,
 
     _float: null,
+    _wideQuery: null,
+    _onWideChange: null,
 
     init() {
         const query = window.matchMedia('(min-width: ' + (this.mobileBreakpoint + 0.02) + 'px)')
         this.wide = query.matches
-        query.addEventListener?.('change', (e) => { this.wide = e.matches })
+        this._wideQuery = query
+        this._onWideChange = (e) => { this.wide = e.matches }
+        query.addEventListener?.('change', this._onWideChange)
 
         // Teleport + Floating UI: pin the calendar panel to the input while open
         // so table/modal overflow can never clip it.
@@ -105,6 +109,21 @@ const wireDateTimePicker = (config = {}) => mix(typing(), calendar(), clockDial(
             this.showMonthOf(this.clampDay(this.todayStr()))
         }
         this.buildDayNames()
+    },
+
+    // Alpine calls this when the field leaves the DOM (a removed repeater row,
+    // a closed modal, a wire:navigate away): the media-query listener would
+    // otherwise keep the detached component alive, and an open panel would
+    // keep its Floating UI autoUpdate running.
+    destroy() {
+        this._wideQuery?.removeEventListener?.('change', this._onWideChange)
+        this._wideQuery = null
+        this._onWideChange = null
+
+        if (this._float) {
+            this._float()
+            this._float = null
+        }
     },
 
     parseValue(val) {
