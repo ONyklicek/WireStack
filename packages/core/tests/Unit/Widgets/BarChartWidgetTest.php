@@ -214,3 +214,24 @@ it('selects the rendering partial from type and variant', function () {
         ->and(BarChartWidget::make()->type('horizontal')->getPartialName())->toBe('horizontal-system')
         ->and(BarChartWidget::make()->type('horizontal')->variant('finance')->getPartialName())->toBe('vertical-finance');
 });
+
+it('resolves a closure series once per render, not once per bar', function (string $type) {
+    // percentageFor() scales against the largest value; each bar asking for it
+    // re-ran the closure, so twelve bars were thirteen queries.
+    $calls = 0;
+    $widget = BarChartWidget::make()->type($type)->items(function () use (&$calls) {
+        $calls++;
+
+        return array_map(fn (int $i) => ChartItem::make("M{$i}")->value($i * 10), range(1, 12));
+    });
+
+    $html = $widget->toHtml();
+
+    expect($calls)->toBe(1)
+        ->and($html)->toContain('M12');
+
+    // A second render (a filter changed) resolves again rather than serving stale bars.
+    $widget->toHtml();
+
+    expect($calls)->toBe(2);
+})->with(['vertical', 'horizontal']);
