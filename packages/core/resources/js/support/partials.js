@@ -96,7 +96,14 @@ const morphOptions = (component) => ({
     lookahead: false,
 })
 
-document.addEventListener('livewire:init', () => {
+// Named and idempotent, because `livewire:init` fires once per document: a
+// bundle that arrives after it — the first page with a table, reached by
+// `wire:navigate` — has to register straight away, and a second copy of the
+// bundle must not patch every partial twice.
+const registerWirePartials = () => {
+    if (window.__wirePartialsRegistered) return
+    window.__wirePartialsRegistered = true
+
     window.Livewire.interceptMessage(({ message, onSuccess }) => {
         onSuccess(({ payload }) => {
             const partials = payload.effects?.wirePartials
@@ -153,4 +160,7 @@ document.addEventListener('livewire:init', () => {
             })
         })
     })
-})
+}
+
+if (window.Livewire) registerWirePartials()
+else document.addEventListener('livewire:init', registerWirePartials)
