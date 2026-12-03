@@ -7,10 +7,10 @@ namespace NyonCode\WireAdmin\Livewire;
 use Illuminate\Contracts\View\View;
 use Livewire\Component;
 use NyonCode\WireAdmin\Support\MenuMemory;
+use NyonCode\WireAdmin\Support\RequestNavigation;
 use NyonCode\WireCore\Core\Resources\Navigation\ActiveNavigation;
 use NyonCode\WireCore\Core\Resources\Navigation\NavigationItem;
 use NyonCode\WireCore\Core\Resources\Navigation\NavigationMemory;
-use NyonCode\WireCore\Core\Resources\Workspace;
 
 /**
  * The menu's "Pinned" and "Recent" section — the one part of the menu that
@@ -96,7 +96,7 @@ class NavigationPins extends Component
     {
         $items = [];
 
-        foreach (app(Workspace::class)->navigation($this->zone, $this->linkedOnly) as $group) {
+        foreach (app(RequestNavigation::class)->groups($this->zone, $this->linkedOnly) as $group) {
             foreach ($group->getItems() as $key => $item) {
                 if ($item->getUrl() !== null && ! $item->hasChildren()) {
                     $items[$key] ??= $item;
