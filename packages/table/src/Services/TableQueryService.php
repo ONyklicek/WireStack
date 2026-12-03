@@ -567,19 +567,29 @@ final class TableQueryService
     }
 
     /**
-     * Build a MetadataRegistry for the base model and its relations.
+     * The shared MetadataRegistry, taught the base model and its relations.
+     *
+     * The container's singleton rather than a fresh registry: what a model's
+     * table, key and casts are, and what a belongs-to joins to, is a fact about
+     * the class, and rebuilding it for every render, poll, count and export
+     * re-read the model and called every relation a column names. A model is
+     * registered once; a relation hop already known is walked without calling
+     * it ({@see registerRelationChain()}).
      *
      * @param  Builder<Model>  $baseQuery
      * @param  class-string<Model>  $modelClass
      */
     private function buildMetadataRegistry(Builder $baseQuery, string $modelClass, Table $table): MetadataRegistry
     {
-        $registry = new MetadataRegistry;
+        $registry = app(MetadataRegistry::class);
 
         // Register the base model — auto-extracts table name, primary key, casts, fillable, relations
         $model = $baseQuery->getModel();
         $relations = $this->discoverRelationsFromColumns($table);
-        $registry->registerModel($modelClass, $relations);
+
+        if (! $registry->hasModel($modelClass)) {
+            $registry->registerModel($modelClass, $relations);
+        }
 
         // Register related models that columns reference
         foreach ($relations as $relationName) {
@@ -634,6 +644,17 @@ final class TableQueryService
         $current = $model;
 
         foreach ($parts as $part) {
+            // A hop an earlier query already learned: follow it without calling
+            // the relation again. Only joinable hops are ever registered, and
+            // each knows the model it leads to.
+            $known = $registry->getRelation(get_class($current), $part);
+
+            if ($known !== null && $known->relatedModel !== null) {
+                $current = new $known->relatedModel;
+
+                continue;
+            }
+
             $methodName = Str::camel($part);
             if (! method_exists($current, $methodName)) {
                 return;
