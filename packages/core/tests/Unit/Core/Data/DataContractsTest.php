@@ -2,8 +2,11 @@
 
 declare(strict_types=1);
 
+use Illuminate\Database\Eloquent\Model;
 use NyonCode\WireCore\Core\Capabilities\Capability;
 use NyonCode\WireCore\Core\Capabilities\CapabilitySet;
+use NyonCode\WireCore\Core\Data\ArrayRecord;
+use NyonCode\WireCore\Core\Data\EloquentRecord;
 use NyonCode\WireCore\Core\Data\PagingMode;
 use NyonCode\WireCore\Core\Data\PagingRequest;
 use NyonCode\WireCore\Exceptions\UnsupportedQueryAspectException;
@@ -94,4 +97,21 @@ it('names the aspect and the source, and says both ways out', function () {
         ->toContain('[sortable]')
         ->toContain('capabilities()')
         ->and($e)->toBeInstanceOf(WireException::class);
+});
+
+it('reads the key of an unsaved model the way an array row without a key reads', function () {
+    // An unsaved model has a null key; the contract promises int|string, and a
+    // TypeError here broke a create flow that wrapped the record before saving.
+    $model = new class extends Model {};
+    $saved = (new class extends Model {})->forceFill(['id' => 7]);
+    $uuid = (new class extends Model
+    {
+        protected $keyType = 'string';
+    })->forceFill(['id' => 'abc']);
+
+    expect((new EloquentRecord($model))->getKey())
+        ->toBe((new ArrayRecord([], 'id'))->getKey())
+        ->toBe('')
+        ->and((new EloquentRecord($saved))->getKey())->toBe(7)
+        ->and((new EloquentRecord($uuid))->getKey())->toBe('abc');
 });
