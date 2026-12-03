@@ -9,6 +9,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Support\Collection;
 use NyonCode\WireCore\Foundation\Attributes\ServerOnly;
+use NyonCode\WireCore\Foundation\Colors\ButtonPalette;
 use NyonCode\WireSortable\Actions\ReorderRows;
 use NyonCode\WireSortable\Models\ReorderableColumnOrder;
 use NyonCode\WireSortable\Support\ReorderSort;
@@ -73,9 +74,12 @@ trait WithSortable
         return [
             view('wire-sortable::partials.reorder-toggle', [
                 'title' => $title,
+                // The shared button vocabulary: a pressed toggle is a soft
+                // primary pill, an idle one a plain icon button.
                 'activeClass' => $this->isReordering
-                    ? 'bg-primary-100 text-primary-600 dark:bg-primary-900/30 dark:text-primary-400'
-                    : 'text-gray-500 hover:text-gray-600 hover:bg-gray-100 dark:text-gray-500 dark:hover:text-gray-300 dark:hover:bg-gray-700',
+                    ? ButtonPalette::soft('primary')
+                    : ButtonPalette::iconButton('gray'),
+                'pressed' => $this->isReordering,
                 // Reordering is finished by the same control that started it, so
                 // the toggle says which of the two it is about to do.
                 'icon' => $this->isReordering ? 'outline:check' : 'outline:bars-3',

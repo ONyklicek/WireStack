@@ -211,6 +211,7 @@
         "profile-password",
         "profile-two-factor",
         "query-builder",
+        "reorder-toggle",
         "section",
         "section-toggle",
         "select-clear",
