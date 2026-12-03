@@ -70,6 +70,7 @@ use NyonCode\WireTable\Import\TableImport;
 use NyonCode\WireTable\Preferences\TablePreferenceManager;
 use NyonCode\WireTable\Preferences\TableViewPayload;
 use NyonCode\WireTable\Services\CellEditPipeline;
+use NyonCode\WireTable\Services\EditableRecords;
 use NyonCode\WireTable\Services\FilterFacets;
 use NyonCode\WireTable\Services\SubRowQuery;
 use NyonCode\WireTable\Services\SummaryBatch;
@@ -2802,17 +2803,14 @@ trait WithTable
         // ── Atomic update with optimistic locking ───────────────
         try {
             $outcome = DB::transaction(function () use ($table, $pipeline, $column, $columnName, $recordKey, $state, $recordVersion): CellEditOutcome {
-                // Lock the row
-                $record = $table->getQuery()
-                    ->where($table->getPrimaryKey(), $recordKey)
-                    ->lockForUpdate()
-                    ->first();
+                // Lock the row — found as the table lists it (see EditableRecords).
+                $record = app(EditableRecords::class)->lock($table, [(string) $recordKey])[(string) $recordKey] ?? null;
 
                 if (! $record) {
                     return CellEditOutcome::rejected(__('wire-table::messages.record_not_found'));
                 }
 
-                return $pipeline->commit($column, $columnName, $record, $state, $recordVersion);
+                return $pipeline->commit($column, $columnName, $record, $state, $recordVersion, $table);
             });
 
             // ── Post-transaction callbacks (outside lock) ──
@@ -2834,7 +2832,12 @@ trait WithTable
             return $outcome->toArray();
 
         } catch (Exception $e) {
-            return ['success' => false, 'message' => __('wire-table::messages.save_error', ['error' => $e->getMessage()])];
+            // Reported, not repeated: the exception's own words are the
+            // database's (a table, a column, a constraint), and they are for
+            // the log, not for the browser.
+            report($e);
+
+            return ['success' => false, 'message' => __('wire-table::messages.save_failed')];
         }
     }
 
@@ -2941,15 +2944,28 @@ trait WithTable
             return ['valid' => false, 'errors' => [__('wire-table::messages.column_not_found')]];
         }
 
+        $pipeline = app(CellEditPipeline::class);
+
+        // The same refusals the write makes, before anything else: a live check
+        // on a cell the write would refuse runs a column's rules and its
+        // beforeSave() for nobody, and tells a prober what they say.
+        if ($failure = $pipeline->guard($column)) {
+            return ['valid' => false, 'errors' => [$failure->message]];
+        }
+
         $record = $table->findRecord($recordKey);
 
         if (! $record) {
             return ['valid' => false, 'errors' => [__('wire-table::messages.record_not_found')]];
         }
 
+        if ($failure = $pipeline->guardRecord($column, $record, $table)) {
+            return ['valid' => false, 'errors' => [$failure->message]];
+        }
+
         // Dehydration and the rules live with the commit path, so this check and
         // the save it predicts cannot drift apart.
-        return app(CellEditPipeline::class)->validateAgainstRecord($column, $columnName, $value, $record);
+        return $pipeline->validateAgainstRecord($column, $columnName, $value, $record);
     }
 
     // ==========================================

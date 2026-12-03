@@ -16,6 +16,7 @@ use NyonCode\WireCore\Foundation\Enums\Hook;
 use NyonCode\WireCore\Foundation\Support\RecordVersion;
 use NyonCode\WireTable\Columns\Column;
 use NyonCode\WireTable\Support\CellEditOutcome;
+use NyonCode\WireTable\Table;
 
 /**
  * The stages of one inline-cell edit: guard, dehydrate, validate, commit, settle.
@@ -71,6 +72,28 @@ final class CellEditPipeline
         // looked protected and every edit went through.
         if (! $column->canInlineEdit()) {
             return CellEditOutcome::rejected(__('wire-table::messages.no_permission_view'));
+        }
+
+        return null;
+    }
+
+    /**
+     * Record-level refusals: the table's lock on an inactive record, for every
+     * editable column, and the column's own per-record disabled state.
+     *
+     * The client-side disabled state is only cosmetic — a forged request
+     * reaches the host all the same — so both are checked here, on the write
+     * and on the live validation that predicts it. The table is optional for
+     * a caller that has none; the column's own check runs either way.
+     */
+    public function guardRecord(Column $column, Model $record, ?Table $table = null): ?CellEditOutcome
+    {
+        if ($table?->isRecordEditLocked($record)) {
+            return CellEditOutcome::rejected(__('wire-table::messages.no_permission_edit'));
+        }
+
+        if (method_exists($column, 'canEdit') && ! $column->canEdit($record)) {
+            return CellEditOutcome::rejected(__('wire-table::messages.no_permission_edit'));
         }
 
         return null;
@@ -187,14 +210,19 @@ final class CellEditPipeline
         Model $record,
         mixed $state,
         ?string $clientVersion,
+        ?Table $table = null,
     ): CellEditOutcome {
         $oldValue = $record->{$columnName};
 
-        // The client-side disabled state is only cosmetic — a forged request could
-        // still reach the host — so a per-record disabled cell is rejected again
-        // here. Only the concrete editable columns declare canEdit().
-        if (method_exists($column, 'canEdit') && ! $column->canEdit($record)) {
-            return CellEditOutcome::rejected(__('wire-table::messages.no_permission_edit'));
+        if ($failure = $this->guardRecord($column, $record, $table)) {
+            return $failure;
+        }
+
+        // A pivot column writes the record's pivot, and a record looked up
+        // outside its relation has none. Saving nothing and answering success
+        // is the one outcome that must not happen.
+        if ($column->isPivot() && ! $record->getAttribute('pivot') instanceof Model) {
+            return CellEditOutcome::rejected(__('wire-table::messages.column_not_editable'));
         }
 
         if ($this->version->conflicts($record, $clientVersion)) {

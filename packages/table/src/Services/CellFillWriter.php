@@ -37,7 +37,10 @@ use NyonCode\WireTable\Table;
  */
 final class CellFillWriter
 {
-    public function __construct(private readonly CellEditPipeline $pipeline) {}
+    public function __construct(
+        private readonly CellEditPipeline $pipeline,
+        private readonly EditableRecords $records,
+    ) {}
 
     /**
      * @param  array<int, CellFill>  $fills
@@ -59,11 +62,21 @@ final class CellFillWriter
         $pending = [];
 
         DB::transaction(function () use ($table, $fills, $hostId, &$outcomes, &$pending): void {
+            // Every record the request names, locked once: a paste sends an entry
+            // per cell, and locking per entry was a query per cell.
+            $keys = [];
+
+            foreach ($fills as $fill) {
+                array_push($keys, ...array_map('strval', array_keys($fill->records)));
+            }
+
+            $records = $this->records->lock($table, $keys);
+
             // Merged, not assigned: a paste sends one entry per cell, so the same
             // column arrives once per row, and assigning kept only the last row's
             // outcomes — the client then rolled back cells the server had written.
             foreach ($fills as $fill) {
-                $outcomes[$fill->column] = ($outcomes[$fill->column] ?? []) + $this->fillColumn($table, $fill, $hostId, $pending);
+                $outcomes[$fill->column] = ($outcomes[$fill->column] ?? []) + $this->fillColumn($table, $fill, $hostId, $records, $pending);
             }
         });
 
@@ -76,10 +89,11 @@ final class CellFillWriter
     }
 
     /**
+     * @param  array<string, Model>  $records  every record the request named, locked
      * @param  array<int, array{CellEditOutcome, Column, string, string}>  $pending
      * @return array<string, CellEditOutcome>
      */
-    private function fillColumn(Table $table, CellFill $fill, string $hostId, array &$pending): array
+    private function fillColumn(Table $table, CellFill $fill, string $hostId, array $records, array &$pending): array
     {
         $column = $table->findColumn($fill->column);
 
@@ -103,7 +117,6 @@ final class CellFillWriter
             return $this->refuseAll($fill, $failure);
         }
 
-        $records = $this->lock($table, array_keys($fill->records));
         $outcomes = [];
 
         foreach ($fill->records as $recordKey => $clientVersion) {
@@ -118,7 +131,7 @@ final class CellFillWriter
             }
 
             // The client's original state, not $value — see CellEditPipeline::dehydrate().
-            $outcome = $this->pipeline->commit($column, $fill->column, $record, $fill->value, $clientVersion);
+            $outcome = $this->pipeline->commit($column, $fill->column, $record, $fill->value, $clientVersion, $table);
             $outcomes[$recordKey] = $outcome;
 
             if ($outcome->success) {
@@ -127,22 +140,6 @@ final class CellFillWriter
         }
 
         return $outcomes;
-    }
-
-    /**
-     * @param  array<int, string>  $keys
-     * @return array<string, Model>
-     */
-    private function lock(Table $table, array $keys): array
-    {
-        $records = [];
-
-        /** @var Model $record */
-        foreach ($table->getQuery()->whereIn($table->getPrimaryKey(), $keys)->lockForUpdate()->get() as $record) {
-            $records[(string) $record->getKey()] = $record;
-        }
-
-        return $records;
     }
 
     /**

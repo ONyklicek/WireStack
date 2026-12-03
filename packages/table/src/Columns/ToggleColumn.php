@@ -6,13 +6,14 @@ namespace NyonCode\WireTable\Columns;
 
 use Illuminate\Database\Eloquent\Model;
 use NyonCode\WireCore\Foundation\Colors\Color;
+use NyonCode\WireCore\Foundation\Contracts\DehydratesState;
 use NyonCode\WireCore\Foundation\Icons\Icon;
 use NyonCode\WireCore\Foundation\Icons\IconManager;
 use NyonCode\WireCore\Foundation\View\CellSync;
 use NyonCode\WireTable\Concerns\CanEditBooleanCell;
 use NyonCode\WireTable\Contracts\InheritsRecordState;
 
-class ToggleColumn extends Column implements InheritsRecordState
+class ToggleColumn extends Column implements DehydratesState, InheritsRecordState
 {
     // canEdit() + the record-version/disabled wiring are shared with CheckboxColumn.
     use CanEditBooleanCell;
