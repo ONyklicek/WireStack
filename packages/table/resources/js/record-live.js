@@ -18,6 +18,16 @@
  * would take Alpine down with it.
  */
 
+// How many live tables on the page are subscribed to each channel.
+//
+// Echo keeps ONE channel object per name, and `leave()` tears that down for
+// everybody holding it. Two live tables over the same model share a channel, so
+// the first one to go — closed in a modal, swapped by a wire:navigate — used to
+// leave() it out from under the other, which then sat on its interval with the
+// push half silently dead. A table now stops its own listener, and the channel
+// is left only by the last table on it.
+const channelSubscribers = new Map()
+
 // A function, NOT an arrow: Alpine binds a data factory's `this` to the magic
 // context that carries $wire.
 function wireTableLive(config = {}) {
@@ -36,6 +46,9 @@ function wireTableLive(config = {}) {
         maxDeferrals: config.maxDeferrals ?? 8,
         _timer: null,
         _subscription: null,
+        /* This table's own handler on the shared channel, so destroy() can take
+           it off again without touching anybody else's. */
+        _listener: null,
         /* Echo retries a refused subscription, and the comment above promises ONE
            warning. A console filling with the same paragraph is a console people
            stop reading. */
@@ -48,7 +61,9 @@ function wireTableLive(config = {}) {
 
             try {
                 this._subscription = window.Echo.private(this.channel)
-                this._subscription.listen(this.eventName, () => this.schedule())
+                this._listener = () => this.schedule()
+                this._subscription.listen(this.eventName, this._listener)
+                channelSubscribers.set(this.channel, (channelSubscribers.get(this.channel) ?? 0) + 1)
 
                 // Say so when the subscription is refused.
                 //
@@ -95,7 +110,23 @@ function wireTableLive(config = {}) {
 
             if (! this._subscription || ! window.Echo) return
 
+            const subscription = this._subscription
+            const remaining = (channelSubscribers.get(this.channel) ?? 1) - 1
+
+            this._subscription = null
+
             try {
+                // Echo's stopListening() takes the callback, so only this
+                // table's handler comes off the shared channel.
+                subscription.stopListening?.(this.eventName, this._listener)
+
+                if (remaining > 0) {
+                    channelSubscribers.set(this.channel, remaining)
+
+                    return
+                }
+
+                channelSubscribers.delete(this.channel)
                 window.Echo.leave(this.channel)
             } catch (e) {
                 // Nothing to do — the page is going away either way.

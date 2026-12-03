@@ -62,6 +62,11 @@
         background-color: rgb(243 244 246);
     }
 
+    .wire-sortable-handle:focus-visible {
+        outline: 2px solid rgb(79 70 229);
+        outline-offset: 1px;
+    }
+
     .wire-sortable-handle:active {
         cursor: grabbing;
         color: rgb(79 70 229);
@@ -69,7 +74,7 @@
     }
 
     .dark .wire-sortable-handle {
-        color: rgb(107 114 128);
+        color: rgb(156 163 175);
     }
 
     .dark .wire-sortable-handle:hover {

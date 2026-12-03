@@ -7,7 +7,10 @@
      overridable like every other icon rather than being an inline <svg> here.
      Its size is given as width/height attributes rather than Tailwind classes:
      the handle's own CSS ships with this package (partials/scripts) and must not
-     depend on the consumer's Tailwind build. --}}
-<div class="wire-sortable-handle" data-testid="sortable-handle" @wireEl('sortable-handle') role="button" aria-label="Reorder">
+     depend on the consumer's Tailwind build.
+
+     Focusable, so the row can be moved without a pointer: ArrowUp / ArrowDown on
+     the focused handle moves its row one place (wireSortable's onHandleKeydown). --}}
+<div class="wire-sortable-handle" data-testid="sortable-handle" @wireEl('sortable-handle') role="button" tabindex="0" aria-label="{{ __('wire-sortable::messages.move_row') }}" aria-keyshortcuts="ArrowUp ArrowDown">
     {!! icon('sortable-grip', '', '', '', ['width' => '16', 'height' => '16']) !!}
 </div>

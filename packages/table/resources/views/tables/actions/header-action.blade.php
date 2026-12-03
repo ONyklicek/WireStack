@@ -8,10 +8,9 @@
     $shortcutLabel = $action->getKeyboardShortcutLabel();
     $shortcutAlpine = $action->getAlpineKeydownExpression();
 
-    // Size scale is header-button specific; color is owned by Foundation HasColor.
-    $classes = 'inline-flex items-center gap-1.5 font-medium rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 dark:focus:ring-offset-gray-800 '
-        . match ($action->getSize()) { 'xs' => 'px-2 py-1 text-xs', 'sm' => 'px-3 py-1.5 text-sm', 'md' => 'px-4 py-2 text-sm', 'lg' => 'px-5 py-2.5 text-base', default => 'px-3 py-1.5 text-sm' }
-        . ' ' . $action->getButtonColorClasses();
+    // Base, size and colour from the action itself — the shared button scale and
+    // palette — so a toolbar button matches every other button of that size.
+    $classes = $action->getButtonClasses();
     $disabled = $action->isDisabled();
     if ($disabled) {
         $classes .= ' opacity-50 cursor-not-allowed';

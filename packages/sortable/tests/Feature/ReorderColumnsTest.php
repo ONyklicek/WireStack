@@ -114,8 +114,10 @@ it('keeps only columns the table actually defines', function () {
 
     $component->reorderColumns(['status', 'password', 'title', '../etc/passwd']);
 
+    // The full list is stored: a defined column the browser did not name keeps
+    // its place (see ReorderColumnIntegrityTest).
     expect(ReorderableColumnOrder::getOrder(7, RcoTask::class, 'rco-tasks'))
-        ->toBe(['status', 'title']);
+        ->toBe(['status', 'title', 'due_at']);
 });
 
 it('writes nothing when no named column exists', function () {
@@ -146,7 +148,7 @@ it('overwrites the previous order rather than stacking rows', function () {
     $component->reorderColumns(['status', 'title']);
     $component->reorderColumns(['title', 'status']);
 
-    expect(ReorderableColumnOrder::getOrder(7, RcoTask::class, 'rco-tasks'))->toBe(['title', 'status'])
+    expect(ReorderableColumnOrder::getOrder(7, RcoTask::class, 'rco-tasks'))->toBe(['title', 'status', 'due_at'])
         ->and(ReorderableColumnOrder::query()->count())->toBe(1);
 });
 
