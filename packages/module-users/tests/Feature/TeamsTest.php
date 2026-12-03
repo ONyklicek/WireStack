@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 use NyonCode\WireCore\Foundation\View\PageChrome;
 use NyonCode\WireModuleUsers\Livewire\TeamSwitcher;
@@ -227,4 +228,13 @@ it('reads the switch the way the environment writes it', function () {
 
     config()->set('wire-module-users.teams.enabled', '0');
     expect(Teams::enabled())->toBeFalse();
+});
+
+it('refuses a current team the browser rewrites', function () {
+    // Only switchTo(), which asks whether the person is a member, says which
+    // team is current.
+    signedInWithTeams(['Ops']);
+
+    expect(fn () => Livewire::test(TeamSwitcher::class)->set('current', 999))
+        ->toThrow(CannotUpdateLockedPropertyException::class);
 });

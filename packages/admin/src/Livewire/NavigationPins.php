@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace NyonCode\WireAdmin\Livewire;
 
 use Illuminate\Contracts\View\View;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use NyonCode\WireAdmin\Support\MenuMemory;
 use NyonCode\WireAdmin\Support\RequestNavigation;
@@ -30,11 +31,13 @@ use NyonCode\WireCore\Core\Resources\Navigation\NavigationMemory;
 class NavigationPins extends Component
 {
     /** The zone the menu was drawn for — read by the sidebar on the page render, and carried. */
+    #[Locked]
     public ?string $zone = null;
 
     /** The registered key of the page being shown, left out of "Recent". */
     public ?string $current = null;
 
+    #[Locked]
     public bool $linkedOnly = false;
 
     public function toggle(string $key): void
