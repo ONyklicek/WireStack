@@ -57,7 +57,17 @@ class AuditLogger
         $entry->old_values = $oldValues;
         $entry->new_values = $newValues;
         $entry->metadata = array_merge($this->resolveRequestMetadata(), $event->getMetadata());
-        $entry->save();
+
+        // The trail records a change; it must not be the reason the change
+        // fails. A write that throws (a missing table, a full disk, a column
+        // the payload no longer fits) is reported and the caller's save goes on.
+        try {
+            $entry->save();
+        } catch (Throwable $e) {
+            report($e);
+
+            return null;
+        }
 
         return $entry;
     }

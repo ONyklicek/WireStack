@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Auth;
 use NyonCode\WireCore\Actions\Concerns\HasLifecycle;
 use NyonCode\WireCore\Core\Actions\ActionContext;
 use NyonCode\WireCore\Core\Actions\ActionPipeline;
@@ -51,6 +52,8 @@ class RunActionJob implements ShouldQueue
      * @param  array<int, mixed>  $recordKeys  Keys, not models — resolved fresh in the job.
      * @param  array<string, mixed>  $formData  Whatever the modal submitted.
      * @param  string|null  $completionMessage  Sent when the action finishes, if set.
+     * @param  int|string|null  $userId  Who started it — signed in for the job's duration.
+     * @param  string|null  $guard  The guard they were signed in on.
      */
     public function __construct(
         public readonly string $host,
@@ -58,9 +61,40 @@ class RunActionJob implements ShouldQueue
         public readonly array $recordKeys = [],
         public readonly array $formData = [],
         public readonly ?string $completionMessage = null,
+        public readonly int|string|null $userId = null,
+        public readonly ?string $guard = null,
     ) {}
 
+    /**
+     * Run the action as the user who started it.
+     *
+     * A worker has nobody signed in, so without this an action that authorizes
+     * against the user refused, and the completion notice — which the database
+     * driver addresses to the signed-in user — went to nobody. They are signed
+     * out again however the job ends: the worker's next job is somebody else's.
+     */
     public function handle(): void
+    {
+        $guard = $this->guard ?? Auth::getDefaultDriver();
+
+        if ($this->userId !== null) {
+            $provider = config("auth.guards.{$guard}.provider");
+            $user = Auth::createUserProvider(is_string($provider) ? $provider : null)?->retrieveById($this->userId);
+
+            if ($user !== null) {
+                Auth::guard($guard)->setUser($user);
+            }
+        }
+
+        try {
+            $this->run();
+        } finally {
+            // Drops every resolved guard, and with it the user set above.
+            Auth::forgetGuards();
+        }
+    }
+
+    private function run(): void
     {
         $host = $this->resolveHost();
         $action = $this->resolveAction($host);

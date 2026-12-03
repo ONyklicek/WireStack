@@ -112,3 +112,35 @@ it('drops the shortcut for a surface that must not own the key', function () {
         // The original is untouched — it is the one the key still fires.
         ->and($action->getKeyboardShortcut())->toBe('Delete');
 });
+
+// ─── The listener a button binds ────────────────────────────────────────────
+
+it('listens for mod as either Ctrl or Cmd, checked in the handler', function () {
+    $action = Action::make('save')->keyboardShortcut('mod+shift+s');
+
+    expect($action->getShortcutKeyExpression())->toBe('shift.s')
+        ->and($action->getShortcutHandler(false))->toContain('$event.ctrlKey || $event.metaKey');
+});
+
+it('keeps an explicit ctrl or meta as a listener modifier', function () {
+    expect(Action::make('a')->keyboardShortcut('ctrl+k')->getShortcutKeyExpression())->toBe('ctrl.k')
+        ->and(Action::make('a')->keyboardShortcut('cmd+k')->getShortcutKeyExpression())->toBe('meta.k')
+        ->and(Action::make('a')->keyboardShortcut('ctrl+k')->getShortcutHandler(false))->not->toContain('metaKey')
+        ->and(Action::make('a')->keyboardShortcut('ctrl+shift')->getShortcutKeyExpression())->toBeNull()
+        ->and(Action::make('a')->getShortcutKeyExpression())->toBeNull();
+});
+
+it('fires once per key press and prevents the default only when it fires', function () {
+    $handler = Action::make('a')->keyboardShortcut('delete')->getShortcutHandler(false);
+
+    expect($handler)->toStartWith('if ($event.defaultPrevented || $el.disabled) return;')
+        ->and($handler)->toEndWith('$event.preventDefault(); $el.click()')
+        ->and($handler)->not->toContain('isContentEditable');
+});
+
+it('keeps a record action out of text fields and to the row the user is on', function () {
+    $handler = Action::make('a')->keyboardShortcut('delete')->getShortcutHandler(true);
+
+    expect($handler)->toContain("\$event.target.closest?.('input, textarea, select') || \$event.target.isContentEditable")
+        ->and($handler)->toContain("row.matches(':hover') || row.contains(document.activeElement)");
+});

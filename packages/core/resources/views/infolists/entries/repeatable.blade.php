@@ -7,7 +7,9 @@
     $spanClass = $field->getColumnSpanClass('col-span-full');
     $columns = $field->getColumns();
     $rows = $field->getRows();
-    $rowActions = $field->getActions();
+    // Row actions act on their row, so each row is judged on its own — the
+    // record a click on it hands the callback, and the one the host checks.
+    $rowItems = $field->getRowItems();
     // The field ladder, from its one owner — see the note in
     // schema/step.blade.php; each entry is told it so its own span is drawn
     // against the columns a row actually has at that width.
@@ -33,10 +35,11 @@
                             @endforeach
                         </div>
 
+                        @php($rowActions = $field->getActionsFor($rowItems[$rowIndex] ?? null))
                         @if($rowActions !== [])
                             <div class="mt-3 flex flex-wrap items-center justify-end gap-1.5">
                                 @foreach($rowActions as $rowAction)
-                                    @include('wire-core::partials.component-action', ['action' => $rowAction, 'rowKey' => $rowIndex])
+                                    @include('wire-core::partials.component-action', ['action' => $rowAction, 'rowKey' => $rowIndex, 'actionRecord' => $rowItems[$rowIndex] ?? null])
                                 @endforeach
                             </div>
                         @endif

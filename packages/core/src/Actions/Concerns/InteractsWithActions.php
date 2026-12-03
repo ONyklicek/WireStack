@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace NyonCode\WireCore\Actions\Concerns;
 
 use Closure;
+use Illuminate\Support\Facades\Auth;
 use NyonCode\WireCore\Actions\Action;
 use NyonCode\WireCore\Actions\ActionHalt;
 use NyonCode\WireCore\Actions\BaseAction;
@@ -25,7 +26,9 @@ use NyonCode\WireCore\Core\Plugin\Hooks\ActionExecutedPayload;
 use NyonCode\WireCore\Core\Plugin\Hooks\ActionExecutingPayload;
 use NyonCode\WireCore\Core\Plugin\HookTarget;
 use NyonCode\WireCore\Core\Support\Trans;
+use NyonCode\WireCore\Exceptions\QueuedActionException;
 use NyonCode\WireCore\Foundation\Components\LayoutComponent;
+use NyonCode\WireCore\Foundation\Contracts\ClassifiesComponentActions;
 use NyonCode\WireCore\Foundation\Contracts\HasFieldActions;
 use NyonCode\WireCore\Foundation\Enums\Hook;
 use NyonCode\WireCore\Foundation\Schema\Section;
@@ -307,16 +310,26 @@ trait InteractsWithActions
      * {@see BaseAction}; callers filter the result to
      * the kind they expect. Shared by the standalone host's `resolveAction()` and
      * wire-table's `findAction()`/`findHeaderAction()`/`findBulkAction()`.
+     *
+     * `$context` is the record the lookup is for, when the caller has one: a
+     * nested action is only reachable through a parent the user may run on it.
      */
-    protected function matchRegisteredAction(BaseAction $action, string $name): ?BaseAction
+    protected function matchRegisteredAction(BaseAction $action, string $name, mixed $context = null): ?BaseAction
     {
         if ($action->getName() === $name) {
             return $action;
         }
 
+        // A nested action is reached through its parent, so it is reachable
+        // only where the parent is: mounting it by name must not skip the
+        // parent's own authorization, visibility or disabled state.
+        if (! $action->canExecute($context) || $action->isDisabled($context)) {
+            return null;
+        }
+
         foreach ($action->getRegisteredActions() as $nested) {
             if ($nested instanceof BaseAction) {
-                $found = $this->matchRegisteredAction($nested, $name);
+                $found = $this->matchRegisteredAction($nested, $name, $context);
 
                 if ($found !== null) {
                     return $found;
@@ -350,12 +363,25 @@ trait InteractsWithActions
      */
     protected function dispatchQueuedAction(object $action, array $recordIds, array $data): void
     {
+        // Refused here, in the request, rather than on the worker after the
+        // user has been told the action is on its way.
+        if (! method_exists($this, 'resolveActionByName')) {
+            throw QueuedActionException::hostCannotQueue($action->getName(), static::class);
+        }
+
+        // Who started it travels as a key: the worker signs them in for the
+        // job, so the action's own checks see them and the completion notice
+        // is theirs rather than nobody's.
+        $guard = Auth::getDefaultDriver();
+
         $job = new RunActionJob(
             host: static::class,
             actionName: $action->getName(),
             recordKeys: $recordIds,
             formData: $data,
             completionMessage: $this->queuedActionCompletionMessage($action),
+            userId: Auth::guard($guard)->id(),
+            guard: $guard,
         );
 
         $connection = method_exists($action, 'getQueueConnection') ? $action->getQueueConnection() : null;
@@ -363,7 +389,7 @@ trait InteractsWithActions
 
         dispatch($job->onConnection($connection)->onQueue($queue));
 
-        $this->sendNotification(Notification::info(
+        $this->sendActionNotification(Notification::info(
             Trans::get('wire-core::messages.action_queued', ['action' => $action->getLabel() ?? $action->getName()])
         ));
     }
@@ -879,7 +905,18 @@ trait InteractsWithActions
             }
         }
 
-        if ($footer === null) {
+        $isBulk = (bool) $this->getMountedActionState('isBulk');
+        $isHeader = (bool) $this->getMountedActionState('isHeaderAction');
+        // A footer button acts on the frame's record; a bulk or header frame
+        // has none to judge a record-scoped rule by.
+        $record = (! $isBulk && ! $isHeader) ? $context : null;
+
+        // The call names a button; it runs only one the user could have
+        // clicked — on an action they may still run, and not hidden, refused
+        // or disabled itself.
+        if ($footer === null
+            || ! $action->canExecute($record) || $action->isDisabled($record)
+            || ! $footer->canExecute($record) || $footer->isDisabled($record)) {
             return;
         }
 
@@ -905,8 +942,6 @@ trait InteractsWithActions
             $formData = $footer->shouldSubmitForm()
                 ? $this->dehydrateMountedActionFormData($this->getMountedActionFormData())
                 : $this->getMountedActionFormData();
-            $isBulk = (bool) $this->getMountedActionState('isBulk');
-            $isHeader = (bool) $this->getMountedActionState('isHeaderAction');
 
             $this->invokeActionCallback($callback, array_merge($this->actionCallbackBindings(), [
                 'data' => $formData,
@@ -1170,12 +1205,6 @@ trait InteractsWithActions
 
             [$component, $action] = $match;
 
-            $callback = $action->getActionCallback();
-
-            if ($callback === null) {
-                return;
-            }
-
             $record = $infolist->getRecord();
             $state = null;
 
@@ -1186,6 +1215,18 @@ trait InteractsWithActions
             } elseif ($component instanceof Entry) {
                 $component->record($infolist->getRecord());
                 $state = $component->getState();
+            }
+
+            // The call names an action; it runs only one the user could have
+            // clicked on this record — the rule the button was drawn by.
+            if (! app(ClassifiesComponentActions::class)->isRunnable($action, $record)) {
+                return;
+            }
+
+            $callback = $action->getActionCallback();
+
+            if ($callback === null) {
+                return;
             }
 
             $this->invokeActionCallback($callback, [

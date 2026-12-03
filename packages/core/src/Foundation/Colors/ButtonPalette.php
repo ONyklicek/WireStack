@@ -29,6 +29,17 @@ final class ButtonPalette
      */
     private static array $cache = [];
 
+    /**
+     * Forget every resolved class string.
+     *
+     * The memo is keyed by colour, and a colour can come from record data, so
+     * under a long-lived worker (Octane) it is flushed as each request ends.
+     */
+    public static function flush(): void
+    {
+        self::$cache = [];
+    }
+
     /** Canonical outlined (bordered) vocabulary, callable from anywhere. */
     public static function outlined(string $color): string
     {

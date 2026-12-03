@@ -141,6 +141,43 @@ nechtěl zmrazit. Rozhodnutí do v3:
 
 ---
 
+## 4a. Přetypování stavu a další dluh z auditu core (2026-12-03)
+
+### Jedna tabulka přetypování místo čtyř
+
+Dnes převádí hodnotu podle castu čtyři místa a každé jinak:
+`Core/State/StateSerializer`, `Core/State/StateHydrator`,
+`Core/Hydration/ValueTransformer` (`transform` i `reverseTransform`) a
+`Core/Hydration/CastResolver`. Nejviditelnější rozdíl: řetězec `'false'` je
+v `StateHydrator` (`filter_var(FILTER_VALIDATE_BOOLEAN)`) `false`, v
+`ValueTransformer` a `StateSerializer` (`(bool)`) `true`. Prázdný řetězec u
+`int`/`float`/`decimal`/`date` už `ValueTransformer::reverseTransform` převádí na
+`null` (2.x oprava), ostatní místa ne.
+
+- **Cíl:** jeden `Foundation`-level převodník (`CastTable` nebo podobně) s jednou
+  maticí cast → (do stavu, ze stavu), který všechna čtyři místa volají.
+  `CastResolver` zůstává jen jako zdroj „jaký cast má atribut".
+- **Proč až ve v3:** sjednocení mění výsledek pro existující data (`'false'`,
+  `'0'`, `''`, neparsovatelné datum) a aplikace na dnešní chování mohou spoléhat.
+  V upgrade guide tabulka „vstup → 2.x → 3.0" pro každý typ.
+
+### Drobnosti, které čekají na BC okno
+
+- `HasColor::$colorClassCache` je ve 2.x jen `@deprecated` a nikdo ho nečte —
+  ve v3 smazat.
+- `Core/Metadata/MetadataCache` nemá ve stromu žádného konzumenta; ve 2.x už
+  `flush()` opravdu maže, ve v3 buď napojit (`ModelMetadata`), nebo smazat.
+- `HasActions::getFieldAction()` vrací i akci, kterou uživatel nesmí spustit
+  (`WidgetActionTest` to drží), a hostitel ji odmítá až při volání. Ve v3 má
+  lookup filtrovat sám a odmítnutí na hostiteli zůstane jen jako druhá pojistka.
+- Kontrakt `ClassifiesComponentActions` umí jen `isRunnable()`; vykreslení se
+  ptá `canExecute()`/`isDisabled()` přímo na akci. Ve v3 přidat `isShown()`, aby
+  „vykreslit" a „spustit" rozhodovalo jedno místo.
+- Zpětné importy mimo pravidla vrstev (nejsou v `ModuleLayersTest`, protože
+  míří do jiných balíčků): `Foundation/View/RichContent.php` → wire-forms,
+  `Foundation/Routing/Zone.php` → wire-panels, `Foundation/Icons/WireIconSet.php` → wire-forms. Ve v3 kontrakt ve
+  `Foundation/Contracts` a implementace v balíčku nahoře.
+
 ## 5. Pořadí
 
 | # | Krok | Proč v tomhle pořadí |

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Queue;
 use Livewire\Component;
 use Livewire\Livewire;
 use NyonCode\WireCore\Actions\Action;
@@ -10,6 +11,7 @@ use NyonCode\WireCore\Actions\BulkAction;
 use NyonCode\WireCore\Actions\Concerns\InteractsWithActions;
 use NyonCode\WireCore\Actions\ModalFooterAction;
 use NyonCode\WireCore\Core\Actions\ActionResult;
+use NyonCode\WireCore\Exceptions\QueuedActionException;
 use NyonCode\WireCore\Modals\SlideOver;
 
 beforeEach(function () {
@@ -58,6 +60,7 @@ class CoreActionsHost extends Component
             'afterHalts' => Action::make('afterHalts')->after(fn ($action) => $action->halt())->action(fn () => $this->log = 'ran'),
             'beforeNoHalt' => Action::make('beforeNoHalt')->before(fn () => null)->action(fn () => $this->log = 'ran'),
             'noop' => Action::make('noop'),
+            'queuedOne' => Action::make('queuedOne')->queue()->action(fn () => $this->log = 'ran'),
             'defaults' => Action::make('defaults')->action(fn ($record = null, $extra = 'def') => $this->log = (string) $extra),
             'purge' => BulkAction::make('purge')->deselectRecordsAfterCompletion()->action(fn () => null),
             'footer' => Action::make('footer')
@@ -376,4 +379,16 @@ it('carries a SlideOver config position into the core modal-host slide-over (reg
         ->assertSeeHtml('md:left-0')
         ->assertSeeHtml('md:-translate-x-full')
         ->assertDontSeeHtml('md:right-0');
+});
+
+it('refuses to queue an action on a host the worker cannot look it up on', function () {
+    // The job rebuilds the host and asks it for the action by name; a host
+    // without that lookup used to dispatch anyway and fail on the worker,
+    // after telling the user the action was on its way.
+    Queue::fake();
+
+    expect(fn () => Livewire::test(CoreActionsHost::class)->call('fire', 'queuedOne'))
+        ->toThrow(QueuedActionException::class, 'cannot be queued');
+
+    Queue::assertNothingPushed();
 });

@@ -7,6 +7,7 @@ namespace NyonCode\WireCore\Notifications;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 use NyonCode\WireCore\Foundation\Routing\ClientNavigation;
@@ -16,7 +17,6 @@ use NyonCode\WireCore\Notifications\Contracts\ResolvesNotifiable;
 use NyonCode\WireCore\Notifications\Support\ConfiguredDrivers;
 use NyonCode\WireCore\Notifications\Support\NotificationChannel;
 use NyonCode\WireCore\Notifications\Support\NotificationStyle;
-use NyonCode\WirePanels\Resources\Pages\ViewPage;
 
 /**
  * The bell: an unread count, and a panel behind it.
@@ -24,7 +24,7 @@ use NyonCode\WirePanels\Resources\Pages\ViewPage;
  * A Livewire component rather than a Blade one, because everything it does is a
  * round trip — switching tabs, marking one read, marking all read, and re-reading
  * after a job finished somewhere else. It composes no host trait for the same
- * reason {@see ViewPage} composes none: there is no form state to bind and no
+ * reason a panel view page composes none: there is no form state to bind and no
  * table to drive.
  *
  * It reads {@see NotificationCenter} and holds no query of its own, so the
@@ -55,7 +55,16 @@ use NyonCode\WirePanels\Resources\Pages\ViewPage;
  */
 class NotificationBell extends Component
 {
-    /** How many to show in the panel. The count is always the true total. */
+    /** The most a panel may load, whatever the mount or the config asks for. */
+    private const MAX_LIMIT = 100;
+
+    /**
+     * How many to show in the panel. The count is always the true total.
+     *
+     * Locked: it sizes the query on every render, and the browser has no
+     * reason to change it.
+     */
+    #[Locked]
     public int $limit = 10;
 
     /** Whether the panel is open. Entangled with the slide-over's Alpine state. */
@@ -88,7 +97,8 @@ class NotificationBell extends Component
 
     public function mount(?int $limit = null, ?string $zone = null): void
     {
-        $this->limit = $limit ?? (int) config('wire-core.notifications.bell.limit', 10);
+        $limit ??= (int) config('wire-core.notifications.bell.limit', 10);
+        $this->limit = max(1, min(self::MAX_LIMIT, $limit));
         $this->zone = $zone ?? Zone::current();
     }
 

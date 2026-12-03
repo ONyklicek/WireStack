@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use Illuminate\Auth\GenericUser;
+use Illuminate\Support\Facades\Exceptions;
+use NyonCode\WireCore\Audit\AuditEntry;
 use NyonCode\WireCore\Audit\AuditLogger;
 use NyonCode\WireCore\Audit\Contracts\AuditableEvent;
 
@@ -209,3 +211,25 @@ function createMockAuditEvent(string $type = 'created'): AuditableEvent
         }
     };
 }
+
+// ─── Failure isolation ───────────────────────────────────────────────────────
+
+final class AuditLoggerFailingEntry extends AuditEntry
+{
+    public function save(array $options = []): bool
+    {
+        throw new RuntimeException('audit table is gone');
+    }
+}
+
+it('reports a failed audit write instead of aborting the save it records', function () {
+    // The audit trail records a user's change; it must never be the reason the
+    // change itself fails. The failure is reported, not swallowed.
+    Exceptions::fake();
+    config(['wire-core.audit.model' => AuditLoggerFailingEntry::class]);
+
+    $result = (new AuditLogger)->log(createMockAuditEvent());
+
+    expect($result)->toBeNull();
+    Exceptions::assertReported(fn (RuntimeException $e) => $e->getMessage() === 'audit table is gone');
+});

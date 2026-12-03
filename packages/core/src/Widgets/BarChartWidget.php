@@ -234,14 +234,18 @@ class BarChartWidget extends Widget
      * scaling → automatic scaling relative to the largest item value. The result
      * is always clamped into the [0, 100] range so the view never produces an
      * out-of-bounds bar.
+     *
+     * `$ceiling` is the scale the render already resolved (see
+     * {@see getViewData()}); the views pass it so a closure series runs once
+     * per render instead of once per bar. Omitted, it is resolved here.
      */
-    public function percentageFor(ChartItem $item): float
+    public function percentageFor(ChartItem $item, ?float $ceiling = null): float
     {
         if ($item->hasPercentage()) {
             return (float) $item->getPercentage();
         }
 
-        $ceiling = $this->maxValue ?? $this->resolveAutoMax();
+        $ceiling ??= $this->maxValue ?? $this->resolveAutoMax();
 
         if ($ceiling <= 0.0) {
             return 0.0;
@@ -259,6 +263,14 @@ class BarChartWidget extends Widget
         /** @var array<int, ChartItem> $items */
         $items = $this->getItems();
 
+        return $this->autoMaxOf($items);
+    }
+
+    /**
+     * @param  array<int, ChartItem>  $items
+     */
+    private function autoMaxOf(array $items): float
+    {
         $values = array_map(static fn (ChartItem $item): float => $item->getValue(), $items);
 
         return max(1.0, ...($values === [] ? [1.0] : $values));
@@ -302,10 +314,16 @@ class BarChartWidget extends Widget
      */
     protected function getViewData(): array
     {
+        /** @var array<int, ChartItem> $items */
+        $items = $this->getItems();
+
         return [
             'type' => $this->type,
             'variant' => $this->variant,
-            'items' => $this->getItems(),
+            'items' => $items,
+            // Resolved once from the same series the view draws, so scaling
+            // the bars does not run an items closure per bar.
+            'ceiling' => $this->maxValue ?? $this->autoMaxOf($items),
             'showGrid' => $this->showGrid,
             'showMenu' => $this->showMenu,
             'height' => $this->height,

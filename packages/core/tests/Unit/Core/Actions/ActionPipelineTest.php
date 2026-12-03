@@ -160,3 +160,47 @@ it('returns a new instance when piping a stage (immutable)', function () {
 
     expect($newPipeline)->not->toBe($pipeline);
 });
+
+it('keeps the default stages when a stage is piped onto a default pipeline', function () {
+    // pipe() used to start from the empty list, so the first piped stage turned
+    // the defaults off: before-callbacks no longer halted, after-callbacks and
+    // the notification stage never ran.
+    $ran = [];
+    $context = new ActionContext;
+    $context->set('beforeCallbacks', [function () use (&$ran) {
+        $ran[] = 'before';
+
+        return false;
+    }]);
+
+    $result = (new ActionPipeline)
+        ->pipe(function (ActionContext $ctx, Closure $next) use (&$ran) {
+            $ran[] = 'custom';
+
+            return $next($ctx);
+        })
+        ->execute($context, function () use (&$ran) {
+            $ran[] = 'action';
+
+            return ActionResult::success();
+        });
+
+    expect($result->shouldHalt())->toBeTrue()
+        ->and($ran)->toBe(['before']);
+});
+
+it('runs a piped stage after the defaults and before the action', function () {
+    $ran = [];
+
+    (new ActionPipeline)
+        ->pipe(function (ActionContext $ctx, Closure $next) use (&$ran) {
+            $ran[] = 'custom';
+
+            return $next($ctx);
+        })
+        ->execute(new ActionContext, function () use (&$ran) {
+            $ran[] = 'action';
+        });
+
+    expect($ran)->toBe(['custom', 'action']);
+});

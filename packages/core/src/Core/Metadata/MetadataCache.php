@@ -38,6 +38,7 @@ final class MetadataCache
     {
         $key = $this->buildKey($modelClass, 'model');
         $this->cache->forever($key, $metadata);
+        $this->remember($modelClass);
     }
 
     /**
@@ -48,6 +49,7 @@ final class MetadataCache
     {
         $key = $this->buildKey($modelClass, 'relations');
         $this->cache->forever($key, $relations);
+        $this->remember($modelClass);
     }
 
     /**
@@ -71,10 +73,40 @@ final class MetadataCache
         $this->cache->forget($this->buildKey($modelClass, 'relations'));
     }
 
+    /**
+     * Forget every model this cache stored.
+     *
+     * Not every store supports tags, so the stored classes are tracked in an
+     * index entry of their own and forgotten one by one.
+     */
     public function flush(): void
     {
-        // Note: full flush relies on cache store supporting tags or manual tracking
-        // For now, individual models must be invalidated explicitly
+        foreach ($this->stored() as $modelClass) {
+            $this->forget($modelClass);
+        }
+
+        $this->cache->forget(self::PREFIX.':index');
+    }
+
+    /**
+     * @param  class-string<Model>  $modelClass
+     */
+    private function remember(string $modelClass): void
+    {
+        $stored = $this->stored();
+
+        if (! in_array($modelClass, $stored, true)) {
+            $this->cache->forever(self::PREFIX.':index', [...$stored, $modelClass]);
+        }
+    }
+
+    /**
+     * @return list<class-string<Model>>
+     */
+    private function stored(): array
+    {
+        /** @var list<class-string<Model>> */
+        return $this->cache->get(self::PREFIX.':index', []);
     }
 
     /**

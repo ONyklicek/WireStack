@@ -38,6 +38,16 @@ final class QueuedActionException extends RuntimeException implements WireExcept
         );
     }
 
+    public static function hostCannotQueue(string $action, string $host): self
+    {
+        return new self(
+            "The action [{$action}] cannot be queued from [{$host}]. A worker rebuilds ".
+            'the host and asks it for the action by name through resolveActionByName(), '.
+            'which this host does not have. Declare that method on the host, or drop '.
+            '->queue() from this action.'
+        );
+    }
+
     public static function actionGone(string $action, string $host): self
     {
         return new self(

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use NyonCode\WireCore\Actions\Action;
 use NyonCode\WireCore\Actions\ModalFooterAction;
 
 it('can be created via make()', function () {
@@ -118,4 +119,34 @@ it('confirm(null) requires confirmation with the translated default message', fu
 
     expect($action->needsConfirmation())->toBeTrue()
         ->and($action->getConfirmationMessage())->toBe(trans('wire-core::actions.confirm_description'));
+});
+
+// ─── Visibility, disabled and authorization ─────────────────────────────────
+
+it('speaks the action visibility vocabulary, judged against the record', function () {
+    $record = (object) ['locked' => true];
+
+    $footer = ModalFooterAction::make('x')
+        ->visible(fn ($r) => $r !== null)
+        ->disabled(fn ($r) => $r->locked ?? false);
+
+    expect($footer->isHidden())->toBeFalse()
+        ->and($footer->isHidden($record))->toBeFalse()
+        ->and($footer->isDisabled($record))->toBeTrue()
+        ->and(ModalFooterAction::make('y')->hidden()->canExecute())->toBeFalse();
+});
+
+it('leaves out of the modal config a footer action the user may not run, and marks a disabled one', function () {
+    $action = Action::make('edit')->modalFooterActions([
+        ModalFooterAction::make('shown'),
+        ModalFooterAction::make('gone')->hidden(),
+        ModalFooterAction::make('frozen')->disabled(),
+        ['name' => 'raw', 'label' => 'Raw'],
+    ]);
+
+    $config = $action->getModalConfig()['footerActions'];
+
+    expect(array_column($config, 'name'))->toBe(['shown', 'frozen', 'raw'])
+        ->and($config[0]['disabled'])->toBeFalse()
+        ->and($config[1]['disabled'])->toBeTrue();
 });

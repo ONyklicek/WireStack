@@ -19,12 +19,16 @@ final readonly class EloquentRecord implements RecordContract
 {
     public function __construct(private Model $model) {}
 
+    /**
+     * The key, normalised exactly as {@see ArrayRecord::getKey()} does: an int
+     * stays an int, anything else is a string — so an unsaved model answers
+     * `''` rather than breaking the contract's return type with a null.
+     */
     public function getKey(): int|string
     {
-        /** @var int|string $key */
         $key = $this->model->getKey();
 
-        return $key;
+        return is_int($key) ? $key : (string) $key;
     }
 
     /**
