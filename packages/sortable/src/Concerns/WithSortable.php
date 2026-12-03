@@ -122,7 +122,7 @@ trait WithSortable
      * Called by WithTable via method_exists. Reorder mode drops pagination and
      * the user's sort — a drag needs the list whole and in its canonical order —
      * but it keeps search and filters applied. A narrowed list is safe to drag
-     * because {@see ReorderRows()} redistributes the slots the dragged rows
+     * because the reorder write ({@see ReorderRows}) redistributes the slots the dragged rows
      * already own rather than renumbering the table from 1; and a table left
      * permanently in reorder mode by `alwaysReorderable()` would otherwise
      * render a search box that can never do anything.
