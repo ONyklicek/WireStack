@@ -26,6 +26,15 @@ final class InvalidRelationPathException extends InvalidArgumentException implem
         return new self('RelationPath must have at least one segment.');
     }
 
+    /**
+     * A segment of the path is not a relation the model can resolve — no such
+     * method, a method that is not a relation, or one that throws.
+     */
+    public static function unresolvableSegment(string $path, string $segment, ?\Throwable $previous = null): self
+    {
+        return new self("Relation path [{$path}]: [{$segment}] is not a relation that can be resolved.", 0, $previous);
+    }
+
     public static function malformedAggregate(string $path): self
     {
         return new self("Invalid aggregate syntax: {$path}");
