@@ -11,9 +11,8 @@ use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 use NyonCode\WireCore\Core\Plugin\Contracts\IdentifiesHookTarget;
 use NyonCode\WireCore\Notifications\NotificationManager;
-use NyonCode\WireForms\Components\TextInput;
-use NyonCode\WireForms\Forms\Form;
 use NyonCode\WireForms\Forms\WithForms;
+use NyonCode\WireModuleUsers\Livewire\Concerns\InteractsWithPasswordConfirmation;
 use NyonCode\WireModuleUsers\Support\AccountGuard;
 
 /**
@@ -32,50 +31,8 @@ use NyonCode\WireModuleUsers\Support\AccountGuard;
  */
 class DeleteAccount extends Component implements IdentifiesHookTarget
 {
+    use InteractsWithPasswordConfirmation;
     use WithForms;
-
-    /** Whether the confirmation dialog is open. Public: it survives the round trip. */
-    public bool $confirming = false;
-
-    /** @var array<string, mixed>|null */
-    public ?array $data = [];
-
-    public function mount(): void
-    {
-        $this->data = $this->form->getInitialState();
-    }
-
-    public function form(Form $form): Form
-    {
-        return $form
-            ->statePath('data')
-            ->schema([
-                TextInput::make('password')
-                    ->label(__('wire-module-users::messages.password'))
-                    ->password()
-                    ->revealable()
-                    ->required()
-                    ->rules(['current_password']),
-            ]);
-    }
-
-    public function confirm(): void
-    {
-        $this->data = $this->form->getInitialState();
-        $this->form->fill($this->data);
-
-        $this->confirming = true;
-    }
-
-    public function cancel(): void
-    {
-        $this->confirming = false;
-
-        // Cleared on the way out, not on the way back in: a dialog reopened by
-        // a mis-click should not already hold a password.
-        $this->data = $this->form->getInitialState();
-        $this->form->fill($this->data);
-    }
 
     /**
      * Validate the password, then leave — in that order.
