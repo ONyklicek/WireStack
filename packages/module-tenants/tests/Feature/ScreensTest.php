@@ -77,6 +77,24 @@ it('lets an owner rename the company and move it to a new address', function () 
         ->assertRedirect(url('app/acme-rockets/company'));
 });
 
+it('refuses a new address that differs from a taken one only in case', function () {
+    $this->company('initech');
+    $this->actingAs($this->owner)->get('/app/acme/company');
+
+    Livewire::test(CompanyProfile::class)
+        ->set('data.slug', 'INITECH')
+        ->call('save')
+        ->assertHasErrors('data.slug');
+
+    // Its own address, in another case, is still its own.
+    Livewire::test(CompanyProfile::class)
+        ->set('data.slug', 'ACME')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($this->tenant->fresh()->slug)->toBe('acme');
+});
+
 it('shows a member the profile without a way to change it', function () {
     $this->actingAs($this->member)->get('/app/acme/company')->assertOk()->assertDontSee('Delete the company');
 
