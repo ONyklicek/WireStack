@@ -64,7 +64,11 @@ final class ApplyFilters implements QueryPipe
             return;
         }
 
-        $this->applyComparison($builder, $filter->getQualifiedColumn(), $filter->operator, $filter->value, $filter->boolean);
+        $column = $filter->onBaseModel && $filter->tableAlias === null
+            ? $builder->qualifyColumn($filter->column)
+            : $filter->getQualifiedColumn();
+
+        $this->applyComparison($builder, $column, $filter->operator, $filter->value, $filter->boolean);
     }
 
     /**

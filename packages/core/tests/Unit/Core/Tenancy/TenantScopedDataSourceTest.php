@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use NyonCode\WireCore\Core\Capabilities\CapabilitySet;
@@ -10,6 +11,7 @@ use NyonCode\WireCore\Core\Data\DataSource;
 use NyonCode\WireCore\Core\Data\PagingRequest;
 use NyonCode\WireCore\Core\Data\RecordContract;
 use NyonCode\WireCore\Core\Query\FilterClause;
+use NyonCode\WireCore\Core\Query\Pipes\ApplyFilters;
 use NyonCode\WireCore\Core\Query\QueryPlan;
 use NyonCode\WireCore\Core\Tenancy\Contracts\TenantResolver;
 use NyonCode\WireCore\Core\Tenancy\Tenancy;
@@ -218,4 +220,27 @@ it('takes a column of its own when the source names one', function () {
     $source->get(new QueryPlan);
 
     expect($inner->lastPlan?->filters[0]->column)->toBe('organisation_id');
+});
+
+it('qualifies the tenant column against the model table so a joined query is not ambiguous', function () {
+    // An Eloquent source with a belongs-to join has `tenant_id` on both sides.
+    // The decorator does not know the table; the clause says "this model's
+    // column" and the filter pipe qualifies it against the builder's model.
+    $model = new class extends Model
+    {
+        protected $table = 'posts';
+    };
+    $inner = new TsRecordingSource;
+    $source = new TenantScopedDataSource($inner, tsTenancy(7));
+
+    $source->get(new QueryPlan);
+
+    $builder = $model->newQuery()->leftJoin('authors', 'authors.id', '=', 'posts.author_id');
+    $sql = (new ApplyFilters)
+        ->handle($builder, $inner->lastPlan, fn ($b) => $b)
+        ->toSql();
+
+    expect($sql)->toContain('"posts"."tenant_id" = ?')
+        // A source with no table keeps reading the bare attribute.
+        ->and($inner->lastPlan?->filters[0]->column)->toBe('tenant_id');
 });
