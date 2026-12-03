@@ -30,10 +30,19 @@ final class StatePathResolver
     /**
      * Set a value at the given dot-notation path.
      *
+     * A path that already exists as a literal key (`'price.net' => …`) is
+     * written to that key, as {@see resolve()} reads it from there first.
+     *
      * @param  array<string, mixed>  $state
      */
     public static function set(array &$state, string $path, mixed $value): void
     {
+        if (array_key_exists($path, $state)) {
+            $state[$path] = $value;
+
+            return;
+        }
+
         $keys = explode('.', $path);
         $ref = &$state;
         foreach ($keys as $key) {
@@ -58,10 +67,18 @@ final class StatePathResolver
     /**
      * Remove a value at the given dot-notation path.
      *
+     * A literal key of that name is removed first, matching {@see set()}.
+     *
      * @param  array<string, mixed>  $state
      */
     public static function forget(array &$state, string $path): void
     {
+        if (array_key_exists($path, $state)) {
+            unset($state[$path]);
+
+            return;
+        }
+
         $keys = explode('.', $path);
         $ref = &$state;
         $last = array_pop($keys);
