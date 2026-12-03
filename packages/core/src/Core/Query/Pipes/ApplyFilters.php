@@ -159,6 +159,8 @@ final class ApplyFilters implements QueryPipe
     /**
      * The relation one path segment names on a model.
      *
+     * @return Relation<Model, Model, mixed>
+     *
      * @throws InvalidRelationPathException
      */
     private function relation(Model $model, string $path, string $segment): Relation
