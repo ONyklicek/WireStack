@@ -1594,7 +1594,11 @@ trait WithTable
         $this->tableState->set('filters', $this->emptyPanelFilterSlots());
         $this->tableState->set('columnFilters', $this->emptyColumnFilterSlots());
         $this->tableState->set('search', null);
-        $this->resetPage();
+
+        // The same consequences a control's own write has — the selection scope
+        // first among them: "all matching" must not quietly widen to the rows
+        // the cleared filters now let in.
+        $this->invalidateTableStateFor('filters');
     }
 
     /**
@@ -1713,7 +1717,7 @@ trait WithTable
     public function resetColumnFilters(): void
     {
         $this->tableState->set('columnFilters', $this->emptyColumnFilterSlots());
-        $this->resetPage();
+        $this->invalidateTableStateFor('columnFilters');
     }
 
     /**
@@ -1742,7 +1746,7 @@ trait WithTable
         }
 
         $this->tableState->set('filters', $filters);
-        $this->resetPage();
+        $this->invalidateTableStateFor('filters');
     }
 
     /**
@@ -1881,7 +1885,7 @@ trait WithTable
         $columnFilters = $this->tableState->get('columnFilters', []);
         $columnFilters[$column] = $state;
         $this->tableState->set('columnFilters', $columnFilters);
-        $this->resetPage();
+        $this->invalidateTableStateFor('columnFilters');
     }
 
     /**
@@ -1906,7 +1910,7 @@ trait WithTable
         }
 
         $this->tableState->set('columnFilters', $columnFilters);
-        $this->resetPage();
+        $this->invalidateTableStateFor('columnFilters');
     }
 
     /**
@@ -2407,9 +2411,9 @@ trait WithTable
         $this->normalizePerPage();
 
         // A restored view changes which records are on screen, so the page it
-        // was saved on is not this view's page any more.
-        $this->resetPage();
-        $this->markTableViewChanged();
+        // was saved on is not this view's page any more — and "all matching"
+        // no longer names the rows the user chose.
+        $this->invalidateTableStateFor('filters');
     }
 
     /**
