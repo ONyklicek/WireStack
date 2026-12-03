@@ -32,6 +32,13 @@ final class FormRuntime
 
     private bool $isPrepared = false;
 
+    /**
+     * {@see findComponent()} answers for any component, by path.
+     *
+     * @var array<string, Component|null>
+     */
+    private array $componentLookups = [];
+
     public function __construct(
         private readonly FormConfig $config,
         private readonly StateManager $stateManager,
@@ -695,6 +702,34 @@ final class FormRuntime
     }
 
     private function findComponent(string $absolutePath, bool $shownOnly): ?Component
+    {
+        $statePath = $this->config->statePath;
+
+        // A path outside the form's state is no field of it — the host's other
+        // properties pass through every `updated` hook and need no walk.
+        if ($statePath !== null && $statePath !== '' && ! str_starts_with($absolutePath, $statePath.'.')) {
+            return null;
+        }
+
+        // A shown-only lookup guards an endpoint, and whether a field is shown
+        // follows the state the same request may just have changed: never
+        // remembered.
+        if ($shownOnly) {
+            return $this->locateComponent($absolutePath, true);
+        }
+
+        // Otherwise once per request and path: a row's answer is a fresh clone
+        // of the row's schema, and one update asks twice (afterStateUpdated,
+        // then live validation). The clone is bound to the path, not to the
+        // row's data, so it stays the right answer while the request lasts.
+        if (array_key_exists($absolutePath, $this->componentLookups)) {
+            return $this->componentLookups[$absolutePath];
+        }
+
+        return $this->componentLookups[$absolutePath] = $this->locateComponent($absolutePath, false);
+    }
+
+    private function locateComponent(string $absolutePath, bool $shownOnly): ?Component
     {
         $this->prepare();
 
