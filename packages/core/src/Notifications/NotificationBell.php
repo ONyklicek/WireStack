@@ -17,7 +17,6 @@ use NyonCode\WireCore\Notifications\Contracts\ResolvesNotifiable;
 use NyonCode\WireCore\Notifications\Support\ConfiguredDrivers;
 use NyonCode\WireCore\Notifications\Support\NotificationChannel;
 use NyonCode\WireCore\Notifications\Support\NotificationStyle;
-use NyonCode\WirePanels\Resources\Pages\ViewPage;
 
 /**
  * The bell: an unread count, and a panel behind it.
@@ -25,7 +24,7 @@ use NyonCode\WirePanels\Resources\Pages\ViewPage;
  * A Livewire component rather than a Blade one, because everything it does is a
  * round trip — switching tabs, marking one read, marking all read, and re-reading
  * after a job finished somewhere else. It composes no host trait for the same
- * reason {@see ViewPage} composes none: there is no form state to bind and no
+ * reason a panel view page composes none: there is no form state to bind and no
  * table to drive.
  *
  * It reads {@see NotificationCenter} and holds no query of its own, so the
