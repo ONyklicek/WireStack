@@ -576,10 +576,14 @@ class Form implements Htmlable, ModalForm
      * that writes itself against the saved record ({@see SavesAfterRecord}),
      * and one the user could not edit — hidden, disabled or read-only.
      *
+     * With `$creating`, a disabled or read-only field the browser's value was
+     * dropped for gets its own `->default()` instead — what a new record would
+     * have been shown. Off for an update, where the record keeps its value.
+     *
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
-    public function writableData(array $data): array
+    public function writableData(array $data, bool $creating = false): array
     {
         $writable = [];
         $dehydrator = new StateDehydrator;
@@ -600,6 +604,13 @@ class Form implements Htmlable, ModalForm
             if (Arr::has($data, $name)) {
                 Arr::set($writable, $name, Arr::get($data, $name));
             }
+        }
+
+        if ($creating) {
+            $writable = $this->getRuntime()->getDefaultStateFor(array_values(array_filter(
+                $unwritable['locked'],
+                static fn (object $component): bool => ! $component instanceof SavesAfterRecord && $component->isDehydrated(),
+            ))) + $writable;
         }
 
         return $writable;

@@ -91,7 +91,10 @@ trait InteractsWithSelectCreation
         // Throws ValidationException on failure, leaving the modal open with errors.
         $form->validate();
 
-        $value = Select::normalizeOptionValue($field->createOption($form->getState()));
+        // Only what the option form declares and the user could edit: its state
+        // is the browser's, and a key it never asked for would otherwise be
+        // mass-assigned into the new record.
+        $value = Select::normalizeOptionValue($field->createOption($form->writableData($form->getState(), creating: true)));
 
         if ($value !== null) {
             $old = data_get($this, $statePath);

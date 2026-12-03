@@ -9,6 +9,7 @@ use NyonCode\WireCore\Foundation\Concerns\HasSize;
 use NyonCode\WireForms\Concerns\CanBeSearchable;
 use NyonCode\WireForms\Concerns\HasChoiceVariants;
 use NyonCode\WireForms\Concerns\HasOptions;
+use NyonCode\WireForms\Contracts\ProvidesItemValidationRules;
 use NyonCode\WireForms\Support\FieldBounds;
 
 /**
@@ -20,14 +21,16 @@ use NyonCode\WireForms\Support\FieldBounds;
  * options alone: search, bulk toggle, grouping and columns are list chrome and do
  * not apply.
  */
-class CheckboxList extends Field
+class CheckboxList extends Field implements ProvidesItemValidationRules
 {
     use CanBeSearchable;
 
     // segmented()/buttons()/inline()/icons()/color()/colors() are the choice
     // vocabulary shared with Radio.
     use HasChoiceVariants;
-    use HasOptions;
+    use HasOptions {
+        hasKnownOptions as private hasKnownFlatOptions;
+    }
     use HasSize;
 
     /** @var int|array<string|int, int|string> */
@@ -167,6 +170,31 @@ class CheckboxList extends Field
     public function getGroups(): array
     {
         return $this->evaluate($this->groups);
+    }
+
+    /**
+     * A grouped list offers its groups' values as well as its flat options —
+     * and its set is known only when the groups are a literal map too.
+     */
+    protected function hasKnownOptions(): bool
+    {
+        return (! $this->grouped || is_array($this->groups)) && $this->hasKnownFlatOptions();
+    }
+
+    /**
+     * @return array<int, string|int>
+     */
+    protected function allowedOptionKeys(): array
+    {
+        $keys = array_keys($this->getOptions());
+
+        if ($this->grouped) {
+            foreach ($this->getGroups() as $options) {
+                $keys = [...$keys, ...array_keys($options)];
+            }
+        }
+
+        return $keys;
     }
 
     public function getStateType(): string
