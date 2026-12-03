@@ -27,6 +27,7 @@ use NyonCode\WireModuleUsers\Support\EmailVerification;
 use NyonCode\WireModuleUsers\Support\Impersonation;
 use NyonCode\WireModuleUsers\Support\Permissions;
 use NyonCode\WireModuleUsers\Support\Roles;
+use NyonCode\WireModuleUsers\Support\TeamMemberships;
 use NyonCode\WireModuleUsers\Support\Teams;
 use NyonCode\WireModuleUsers\Support\TwoFactor;
 
@@ -70,6 +71,10 @@ class WireModuleUsersServiceProvider extends PackageServiceProvider
                     EnableTeams::class,
                     CreateFirstAdministrator::class,
                 );
+
+                // The teams a person belongs to, read once a request rather
+                // than once a row — scoped, so it never outlives the request.
+                $this->app->scoped(TeamMemberships::class);
             })
             ->hasConfig()
             ->hasViews()

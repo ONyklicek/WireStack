@@ -122,6 +122,10 @@ it('remembers the chosen team, and forgets one they are no longer in', function 
     // fallback is what keeps the next page somewhere real rather than nowhere.
     $me->teams()->detach($billing);
 
+    // Removed elsewhere, so seen on the next request: a person's teams are
+    // read once a request.
+    app()->forgetScopedInstances();
+
     expect(Teams::currentId($me))->not->toBe($billing)
         ->and(Teams::currentId($me))->toBe(array_key_first(Teams::optionsFor($me)));
 });
