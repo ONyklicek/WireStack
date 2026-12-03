@@ -177,15 +177,17 @@ it('never offers the super-admin in the roles select, nor the administrator role
     expect(Roles::options())->toBe(['editor' => 'editor']);
 });
 
-it('ignores a super-admin named in a forged save', function () {
+it('refuses a super-admin named in a forged save', function () {
     Role::create(['name' => 'super-admin', 'guard_name' => 'web']);
+    $before = User::first()->roles->pluck('name')->all();
 
     Livewire::test(EditUser::class, ['record' => 1])
         ->set('data.roles', ['editor', 'super-admin'])
         ->call('save')
-        ->assertHasNoErrors();
+        ->assertHasErrors(['data.roles.1']);
 
-    expect(User::first()->roles->pluck('name')->all())->toBe(['editor']);
+    expect(User::first()->roles->pluck('name')->all())->toBe($before)
+        ->and(User::first()->roles->pluck('name')->all())->not->toContain('super-admin');
 });
 
 it('keeps the super-admin an account already has when its roles are saved', function () {
