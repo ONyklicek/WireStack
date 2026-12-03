@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Component;
 use Livewire\Livewire;
@@ -165,6 +166,35 @@ it('reorders inside a lane', function () {
     Livewire::test(BdBoard::class)->call('moveBoardCard', 1, 0, 'todo');
 
     expect(bdPositions('todo'))->toBe(['Write spec', 'Review', 'Old idea']);
+});
+
+it('renumbers a lane in one statement however long the lane is', function () {
+    // Every sibling whose number moved used to be a model save() of its own, so
+    // a drop at the top of a lane of n cards cost n UPDATEs.
+    $updates = function (int $cards): int {
+        BdTask::query()->where('status', 'todo')->delete();
+
+        foreach (range(1, $cards) as $i) {
+            BdTask::query()->create(['title' => 'Card '.$i, 'status' => 'todo', 'position' => $i - 1]);
+        }
+
+        $component = Livewire::test(BdBoard::class);
+        $count = 0;
+
+        DB::listen(function ($query) use (&$count) {
+            if (str_starts_with(strtolower($query->sql), 'update')) {
+                $count++;
+            }
+        });
+
+        $component->call('moveBoardCard', 3, 0, 'todo');
+        BdTask::query()->whereKey(3)->update(['status' => 'doing']);
+
+        return $count;
+    };
+
+    expect($updates(5))->toBe($updates(25))
+        ->and(bdPositions('todo'))->toHaveCount(25);
 });
 
 it('only changes the lane on a board with no order column', function () {
