@@ -7,6 +7,7 @@ namespace NyonCode\WireCore\Notifications;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 use NyonCode\WireCore\Foundation\Routing\ClientNavigation;
@@ -55,7 +56,16 @@ use NyonCode\WirePanels\Resources\Pages\ViewPage;
  */
 class NotificationBell extends Component
 {
-    /** How many to show in the panel. The count is always the true total. */
+    /** The most a panel may load, whatever the mount or the config asks for. */
+    private const MAX_LIMIT = 100;
+
+    /**
+     * How many to show in the panel. The count is always the true total.
+     *
+     * Locked: it sizes the query on every render, and the browser has no
+     * reason to change it.
+     */
+    #[Locked]
     public int $limit = 10;
 
     /** Whether the panel is open. Entangled with the slide-over's Alpine state. */
@@ -88,7 +98,8 @@ class NotificationBell extends Component
 
     public function mount(?int $limit = null, ?string $zone = null): void
     {
-        $this->limit = $limit ?? (int) config('wire-core.notifications.bell.limit', 10);
+        $limit ??= (int) config('wire-core.notifications.bell.limit', 10);
+        $this->limit = max(1, min(self::MAX_LIMIT, $limit));
         $this->zone = $zone ?? Zone::current();
     }
 
