@@ -904,7 +904,7 @@ trait HasModal
             'actionColor' => $this->getColor(),
             'submitButtonClasses' => HasColor::getModalSubmitButtonClasses($this->getColor()),
             // Enhanced modal features
-            'footerActions' => $this->getModalFooterActionsConfig(),
+            'footerActions' => $this->getModalFooterActionsConfig($context),
             'headerActions' => $this->getModalHeaderActionsConfig(),
             'steps' => $this->hasMultipleSteps() ? $this->getStepsConfig($context) : null,
             'currentStep' => $this->hasMultipleSteps() ? 0 : null,
@@ -1119,15 +1119,30 @@ trait HasModal
     /**
      * @return array<int, mixed>
      */
-    public function getModalFooterActionsConfig(): array
+    public function getModalFooterActionsConfig(mixed $context = null): array
     {
-        return array_map(function ($action) {
-            if (is_object($action) && method_exists($action, 'toArray')) {
-                return $action->toArray();
+        $config = [];
+
+        foreach ($this->modalFooterActions as $action) {
+            if (! is_object($action) || ! method_exists($action, 'toArray')) {
+                $config[] = $action;
+
+                continue;
             }
 
-            return $action;
-        }, $this->modalFooterActions);
+            // Not drawn when the user may not use it on this record; drawn inert
+            // when disabled. The host refuses a call naming either.
+            if (method_exists($action, 'canExecute') && ! $action->canExecute($context)) {
+                continue;
+            }
+
+            $config[] = [
+                ...$action->toArray(),
+                'disabled' => method_exists($action, 'isDisabled') && $action->isDisabled($context),
+            ];
+        }
+
+        return $config;
     }
 
     /**

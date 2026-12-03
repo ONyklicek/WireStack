@@ -310,16 +310,26 @@ trait InteractsWithActions
      * {@see BaseAction}; callers filter the result to
      * the kind they expect. Shared by the standalone host's `resolveAction()` and
      * wire-table's `findAction()`/`findHeaderAction()`/`findBulkAction()`.
+     *
+     * `$context` is the record the lookup is for, when the caller has one: a
+     * nested action is only reachable through a parent the user may run on it.
      */
-    protected function matchRegisteredAction(BaseAction $action, string $name): ?BaseAction
+    protected function matchRegisteredAction(BaseAction $action, string $name, mixed $context = null): ?BaseAction
     {
         if ($action->getName() === $name) {
             return $action;
         }
 
+        // A nested action is reached through its parent, so it is reachable
+        // only where the parent is: mounting it by name must not skip the
+        // parent's own authorization, visibility or disabled state.
+        if (! $action->canExecute($context) || $action->isDisabled($context)) {
+            return null;
+        }
+
         foreach ($action->getRegisteredActions() as $nested) {
             if ($nested instanceof BaseAction) {
-                $found = $this->matchRegisteredAction($nested, $name);
+                $found = $this->matchRegisteredAction($nested, $name, $context);
 
                 if ($found !== null) {
                     return $found;
@@ -895,7 +905,18 @@ trait InteractsWithActions
             }
         }
 
-        if ($footer === null) {
+        $isBulk = (bool) $this->getMountedActionState('isBulk');
+        $isHeader = (bool) $this->getMountedActionState('isHeaderAction');
+        // A footer button acts on the frame's record; a bulk or header frame
+        // has none to judge a record-scoped rule by.
+        $record = (! $isBulk && ! $isHeader) ? $context : null;
+
+        // The call names a button; it runs only one the user could have
+        // clicked — on an action they may still run, and not hidden, refused
+        // or disabled itself.
+        if ($footer === null
+            || ! $action->canExecute($record) || $action->isDisabled($record)
+            || ! $footer->canExecute($record) || $footer->isDisabled($record)) {
             return;
         }
 
@@ -921,8 +942,6 @@ trait InteractsWithActions
             $formData = $footer->shouldSubmitForm()
                 ? $this->dehydrateMountedActionFormData($this->getMountedActionFormData())
                 : $this->getMountedActionFormData();
-            $isBulk = (bool) $this->getMountedActionState('isBulk');
-            $isHeader = (bool) $this->getMountedActionState('isHeaderAction');
 
             $this->invokeActionCallback($callback, array_merge($this->actionCallbackBindings(), [
                 'data' => $formData,
