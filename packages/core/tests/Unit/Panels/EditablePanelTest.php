@@ -7,6 +7,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use NyonCode\WireCore\Foundation\Schema\Section;
@@ -108,6 +109,26 @@ class PnlLayoutComponent extends PanelComponent
                 Section::make('Flags')->schema([
                     ToggleEntry::make('is_active'),
                 ]),
+            ]);
+    }
+}
+
+class PnlHiddenComponent extends PanelComponent
+{
+    public ?PnlUser $user = null;
+
+    public function panel(): Panel
+    {
+        return Panel::make()
+            ->record($this->user)
+            ->schema([
+                ToggleEntry::make('is_active')->hidden(),
+                ToggleEntry::make('is_verified')->visible(fn () => auth()->check()),
+                TextInputEntry::make('reference')->visible(fn () => false),
+                Section::make('Admin')->hidden()->schema([
+                    TextInputEntry::make('name'),
+                ]),
+                TextInputEntry::make('status'),
             ]);
     }
 }
@@ -458,12 +479,45 @@ it('reports record not found when the row disappears before the locked write', f
         ->and($result['message'])->toBe(__('wire-core::messages.record_not_found'));
 });
 
-it('returns a save error when the write throws', function () {
+it('reports a failed write and answers with a generic message', function () {
+    // The exception's own text is for the log, not the browser: a database
+    // error names tables, columns and the SQL that failed.
+    Exceptions::fake();
     $component = new PnlThrowComponent;
     $component->user = PnlUser::find(1);
 
     $result = $component->updatePanelEntry('1', 'name', 'x');
 
     expect($result['success'])->toBeFalse()
-        ->and($result['message'])->toContain('boom');
+        ->and($result['message'])->toBe(__('wire-core::messages.save_failed'))
+        ->and($result['message'])->not->toContain('boom');
+    Exceptions::assertReported(fn (RuntimeException $e) => $e->getMessage() === 'boom');
+});
+
+it('refuses to write an entry the panel does not show', function (string $entry, int $id) {
+    // Hidden is not drawn, so it is not editable: a forged commit naming a
+    // hidden entry (or one inside a hidden section) must not reach the record.
+    $component = new PnlHiddenComponent;
+    $component->user = PnlUser::find($id);
+
+    $before = PnlUser::find($id)->getAttribute($entry);
+
+    $result = $component->updatePanelEntry((string) $id, $entry, is_bool($before) ? ! $before : 'Mallory');
+
+    expect($result['success'])->toBeFalse()
+        ->and(PnlUser::find($id)->getAttribute($entry))->toBe($before);
+})->with([
+    'hidden entry' => ['is_active', 1],
+    'hidden by a visible() rule' => ['reference', 1],
+    'inside a hidden section' => ['name', 1],
+]);
+
+it('still writes a visible entry next to hidden ones', function () {
+    $component = new PnlHiddenComponent;
+    $component->user = PnlUser::find(1);
+
+    $this->actingAs(new GenericUser(['id' => 1]));
+
+    expect($component->updatePanelEntry('1', 'is_verified', true)['success'])->toBeTrue()
+        ->and($component->updatePanelEntry('1', 'status', 'closed')['success'])->toBeTrue();
 });
