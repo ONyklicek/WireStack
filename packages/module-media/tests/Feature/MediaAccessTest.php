@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 use NyonCode\WireModuleMedia\Actions\MakeThumbnail;
 use NyonCode\WireModuleMedia\Actions\StoreUpload;
@@ -273,6 +274,62 @@ it('will not open one file s details on an id alone', function () {
         ->call('showDetail', $media->id)
         ->assertSet('detailId', null)
         ->assertOk();
+});
+
+it('will not open one file s details through a key written from the browser', function () {
+    maPolicyRefusing('view');
+
+    $media = Media::create(['disk' => 'public', 'path' => 'media/a.png', 'name' => 'secret.png', 'alt' => 'the hidden one']);
+
+    expect(fn () => Livewire::test(MediaManager::class)->set('detailId', $media->id))
+        ->toThrow(CannotUpdateLockedPropertyException::class)
+        ->and(fn () => Livewire::test(MediaManager::class)->set('renamingId', $media->id))
+        ->toThrow(CannotUpdateLockedPropertyException::class);
+});
+
+it('draws no details for a file the policy stopped showing after it was opened', function () {
+    $media = Media::create(['disk' => 'public', 'path' => 'media/a.png', 'name' => 'secret.png']);
+
+    $component = Livewire::test(MediaManager::class)->call('showDetail', $media->id)->assertSee('secret.png');
+
+    maPolicyRefusing('viewAny', 'view');
+
+    $component->call('$refresh')->assertDontSee('secret.png');
+});
+
+it('will not start renaming a file the user may not see', function () {
+    maPolicyRefusing('view');
+
+    $media = Media::create(['disk' => 'public', 'path' => 'media/a.png', 'name' => 'secret.png']);
+
+    Livewire::test(MediaManager::class)
+        ->call('startRenaming', $media->id)
+        ->assertSet('renamingId', null)
+        ->assertSet('renamingName', '');
+});
+
+it('hands a picker only the files the user may see', function () {
+    Gate::policy(Media::class, get_class(new class
+    {
+        public function viewAny(): bool
+        {
+            return true;
+        }
+
+        public function view(AuthUser $user, Media $media): bool
+        {
+            return $media->name !== 'secret.png';
+        }
+    }));
+
+    $open = Media::create(['disk' => 'public', 'path' => 'media/a.png', 'name' => 'open.png']);
+    $secret = Media::create(['disk' => 'public', 'path' => 'media/b.png', 'name' => 'secret.png']);
+
+    Livewire::test(MediaPicker::class)
+        ->set('multiple', true)
+        ->set('selected', [$open->id, $secret->id])
+        ->call('confirmPick')
+        ->assertDispatched('wire-media-picked', fn (string $event, array $params): bool => array_column($params['files'], 'id') === [$open->id]);
 });
 
 it('refuses the folder methods for the same reasons as the files', function () {
