@@ -71,6 +71,7 @@ return [
     'details_saved' => 'Saved.',
     'use_selected' => 'Use these',
     'pick_title' => 'Choose from the library',
+    'refused_type' => 'That kind of file is not kept here — a browser would run it rather than show it.',
     'duplicate' => '{1} That file is already in the library — the one you had is being used.|[2,*] :count of those files were already in the library — the ones you had are being used.',
     'choose' => 'Choose from the library',
     'replace' => 'Replace',

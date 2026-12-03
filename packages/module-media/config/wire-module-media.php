@@ -32,6 +32,24 @@ return [
     */
     'accepts' => [],
 
+    /*
+    | Refused whatever `accepts` says: types a browser runs rather than shows.
+    | On the default `public` disk a stored file is served from the
+    | application's own origin, so an HTML page or an SVG carrying a script
+    | would run with the session of whoever opened its link. Entries are read
+    | like `accepts` — a MIME type when it has a slash, an extension otherwise —
+    | and are matched against the name and against what the bytes turn out to
+    | be. Empty the list only for a library that serves its files from another
+    | origin, or only through the download route.
+    */
+    'refuses' => [
+        'html', 'htm', 'shtml', 'xhtml', 'xht', 'mht', 'mhtml',
+        'svg', 'svgz', 'xml', 'xsl', 'xslt',
+        'js', 'mjs', 'php', 'phtml', 'phar',
+        'text/html', 'application/xhtml+xml', 'image/svg+xml', 'text/xml', 'application/xml',
+        'text/javascript', 'application/javascript', 'application/x-httpd-php',
+    ],
+
     'max_size' => env('WIRE_MEDIA_MAX_SIZE', 10240),
 
     /*
