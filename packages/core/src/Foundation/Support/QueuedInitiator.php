@@ -1,0 +1,61 @@
+<?php
+
+declare(strict_types=1);
+
+namespace NyonCode\WireCore\Foundation\Support;
+
+use Illuminate\Contracts\Auth\StatefulGuard;
+use Illuminate\Support\Facades\Auth;
+
+/**
+ * The user a queued job works for, carried as a key and a guard name.
+ *
+ * A worker has no session, so whatever ran under `auth()` in the request —
+ * an action's `authorize()`, a query scoped to the user's team, a policy —
+ * answers for nobody once the work is queued: an authorized import silently
+ * refuses, and a user-scoped export reads every user's rows. Capture this when
+ * the job is dispatched and {@see actAs()} before it does anything.
+ *
+ * Scalars only, so it serializes with the job and carries no model.
+ */
+final class QueuedInitiator
+{
+    public function __construct(
+        public readonly int|string|null $id = null,
+        public readonly ?string $guard = null,
+    ) {}
+
+    /** Whoever is signed in on the guard in use right now; nobody is a valid answer. */
+    public static function current(): self
+    {
+        $guard = Auth::getDefaultDriver();
+        $id = Auth::guard($guard)->id();
+
+        return new self(is_int($id) || is_string($id) ? $id : null, $guard);
+    }
+
+    /**
+     * Sign the initiator in for this process, without a session.
+     *
+     * False when there was somebody and they cannot be signed in again — the
+     * account is gone, or the guard keeps no users to look one up in. A job
+     * must not then carry on as nobody, which is the very failure this exists
+     * to prevent.
+     */
+    public function actAs(): bool
+    {
+        if ($this->id === null) {
+            return true;
+        }
+
+        $guard = Auth::guard($this->guard);
+
+        if (! $guard instanceof StatefulGuard || $guard->onceUsingId($this->id) === false) {
+            return false;
+        }
+
+        Auth::shouldUse((string) $this->guard);
+
+        return true;
+    }
+}

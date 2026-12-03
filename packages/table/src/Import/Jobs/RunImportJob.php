@@ -10,6 +10,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Storage;
+use NyonCode\WireCore\Foundation\Support\QueuedInitiator;
 use NyonCode\WireTable\Exceptions\ImportException;
 use NyonCode\WireTable\Export\Jobs\RunExportJob;
 use NyonCode\WireTable\Import\CsvImporter;
@@ -48,6 +49,7 @@ class RunImportJob implements ShouldQueue
         public readonly string $host,
         public readonly string $path,
         public readonly ?string $disk = null,
+        public readonly QueuedInitiator $initiator = new QueuedInitiator,
     ) {}
 
     public function handle(): void
@@ -56,6 +58,12 @@ class RunImportJob implements ShouldQueue
 
         if (! is_object($host) || ! method_exists($host, 'importTable')) {
             return;
+        }
+
+        // As the user who asked: the ImportAction's authorize() and any scope in
+        // the mapping ask auth(), and a worker has nobody signed in.
+        if (! $this->initiator->actAs()) {
+            throw ImportException::initiatorUnavailable($this->host);
         }
 
         // Mounting builds the table, which is where the ImportAction — and with

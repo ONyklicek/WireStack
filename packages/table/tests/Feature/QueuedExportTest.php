@@ -178,7 +178,7 @@ it('exports the data as it is when the job runs', function () {
 
     $job->handle();
 
-    $files = Storage::disk('local')->files('exports');
+    $files = Storage::disk('local')->allFiles('exports');
 
     expect($files)->toHaveCount(1)
         ->and(Storage::disk('local')->get($files[0]))->toContain('Alan');
@@ -211,7 +211,7 @@ it('does nothing for a host that cannot build an export', function () {
     // Not every component is a table host; the job answers rather than fataling.
     (new RunExportJob(QeRow::class, 'csv', 'local'))->handle();
 
-    expect(Storage::disk('local')->files('exports'))->toBe([]);
+    expect(Storage::disk('local')->allFiles('exports'))->toBe([]);
 });
 
 it('exports what the user filtered, not the whole table', function () {
@@ -233,7 +233,7 @@ it('exports what the user filtered, not the whole table', function () {
 
     $job->handle();
 
-    $csv = Storage::disk('local')->get(Storage::disk('local')->files('exports')[0]);
+    $csv = Storage::disk('local')->get(Storage::disk('local')->allFiles('exports')[0]);
 
     expect($csv)->toContain('Ada')
         ->not->toContain('Grace');

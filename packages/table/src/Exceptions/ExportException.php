@@ -98,4 +98,30 @@ final class ExportException extends RuntimeException implements WireException
             'a query to export()/store().'
         );
     }
+
+    /**
+     * A queued export of a table the worker could not rebuild as the user saw it.
+     *
+     * The job carries a class and the table state, and the worker mounts the
+     * class with nothing — so a host whose mount() takes the scope (a team, a
+     * parent record) would be rebuilt over some other scope, or none. Refused
+     * when it is asked for, where the user can still be told.
+     */
+    public static function hostCannotBeRebuilt(string $host): self
+    {
+        return new self(
+            "[{$host}] cannot be exported on a queue: its mount() takes parameters, and a worker would rebuild it without them. "
+            .'Export it with exportTable(), or queue the export from a host that needs nothing to mount.'
+        );
+    }
+
+    /**
+     * The user a queued export was asked for by cannot be signed in on the
+     * worker — the account is gone. Running as nobody would export whatever an
+     * anonymous visitor's query returns, so it does not run.
+     */
+    public static function initiatorUnavailable(string $host): self
+    {
+        return new self("The queued export of [{$host}] was not run: the user who asked for it can no longer be signed in.");
+    }
 }

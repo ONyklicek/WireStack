@@ -9,7 +9,10 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Str;
 use NyonCode\WireCore\Actions\Jobs\RunActionJob;
+use NyonCode\WireCore\Foundation\Support\QueuedInitiator;
+use NyonCode\WireTable\Exceptions\ExportException;
 use NyonCode\WireTable\Export\Contracts\Exporter;
 use NyonCode\WireTable\Export\ExportFormat;
 use NyonCode\WireTable\Export\TableExport;
@@ -52,6 +55,7 @@ class RunExportJob implements ShouldQueue
         public readonly ?string $disk = null,
         public readonly string $directory = 'exports',
         public readonly array $state = [],
+        public readonly QueuedInitiator $initiator = new QueuedInitiator,
     ) {}
 
     public function handle(): void
@@ -60,6 +64,12 @@ class RunExportJob implements ShouldQueue
 
         if (! is_object($host) || ! method_exists($host, 'buildTableExport')) {
             return;
+        }
+
+        // Before the host is built: its query may be scoped by auth(), and an
+        // export run as nobody would read whatever nobody may see.
+        if (! $this->initiator->actAs()) {
+            throw ExportException::initiatorUnavailable($this->host);
         }
 
         // Mounted, then given back the state it was queued under. Mounting seeds
@@ -78,7 +88,12 @@ class RunExportJob implements ShouldQueue
 
         [$export, $query, $columns] = $prepared;
 
-        $path = $export->store($query, $columns, $this->disk, $this->directory);
+        // A directory per run: two exports of one table share a file name, and
+        // the second must not overwrite the file the first one's notification
+        // points at — possibly another user's data.
+        $directory = trim($this->directory, '/').'/'.Str::ulid()->toBase32();
+
+        $path = $export->store($query, $columns, $this->disk, $directory);
 
         $this->announce($path);
     }

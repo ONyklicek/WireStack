@@ -36,6 +36,7 @@ use NyonCode\WireCore\Foundation\Concerns\InteractsWithPartials;
 use NyonCode\WireCore\Foundation\Enums\Hook;
 use NyonCode\WireCore\Foundation\Preferences\Contracts\PreferenceDriver;
 use NyonCode\WireCore\Foundation\Preferences\Contracts\SharesViews;
+use NyonCode\WireCore\Foundation\Support\QueuedInitiator;
 use NyonCode\WireCore\Notifications\Notification;
 use NyonCode\WireForms\Concerns\DispatchesStateUpdates;
 use NyonCode\WireForms\Concerns\InteractsWithActionForms;
@@ -50,6 +51,8 @@ use NyonCode\WireTable\Data\CollectionRow;
 use NyonCode\WireTable\Data\EloquentDataSource;
 use NyonCode\WireTable\Events\TableRecordsChanged;
 use NyonCode\WireTable\Exceptions\CustomDataSourceException;
+use NyonCode\WireTable\Exceptions\ExportException;
+use NyonCode\WireTable\Exceptions\ImportException;
 use NyonCode\WireTable\Export\ExportAction;
 use NyonCode\WireTable\Export\ExportFormat;
 use NyonCode\WireTable\Export\Jobs\RunExportJob;
@@ -77,6 +80,7 @@ use NyonCode\WireTable\Services\WriteGeneration;
 use NyonCode\WireTable\Support\CellEditOutcome;
 use NyonCode\WireTable\Support\ColumnLayout;
 use NyonCode\WireTable\Support\PollCommit;
+use NyonCode\WireTable\Support\QueuedTableHost;
 use NyonCode\WireTable\Support\RowRenderer;
 use NyonCode\WireTable\Support\RowStamps;
 use NyonCode\WireTable\Support\StateInvalidation;
@@ -3102,9 +3106,50 @@ trait WithTable
      */
     public function exportTable(string $format = 'csv'): StreamedResponse
     {
-        [$export, $query, $columns] = $this->buildTableExport(ExportFormat::from($format));
+        // A browser endpoint: the format is whatever the request says, so an
+        // unknown one is a bad request rather than a ValueError, and a known one
+        // still has to be one the table's ExportAction offers to this user.
+        $resolved = ExportFormat::tryFrom($format);
+
+        abort_if($resolved === null, 400);
+        abort_unless($this->allowsTableExport($resolved), 403);
+
+        [$export, $query, $columns] = $this->buildTableExport($resolved);
 
         return $export->download($query, $columns);
+    }
+
+    /**
+     * Whether the table's {@see ExportAction} lets the current user export in
+     * this format: shown, authorized, enabled, and offering it. A table that
+     * declares no ExportAction leaves exports to the host that wires them.
+     */
+    protected function allowsTableExport(ExportFormat $format): bool
+    {
+        $action = $this->firstTableHeaderAction(ExportAction::class);
+
+        return $action === null
+            || ($action->canExecute() && ! $action->isDisabled() && in_array($format, $action->getFormats(), true));
+    }
+
+    /**
+     * The first header action of a kind — how the export and import seams find
+     * the action that configures and guards them.
+     *
+     * @template T of object
+     *
+     * @param  class-string<T>  $class
+     * @return T|null
+     */
+    protected function firstTableHeaderAction(string $class): ?object
+    {
+        foreach ($this->getTable()->getHeaderActions() as $action) {
+            if ($action instanceof $class) {
+                return $action;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -3124,16 +3169,7 @@ trait WithTable
     {
         $table = $this->getTable();
 
-        // Find ExportAction config if defined
-        $exportConfig = null;
-        foreach ($table->getHeaderActions() as $action) {
-            if ($action instanceof ExportAction) {
-                $exportConfig = $action->getExportConfig();
-                break;
-            }
-        }
-
-        $export = ($exportConfig ?? TableExport::make())->format($format);
+        $export = ($this->firstTableHeaderAction(ExportAction::class)?->getExportConfig() ?? TableExport::make())->format($format);
 
         // Use current filtered query
         $query = $this->getFilteredTableQuery();
@@ -3180,9 +3216,20 @@ trait WithTable
     #[ServerOnly]
     public function queueTableExport(string $format = 'csv', ?string $disk = null, string $directory = 'exports'): void
     {
+        $resolved = ExportFormat::tryFrom($format);
+
+        if ($resolved === null || ! $this->allowsTableExport($resolved)) {
+            return;
+        }
+
+        if (! QueuedTableHost::canBeRebuilt(static::class)) {
+            throw ExportException::hostCannotBeRebuilt(static::class);
+        }
+
         // The state travels with it: without that the worker mounts fresh and a
-        // user who filtered to twenty rows would receive all ten thousand.
-        RunExportJob::dispatch(static::class, $format, $disk, $directory, $this->tableState->all());
+        // user who filtered to twenty rows would receive all ten thousand. The
+        // user travels too, for every scope and gate that asks auth().
+        RunExportJob::dispatch(static::class, $format, $disk, $directory, $this->tableState->all(), QueuedInitiator::current());
 
         $this->sendNotification(Notification::info(
             Trans::get('wire-table::messages.export_queued')
@@ -3204,7 +3251,19 @@ trait WithTable
     #[ServerOnly]
     public function queueTableImport(string $path, ?string $disk = null): void
     {
-        RunImportJob::dispatch(static::class, $path, $disk);
+        // The same gate importTable() applies, here as well as on the worker: a
+        // refused import should not cost a job, nor arrive as a silent zero.
+        $importAction = $this->firstTableHeaderAction(ImportAction::class);
+
+        if ($importAction !== null && ! $importAction->canExecute()) {
+            return;
+        }
+
+        if (! QueuedTableHost::canBeRebuilt(static::class)) {
+            throw ImportException::hostCannotBeRebuilt(static::class);
+        }
+
+        RunImportJob::dispatch(static::class, $path, $disk, QueuedInitiator::current());
 
         $this->sendNotification(Notification::info(
             Trans::get('wire-table::messages.import_queued')
@@ -3223,14 +3282,7 @@ trait WithTable
     public function importTable(string $filePath): ImportResult
     {
         $table = $this->getTable();
-
-        $importAction = null;
-        foreach ($table->getHeaderActions() as $action) {
-            if ($action instanceof ImportAction) {
-                $importAction = $action;
-                break;
-            }
-        }
+        $importAction = $this->firstTableHeaderAction(ImportAction::class);
 
         // Enforce the ImportAction's authorization server-side. importTable is a
         // public Livewire endpoint, so a client can invoke it directly — without
