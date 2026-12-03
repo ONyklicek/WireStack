@@ -132,6 +132,10 @@ final class TableQueryService
             $filters = array_values(array_filter($typedPayload->filters, static fn (object $f): bool => $f instanceof Filter));
         }
 
+        // ── 0.5 What the user may ask of the columns ──
+        // After the hook, so a column a plugin added answers to the same rules.
+        $sortColumn = $this->honourColumnAccess($table, $columns, $sortColumn);
+
         // ── 1. Collect custom callbacks that bypass the planner ──
         // WARNING: custom callbacks receive the raw query builder. Using orWhere()
         // inside a callback can escape the table's base authorization scope.
@@ -143,7 +147,7 @@ final class TableQueryService
         $subRowRelation = $table->getSubRowRelation();
 
         foreach ($columns as $column) {
-            if ($column->isSearchable() && $column->getSearchCallback() !== null) {
+            if ($column->isSearchable() && $column->canView() && $column->getSearchCallback() !== null) {
                 $customSearchCallbacks[] = $column->getSearchCallback();
             }
         }
@@ -217,7 +221,7 @@ final class TableQueryService
         }
 
         // ── 2. Build QueryPlanner inputs (only for columns/filters WITHOUT custom callbacks) ──
-        $plannerColumns = $columns;
+        $plannerColumns = $this->withoutHiddenSearch($columns);
         $plannerFilters = [
             ...$this->buildPlannerFilters($filters, $filterValues, $subRowRelation !== null),
             ...$this->buildPlannerColumnFilters($columns, $columnFilterValues),
@@ -375,7 +379,7 @@ final class TableQueryService
         // were folded into the QueryPlanner as FilterDefinitions above, so join
         // handling + qualification are shared with panel filters.
         foreach ($columns as $column) {
-            if (! $column->isFilterable()) {
+            if (! $column->isFilterable() || ! $column->canView()) {
                 continue;
             }
             $raw = $columnFilterValues[$column->getName()] ?? null;
@@ -452,6 +456,7 @@ final class TableQueryService
 
         $source = $table->getDataSource()::class;
         $columns = $table->getColumns();
+        $sortColumn = $this->honourColumnAccess($table, $columns, $sortColumn);
 
         $filters = [];
 
@@ -486,7 +491,7 @@ final class TableQueryService
 
         if ($term !== null) {
             foreach ($columns as $column) {
-                if (! $column->isSearchable()) {
+                if (! $column->isSearchable() || ! $column->canView()) {
                     continue;
                 }
 
@@ -752,7 +757,7 @@ final class TableQueryService
 
         foreach ($columns as $column) {
             $filter = $column->getFilter();
-            if ($filter === null || ! $filter->canView()) {
+            if ($filter === null || ! $filter->canView() || ! $column->canView()) {
                 continue;
             }
 
@@ -836,7 +841,51 @@ final class TableQueryService
             $sortDirection = $table->getDefaultSortDirection();
         }
 
+        // The direction is posted state: anything but desc is asc, so neither
+        // the planner nor a sortUsing() callback is ever handed the raw string.
+        $sortDirection = strtolower(trim($sortDirection)) === 'desc' ? 'desc' : 'asc';
+
         return [$search, $sortColumn, $sortDirection];
+    }
+
+    /**
+     * The sort the user asked for, if it is one the header offers them: a
+     * column they may view that is sortable. Anything else — a column hidden
+     * from them, one that never had a sort control, a name that is no column —
+     * gives way to the table's own default, which is the developer's choice and
+     * answers to no such check.
+     *
+     * @param  array<int, Column>  $columns
+     */
+    private function honourColumnAccess(Table $table, array $columns, ?string $sortColumn): ?string
+    {
+        if ($sortColumn === null || $sortColumn === $table->getDefaultSort()) {
+            return $sortColumn;
+        }
+
+        $column = $this->findColumn($columns, $sortColumn);
+
+        return $column !== null && $column->canView() && $column->isSortable()
+            ? $sortColumn
+            : $table->getDefaultSort();
+    }
+
+    /**
+     * The columns as the planner should search them: one the user may not view
+     * stays in the plan (its select, its joins) but answers no search term —
+     * matching on it would tell the user what it holds.
+     *
+     * @param  array<int, Column>  $columns
+     * @return array<int, Column>
+     */
+    private function withoutHiddenSearch(array $columns): array
+    {
+        return array_map(
+            static fn (Column $column): Column => $column->isSearchable() && ! $column->canView()
+                ? (clone $column)->searchable(false)
+                : $column,
+            $columns,
+        );
     }
 
     /**
