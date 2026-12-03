@@ -208,3 +208,6 @@ Co se ve 2.x změnilo a aplikace to může pocítit (do upgrade guide 3.0 jako
 a `importTable()` nejdou volat z prohlížeče; testovací makra
 `callTableAction(..., data:)` a `callTableBulkAction(..., data:)` jdou přes
 modal a `submitActionModal`.
+Parametr `$confirmed` u `executeTableAction()`, `executeBulkAction()`
+a `executeHeaderAction()` se ignoruje (potvrzený průchod přeskakuje `before()`
+a spouští ho jen `submitHaltModal()`); v3 ho ze signatur odstraní.
