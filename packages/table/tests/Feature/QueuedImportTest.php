@@ -20,6 +20,9 @@ use NyonCode\WireTable\Import\ImportColumn;
 use NyonCode\WireTable\Import\Jobs\RunImportJob;
 use NyonCode\WireTable\Import\TableImport;
 use NyonCode\WireTable\Table;
+use NyonCode\WireTable\Tests\Support\ServerSideCall;
+
+ServerSideCall::register();
 
 /*
  * An import that runs after the request that uploaded the file.
@@ -95,7 +98,7 @@ it('dispatches instead of importing, and says it is running', function () {
     Queue::fake();
 
     Livewire::test(QiHost::class)
-        ->call('queueTableImport', 'imports/people.csv', 'local')
+        ->callServerSide('queueTableImport', 'imports/people.csv', 'local')
         ->assertDispatched('table-notification');
 
     Queue::assertPushed(RunImportJob::class, function (RunImportJob $job): bool {

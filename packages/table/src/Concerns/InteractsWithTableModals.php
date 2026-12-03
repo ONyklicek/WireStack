@@ -7,6 +7,7 @@ namespace NyonCode\WireTable\Concerns;
 use Illuminate\Database\Eloquent\Model;
 use NyonCode\WireCore\Actions\Action;
 use NyonCode\WireCore\Actions\BaseAction;
+use NyonCode\WireCore\Foundation\Attributes\ServerOnly;
 use NyonCode\WireCore\Foundation\Support\RecordVersion;
 use NyonCode\WireCore\Notifications\Notification;
 
@@ -249,6 +250,7 @@ trait InteractsWithTableModals
     /**
      * Get a single record by its primary key
      */
+    #[ServerOnly]
     public function getRecord(mixed $key): ?object
     {
         if ($key === null) {
@@ -265,6 +267,7 @@ trait InteractsWithTableModals
     /**
      * Execute header action with form data
      */
+    #[ServerOnly]
     public function executeHeaderActionWithData(string $actionName, array $data = [], bool $confirmed = false): void
     {
         $action = $this->findHeaderAction($actionName);
@@ -281,6 +284,7 @@ trait InteractsWithTableModals
     /**
      * Execute bulk action with form data
      */
+    #[ServerOnly]
     public function executeBulkActionWithData(string $actionName, array $data = [], bool $confirmed = false): void
     {
         $action = $this->findBulkAction($actionName);
@@ -324,6 +328,7 @@ trait InteractsWithTableModals
     /**
      * Execute table action with form data
      */
+    #[ServerOnly]
     public function executeTableActionWithData(
         string $recordKey,
         string $actionName,

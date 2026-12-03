@@ -13,6 +13,9 @@ use NyonCode\WireCore\Foundation\Support\RecordVersion;
 use NyonCode\WireTable\Columns\TextColumn;
 use NyonCode\WireTable\Concerns\WithTable;
 use NyonCode\WireTable\Table;
+use NyonCode\WireTable\Tests\Support\ServerSideCall;
+
+ServerSideCall::register();
 
 /*
  * A modal action's window is the long one: it opens, the user reads the record,
@@ -96,7 +99,7 @@ function actionLockTouchRecord(): void
 it('runs a locked action when nothing touched the record', function () {
     $c = Livewire::test(ActionLockHost::class)
         ->call('openActionModal', '1', 'approve')
-        ->call('executeTableActionWithData', '1', 'approve', []);
+        ->callServerSide('executeTableActionWithData', '1', 'approve', []);
 
     expect(ActionLockDoc::find(1)->status)->toBe('approved');
     expect($c->get('ranWith'))->toBe('Invoice 1');
@@ -107,7 +110,7 @@ it('refuses a locked action whose record moved while the modal was open', functi
 
     actionLockTouchRecord();
 
-    $c->call('executeTableActionWithData', '1', 'approve', []);
+    $c->callServerSide('executeTableActionWithData', '1', 'approve', []);
 
     expect(ActionLockDoc::find(1)->status)->toBe('draft');
     expect($c->get('ranWith'))->toBe('');
@@ -118,7 +121,7 @@ it('closes the modal when it refuses, rather than leaving a stale form up', func
 
     actionLockTouchRecord();
 
-    $c->call('executeTableActionWithData', '1', 'approve', []);
+    $c->callServerSide('executeTableActionWithData', '1', 'approve', []);
 
     expect($c->get('tableState')->get('modal.actions'))->toBe([]);
     expect($c->get('tableState')->get('modal.open'))->toBeFalse();
@@ -130,7 +133,7 @@ it('leaves an unlocked action alone — the default is off', function () {
 
     actionLockTouchRecord();
 
-    $c->call('executeTableActionWithData', '1', 'approve', []);
+    $c->callServerSide('executeTableActionWithData', '1', 'approve', []);
 
     expect(ActionLockDoc::find(1)->status)->toBe('approved');
     expect($c->get('ranWith'))->toBe('Invoice 1 (edited by someone else)');
@@ -146,7 +149,7 @@ it('does not refuse when the action was mounted before a baseline was captured',
 
     actionLockTouchRecord();
 
-    $c->call('executeTableActionWithData', '1', 'approve', []);
+    $c->callServerSide('executeTableActionWithData', '1', 'approve', []);
 
     expect(ActionLockDoc::find(1)->status)->toBe('approved');
 });
@@ -173,7 +176,7 @@ it('does not compare one record against another record\'s baseline', function ()
 
     $c = Livewire::test(ActionLockHost::class)->call('openActionModal', '1', 'approve');
 
-    $c->call('executeTableActionWithData', '2', 'approve', []);
+    $c->callServerSide('executeTableActionWithData', '2', 'approve', []);
 
     expect(ActionLockDoc::find(2)->status)->toBe('approved');
 });
@@ -184,7 +187,7 @@ it('still refuses when the frame is for the record being submitted', function ()
 
     actionLockTouchRecord();
 
-    $c->call('executeTableActionWithData', '1', 'approve', []);
+    $c->callServerSide('executeTableActionWithData', '1', 'approve', []);
 
     expect(ActionLockDoc::find(1)->status)->toBe('draft');
 });

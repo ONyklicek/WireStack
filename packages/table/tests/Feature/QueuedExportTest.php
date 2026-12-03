@@ -22,6 +22,9 @@ use NyonCode\WireTable\Export\ExportFormat;
 use NyonCode\WireTable\Export\Jobs\RunExportJob;
 use NyonCode\WireTable\Export\TableExport;
 use NyonCode\WireTable\Table;
+use NyonCode\WireTable\Tests\Support\ServerSideCall;
+
+ServerSideCall::register();
 
 /*
  * An export that finishes after the request that asked for it.
@@ -149,7 +152,7 @@ it('dispatches instead of streaming, and says it is coming', function () {
     Queue::fake();
 
     Livewire::test(QeHost::class)
-        ->call('queueTableExport', 'csv')
+        ->callServerSide('queueTableExport', 'csv')
         ->assertDispatched('table-notification');
 
     Queue::assertPushed(RunExportJob::class, function (RunExportJob $job): bool {
@@ -219,7 +222,7 @@ it('exports what the user filtered, not the whole table', function () {
 
     $test = Livewire::test(QeHost::class)
         ->set('tableState.search', 'Ada')
-        ->call('queueTableExport', 'csv', 'local');
+        ->callServerSide('queueTableExport', 'csv', 'local');
 
     $job = null;
     Queue::assertPushed(RunExportJob::class, function (RunExportJob $pushed) use (&$job): bool {

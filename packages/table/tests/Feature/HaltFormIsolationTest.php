@@ -13,6 +13,9 @@ use NyonCode\WireForms\Components\TextInput;
 use NyonCode\WireTable\Columns\TextColumn;
 use NyonCode\WireTable\Concerns\WithTable;
 use NyonCode\WireTable\Table;
+use NyonCode\WireTable\Tests\Support\ServerSideCall;
+
+ServerSideCall::register();
 
 /*
  * A halt form is parked between requests, and until 2.0 every host wrote it to
@@ -84,8 +87,8 @@ afterEach(function () {
 });
 
 it('keeps each host\'s halt form to itself', function () {
-    $first = Livewire::test(HfiFirst::class)->call('executeTableActionWithData', '1', 'ask');
-    $second = Livewire::test(HfiSecond::class)->call('executeTableActionWithData', '1', 'ask');
+    $first = Livewire::test(HfiFirst::class)->callServerSide('executeTableActionWithData', '1', 'ask');
+    $second = Livewire::test(HfiSecond::class)->callServerSide('executeTableActionWithData', '1', 'ask');
 
     // Both are open at once, which is the case the shared key could not survive.
     expect($first->get('tableState.modal.halt.show'))->toBeTrue()
@@ -108,7 +111,7 @@ it('parks the schema under a key of its own, in the cache', function () {
     // The cache, not the session: on the `cookie` session driver a serialized
     // schema does not fit in the 4 KB a cookie holds, so it was written and
     // silently gone by the next request — the modal came back with no fields.
-    $component = Livewire::test(HfiFirst::class)->call('executeTableActionWithData', '1', 'ask');
+    $component = Livewire::test(HfiFirst::class)->callServerSide('executeTableActionWithData', '1', 'ask');
 
     expect(Cache::has('wire.halt_form.'.$component->id()))->toBeTrue()
         ->and(session()->has('wire.halt_form_instance'))->toBeFalse();

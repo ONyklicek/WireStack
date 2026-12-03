@@ -31,6 +31,7 @@ use NyonCode\WireCore\Core\Plugin\HookTarget;
 use NyonCode\WireCore\Core\Query\QueryPlan;
 use NyonCode\WireCore\Core\State\StateContainer;
 use NyonCode\WireCore\Core\Support\Trans;
+use NyonCode\WireCore\Foundation\Attributes\ServerOnly;
 use NyonCode\WireCore\Foundation\Concerns\InteractsWithPartials;
 use NyonCode\WireCore\Foundation\Enums\Hook;
 use NyonCode\WireCore\Foundation\Preferences\Contracts\PreferenceDriver;
@@ -305,6 +306,7 @@ trait WithTable
     /**
      * Get the configured table instance
      */
+    #[ServerOnly]
     public function getTable(): Table
     {
         if ($this->tableInstance === null) {
@@ -721,6 +723,7 @@ trait WithTable
     /**
      * Check if polling should be active.
      */
+    #[ServerOnly]
     public function shouldPoll(): bool
     {
         if (! $this->tableState->get('polling.active')) {
@@ -769,6 +772,7 @@ trait WithTable
     /**
      * Get polling configuration for view.
      */
+    #[ServerOnly]
     public function getTablePollingConfig(): array
     {
         $table = $this->getTable();
@@ -783,6 +787,7 @@ trait WithTable
     /**
      * Get wire:poll attribute for table container.
      */
+    #[ServerOnly]
     public function getTablePollingAttribute(): ?string
     {
         $table = $this->getTable();
@@ -848,6 +853,7 @@ trait WithTable
      * asks for it, sees that order; a plan built here in `getTableProperty()` saw
      * the order the component declared and silently undid the reorder.
      */
+    #[ServerOnly]
     public function tableRenderPlan(): TableRenderPlan
     {
         // The records are sourced here rather than required as an argument so an
@@ -970,6 +976,7 @@ trait WithTable
     /**
      * Render the table view.
      */
+    #[ServerOnly]
     public function getTableProperty(): View
     {
         $table = $this->getTable();
@@ -1005,6 +1012,7 @@ trait WithTable
      * duplicate queries when areAllVisibleSelected() or selectAllRecords()
      * call this method after the initial render.
      */
+    #[ServerOnly]
     public function getTableRecords(): LengthAwarePaginator|Paginator|CursorPaginator|Collection
     {
         if ($this->cachedRecords !== null) {
@@ -1159,6 +1167,7 @@ trait WithTable
      * that went out of range for any other reason — a shared ?page=5 URL, a
      * filter that shrank the set, a concurrent delete — is caught too.
      */
+    #[ServerOnly]
     public function clampPageToBounds(): void
     {
         $this->getTableRecords();
@@ -1458,6 +1467,7 @@ trait WithTable
      * whether to subscribe at all, so a table without the opt-in ships no
      * listener and needs no channel authorization.
      */
+    #[ServerOnly]
     public function getTableLiveChannel(): ?string
     {
         $table = $this->getTable();
@@ -1533,6 +1543,7 @@ trait WithTable
     /**
      * Check if table is ready to display data
      */
+    #[ServerOnly]
     public function isTableReady(): bool
     {
         return (bool) $this->tableState->get('ready', false);
@@ -1647,6 +1658,7 @@ trait WithTable
      *
      * @return array<string, mixed>
      */
+    #[ServerOnly]
     public function getTableFilterPanelValues(): array
     {
         $values = $this->tableState->get($this->tableFilterPanelStateKey(), []);
@@ -1768,6 +1780,7 @@ trait WithTable
      *
      * @return array<string, string>
      */
+    #[ServerOnly]
     public function getActiveFilterIndicators(): array
     {
         $filters = $this->tableState->get('filters', []);
@@ -1798,6 +1811,7 @@ trait WithTable
      *
      * @return array<string, string>
      */
+    #[ServerOnly]
     public function getActiveColumnFilterIndicators(): array
     {
         $values = $this->tableState->get('columnFilters', []);
@@ -1902,6 +1916,7 @@ trait WithTable
      *                                                   second query when the caller already has them)
      * @return array [columnName => [['label' => ..., 'value' => ...], ...], ...]
      */
+    #[ServerOnly]
     public function computeTableSummaries(string $scope = 'query', mixed $parentRecord = null, ?Collection $subRecords = null): array
     {
         // The desktop `<tfoot>` and the mobile card footer are two renderings of
@@ -1968,6 +1983,7 @@ trait WithTable
     /**
      * Check if any column has a summary defined.
      */
+    #[ServerOnly]
     public function tableHasSummaries(): bool
     {
         $table = $this->getTable();
@@ -1985,6 +2001,7 @@ trait WithTable
      * Whether any sub-row column declares a 'query'-scoped summary — a grand
      * total of children across all parents, rendered in the main footer.
      */
+    #[ServerOnly]
     public function tableHasSubRowGrandTotals(): bool
     {
         $table = $this->getTable();
@@ -2014,6 +2031,7 @@ trait WithTable
      *
      * @return array<string, array<int, array<string, mixed>>> [columnName => [['label' => …, 'value' => …], …]]
      */
+    #[ServerOnly]
     public function computeSubRowGrandTotals(string $scope = 'query'): array
     {
         // Asked once for the desktop footer and once for the mobile one, same as
@@ -2107,6 +2125,7 @@ trait WithTable
      * Falls back to 'query' when 'selection' is active but nothing is selected,
      * so the footer never shows an empty selection total.
      */
+    #[ServerOnly]
     public function getSummaryScope(): string
     {
         $scope = $this->tableState->get('summary.scope', 'query');
@@ -2134,6 +2153,7 @@ trait WithTable
      *
      * @return array<int, string>
      */
+    #[ServerOnly]
     public function getSummaryScopeOptions(): array
     {
         $options = ['query', 'page'];
@@ -2187,6 +2207,7 @@ trait WithTable
     /**
      * Check if column is visible
      */
+    #[ServerOnly]
     public function isColumnVisible(string $column): bool
     {
         $hidden = $this->tableState->get('columns.hidden', []);
@@ -2250,6 +2271,7 @@ trait WithTable
      * hence the plain in_array over a list that is at most the number of groups
      * a user has clicked.
      */
+    #[ServerOnly]
     public function isGroupCollapsed(string $group): bool
     {
         return in_array($group, (array) $this->tableState->get('rows.collapsedGroups', []), true);
@@ -2310,6 +2332,7 @@ trait WithTable
      * Whether this user may publish and delete views everyone sees
      * ({@see Table::shareViews()}) — through a store that has an "everyone".
      */
+    #[ServerOnly]
     public function canShareTableViews(): bool
     {
         $table = $this->getTable();
@@ -2323,6 +2346,7 @@ trait WithTable
      *
      * @return array<int, string>
      */
+    #[ServerOnly]
     public function getSharedTableViews(): array
     {
         $table = $this->getTable();
@@ -2397,6 +2421,7 @@ trait WithTable
      *
      * @return array<int, string>
      */
+    #[ServerOnly]
     public function getTableViews(): array
     {
         $key = $this->getTable()->getSavedViewsKey();
@@ -2510,6 +2535,7 @@ trait WithTable
     /**
      * Get halt modal configuration for view.
      */
+    #[ServerOnly]
     public function getHaltModalData(): array
     {
         return $this->tableState->get('modal.halt.config', []);
@@ -2521,6 +2547,7 @@ trait WithTable
      * The seam the shared bridge restores the halt form through — one owner for
      * "is a halt open", one for "get its form back".
      */
+    #[ServerOnly]
     public function isHaltModalVisible(): bool
     {
         return (bool) $this->tableState->get('modal.halt.show');
@@ -2921,6 +2948,7 @@ trait WithTable
      *
      * @return array{sql: string, bindings: array}
      */
+    #[ServerOnly]
     public function getTableRawSql(): array
     {
         $query = $this->buildTableQuery();
@@ -2936,6 +2964,7 @@ trait WithTable
      *
      * @return string The complete SQL query
      */
+    #[ServerOnly]
     public function getTableSql(): string
     {
         return static::builderToSql($this->buildTableQuery());
@@ -2944,6 +2973,7 @@ trait WithTable
     /**
      * Dump the complete table query and continue.
      */
+    #[ServerOnly]
     public function dumpTableQuery(): void
     {
         dump([
@@ -2961,6 +2991,7 @@ trait WithTable
     /**
      * Dump the complete table query and stop execution.
      */
+    #[ServerOnly]
     public function ddTableQuery(): never
     {
         dd([
@@ -2978,6 +3009,7 @@ trait WithTable
     /**
      * Get all defined table columns with their names.
      */
+    #[ServerOnly]
     public function getTableColumnNames(): array
     {
         return $this->getTable()->getColumnNames();
@@ -2986,6 +3018,7 @@ trait WithTable
     /**
      * Dump columns info and continue.
      */
+    #[ServerOnly]
     public function dumpTableColumns(): void
     {
         $allColumnNames = $this->getTable()->getColumnNames();
@@ -3002,6 +3035,7 @@ trait WithTable
     /**
      * Get all defined table columns with full info.
      */
+    #[ServerOnly]
     public function getTableColumnsInfo(): array
     {
         return $this->getTable()->getColumnsInfo();
@@ -3010,6 +3044,7 @@ trait WithTable
     /**
      * Get database columns for the model.
      */
+    #[ServerOnly]
     public function getTableDatabaseColumns(): array
     {
         return $this->getTable()->getDatabaseColumns();
@@ -3018,6 +3053,7 @@ trait WithTable
     /**
      * Dump columns info and stop.
      */
+    #[ServerOnly]
     public function ddTableColumns(): never
     {
         $allColumnNames = $this->getTable()->getColumnNames();
@@ -3035,6 +3071,7 @@ trait WithTable
     /**
      * Get detailed database column info.
      */
+    #[ServerOnly]
     public function getTableDatabaseColumnsInfo(): array
     {
         return $this->getTable()->getDatabaseColumnsInfo();
@@ -3082,6 +3119,7 @@ trait WithTable
      *
      * @return array{0: TableExport, 1: Builder<Model>, 2: array<int, Column>}
      */
+    #[ServerOnly]
     public function buildTableExport(ExportFormat $format): array
     {
         $table = $this->getTable();
@@ -3139,6 +3177,7 @@ trait WithTable
      * which needs a notification that survives the request, hence the database
      * driver.
      */
+    #[ServerOnly]
     public function queueTableExport(string $format = 'csv', ?string $disk = null, string $directory = 'exports'): void
     {
         // The state travels with it: without that the worker mounts fresh and a
@@ -3162,6 +3201,7 @@ trait WithTable
      * {@see RunImportJob} for why this needed
      * no second copy of anything, unlike the export.
      */
+    #[ServerOnly]
     public function queueTableImport(string $path, ?string $disk = null): void
     {
         RunImportJob::dispatch(static::class, $path, $disk);
@@ -3179,6 +3219,7 @@ trait WithTable
      * (typically an uploaded temp file's real path), invalidates cached records so
      * the new rows render, and returns the per-row {@see ImportResult}.
      */
+    #[ServerOnly]
     public function importTable(string $filePath): ImportResult
     {
         $table = $this->getTable();

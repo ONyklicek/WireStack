@@ -17,6 +17,7 @@ use NyonCode\WireCore\Actions\Concerns\InteractsWithActions;
 use NyonCode\WireCore\Actions\Support\ModalIslandHook;
 use NyonCode\WireCore\Core\Events\TableRefreshed;
 use NyonCode\WireCore\Core\Support\Trans;
+use NyonCode\WireCore\Foundation\Attributes\ServerOnly;
 use NyonCode\WireCore\Foundation\Support\RecordVersion;
 use NyonCode\WireCore\Notifications\Notification;
 use NyonCode\WireCore\Notifications\NotificationAction;
@@ -187,6 +188,7 @@ trait InteractsWithTableActions
      * and delegating means grouped actions and behaviour-only record actions
      * stay findable without a second copy of the search drifting from the first.
      */
+    #[ServerOnly]
     public function resolveActionByName(string $name): ?Action
     {
         return $this->findAction($name);
@@ -206,6 +208,7 @@ trait InteractsWithTableActions
      * @param  array<int, mixed>  $keys
      * @return array<int, Model>
      */
+    #[ServerOnly]
     public function resolveRecordsByKey(array $keys): array
     {
         if ($keys === []) {
@@ -599,6 +602,7 @@ trait InteractsWithTableActions
     /**
      * Send a notification through the resolved notification driver.
      */
+    #[ServerOnly]
     public function sendNotification(Notification $notification): void
     {
         $driver = $this->getTable()->getNotificationDriver();

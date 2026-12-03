@@ -14,6 +14,9 @@ use NyonCode\WireTable\Columns\TextColumn;
 use NyonCode\WireTable\Concerns\WithTable;
 use NyonCode\WireTable\Filters\SelectFilter;
 use NyonCode\WireTable\Table;
+use NyonCode\WireTable\Tests\Support\ServerSideCall;
+
+ServerSideCall::register();
 
 class SelRow extends Model
 {
@@ -294,7 +297,7 @@ it('keeps everything off-page selected when a page is deselected out of all-matc
 it('refuses an oversized selection through the form-data path too', function () {
     Livewire::test(SelComponent::class, ['bulkMax' => 2])
         ->call('selectAllMatchingRecords')
-        ->call('executeBulkActionWithData', 'touch', []);
+        ->callServerSide('executeBulkActionWithData', 'touch', []);
 
     expect(SelComponent::$touched)->toBe([]);
 });
@@ -302,7 +305,7 @@ it('refuses an oversized selection through the form-data path too', function () 
 it('runs the form-data path over an all-matching selection', function () {
     Livewire::test(SelComponent::class)
         ->call('selectAllMatchingRecords')
-        ->call('executeBulkActionWithData', 'touch', []);
+        ->callServerSide('executeBulkActionWithData', 'touch', []);
 
     expect(SelComponent::$touched)->toBe([1, 2, 3, 4, 5, 6]);
 });

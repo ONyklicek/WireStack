@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Collection;
+use NyonCode\WireCore\Foundation\Attributes\ServerOnly;
 use NyonCode\WireTable\Data\CollectionRow;
 use NyonCode\WireTable\Services\AggregateSubqueries;
 use NyonCode\WireTable\Support\InactiveRow;
@@ -164,6 +165,7 @@ trait CanSelectRecords
     /**
      * Whether the selection currently means "everything the filter matches".
      */
+    #[ServerOnly]
     public function selectsAllMatching(): bool
     {
         return $this->tableState->get('selection.mode') === 'all';
@@ -181,6 +183,7 @@ trait CanSelectRecords
      * records as a deliberate pair, and wiping the list on a valid flip would
      * destroy the write it belongs to.
      */
+    #[ServerOnly]
     public function normalizeSelectionMode(): void
     {
         if (in_array($this->tableState->get('selection.mode'), ['keys', 'all'], true)) {
@@ -225,6 +228,7 @@ trait CanSelectRecords
     /**
      * Check if record is selected.
      */
+    #[ServerOnly]
     public function isRecordSelected(string $key): bool
     {
         $listed = in_array($key, $this->tableState->get('selection.records', []), true);
@@ -238,6 +242,7 @@ trait CanSelectRecords
      * In "all" mode this is a COUNT over the filtered query minus the exclusions
      * — never a materialised set.
      */
+    #[ServerOnly]
     public function getSelectedRecordsCount(): int
     {
         $listed = count($this->tableState->get('selection.records', []));
@@ -252,6 +257,7 @@ trait CanSelectRecords
     /**
      * How many rows the current filter matches, memoized per request.
      */
+    #[ServerOnly]
     public function getMatchingRecordsCount(): int
     {
         $table = $this->getTable();
@@ -265,6 +271,7 @@ trait CanSelectRecords
     /**
      * Check if some (but not all) visible records are selected
      */
+    #[ServerOnly]
     public function areSomeVisibleSelected(): bool
     {
         if ($this->getSelectedRecordsCount() === 0) {
@@ -277,6 +284,7 @@ trait CanSelectRecords
     /**
      * Check if all visible records are selected
      */
+    #[ServerOnly]
     public function areAllVisibleSelected(): bool
     {
         // The rows a tick could reach, not every row on the page: with a
@@ -306,6 +314,7 @@ trait CanSelectRecords
      *
      * @return array<int, string>
      */
+    #[ServerOnly]
     public function getSelectedRecordKeys(): array
     {
         return $this->selectsAllMatching()
@@ -318,6 +327,7 @@ trait CanSelectRecords
      *
      * @return array<int, string>
      */
+    #[ServerOnly]
     public function getPageRecordKeys(): array
     {
         $primaryKey = $this->getTable()->getPrimaryKey();
@@ -342,6 +352,7 @@ trait CanSelectRecords
      *
      * @return array<int, string>
      */
+    #[ServerOnly]
     public function getSelectablePageRecordKeys(): array
     {
         $table = $this->getTable();
@@ -465,6 +476,7 @@ trait CanSelectRecords
      *
      * @return Builder<Model>
      */
+    #[ServerOnly]
     public function selectedRecordsQuery(): Builder
     {
         $table = $this->getTable();
@@ -516,6 +528,7 @@ trait CanSelectRecords
      *
      * @param  callable(Model): mixed  $callback
      */
+    #[ServerOnly]
     public function eachSelectedRecord(callable $callback, int $chunk = 500): void
     {
         if ($this->getSelectedRecordsCount() === 0) {
@@ -550,6 +563,7 @@ trait CanSelectRecords
      * {@see hasTooManySelectedRecords()} is what the callers check to say so out
      * loud instead of acting on a truncated set.
      */
+    #[ServerOnly]
     public function getSelectedRecords(): Collection
     {
         if ($this->cachedSelectedRecords !== null) {
@@ -568,6 +582,7 @@ trait CanSelectRecords
     /**
      * Whether the selection is larger than one request may materialise.
      */
+    #[ServerOnly]
     public function hasTooManySelectedRecords(): bool
     {
         $cap = $this->getTable()->getBulkMaxRecords();

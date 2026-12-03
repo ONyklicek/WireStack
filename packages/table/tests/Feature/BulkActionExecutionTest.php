@@ -14,6 +14,9 @@ use NyonCode\WireForms\Components\TextInput;
 use NyonCode\WireTable\Columns\TextColumn;
 use NyonCode\WireTable\Concerns\WithTable;
 use NyonCode\WireTable\Table;
+use NyonCode\WireTable\Tests\Support\ServerSideCall;
+
+ServerSideCall::register();
 
 /*
  * The execution side of the table's action modals: running a bulk action with
@@ -97,7 +100,7 @@ it('runs a bulk action with form data over the selected records', function () {
     $test = Livewire::test(BaeComponent::class)
         ->call('toggleRecordSelection', '1')
         ->call('toggleRecordSelection', '3')
-        ->call('executeBulkActionWithData', 'tag', ['label' => 'vip']);
+        ->callServerSide('executeBulkActionWithData', 'tag', ['label' => 'vip']);
 
     expect($test->instance()->received)->toBe([
         'keys' => [1, 3],
@@ -125,7 +128,7 @@ it('routes a submitted bulk modal to the bulk executor', function () {
 
 it('does nothing when a bulk action runs with no selection', function () {
     $test = Livewire::test(BaeComponent::class)
-        ->call('executeBulkActionWithData', 'tag', ['label' => 'x']);
+        ->callServerSide('executeBulkActionWithData', 'tag', ['label' => 'x']);
 
     expect($test->instance()->received)->toBe([]);
 });
@@ -133,7 +136,7 @@ it('does nothing when a bulk action runs with no selection', function () {
 it('does nothing when the bulk action name is not registered', function () {
     $test = Livewire::test(BaeComponent::class)
         ->call('toggleRecordSelection', '1')
-        ->call('executeBulkActionWithData', 'ghost', []);
+        ->callServerSide('executeBulkActionWithData', 'ghost', []);
 
     expect($test->instance()->received)->toBe([]);
 });
@@ -149,28 +152,28 @@ it('does nothing when executeBulkAction gets an empty selection', function () {
 
 it('ignores a header action that is not registered', function () {
     $test = Livewire::test(BaeComponent::class)
-        ->call('executeHeaderActionWithData', 'ghost', ['note' => 'x']);
+        ->callServerSide('executeHeaderActionWithData', 'ghost', ['note' => 'x']);
 
     expect($test->instance()->received)->toBe([]);
 });
 
 it('ignores a row action that is not registered', function () {
     $test = Livewire::test(BaeComponent::class)
-        ->call('executeTableActionWithData', '1', 'ghost', []);
+        ->callServerSide('executeTableActionWithData', '1', 'ghost', []);
 
     expect($test->instance()->received)->toBe([]);
 });
 
 it('ignores a row action whose record does not exist', function () {
     $test = Livewire::test(BaeComponent::class)
-        ->call('executeTableActionWithData', '999', 'touch', ['note' => 'x']);
+        ->callServerSide('executeTableActionWithData', '999', 'touch', ['note' => 'x']);
 
     expect($test->instance()->received)->toBe([]);
 });
 
 it('runs a row action with form data when the record exists', function () {
     $test = Livewire::test(BaeComponent::class)
-        ->call('executeTableActionWithData', '2', 'touch', ['note' => 'hi']);
+        ->callServerSide('executeTableActionWithData', '2', 'touch', ['note' => 'hi']);
 
     expect($test->instance()->received)->toBe(['row' => 2, 'note' => 'hi']);
 });
