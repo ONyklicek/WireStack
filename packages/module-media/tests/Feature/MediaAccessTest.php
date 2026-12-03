@@ -6,7 +6,6 @@ use Illuminate\Foundation\Auth\User as AuthUser;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Queue;
-use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
@@ -18,7 +17,6 @@ use NyonCode\WireModuleMedia\Livewire\MediaPicker;
 use NyonCode\WireModuleMedia\Models\Media;
 use NyonCode\WireModuleMedia\Models\MediaFolder;
 use NyonCode\WireModuleMedia\Support\MediaAccess;
-use NyonCode\WireModuleMedia\WireModuleMediaServiceProvider;
 
 /*
  * Who may see a file, and who may change one.
@@ -546,20 +544,4 @@ it('has nothing to undo when the job fails', function () {
     (new GenerateThumbnail($media))->failed();
 
     expect(Media::find($media->id))->not->toBeNull();
-});
-
-it('registers no route when the application switched it off', function () {
-    // The early return, exercised where it actually happens: at boot, with the
-    // configuration an application would have set. Asserting it any other way
-    // would be asserting that an `if` has two branches.
-    $this->app->make('config')->set('wire-module-media.route.enabled', false);
-
-    $provider = new WireModuleMediaServiceProvider($this->app);
-
-    (fn () => $this->registerRoutes())->call($provider);
-
-    // Already registered by the real boot, so the point is that nothing new was
-    // added and nothing threw — a second registration would have been a second
-    // route with the same name.
-    expect(Route::getRoutes()->getByName('wire-media.show'))->not->toBeNull();
 });

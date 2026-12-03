@@ -62,9 +62,17 @@ return [
     | private disk has no such URL, and without a route the library can only show
     | blank tiles.
     |
-    | The middleware is the application's: this ships `web` and `auth` because a
-    | file behind a private disk is a file somebody meant to be behind a login,
-    | and it is checked against the Media policy as well, if one is registered.
+    | The route is a group the application places, like every other:
+    | `Route::wire('media')` in routes/web.php (the installer writes it) or a
+    | `media` entry of `wire-core.routes.groups`, which starts from the prefix
+    | and middleware below. The middleware is the application's: this ships
+    | `web` and `auth` because a file behind a private disk is a file somebody
+    | meant to be behind a login, and it is checked against the Media policy
+    | as well, if one is registered.
+    |
+    | `automatic` places the group for an application that has not placed it
+    | itself, so the route an installation always had is still there after an
+    | upgrade. Placing it yourself turns this off; so does setting it false.
     |
     */
     'route' => [
@@ -73,6 +81,8 @@ return [
         'prefix' => env('WIRE_MEDIA_ROUTE_PREFIX', 'wire-media'),
 
         'middleware' => ['web', 'auth'],
+
+        'automatic' => env('WIRE_MEDIA_ROUTE_AUTOMATIC', true),
     ],
 
     /*
