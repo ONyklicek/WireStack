@@ -383,23 +383,48 @@ trait CanSelectRecords
      */
     protected function isSelectionLockedFor(string $key): bool
     {
+        return $this->lockedSelectionKeys([$key]) !== [];
+    }
+
+    /**
+     * Which of these keys name records the table keeps out of the selection.
+     *
+     * The page answers for the keys it holds; every other key is looked up in
+     * one query through the data source — a forged write can name any number
+     * of keys, and a lookup per key was a query per key.
+     *
+     * @param  array<int, string>  $keys
+     * @return array<int, string> the locked keys, in the order given
+     */
+    protected function lockedSelectionKeys(array $keys): array
+    {
         $table = $this->getTable();
 
-        if (! $table->hasInactiveRecords() || $table->getInactiveRow()->allowsSelection()) {
-            return false;
+        if ($keys === [] || ! $table->hasInactiveRecords() || $table->getInactiveRow()->allowsSelection()) {
+            return [];
         }
 
         $primaryKey = $table->getPrimaryKey();
+        $locked = [];
+        $wanted = array_fill_keys($keys, true);
 
         foreach ($this->getTableRecords() as $record) {
-            if ((string) $record->{$primaryKey} === $key) {
-                return $table->isRecordSelectionLocked($record);
+            $key = (string) $record->{$primaryKey};
+
+            if (isset($wanted[$key])) {
+                $locked[$key] = $table->isRecordSelectionLocked($record);
+                unset($wanted[$key]);
             }
         }
 
-        $record = $table->findRecord($key);
+        if ($wanted !== []) {
+            foreach ($table->getDataSource()->resolveRecords(array_map('strval', array_keys($wanted))) as $found) {
+                $record = CollectionRow::from($found->unwrap(), $primaryKey);
+                $locked[(string) $record->{$primaryKey}] = $table->isRecordSelectionLocked($record);
+            }
+        }
 
-        return $record !== null && $table->isRecordSelectionLocked($record);
+        return array_values(array_filter($keys, fn (string $key): bool => $locked[$key] ?? false));
     }
 
     /**
@@ -440,11 +465,11 @@ trait CanSelectRecords
 
         if ($this->selectsAllMatching()) {
             $reselected = array_diff($before, $after);
-            $locked = array_values(array_filter($reselected, fn (string $key): bool => $this->isSelectionLockedFor($key)));
+            $locked = $this->lockedSelectionKeys(array_values($reselected));
             $guarded = $locked === [] ? $after : [...$after, ...$locked];
         } else {
             $added = array_diff($after, $before);
-            $locked = array_filter($added, fn (string $key): bool => $this->isSelectionLockedFor($key));
+            $locked = $this->lockedSelectionKeys(array_values($added));
             $guarded = array_values(array_diff($after, $locked));
         }
 
