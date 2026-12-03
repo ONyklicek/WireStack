@@ -13,9 +13,11 @@ use NyonCode\WireModuleUsers\Events\ImpersonationStopped;
 use NyonCode\WireModuleUsers\Livewire\ImpersonationBanner;
 use NyonCode\WireModuleUsers\Pages\ListUsers;
 use NyonCode\WireModuleUsers\Support\Impersonation;
+use NyonCode\WireModuleUsers\Support\Roles;
 use NyonCode\WireModuleUsers\Tests\Fixtures\User;
 use NyonCode\WireModuleUsers\Tests\Support\Tables;
 use NyonCode\WireModuleUsers\WireModuleUsersServiceProvider;
+use Spatie\Permission\PermissionRegistrar;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /*
@@ -142,4 +144,52 @@ it('puts the way back into the top bar only where impersonation is on', function
     config()->set('wire-module-users.impersonation.enabled', true);
     $boot->invoke($provider);
     expect($chrome->views(PageChrome::TOPBAR))->toContain('wire-module-users::impersonation-banner');
+});
+
+it('starts and ends with a new session id', function () {
+    // The guard's own login() migrates the session at each step, so an id
+    // fixed before the switch is worth nothing after it.
+    $this->be($this->support);
+    $before = session()->getId();
+
+    Impersonation::start($this->customer);
+    $during = session()->getId();
+
+    Impersonation::stop();
+
+    expect($during)->not->toBe($before)
+        ->and(session()->getId())->not->toBe($during);
+});
+
+it('refuses an account that holds a permission the impersonator lacks', function () {
+    // Signing in as somebody is holding everything they hold: an account with
+    // more than the person at the keyboard is a way up, not a way to look.
+    $permission = Roles::permissionModel();
+    $permission::query()->create(['name' => 'billing.refund', 'guard_name' => 'web']);
+
+    $this->customer->givePermissionTo('billing.refund');
+    $this->be($this->support);
+
+    expect(Impersonation::mayImpersonate($this->customer))->toBeFalse();
+
+    $this->support->givePermissionTo('billing.refund');
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    expect(Impersonation::mayImpersonate($this->customer->fresh()))->toBeTrue();
+});
+
+it('asks the account itself whether it may be impersonated', function () {
+    $guarded = new class extends User
+    {
+        public function canBeImpersonated(mixed $by = null): bool
+        {
+            return false;
+        }
+    };
+    $guarded = $guarded->newQuery()->find($this->customer->getKey());
+
+    $this->be($this->support);
+
+    expect(Impersonation::mayImpersonate($guarded))->toBeFalse()
+        ->and(Impersonation::mayImpersonate($this->customer))->toBeTrue();
 });
