@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
 use NyonCode\WireCore\Core\Resources\Concerns\DescribesRecords;
@@ -162,6 +163,27 @@ it('counts a tab over the resource scope, not over the whole table', function ()
     // All: three, not four — the archived one is outside the resource's scope.
     // Open: two, for the same reason.
     expect($html)->toMatch(tabCount('All', 3))
+        ->and($html)->toMatch(tabCount('Open', 2));
+});
+
+it('counts every tab in one query, not one query a tab', function () {
+    // Every round trip — a sort, a search keystroke — redrew the strip, and
+    // each counted tab was its own COUNT(*) on the way.
+    $component = Livewire::test(LtListTickets::class);
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    $html = $component->call('$refresh')->html();
+
+    $counts = array_filter(
+        DB::getQueryLog(),
+        static fn (array $query): bool => str_contains(strtolower($query['query']), 'count(*)'),
+    );
+
+    // One for the table's own pagination, one for the whole strip.
+    expect($counts)->toHaveCount(2)
+        ->and($html)->toMatch(tabCount('All', 3))
         ->and($html)->toMatch(tabCount('Open', 2));
 });
 

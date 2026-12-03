@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace NyonCode\WireModuleUsers\Livewire;
 
 use Illuminate\Contracts\View\View;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use NyonCode\WireCore\Core\Plugin\Contracts\IdentifiesHookTarget;
 use NyonCode\WireCore\Notifications\NotificationManager;
@@ -25,6 +26,8 @@ use NyonCode\WireModuleUsers\Support\Teams;
  */
 class TeamSwitcher extends Component implements IdentifiesHookTarget
 {
+    /** Locked: only {@see switchTo()}, which asks about membership, moves it. */
+    #[Locked]
     public int|string|null $current = null;
 
     public function mount(): void

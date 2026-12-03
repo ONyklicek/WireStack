@@ -31,6 +31,9 @@ return [
     'tools' => [
         'database_query' => env('WIRE_BOOST_DATABASE_QUERY', false),
         'tinker' => env('WIRE_BOOST_TINKER', false),
+        // Tinker runs on a local application (APP_ENV=local) only, even when
+        // switched on above; this lets it run anywhere else too.
+        'tinker_outside_local' => env('WIRE_BOOST_TINKER_OUTSIDE_LOCAL', false),
         'browser_logs' => env('WIRE_BOOST_BROWSER_LOGS', true),
     ],
 

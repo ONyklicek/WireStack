@@ -6,10 +6,10 @@ namespace NyonCode\WireAdmin\View;
 
 use Illuminate\Contracts\View\View;
 use Illuminate\View\Component;
+use NyonCode\WireAdmin\Support\RequestNavigation;
 use NyonCode\WireCore\Core\Resources\Navigation\ActiveNavigation;
 use NyonCode\WireCore\Core\Resources\Navigation\NavigationGroup;
 use NyonCode\WireCore\Core\Resources\Navigation\NavigationItem;
-use NyonCode\WireCore\Core\Resources\Workspace;
 use NyonCode\WireCore\Foundation\Routing\Zone;
 
 /**
@@ -51,7 +51,7 @@ class TopNav extends Component
     {
         $entries = [];
 
-        foreach (app(Workspace::class)->navigation($this->zone, $this->linkedOnly) as $group) {
+        foreach (app(RequestNavigation::class)->groups($this->zone, $this->linkedOnly) as $group) {
             $items = $group->getItems();
 
             if ($group->getKey() !== '' && $group->hasVisibleLabel() && count($items) > 1) {

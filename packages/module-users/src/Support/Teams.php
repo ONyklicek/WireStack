@@ -350,6 +350,7 @@ final class Teams
 
         if ($teams instanceof BelongsToMany) {
             $teams->syncWithoutDetaching([$team]);
+            app(TeamMemberships::class)->forget();
         }
     }
 
@@ -368,6 +369,7 @@ final class Teams
 
         if (method_exists($member, $relation) && ($teams = $member->{$relation}()) instanceof BelongsToMany) {
             $teams->detach($team);
+            app(TeamMemberships::class)->forget();
         }
 
         if (method_exists($member, 'roles')) {
@@ -438,10 +440,18 @@ final class Teams
             return $empty;
         }
 
-        try {
-            $related = $user->{$relation}();
+        // A list that loaded the relation with its rows asks nothing; anything
+        // else is read once a request ({@see TeamMemberships}).
+        if ($user->relationLoaded($relation) && ($loaded = $user->getRelation($relation)) instanceof Collection) {
+            return $loaded;
+        }
 
-            return $related instanceof Relation ? $related->get() : $empty;
+        try {
+            return app(TeamMemberships::class)->of($user, static function () use ($user, $relation, $empty): Collection {
+                $related = $user->{$relation}();
+
+                return $related instanceof Relation ? $related->get() : $empty;
+            });
         } catch (Throwable) {
             // No table yet, or a relation that is not one: both mean this
             // installation has no teams to offer, not that a page should fail.

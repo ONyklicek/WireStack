@@ -4,21 +4,23 @@ declare(strict_types=1);
 
 namespace NyonCode\WireModuleMedia;
 
-use Illuminate\Support\Facades\Route;
 use Livewire\Livewire;
 use NyonCode\LaravelPackageToolkit\Commands\InstallCommand;
 use NyonCode\LaravelPackageToolkit\Packager;
 use NyonCode\LaravelPackageToolkit\PackageServiceProvider;
 use NyonCode\WireCore\Core\Plugin\PluginManager;
 use NyonCode\WireCore\Foundation\Assets\Bundle;
+use NyonCode\WireCore\Foundation\Routing\RouteGroups;
+use NyonCode\WireCore\Foundation\Setup\RoutesFile;
 use NyonCode\WireCore\Foundation\Setup\SetupRegistry;
 use NyonCode\WireCore\Foundation\View\PageChrome;
 use NyonCode\WireModuleMedia\Console\MakeThumbnailsCommand;
 use NyonCode\WireModuleMedia\Console\SyncUsageCommand;
 use NyonCode\WireModuleMedia\Contracts\MakesThumbnails;
-use NyonCode\WireModuleMedia\Http\Controllers\MediaController;
 use NyonCode\WireModuleMedia\Install\LinkPublicDisk;
+use NyonCode\WireModuleMedia\Install\RouteMediaFiles;
 use NyonCode\WireModuleMedia\Livewire\MediaPicker;
+use NyonCode\WireModuleMedia\Routing\MediaRoutes;
 use NyonCode\WireModuleMedia\Support\GdThumbnailer;
 
 /** A module that arrives as a package; see wire-module-users for the shape. */
@@ -51,12 +53,21 @@ class WireModuleMediaServiceProvider extends PackageServiceProvider
 
                 // Without the symlink every uploaded file is a 404 and nothing errors.
                 SetupRegistry::instance()->register(LinkPublicDisk::class);
+                SetupRegistry::instance()->register(RouteMediaFiles::class);
+
+                // The file route, as a group the application places —
+                // `Route::wire('media')`, which the step above writes, or a
+                // config entry — never registered from here.
+                RouteGroups::instance()->register(MediaRoutes::class);
+
+                // Until it does, the group is placed through the framework's
+                // own route file, as the route always was there. Before any
+                // provider boots, because wire-core's boot is what reads it.
+                $this->app->booting(static fn () => MediaRoutes::placeByDefault(RoutesFile::forApplication()));
             })
             ->hasViews()
             ->hasCommands([MakeThumbnailsCommand::class, SyncUsageCommand::class])
             ->bootedPackage(function (): void {
-                $this->registerRoutes();
-
                 // The picker, addressable by name so a Blade file can mount it
                 // without importing a class from a package it does not require.
                 Livewire::component('wire-media-picker', MediaPicker::class);
@@ -93,32 +104,6 @@ class WireModuleMediaServiceProvider extends PackageServiceProvider
                     });
             })
             ->hasAbout();
-    }
-
-    /**
-     * The route that streams a file the disk will not hand out itself.
-     *
-     * Registered here rather than in a routes file, because whether it exists at
-     * all and what middleware it sits behind are the application's configuration
-     * — and a routes file cannot be conditional on that without reading config
-     * at a point where it may not be loaded yet.
-     *
-     * Skipped when the application has cached its routes, which is Laravel's own
-     * rule: a cached route file is the whole route table, and adding to it at
-     * boot would mean two different tables depending on whether a cache exists.
-     */
-    protected function registerRoutes(): void
-    {
-        if (! config('wire-module-media.route.enabled', true) || $this->app->routesAreCached()) {
-            return;
-        }
-
-        Route::middleware((array) config('wire-module-media.route.middleware', ['web', 'auth']))
-            ->prefix((string) config('wire-module-media.route.prefix', 'wire-media'))
-            ->group(function (): void {
-                Route::get('{media}', [MediaController::class, 'show'])->name('wire-media.show');
-                Route::get('{media}/download', [MediaController::class, 'download'])->name('wire-media.download');
-            });
     }
 
     /**

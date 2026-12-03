@@ -11,6 +11,7 @@ use NyonCode\WireCore\Actions\DeleteAction;
 use NyonCode\WireCore\Actions\EditAction;
 use NyonCode\WireForms\Contracts\ProvidesResourceForm;
 use NyonCode\WireForms\Forms\Form;
+use NyonCode\WirePanels\Resources\Support\RecordAbility;
 use NyonCode\WireTable\Table;
 
 /**
@@ -112,7 +113,7 @@ abstract class ManagePage extends ListPage
     {
         $model = static::$resource !== null ? static::$resource::modelClass() : null;
 
-        if ($model === null || Gate::getPolicyFor($model) === null) {
+        if ($model === null || ! app(RecordAbility::class)->governs($model)) {
             return $action;
         }
 

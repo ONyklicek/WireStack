@@ -38,6 +38,8 @@ trait RedirectsAfterSave
 {
     public function save(): mixed
     {
+        $this->authorizeSave();
+
         /** @var mixed $record */
         $record = $this->form->save();
 
@@ -52,6 +54,12 @@ trait RedirectsAfterSave
 
         return $record;
     }
+
+    /**
+     * Hook for refusing the save before the form runs it — the record pages ask
+     * the model's policy here. Nothing by default, for a page of your own.
+     */
+    protected function authorizeSave(): void {}
 
     /**
      * Where a successful save lands, or null to stay on this page.

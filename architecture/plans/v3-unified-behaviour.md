@@ -258,6 +258,8 @@ nikdo nemusí myslet.
 
 ### 8.2 Autorizace zapnutá ve výchozím stavu
 
+Konkrétní hodnoty, cíle a pasti pro panel a moduly rozpracovává § 10.
+
 | Dnes | V3 |
 |---|---|
 | Edit/View/Create stránky resource se policy ptají jen tehdy, když nějaká existuje (2.x oprava); `Form::authorize()` je opt-in | Policy je povinná. Bez ní stránka odmítne přístup, pokud resource neřekne `->withoutAuthorization()` výslovně |
@@ -375,3 +377,54 @@ modal a `submitActionModal`.
 Parametr `$confirmed` u `executeTableAction()`, `executeBulkAction()`
 a `executeHeaderAction()` se ignoruje (potvrzený průchod přeskakuje `before()`
 a spouští ho jen `submitHaltModal()`); v3 ho ze signatur odstraní.
+---
+
+## 10. Bezpečné výchozí hodnoty panelů a modulů (rozpracování § 8.2)
+
+V 2.x jsme opravili, co šlo bez změny chování pro existující aplikace. Tohle
+zbylo, protože každý bod mění, co se stane po `composer update` aplikaci, která
+nic nenastavila — a to je přesně ta aplikace, které výchozí hodnota škodí.
+
+### 10.1 Co je dnes
+
+| Místo | Dnes | Proč je to past |
+|---|---|---|
+| `wire-panels.routes.middleware` | `['web', 'auth']` | do panelu vejde **každý** přihlášený, i zákazník aplikace se samoobslužnou registrací. Žádná brána „smí do administrace". |
+| `wire-module-audit.permission` | `null` | auditní log (kdo co změnil, staré i nové hodnoty) vidí každý, kdo je v panelu. |
+| `wire-module-settings.permission` | `null` | nastavení aplikace (mail, branding…) mění každý, kdo je v panelu. |
+| `MediaAccess::allows()` bez policy | `true` | bez `Gate::policy(Media::class, …)` smí každý v panelu nahrát, přejmenovat, nahradit i smazat cokoli. |
+| `wire-module-tenants.registration` | `'anyone'` | každý přihlášený si založí firmu; u interní administrace nechtěné. |
+| `wire-module-media.route.automatic` | `true` | soubory knihovny se routují samy přes `wire-core.routes.groups`, i když aplikace routy jinak píše sama (`Route::wire`). Zavedeno v 2.x jen kvůli kompatibilitě. |
+
+Co už v 2.x je a v3 jen převezme: skupina rout má klíč `'can'`
+v `wire-core.routes.groups` a `Route::wire()` jde obalit `can:` middlewarem —
+brána tedy jde nastavit, jen není zapnutá. `wire-module-media.refuses`
+(HTML/SVG/JS/PHP…) je v 2.x zapnutý rovnou, protože jde o XSS na vlastním
+originu, ne o volbu; zůstává.
+
+### 10.2 Cíl
+
+- **Brána panelu** — jedna schopnost (návrh `wire.panel.access`), kterou panel
+  přidá ke své skupině rout sám, a `wire:install` ji zapíše do
+  `AuthServiceProvider`/`AppServiceProvider` jako `Gate::define` vracející
+  `false`, dokud ji aplikace neupraví. Žádný druhý mechanismus vedle `'can'`:
+  výchozí hodnota klíče `'can'` skupiny `panel`, nic víc.
+- **Audit a nastavení** — výchozí `permission` `'audit.view'` /
+  `'settings.manage'` místo `null`; `wire:install` je přidá do seedů rolí přes
+  `nyoncode/laravel-permission-extended` (nikdy holý Spatie).
+- **Média bez policy** — `MediaAccess` bez policy čte `view` jako povolené,
+  zápisové schopnosti (`create`, `update`, `replace`, `delete`) jako zakázané.
+  Instalátor publikuje `MediaPolicy` se vším povoleným, aby šlo vědomě vrátit.
+- **Registrace firem** — výchozí `'ability'`; SaaS si přepne na `'anyone'`.
+- **Routy médií** — `route.automatic` výchozí `false`; instalační krok
+  `RouteMediaFiles` (už v 2.x) zapíše `Route::wire('media')` do `routes/web.php`.
+
+### 10.3 Pasti
+
+- Aplikace, která panel používá jen interně a nic nenastavila, po upgradu
+  dostane 403 všude. Upgrade guide to musí mít jako **první** bod, s jedním
+  řádkem `Gate::define('wire.panel.access', fn () => true)` pro „chci to jako dřív".
+- `clean-install` gate (`composer verify:install`) přihlašuje uživatele
+  a prochází sidebar — po změně musí instalátor bránu zapsat, jinak padne.
+- Driver sweep a workbench běží nad ručně zapojeným skeletonem: brána se tam
+  musí definovat taky, jinak všechny drivery zčervenají najednou.

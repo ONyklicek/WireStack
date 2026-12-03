@@ -19,6 +19,7 @@ use NyonCode\WirePanels\Pages\Concerns\HostsPageActions;
 use NyonCode\WirePanels\Pages\Concerns\InteractsWithPageWidgets;
 use NyonCode\WirePanels\Pages\Contracts\HasHeaderActions;
 use NyonCode\WirePanels\Resources\Concerns\BelongsToResource;
+use NyonCode\WirePanels\Resources\Concerns\InteractsWithModelPolicy;
 use NyonCode\WirePanels\Resources\Concerns\InteractsWithUnsavedChanges;
 use NyonCode\WirePanels\Resources\Concerns\RedirectsAfterSave;
 
@@ -48,6 +49,7 @@ abstract class CreatePage extends Component implements HasHeaderActions, Identif
 {
     use BelongsToResource;
     use HostsPageActions;
+    use InteractsWithModelPolicy;
     use InteractsWithPageWidgets;
     use InteractsWithUnsavedChanges;
     use RedirectsAfterSave;
@@ -87,6 +89,8 @@ abstract class CreatePage extends Component implements HasHeaderActions, Identif
      */
     public function mount(): void
     {
+        $this->authorizeSave();
+
         $this->data = $this->form->getInitialState();
     }
 
@@ -128,6 +132,12 @@ abstract class CreatePage extends Component implements HasHeaderActions, Identif
         }
 
         return $relation->make();
+    }
+
+    /** The policy's `create`, asked on the way in and again when the form saves. */
+    protected function authorizeSave(): void
+    {
+        $this->authorizeModelAbility('create');
     }
 
     /** A create page is titled by the singular: "New order", not "Orders". */
