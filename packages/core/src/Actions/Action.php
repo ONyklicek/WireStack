@@ -346,7 +346,8 @@ class Action extends BaseAction implements RendersAsButton, RendersAsMenuItem
             $this->shouldOpenUrlInNewTab(),
             $this->getNavigatePreference(),
             $this->getKeyboardShortcutLabel(),
-            $this->getAlpineKeydownExpression(),
+            $this->getShortcutKeyExpression(),
+            $this->getShortcutHandler($record !== null),
             $this->getWireClickModifiers(),
             $this->getName(),
         ]));
@@ -405,6 +406,8 @@ class Action extends BaseAction implements RendersAsButton, RendersAsMenuItem
             'shortcut' => $this->getKeyboardShortcut(),
             'shortcutLabel' => $this->getKeyboardShortcutLabel(),
             'shortcutAlpine' => $this->getAlpineKeydownExpression(),
+            'shortcutKeys' => $this->getShortcutKeyExpression(),
+            'shortcutHandler' => $this->getShortcutHandler($record !== null),
             // Loading state
             'showLoading' => $loadingState['showLoading'],
             'loadingText' => $loadingState['loadingText'],

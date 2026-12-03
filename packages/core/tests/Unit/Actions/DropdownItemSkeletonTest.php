@@ -173,3 +173,16 @@ it('gives a per-record menu item its own skeleton and each row its own click', f
         expect($rendered[$id])->toContain("openActionModal(&#039;{$id}&#039;,&#039;edit&#039;)");
     }
 });
+
+it('binds a shortcut that runs once, and a row item only for its own row', function () {
+    $action = Action::make('edit')->label('Edit')->keyboardShortcut('mod+e');
+
+    $row = $action->renderForDropdown(diRecord(1), diClick());
+    $bare = Action::make('edit')->label('Edit')->keyboardShortcut('mod+e')->renderForDropdown(null);
+
+    expect($row)->toContain('x-on:keydown.e.window="')
+        ->and($row)->not->toContain('.window.prevent')
+        ->and($row)->toContain('isContentEditable')
+        ->and($bare)->toContain('$event.ctrlKey || $event.metaKey')
+        ->and($bare)->not->toContain('isContentEditable');
+});
