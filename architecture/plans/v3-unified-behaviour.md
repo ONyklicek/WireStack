@@ -285,11 +285,14 @@ Konkrétní hodnoty, cíle a pasti pro panel a moduly rozpracovává § 10.
 
 ### 8.4 Routy jen jako route groups
 
-`wire-media.show` / `wire-media.download` a tiptap route ve wire-forms dnes
-registruje service provider. Ve 2.x existují i jako route group s kompatibilní
-registrací, ve v3 zbude jen route group, kterou aplikace umístí přes
-`Route::wire()` nebo `wire-core.routes.groups`. Upgrade guide: jeden řádek
-v `routes/web.php`.
+Ve 2.x mají `wire-media.show` / `wire-media.download` route group `media`
+(`Route::wire('media')`), kterou instalátor zapíše, a kvůli kompatibilitě se
+navíc umisťují samy přes `wire-core.routes.groups` (`route.automatic`, viz
+§ 10). Tiptap route ve wire-forms (`/wire-forms/tiptap/{file}`) dál registruje
+service provider a route group zatím nemá. Ve v3: tiptap dostane route group
+stejně jako media, `route.automatic` zmizí a zbude jen umístění, které aplikace
+napíše přes `Route::wire()` nebo `wire-core.routes.groups`. Upgrade guide:
+jeden řádek v `routes/web.php` na skupinu.
 
 ### 8.5 Fronta nese kontext
 
