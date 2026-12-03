@@ -664,19 +664,24 @@ class FileUpload extends Field implements DehydratesState, ProvidesImplicitValid
             if ($item instanceof UploadedFile) {
                 $paths[] = $this->storeUploadedFile($item);
             } elseif (is_string($item) && $item !== '') {
-                if ($this->isStoredReference($item)) {
+                if (TemporaryUploadedFile::canUnserialize($item)) {
+                    // A pending upload serialised to Livewire's signed reference.
+                    // Livewire checks the signature and resolves the name inside
+                    // its own temporary directory; a forged one resolves to null.
+                    $pending = TemporaryUploadedFile::unserializeFromLivewireRequest($item);
+
+                    if ($pending instanceof TemporaryUploadedFile && $pending->exists()) {
+                        $paths[] = $this->storeUploadedFile($pending);
+                    }
+                } elseif ($this->isStoredReference($item)) {
                     // A legitimate disk-relative path or URL — keep as-is.
                     $paths[] = $item;
-                } else {
-                    // A raw absolute/temp path leaked into state (e.g. /tmp/phpXXX):
-                    // rescue the file if it still exists, otherwise drop the dead
-                    // reference — never persist a temp path as if it were stored.
-                    $rescued = $this->storeFileFromPath($item);
-
-                    if ($rescued !== null) {
-                        $paths[] = $rescued;
-                    }
                 }
+
+                // Anything else is an absolute filesystem path, and the state it
+                // came in is the browser's. It is dropped unread: copying the
+                // file it names onto the disk would publish whatever the PHP
+                // process can see — `.env` included.
             }
         }
 
@@ -833,11 +838,13 @@ class FileUpload extends Field implements DehydratesState, ProvidesImplicitValid
     }
 
     /**
-     * Rescue a bare absolute filesystem path (a raw upload path that leaked into
-     * state) by moving it onto the configured disk **only if the file still
-     * exists**. Returns the stored disk-relative path, or null when the file is
-     * already gone — so the caller drops the dead reference instead of persisting
-     * it. Legitimate stored references never reach here (see {@see isStoredReference()}).
+     * Move a file at a server path onto the configured disk, **only if the file
+     * still exists**. Returns the stored disk-relative path, or null when the
+     * file is already gone.
+     *
+     * Never called with a path taken from form state — that state is the
+     * browser's, and a path in it is a forgery ({@see dehydrateState()} drops
+     * it). Kept for an owner holding a server-side path of their own.
      */
     public function storeFileFromPath(string $path): ?string
     {
