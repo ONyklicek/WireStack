@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Casts\AsArrayObject;
+use Illuminate\Database\Eloquent\Casts\AsCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use NyonCode\WireCore\Core\Hydration\CastResolver;
@@ -280,6 +282,72 @@ it('checks if a model has a cast for an attribute', function () {
     expect($resolver->hasCast(get_class($model), 'is_active'))->toBeTrue()
         ->and($resolver->hasCast(get_class($model), 'metadata'))->toBeTrue()
         ->and($resolver->hasCast(get_class($model), 'unknown'))->toBeFalse();
+});
+
+it('resolves array-form casts from the casts method as Eloquent does', function () {
+    $model = new class extends Model
+    {
+        /**
+         * @return array<string, mixed>
+         */
+        protected function casts(): array
+        {
+            return [
+                'tags' => [AsCollection::class, Collection::class],
+                'flags' => [AsArrayObject::class],
+                'is_active' => 'boolean',
+            ];
+        }
+    };
+
+    $resolver = new CastResolver;
+
+    expect($resolver->resolve(get_class($model), 'tags'))
+        ->toBe(AsCollection::class.':'.Collection::class)
+        ->and($resolver->resolve(get_class($model), 'flags'))->toBe(AsArrayObject::class)
+        ->and($resolver->resolve(get_class($model), 'is_active'))->toBe('boolean');
+});
+
+it('dehydrates a model whose casts method uses the array form', function () {
+    $model = new class extends Model
+    {
+        /**
+         * @return array<string, mixed>
+         */
+        protected function casts(): array
+        {
+            return ['tags' => [AsCollection::class, Collection::class]];
+        }
+    };
+
+    (new Dehydrator(new ValueTransformer, new CastResolver))->dehydrate(['name' => 'Amelia', 'tags' => ['a']], $model);
+
+    expect($model->getAttributes()['name'])->toBe('Amelia');
+});
+
+it('instantiates a model once per class however many attributes it resolves', function () {
+    $model = new class extends Model
+    {
+        public static int $built = 0;
+
+        protected $casts = ['is_active' => 'boolean'];
+
+        public function __construct(array $attributes = [])
+        {
+            self::$built++;
+            parent::__construct($attributes);
+        }
+    };
+
+    $class = get_class($model);
+    $class::$built = 0;
+    $resolver = new CastResolver;
+
+    $resolver->resolve($class, 'is_active');
+    $resolver->resolve($class, 'name');
+    $resolver->hasCast($class, 'other');
+
+    expect($class::$built)->toBe(1);
 });
 
 // =============================================================================
