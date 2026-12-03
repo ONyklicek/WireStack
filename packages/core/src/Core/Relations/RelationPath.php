@@ -150,6 +150,24 @@ final readonly class RelationPath
     /**
      * Get the dot-notation relation path (without the terminal column).
      */
+    /**
+     * The full relation an aggregate counts over — `company.users` for
+     * `company.users->count()`, `orders` for `orders->count()` — or null when
+     * the path is not an aggregate.
+     */
+    public function getAggregateRelationPath(): ?string
+    {
+        $terminal = $this->getTerminal();
+
+        if (! $terminal instanceof AggregateSegment) {
+            return null;
+        }
+
+        $prefix = $this->getRelationPath();
+
+        return $prefix === null ? $terminal->relation : "{$prefix}.{$terminal->relation}";
+    }
+
     public function getRelationPath(): ?string
     {
         $relations = $this->getRelationSegments();
