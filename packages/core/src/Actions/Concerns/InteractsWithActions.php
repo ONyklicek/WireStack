@@ -28,6 +28,7 @@ use NyonCode\WireCore\Core\Plugin\HookTarget;
 use NyonCode\WireCore\Core\Support\Trans;
 use NyonCode\WireCore\Exceptions\QueuedActionException;
 use NyonCode\WireCore\Foundation\Components\LayoutComponent;
+use NyonCode\WireCore\Foundation\Contracts\ClassifiesComponentActions;
 use NyonCode\WireCore\Foundation\Contracts\HasFieldActions;
 use NyonCode\WireCore\Foundation\Enums\Hook;
 use NyonCode\WireCore\Foundation\Schema\Section;
@@ -1185,12 +1186,6 @@ trait InteractsWithActions
 
             [$component, $action] = $match;
 
-            $callback = $action->getActionCallback();
-
-            if ($callback === null) {
-                return;
-            }
-
             $record = $infolist->getRecord();
             $state = null;
 
@@ -1201,6 +1196,18 @@ trait InteractsWithActions
             } elseif ($component instanceof Entry) {
                 $component->record($infolist->getRecord());
                 $state = $component->getState();
+            }
+
+            // The call names an action; it runs only one the user could have
+            // clicked on this record — the rule the button was drawn by.
+            if (! app(ClassifiesComponentActions::class)->isRunnable($action, $record)) {
+                return;
+            }
+
+            $callback = $action->getActionCallback();
+
+            if ($callback === null) {
+                return;
             }
 
             $this->invokeActionCallback($callback, [

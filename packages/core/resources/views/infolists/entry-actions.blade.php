@@ -3,7 +3,7 @@
 @if($field->hasActions())
     <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
         @foreach($field->getActions() as $entryAction)
-            @include('wire-core::partials.component-action', ['action' => $entryAction])
+            @include('wire-core::partials.component-action', ['action' => $entryAction, 'actionRecord' => $field->getRecord()])
         @endforeach
     </div>
 @endif
