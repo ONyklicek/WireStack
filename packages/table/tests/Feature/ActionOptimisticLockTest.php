@@ -7,6 +7,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Component;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 use NyonCode\WireCore\Actions\Action;
 use NyonCode\WireCore\Foundation\Support\RecordVersion;
@@ -145,13 +146,24 @@ it('does not refuse when the action was mounted before a baseline was captured',
     // whose client sent no version.
     $c = Livewire::test(ActionLockHost::class)
         ->call('openActionModal', '1', 'approve')
-        ->set('tableState.modal.actions.0.recordVersion', null);
+        // Written server-side: the browser may not touch a frame's baseline, or
+        // nulling it would be a way past the lock.
+        ->callServerSide(fn ($host) => $host->tableState->set('modal.actions.0.recordVersion', null));
 
     actionLockTouchRecord();
 
     $c->callServerSide('executeTableActionWithData', '1', 'approve', []);
 
     expect(ActionLockDoc::find(1)->status)->toBe('approved');
+});
+
+it('refuses a browser write that clears the baseline', function () {
+    // Nulling the version is the "older frame" case above, and would turn the
+    // lock off for any user who wanted it off.
+    $c = Livewire::test(ActionLockHost::class)->call('openActionModal', '1', 'approve');
+
+    expect(fn () => $c->set('tableState.modal.actions.0.recordVersion', null))
+        ->toThrow(CannotUpdateLockedPropertyException::class);
 });
 
 it('shares one answer to "has this row moved" with the inline edit', function () {

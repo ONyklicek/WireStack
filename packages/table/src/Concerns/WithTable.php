@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Livewire\Component;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\WithPagination;
 use NyonCode\WireCore\Actions\Action;
 use NyonCode\WireCore\Actions\Concerns\InteractsWithActions;
@@ -79,6 +80,7 @@ use NyonCode\WireTable\Services\TableQueryService;
 use NyonCode\WireTable\Services\WriteGeneration;
 use NyonCode\WireTable\Support\CellEditOutcome;
 use NyonCode\WireTable\Support\ColumnLayout;
+use NyonCode\WireTable\Support\ModalStateWrites;
 use NyonCode\WireTable\Support\PollCommit;
 use NyonCode\WireTable\Support\QueuedTableHost;
 use NyonCode\WireTable\Support\RowRenderer;
@@ -245,6 +247,13 @@ trait WithTable
      */
     public function updatingTableState(mixed $value, string $path): void
     {
+        // The modal's own decisions (which action, which record, the halt's
+        // rules and redirect) are the server's; only the fields and the close
+        // flags are the browser's to write.
+        if (! ModalStateWrites::allows($path)) {
+            throw new CannotUpdateLockedPropertyException('tableState.'.$path);
+        }
+
         $this->rememberSelectionBeforeUpdate($path);
 
         $this->rememberActionFormStateBeforeUpdate('tableState.'.$path);

@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use NyonCode\WireTable\Columns\TextColumn;
 use NyonCode\WireTable\Export\CsvExporter;
 use Symfony\Component\HttpFoundation\StreamedResponse;

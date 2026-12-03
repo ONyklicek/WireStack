@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace NyonCode\WireTable\Tests\Support;
 
+use Closure;
 use Livewire\Component;
 use Livewire\Features\SupportTesting\Testable;
 
@@ -20,14 +21,14 @@ use function Livewire\on;
  */
 final class ServerSideCall
 {
-    /** Adds `->callServerSide($method, ...$arguments)` to Livewire::test(). */
+    /** Adds `->callServerSide($method, ...$arguments)` — or a closure given the component — to Livewire::test(). */
     public static function register(): void
     {
         if (Testable::hasMacro('callServerSide')) {
             return;
         }
 
-        Testable::macro('callServerSide', function (string $method, mixed ...$arguments): Testable {
+        Testable::macro('callServerSide', function (string|Closure $method, mixed ...$arguments): Testable {
             /** @var Testable<Component> $this */
             return ServerSideCall::on($this, $method, ...$arguments);
         });
@@ -37,11 +38,11 @@ final class ServerSideCall
      * @param  Testable<Component>  $testable
      * @return Testable<Component>
      */
-    public static function on(Testable $testable, string $method, mixed ...$arguments): Testable
+    public static function on(Testable $testable, string|Closure $method, mixed ...$arguments): Testable
     {
         $off = on('call', function (Component $component, string $called, array $params, mixed $context, callable $returnEarly) use ($method, $arguments): void {
             if ($called === '__serverSideCall') {
-                $returnEarly($component->{$method}(...$arguments));
+                $returnEarly($method instanceof Closure ? $method($component) : $component->{$method}(...$arguments));
             }
         });
 
