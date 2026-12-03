@@ -35,11 +35,13 @@ final class ActionPipeline
     /**
      * Add a stage to the pipeline.
      *
-     * Returns a new instance (immutable builder pattern).
+     * Returns a new instance (immutable builder pattern). A pipeline built with
+     * no stages runs the defaults, so piping onto one appends to the defaults —
+     * between them and the action — instead of replacing them.
      */
     public function pipe(callable|ActionStage $stage): self
     {
-        $new = new self($this->stages);
+        $new = new self($this->resolveStages());
         $new->stages[] = $stage;
 
         return $new;
