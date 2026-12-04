@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use NyonCode\WireCore\Actions\Action;
 use NyonCode\WireCore\Actions\ActionGroup;
 use NyonCode\WireCore\Actions\ActionHalt;
+use NyonCode\WireCore\Actions\HeaderAction;
 use NyonCode\WireCore\Actions\ModalFooterAction;
 use NyonCode\WireCore\Foundation\Colors\Color;
 use NyonCode\WireCore\Foundation\Enums\Size;
@@ -160,4 +161,31 @@ it('drops a hidden nested group from its parent', function () {
 
     expect($parent->getVisibleActions())->toHaveCount(1)
         ->and(ActionGroup::make([Action::make('edit'), ActionGroup::make([Action::make('x')])])->getVisibleActions())->toHaveCount(2);
+});
+
+it('hides and refuses every action in a hidden group, at any depth', function () {
+    $row = closureColorRecord(['id' => 1, 'locked' => true]);
+    $open = closureColorRecord(['id' => 2, 'locked' => false]);
+
+    $deep = Action::make('deep');
+    $inner = ActionGroup::make([$deep]);
+    $child = Action::make('child');
+    $header = HeaderAction::make('export');
+
+    ActionGroup::make([$child, $inner, $header])->hidden(fn ($record) => $record?->locked === true);
+
+    expect($child->isHidden($row))->toBeTrue()
+        ->and($child->canExecute($row))->toBeFalse()
+        ->and($deep->canExecute($row))->toBeFalse()
+        ->and($inner->isHidden($row))->toBeTrue()
+        ->and($child->canExecute($open))->toBeTrue()
+        ->and($deep->canExecute($open))->toBeTrue()
+        ->and($child->getParentGroup())->not->toBeNull();
+
+    $loneHeader = HeaderAction::make('import');
+    ActionGroup::make([$loneHeader])->hidden();
+
+    expect($loneHeader->canExecute())->toBeFalse()
+        // A record-aware rule asked without a record falls back to visible.
+        ->and($header->canExecute())->toBeTrue();
 });

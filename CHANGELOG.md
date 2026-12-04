@@ -132,7 +132,9 @@ All notable changes to the Wire ecosystem will be documented in this file.
   action's `color()` accepts the `Color` enum.
 - **`ActionGroup` takes a Closure for its label, icon, size, tooltip and colour, and has `visible()` /
   `hidden()`.** A Closure is given the row's `$record` (null on the toolbar); a hidden group renders nothing,
-  and a hidden nested group drops out of its parent's menu.
+  and a hidden nested group drops out of its parent's menu. The actions inside a hidden group are hidden with it at any depth:
+  they are refused on the direct call, the modal and the testing macros, not only left undrawn. Opening the modal
+  of a hidden or unauthorized row or header action is refused as well.
 - **The form `Alert` and the schema `Callout` share one implementation.** `Alert` keeps `title()` and
   `getTitle()`, gains `heading()`, and renders the same markup as before.
 - **A column's `color()`, `prefix()` and `suffix()` take a Closure given the row's `$record`.** `color()` tints

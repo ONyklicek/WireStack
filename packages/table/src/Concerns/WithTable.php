@@ -2692,8 +2692,9 @@ trait WithTable
             return;
         }
 
-        // A disabled action opens nothing: its form would only end in a refusal.
-        if ($action->isDisabled()) {
+        // A disabled, hidden or unauthorized action opens nothing: its form
+        // would only end in a refusal.
+        if ($action->isDisabled() || ! $action->canExecute()) {
             return;
         }
 

@@ -8,6 +8,7 @@ use Closure;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\HtmlString;
+use NyonCode\WireCore\Actions\Concerns\BelongsToActionGroup;
 use NyonCode\WireCore\Actions\Concerns\HasBadge;
 use NyonCode\WireCore\Actions\Concerns\HasIcons;
 use NyonCode\WireCore\Actions\Contracts\RendersAsMenuItem;
@@ -50,12 +51,16 @@ use NyonCode\WireCore\Foundation\Support\MobileSheet;
  */
 class ActionGroup implements Htmlable
 {
+    // A nested group is hidden with the group it sits in.
+    use BelongsToActionGroup;
     use EvaluatesClosures;
     use HasBadge;
     use HasColor;
 
     // visible() / hidden() / isHidden($record): the same rule a row action has.
-    use HasContextualVisibility;
+    use HasContextualVisibility {
+        isHidden as protected isHiddenByOwnRule;
+    }
     use HasIcons;
     use HasSheetOnMobile;
 
@@ -105,6 +110,20 @@ class ActionGroup implements Htmlable
     public function __construct(array $actions)
     {
         $this->actions = $actions;
+
+        // Hand the group to what it holds, so a hidden group's actions are
+        // refused at execution too, not only left undrawn.
+        foreach ($actions as $action) {
+            if ($action instanceof BaseAction || $action instanceof self) {
+                $action->setParentGroup($this);
+            }
+        }
+    }
+
+    /** Hidden by its own rule, or because a group it sits in is hidden for the context. */
+    public function isHidden(mixed $context = null): bool
+    {
+        return $this->isHiddenByOwnRule($context) || $this->isHiddenByParentGroup($context);
     }
 
     /**
