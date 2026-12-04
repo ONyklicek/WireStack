@@ -4,6 +4,8 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+## [2.10.13]
+
 ### Fixed
 
 - **A large table re-renders without stalling the browser.** `wire-table-columns.js` measured the pinned
