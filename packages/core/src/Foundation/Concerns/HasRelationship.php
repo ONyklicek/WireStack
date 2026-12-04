@@ -21,7 +21,8 @@ namespace NyonCode\WireCore\Foundation\Concerns;
  *  - WireForms Repeater — its `relationship()` binds child rows to a hasMany for
  *    saving, has no title attribute, and would gain a dead `getTitleAttribute()`.
  *  - WireForms MorphToSelect\Type — one type per morph target, so the model class
- *    replaces the relationship name and `titleAttribute()` is a setter of its own.
+ *    replaces the relationship name. It shares the title half alone,
+ *    {@see HasTitleAttribute}, the same `titleAttribute()` this trait carries.
  *
  * `getRelationship()` returns the *name*, matching the field vocabulary the forms
  * API has always used. WireTable\RelationManagers\RelationManager is the one place
@@ -31,15 +32,20 @@ namespace NyonCode\WireCore\Foundation\Concerns;
  */
 trait HasRelationship
 {
+    use HasTitleAttribute;
+
     protected ?string $relationship = null;
 
-    protected ?string $titleAttribute = null;
-
-    /** Source the options from an Eloquent relationship, labelled by `$titleAttribute`. */
+    /**
+     * Source the options from an Eloquent relationship, labelled by `$titleAttribute`.
+     *
+     * The title may also be set on its own through {@see titleAttribute()};
+     * leaving it out here keeps one set that way.
+     */
     public function relationship(?string $name, ?string $titleAttribute = null): static
     {
         $this->relationship = $name;
-        $this->titleAttribute = $titleAttribute;
+        $this->titleAttribute = $titleAttribute ?? $this->titleAttribute;
 
         return $this;
     }
@@ -48,11 +54,5 @@ trait HasRelationship
     public function getRelationship(): ?string
     {
         return $this->relationship;
-    }
-
-    /** The attribute on the related model that labels each option. */
-    public function getTitleAttribute(): ?string
-    {
-        return $this->titleAttribute;
     }
 }

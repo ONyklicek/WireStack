@@ -438,21 +438,7 @@ class Repeater extends LayoutComponent implements CanBeDehydratedContract, HasVa
      */
     public function getRules(): array
     {
-        $rules = [];
-
-        if ($this->minItems !== null) {
-            $rules[] = 'min:'.$this->minItems;
-        }
-
-        if ($this->maxItems !== null) {
-            $rules[] = 'max:'.$this->maxItems;
-        }
-
-        if (! empty($rules)) {
-            array_unshift($rules, 'array');
-        }
-
-        return $rules;
+        return $this->itemCountRules();
     }
 
     public function getValidationAttribute(): ?string

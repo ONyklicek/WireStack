@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace NyonCode\WireForms\Components\MorphToSelect;
 
-use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
+use NyonCode\WireCore\Foundation\Concerns\HasTitleAttribute;
+use NyonCode\WireForms\Concerns\HasOptionsQuery;
 
 /**
  * Morph type configuration for MorphToSelect.
@@ -19,15 +20,15 @@ use Illuminate\Support\Str;
  */
 final class Type
 {
+    // titleAttribute() / modifyOptionsQueryUsing() are the shared vocabulary of
+    // every relation-backed choice, owned once.
+    use HasOptionsQuery;
+    use HasTitleAttribute;
+
     /** @var class-string<Model> */
     private string $modelClass;
 
-    private ?string $titleAttribute = null;
-
     private ?string $label = null;
-
-    /** @var Closure|null fn(\Illuminate\Database\Eloquent\Builder) => Builder */
-    private ?Closure $modifyOptionsQueryUsing = null;
 
     /**
      * @param  class-string<Model>  $modelClass
@@ -45,23 +46,10 @@ final class Type
         return new self($modelClass);
     }
 
-    public function titleAttribute(string $attribute): self
-    {
-        $this->titleAttribute = $attribute;
-
-        return $this;
-    }
-
+    /** Set the label the type selector shows for this type. */
     public function label(string $label): self
     {
         $this->label = $label;
-
-        return $this;
-    }
-
-    public function modifyOptionsQueryUsing(?Closure $callback): self
-    {
-        $this->modifyOptionsQueryUsing = $callback;
 
         return $this;
     }
@@ -74,11 +62,6 @@ final class Type
     public function getModelClass(): string
     {
         return $this->modelClass;
-    }
-
-    public function getTitleAttribute(): ?string
-    {
-        return $this->titleAttribute;
     }
 
     public function getLabel(): string
@@ -100,17 +83,7 @@ final class Type
             return false;
         }
 
-        $model = new $this->modelClass;
-        $scoped = $model::query();
-
-        if ($this->modifyOptionsQueryUsing) {
-            $scoped = ($this->modifyOptionsQueryUsing)($scoped) ?? $scoped;
-        }
-
-        return $model::query()
-            ->whereKey($key)
-            ->whereIn($model->getQualifiedKeyName(), $scoped->select($model->getQualifiedKeyName()))
-            ->exists();
+        return $this->scopedOptionKeysQuery(new $this->modelClass, [$key])->exists();
     }
 
     /**
@@ -126,12 +99,7 @@ final class Type
         }
 
         $model = new $this->modelClass;
-        $query = $model::query();
 
-        if ($this->modifyOptionsQueryUsing) {
-            $query = ($this->modifyOptionsQueryUsing)($query) ?? $query;
-        }
-
-        return $query->pluck($titleAttribute, $model->getKeyName())->all();
+        return $this->scopedOptionsQuery($model)->pluck($titleAttribute, $model->getKeyName())->all();
     }
 }

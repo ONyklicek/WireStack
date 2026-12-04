@@ -20,6 +20,7 @@ use NyonCode\WireCore\Core\Plugin\Hooks\FormFillingPayload;
 use NyonCode\WireCore\Core\Plugin\HookTarget;
 use NyonCode\WireCore\Foundation\Enums\Hook;
 use NyonCode\WireCore\Foundation\Schema\Wizard;
+use NyonCode\WireForms\Components\Field;
 use NyonCode\WireForms\Components\Repeater;
 use NyonCode\WireForms\Contracts\SavesAfterRecord;
 use NyonCode\WireForms\Forms\Config\ConfigBuilder;
@@ -585,7 +586,44 @@ class Form implements Htmlable, ModalForm
      */
     public function writableData(array $data, bool $creating = false): array
     {
-        $writable = [];
+        $dehydrator = new StateDehydrator;
+        $writable = $this->userEditableData($data, static fn (Field|Repeater $component): bool => ! $dehydrator->savesAfterRecord($component) && $component->isDehydrated());
+
+        if ($creating) {
+            $unwritable = $dehydrator->unwritableComponents($this->getSchema());
+
+            $writable = $this->getRuntime()->getDefaultStateFor(array_values(array_filter(
+                $unwritable['locked'],
+                fn (object $component): bool => ! $dehydrator->savesAfterRecord($component) && $component->isDehydrated(),
+            ))) + $writable;
+        }
+
+        return $writable;
+    }
+
+    /**
+     * The part of `$data` the user could edit: every field and repeater this
+     * form declares, minus the hidden, disabled and read-only ones — including
+     * the ones {@see writableData()} leaves out because they write themselves
+     * (a relationship repeater) or are no column. What a callback that does
+     * its own writing is handed, such as a select's edit-option update.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public function editableData(array $data): array
+    {
+        return $this->userEditableData($data, static fn (): bool => true);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  Closure(Field|Repeater): bool  $keeps
+     * @return array<string, mixed>
+     */
+    private function userEditableData(array $data, Closure $keeps): array
+    {
+        $editable = [];
         $dehydrator = new StateDehydrator;
 
         // Prepared first, so a disabled layout has cascaded into its fields.
@@ -595,25 +633,18 @@ class Form implements Htmlable, ModalForm
         $skip = array_flip(array_map('spl_object_id', [...$unwritable['hidden'], ...$unwritable['locked']]));
 
         foreach ($dehydrator->payloadComponents($this->getSchema()) as $component) {
-            if ($dehydrator->savesAfterRecord($component) || ! $component->isDehydrated() || isset($skip[spl_object_id($component)])) {
+            if (! $keeps($component) || isset($skip[spl_object_id($component)])) {
                 continue;
             }
 
             $name = $component->getName();
 
             if (Arr::has($data, $name)) {
-                Arr::set($writable, $name, Arr::get($data, $name));
+                Arr::set($editable, $name, Arr::get($data, $name));
             }
         }
 
-        if ($creating) {
-            $writable = $this->getRuntime()->getDefaultStateFor(array_values(array_filter(
-                $unwritable['locked'],
-                fn (object $component): bool => ! $dehydrator->savesAfterRecord($component) && $component->isDehydrated(),
-            ))) + $writable;
-        }
-
-        return $writable;
+        return $editable;
     }
 
     /**

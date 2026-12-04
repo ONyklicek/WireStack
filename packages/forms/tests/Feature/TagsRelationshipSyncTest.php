@@ -114,7 +114,7 @@ it('syncs the relation to the chips, creating a row for a new tag', function () 
 
     Livewire::test(TrsyHost::class)
         ->set('data.title', 'Hello')
-        ->set('data.tags', ['php', 'laravel', 'php'])
+        ->set('data.tags', ['php', 'laravel'])
         ->set('data.keywords', ['a', 'b'])
         ->call('save')
         ->assertHasNoErrors();
@@ -139,13 +139,17 @@ it('shows the related rows of an edited record and detaches a removed chip', fun
     expect($article->fresh()->tags->pluck('name')->all())->toBe(['php']);
 });
 
-it('attaches only existing rows when the list is closed', function () {
+it('refuses a new tag when the list is closed, and attaches existing rows', function () {
     TrsyHost::$allowNew = false;
     TrsyTag::create(['name' => 'php']);
 
     Livewire::test(TrsyHost::class)
         ->set('data.tags', ['php', 'invented'])
-        ->call('save');
+        ->call('save')
+        ->assertHasErrors(['data.tags.1'])
+        ->set('data.tags', ['php'])
+        ->call('save')
+        ->assertHasNoErrors();
 
     expect(TrsyArticle::first()->tags->pluck('name')->all())->toBe(['php'])
         ->and(TrsyTag::count())->toBe(1);

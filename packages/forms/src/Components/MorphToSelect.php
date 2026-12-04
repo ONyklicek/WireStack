@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace NyonCode\WireForms\Components;
 
 use Illuminate\Validation\ValidationException;
+use NyonCode\WireForms\Contracts\ProvidesCompanionValidationRules;
+use NyonCode\WireForms\Validation\Rules\OfferedOption;
 
 /**
  * MorphTo relationship select — renders two selects: type selector + ID selector.
@@ -18,7 +20,7 @@ use Illuminate\Validation\ValidationException;
  *               ->titleAttribute('name'),
  *       ])
  */
-class MorphToSelect extends Field
+class MorphToSelect extends Field implements ProvidesCompanionValidationRules
 {
     /** @var array<int, MorphToSelect\Type> */
     protected array $types = [];
@@ -63,6 +65,56 @@ class MorphToSelect extends Field
     public function isDehydrated(): bool
     {
         return false;
+    }
+
+    // ─── Validation ────────────────────────────────────────────────
+
+    /**
+     * The field's own key holds nothing — the pair beside it does — so a
+     * `required()` belongs to the pair ({@see companionValidationRules()}),
+     * where it can be met, and not to the key, where it never could.
+     *
+     * @return array<int, mixed>
+     */
+    public function getValidationRules(): array
+    {
+        return array_values(array_filter(parent::getValidationRules(), static fn (mixed $rule): bool => $rule !== 'required'));
+    }
+
+    /**
+     * The `{name}_type` / `{name}_id` pair, checked as rules like any other
+     * field's value: a type this field declares, a record that type's scoped
+     * query returns, and both or neither. The save still checks the pair
+     * itself ({@see columnsFromState()}); these put the error in front of the
+     * user before it gets that far.
+     *
+     * @return array<string, array<int, mixed>>
+     */
+    public function companionValidationRules(string $key): array
+    {
+        $typeKey = $key.$this->typeColumnSuffix;
+        $idKey = $key.$this->idColumnSuffix;
+        $presence = $this->isRequired() ? 'required' : 'nullable';
+        $get = $this->getStateAccessors()['get'];
+
+        return [
+            $typeKey => [
+                $presence,
+                "required_with:{$idKey}",
+                new OfferedOption(fn (mixed $type): bool => is_string($type) && $this->findType($type) !== null),
+            ],
+            $idKey => [
+                $presence,
+                "required_with:{$typeKey}",
+                new OfferedOption(function (mixed $id) use ($get): bool {
+                    $type = $get($this->getTypeColumn());
+                    $declared = is_string($type) ? $this->findType($type) : null;
+
+                    // An undeclared type is the type's error, not the id's.
+                    return $declared === null || $declared->hasOption($id);
+                }),
+            ],
+        ];
     }
 
     // ─── Getters ───────────────────────────────────────────────────

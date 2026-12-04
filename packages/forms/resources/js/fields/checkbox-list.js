@@ -33,6 +33,9 @@ const wireCheckboxList = (config = {}) => ({
     statePath: config.statePath ?? '',
     values: config.values ?? [],
     labels: config.labels ?? {},
+    // Options rendered disabled: the bulk toggles leave them as they are, the
+    // same way a click cannot change them. The server refuses them anyway.
+    disabled: (config.disabled ?? []).map(String),
     // Absent unless the chips were asked for; the getter treats that as nothing
     // selected rather than reaching for a binding that was never made.
     state: config.state ?? null,
@@ -67,12 +70,15 @@ const wireCheckboxList = (config = {}) => ({
      *
      * Matched on the labels, the same text and the same comparison the rows
      * filter themselves by — two rules would drift, and the one in Blade is the
-     * one nobody can test. With nothing typed this is every option.
+     * one nobody can test. With nothing typed this is every option that is not
+     * disabled.
      */
     get matching() {
-        if (this.search.trim() === '') return this.values
+        const toggleable = this.values.filter((value) => ! this.disabled.includes(String(value)))
 
-        return this.values.filter((value) => this.matches(this.labels[value] ?? value))
+        if (this.search.trim() === '') return toggleable
+
+        return toggleable.filter((value) => this.matches(this.labels[value] ?? value))
     },
 
     /**

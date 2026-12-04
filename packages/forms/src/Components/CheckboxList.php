@@ -8,6 +8,7 @@ use Closure;
 use NyonCode\WireCore\Foundation\Concerns\HasSize;
 use NyonCode\WireForms\Concerns\CanBeSearchable;
 use NyonCode\WireForms\Concerns\HasChoiceVariants;
+use NyonCode\WireForms\Concerns\HasOptionDescriptions;
 use NyonCode\WireForms\Concerns\HasOptions;
 use NyonCode\WireForms\Contracts\ProvidesItemValidationRules;
 use NyonCode\WireForms\Support\FieldBounds;
@@ -28,6 +29,7 @@ class CheckboxList extends Field implements ProvidesItemValidationRules
     // segmented()/buttons()/inline()/icons()/color()/colors() are the choice
     // vocabulary shared with Radio.
     use HasChoiceVariants;
+    use HasOptionDescriptions;
     use HasOptions {
         hasKnownOptions as private hasKnownFlatOptions;
     }

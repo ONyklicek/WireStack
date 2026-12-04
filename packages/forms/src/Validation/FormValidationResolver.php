@@ -9,6 +9,7 @@ use NyonCode\WireCore\Core\Validation\ValidationResult;
 use NyonCode\WireCore\Foundation\Components\Component;
 use NyonCode\WireForms\Components\Repeater;
 use NyonCode\WireForms\Contracts\HasValidation;
+use NyonCode\WireForms\Contracts\ProvidesCompanionValidationRules;
 use NyonCode\WireForms\Contracts\ProvidesItemValidationRules;
 use NyonCode\WireForms\Support\StateAccess;
 
@@ -81,6 +82,10 @@ final class FormValidationResolver
                 if ($itemRules !== []) {
                     $rules["{$key}.*"] = $itemRules;
                 }
+            }
+
+            if ($component instanceof ProvidesCompanionValidationRules) {
+                $rules = array_merge($rules, $component->companionValidationRules($key));
             }
         }
 
