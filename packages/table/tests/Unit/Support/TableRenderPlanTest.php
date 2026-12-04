@@ -191,7 +191,7 @@ class TrpWideComponent extends Component
             ->columns([
                 TextColumn::make('name')->sortable()->toggleable()->filterAsSelect(['a' => 'A']),
                 TextInputColumn::make('role')->toggleable(),
-                TextColumn::make('secret')->visible(false),
+                TextColumn::make('secret')->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('note')->copyable(),
             ]);
     }
@@ -275,7 +275,7 @@ it('keeps a hidden column in the toggle list but out of the visible count', func
     expect(array_map(fn ($c) => $c->getName(), array_values($plan->columns()->toggleable)))
         ->toBe(['name', 'role', 'secret', 'note'])
         ->and($plan->columns()->hasToggles)->toBeTrue()
-        // 'secret' is hidden, so it is offered but not counted.
+        // 'secret' starts hidden, so it is offered but not counted.
         ->and($plan->columns()->visibleToggleableCount)->toBe(3);
 });
 

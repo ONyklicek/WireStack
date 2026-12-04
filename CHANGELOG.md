@@ -88,6 +88,13 @@ All notable changes to the Wire ecosystem will be documented in this file.
 - **State the browser has no reason to change is locked.** The notification bell's limit (also clamped to
   1–100), the notifications list page size, the settings group, the current team and the navigation pins' zone.
 - **A widget key is escaped in the polling and filter expressions** it is written into.
+- **A column taken out with `hidden()` or `visible(false)` stays out.** Every column was toggleable by default,
+  so a hidden column was still listed in the column picker, `toggleColumn()` could show its cells, and search
+  and sort still ran on it; `toggleable(false)->hidden()` ignored `hidden()` altogether and exported the column.
+  A column that did not call `toggleable()` and is hidden now does not exist for the request — no header, cells,
+  picker entry, export, summary, search, sort or column filter, and no saved view brings it back.
+  `toggleColumn()` refuses a column that is not toggleable or not permitted. Permissions still always win, and
+  remain the way to express who may see a column.
 
 ### Changed
 
@@ -153,6 +160,8 @@ removed in 3.0.
   `NyonCode\WireCore\Core\Components` — nothing extends them; they are removed without a replacement.
 - `TextInputColumn::url()` (the URL input type) — use `type('url')`. In 3.0 `url()` on a column makes its cell
   a link, as it does on every other surface.
+- `toggleable()->hidden()` (or `->visible(false)`) on a column to start it unticked in the picker — use
+  `toggleable(isToggledHiddenByDefault: true)`. In 3.0 `hidden()` takes a column out of the table on every column.
 
 ### Fixed
 

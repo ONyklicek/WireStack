@@ -1246,13 +1246,16 @@ Users can show/hide toggleable columns via a column picker dropdown:
 ```php
 // Mark specific columns as toggleable
 TextColumn::make('phone')
-    ->toggleable()                  // user can hide/show
-    ->hidden()                      // start hidden (user can enable)
+    ->toggleable(isToggledHiddenByDefault: true) // user can show it; starts hidden
 
 TextColumn::make('notes')
     ->toggleable()
     ->visibleFrom('lg')             // default visible from lg, but user can override
 ```
+
+`toggleable()->hidden()` znamená pořád totéž a vyvolá upozornění na zastarání; ve 3.0 zmizí. Samotné
+`hidden()` bez `toggleable()` sloupec z tabulky vyjme úplně — viz
+[viditelnost](columns/index.md#viditelnost-a-prepinatelnost).
 
 By default the shown/hidden set lives only for the component's lifetime (it
 resets on a full page reload).
@@ -1269,7 +1272,7 @@ $table
     ->columns([
         TextColumn::make('name'),
         TextColumn::make('email')->toggleable(),
-        TextColumn::make('phone')->toggleable()->hidden(),
+        TextColumn::make('phone')->toggleable(isToggledHiddenByDefault: true),
     ])
     ->rememberColumns('users-index'); // stable, unique per table
 ```

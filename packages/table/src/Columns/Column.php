@@ -13,6 +13,7 @@ use Illuminate\Support\Traits\Macroable;
 use NyonCode\WireCore\Core\Components\DataComponent;
 use NyonCode\WireCore\Core\Query\Contracts\HasSearchColumns;
 use NyonCode\WireCore\Core\Query\Contracts\HasSearchValueType;
+use NyonCode\WireCore\Core\Support\Deprecation;
 use NyonCode\WireCore\Core\Support\Trans;
 use NyonCode\WireCore\Foundation\Colors\Color;
 use NyonCode\WireCore\Foundation\Colors\NoticePalette;
@@ -84,7 +85,10 @@ class Column extends DataComponent implements HasSearchColumns, HasSearchValueTy
     use HasTextStyling;
     use HasTooltip;
     use HasView;
-    use HasVisibility;
+    use HasVisibility {
+        visible as protected setVisibilityRule;
+        hidden as protected setHiddenRule;
+    }
     use HasWidth;
     use InteractsWithClientNavigation;
     use InteractsWithColor;
@@ -107,6 +111,19 @@ class Column extends DataComponent implements HasSearchColumns, HasSearchValueTy
 
     /** @var bool Whether the column can be toggled in the UI */
     protected bool $toggleable = true;
+
+    /**
+     * Whether `toggleable()` was called. The default stays toggleable, but only
+     * a column that *asked* to be toggleable turns `hidden()` into "starts
+     * hidden, the user may show it" — see {@see isFullyHidden()}.
+     */
+    protected bool $toggleableDeclared = false;
+
+    /** Whether a toggleable column starts unticked in the column picker. */
+    protected bool|Closure $toggledHiddenByDefault = false;
+
+    /** {@see isFullyHidden()}, resolved once: the rule is asked without a record. */
+    private ?bool $fullyHidden = null;
 
     /** @var Closure|null Custom formatter for the cell value */
 
@@ -498,9 +515,67 @@ class Column extends DataComponent implements HasSearchColumns, HasSearchValueTy
         ]), 'content', 'icon', 'url', 'copyValue', 'description');
     }
 
+    /**
+     * Whether the column exists for this request at all — the header, the
+     * cells, the column picker, the export, the summaries, search, sort and the
+     * column filters all ask this.
+     *
+     * Two things take a column away: a failed `permission()` / `authorize()` /
+     * `authorizeUsing()`, which always wins, and `hidden()` / `visible(false)`
+     * on a column that did not declare itself toggleable ({@see isFullyHidden()}).
+     * A column the user merely unticked in the picker still exists; it is
+     * {@see isToggledHiddenByDefault()} and the table state that hide it.
+     */
     public function canView(): bool
     {
-        return $this->isAuthorized();
+        return $this->isAuthorized() && ! $this->isFullyHidden();
+    }
+
+    /** Show the column only when the condition is true (a bool or a Closure asked once, without a record). */
+    public function visible(bool|Closure $condition = true): static
+    {
+        $this->fullyHidden = null;
+
+        return $this->setVisibilityRule($condition);
+    }
+
+    /**
+     * Take the column out of the table when the condition is true.
+     *
+     * Without `toggleable()` the column does not exist for the request: no
+     * header, no cells, no entry in the column picker, no export, search or
+     * sort. To start a column hidden and let the user show it, use
+     * `toggleable(isToggledHiddenByDefault: true)` instead.
+     */
+    public function hidden(bool|Closure $condition = true): static
+    {
+        $this->fullyHidden = null;
+
+        return $this->setHiddenRule($condition);
+    }
+
+    /**
+     * Whether `hidden()` / `visible(false)` removed the column outright: the
+     * rule hides it and the column did not declare itself toggleable. Asked once
+     * per column, without a record; per-row hiding is {@see visibleForRecord()}.
+     */
+    public function isFullyHidden(): bool
+    {
+        if ($this->fullyHidden !== null) {
+            return $this->fullyHidden;
+        }
+
+        if ($this->toggleableDeclared && $this->toggleable) {
+            return $this->fullyHidden = false;
+        }
+
+        return $this->fullyHidden = $this->isHiddenByVisibilityRule();
+    }
+
+    /** The `visible()` / `hidden()` rule alone, authorization aside. */
+    protected function isHiddenByVisibilityRule(): bool
+    {
+        return ! $this->evaluate($this->isVisible) || $this->isHidden();
     }
 
     /**
@@ -788,13 +863,46 @@ class Column extends DataComponent implements HasSearchColumns, HasSearchValueTy
     }
 
     /**
-     * Set whether the column can be toggled in the UI.
+     * Let the user show and hide the column in the column picker, optionally
+     * starting it hidden (a bool, or a Closure asked once without a record).
      */
-    public function toggleable(bool $toggleable = true): static
+    public function toggleable(bool $toggleable = true, bool|Closure $isToggledHiddenByDefault = false): static
     {
         $this->toggleable = $toggleable;
+        $this->toggleableDeclared = true;
+        $this->toggledHiddenByDefault = $isToggledHiddenByDefault;
+        $this->fullyHidden = null;
 
         return $this;
+    }
+
+    /**
+     * Whether the column starts unticked in the column picker — the state a
+     * fresh table, and a reset, begin from.
+     *
+     * `toggleable()->hidden()` still means this, as it did before
+     * `isToggledHiddenByDefault` existed, and raises a deprecation notice.
+     */
+    public function isToggledHiddenByDefault(): bool
+    {
+        if (! $this->toggleable || ! $this->canView()) {
+            return false;
+        }
+
+        if ((bool) $this->evaluate($this->toggledHiddenByDefault)) {
+            return true;
+        }
+
+        if ($this->toggleableDeclared && $this->isHiddenByVisibilityRule()) {
+            Deprecation::warn(
+                'Calling hidden() or visible(false) on a toggleable() column to start it hidden is deprecated, use toggleable(isToggledHiddenByDefault: true) instead. It will be removed in v3.0.',
+                'Column::toggleable()->hidden()',
+            );
+
+            return true;
+        }
+
+        return false;
     }
 
     /**

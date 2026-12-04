@@ -452,6 +452,23 @@ class Table implements Htmlable
      */
     public function getColumns(): array
     {
+        return array_filter(
+            $this->columnSet()->all(),
+            static fn (Column $column): bool => ! $column->isFullyHidden(),
+        );
+    }
+
+    /**
+     * Every declared column, including those `hidden()` took out of the table.
+     *
+     * For tooling that describes the declaration; everything that renders,
+     * queries, exports or restores state reads {@see getColumns()}, where a
+     * fully hidden column does not exist.
+     *
+     * @return array<int, Column>
+     */
+    public function getDeclaredColumns(): array
+    {
         return $this->columnSet()->all();
     }
 
@@ -462,7 +479,9 @@ class Table implements Htmlable
      */
     public function findColumn(string $name): ?Column
     {
-        return $this->columnSet()->find($name);
+        $column = $this->columnSet()->find($name);
+
+        return $column === null || $column->isFullyHidden() ? null : $column;
     }
 
     /** This table's columns as a set, empty until {@see columns()} says otherwise. */

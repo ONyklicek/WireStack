@@ -48,6 +48,28 @@ Tři zjištění, která plán zakládají:
    closure dostane. To je otázka `evaluate()` a jeho pojmenovaných argumentů, ne
    dvou implementací.
 
+### 1.1a Hotovo ve 2.x (2.11)
+
+Sloupcová část zjištění 1 a 2 je zavřená bez BC breaku pro dokumentovaný vzor:
+
+- `Column::canView()` = oprávnění **a** pravidlo `visible()`/`hidden()`, vyhodnocené
+  jednou bez záznamu (`Column::isFullyHidden()`), pokud sloupec **nevolal**
+  `toggleable()`. Takový sloupec pro požadavek neexistuje: `Table::getColumns()` a
+  `findColumn()` ho nevrací, takže zmizí z hlavičky, buněk, výběru sloupců, exportu,
+  sumářů, hledání, řazení, sloupcových filtrů, `TableIntrospector`, řazení sloupců
+  v sortable i z uloženého stavu. Celé deklarované pole dává `getDeclaredColumns()`.
+- `toggleable(bool $toggleable = true, bool|Closure $isToggledHiddenByDefault = false)`
+  s getterem `isToggledHiddenByDefault()`; `WithTable::resetColumns()` a
+  `TableStateSchema` čtou ten. `toggleable()->hidden()` dál znamená „začíná skrytý"
+  a vyvolá deprecation (ve 3.0 zmizí, pak `hidden()` znamená všude „neexistuje").
+- `toggleColumn()` odmítne sloupec, který není přepínatelný nebo neprojde `canView()`.
+
+Zbývá do v3: `toggleable()->hidden()` přestane být výchozím stavem přepínače
+(jen `isToggledHiddenByDefault`), jeden trait viditelnosti (§ 1.2 odrážka 3) a
+buňka přes `visible(fn ($record) => …)` (§ 1.2 odrážka 4). Pasti § 1.3 bod 2 a 3
+jsou ve 2.x vyřešené (export a sumáře čtou `getColumns()`, uložený pohled sloupec
+nevrátí); bod 1 platí dál pro buňkovou část.
+
 ### 1.2 Cíl
 
 - **`visible()` / `hidden()` znamená všude „vykreslit / nevykreslit"**, sloupec

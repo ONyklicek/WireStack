@@ -2191,6 +2191,15 @@ trait WithTable
      */
     public function toggleColumn(string $column): void
     {
+        // Only a column the picker offers may be shown or hidden: one that is
+        // not toggleable, not permitted, or taken out by hidden() stays as the
+        // table declared it, whatever name the browser sends.
+        $target = $this->getTable()->findColumn($column);
+
+        if ($target === null || ! $target->isToggleable() || ! $target->canView()) {
+            return;
+        }
+
         $hidden = $this->tableState->get('columns.hidden', []);
         $isHidden = in_array($column, $hidden, true);
 
@@ -2244,7 +2253,7 @@ trait WithTable
 
         $hidden = [];
         foreach ($table->getColumns() as $column) {
-            if ($column->isToggleable() && ! $column->isVisible()) {
+            if ($column->isToggledHiddenByDefault()) {
                 $hidden[] = $column->getName();
             }
         }
