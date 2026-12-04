@@ -91,7 +91,7 @@ trait WithEditablePanel
 
         $key = $bound->getKey();
 
-        $value = $entry->formatForSave($value);
+        $value = $entry->dehydrateState($value, $bound);
 
         // ── Pre-validate (no DB writes) ──
         $rules = $entry->getEditableRules();

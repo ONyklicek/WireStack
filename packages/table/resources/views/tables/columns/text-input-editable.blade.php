@@ -12,9 +12,9 @@
     $inputClasses = $column->buildInputClasses($hasPrefix, $hasSuffix);
     $attrs = $column->buildInputAttributes();
 
-    $saveOnBlur = $column->getSaveOnBlur() ? 'true' : 'false';
-    $saveOnEnter = $column->getSaveOnEnter() ? 'true' : 'false';
-    $liveValidation = $column->getLiveValidation() ? 'true' : 'false';
+    $saveOnBlur = $column->shouldSaveOnBlur() ? 'true' : 'false';
+    $saveOnEnter = $column->shouldSaveOnEnter() ? 'true' : 'false';
+    $liveValidation = $column->hasLiveValidation() ? 'true' : 'false';
     $debounce = $column->getLiveDebounce();
 
     $wireKey = "tic-{$recordKey}-{$columnName}";

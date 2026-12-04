@@ -154,6 +154,12 @@ All notable changes to the Wire ecosystem will be documented in this file.
   `emptyStateIcon()`, and its `emptyState()` and a widget's `emptyState()` accept Closures.
 - **Tables and widgets poll with the same names.** Both implement `Foundation\Contracts\Polls`: `poll()` and
   `pollOnlyVisible()` set polling up, and `poll(null)` turns it off on a table too.
+- **Editable panel entries dehydrate through the shared seam.** `EditableEntry` implements `DehydratesState`;
+  the panel save calls `dehydrateState($value, $record)`, and an entry class that still overrides
+  `formatForSave()` keeps working. `EditableEntry::rules()` accepts a Closure, and its duplicate
+  `permission()`/`getPermission()` are gone in favour of the inherited `HasAuthorization` ones (same behaviour).
+- **`TextInputColumn` takes Closures where its neighbours do.** `helperText()` comes from the shared
+  `HasHelperText` concern and accepts a Closure; `required()` accepts a Closure asked per record.
 
 ### Deprecated
 
@@ -177,6 +183,9 @@ removed in 3.0.
   `getEmptyStateHeading()`.
 - A widget's `pollingInterval()` and `pollingOnlyVisible()` — use `poll()` and `pollOnlyVisible()`, the names a
   table uses.
+- `EditableEntry::formatForSave()` — use `dehydrateState()` (override `castStateForSave()` for a control's own cast).
+- `TextInputColumn::getSaveOnBlur()`, `getSaveOnEnter()` and `getLiveValidation()` — use `shouldSaveOnBlur()`,
+  `shouldSaveOnEnter()` and `hasLiveValidation()`.
 
 ### Fixed
 

@@ -62,6 +62,7 @@ TextInputColumn::make('name')
     ->rules(['required', 'string', 'max:255'])   // nahradí seznam pravidel
     ->rule('alpha_dash')                         // přidá jedno pravidlo
     ->required()                                 // zkratka: přidá 'required'
+    ->required(fn ($record) => $record->is_paid)  // nebo jen u řádků, kde to Closure řekne
     ->validationMessages(['max' => 'Příliš dlouhé!'])
     ->validationAttribute('celé jméno')          // název použitý ve zprávách
 ```
@@ -213,7 +214,7 @@ a uživatel s rolí `Super Admin` projde vždy.
 
 // Vzhled
 ->inputPrefix(?string $prefix) / ->inputSuffix(?string $suffix)
-->helperText(?string $text)
+->helperText(string|Closure|null $text)
 ->inputClass(?string $class)
 ->autocomplete(?string $autocomplete)
 ->autofocus(bool $autofocus = true)
