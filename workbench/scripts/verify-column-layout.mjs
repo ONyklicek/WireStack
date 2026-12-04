@@ -62,9 +62,25 @@ try {
   check('a pinned column stays put while the rest scrolls', Math.abs((await eval_(leftOf('name'))) - nameLeft) <= 1 && (await eval_(`${scroller}.scrollLeft`)) > 0, `${nameLeft} → ${await eval_(leftOf('name'))}`);
   await eval_(`${scroller}.scrollLeft = 0`);
 
-  // Pin a second one from the view menu: it sits after the first.
+  // Pin a second one from the view menu: it sits after the first. The morph
+  // that answers it touches every cell, and `morph.updated` fires once per
+  // element — the offsets must be measured once for all of them, not once per
+  // element (that made a re-render quadratic in the size of the page).
+  await eval_(`(() => {
+    window.__layoutPasses = 0;
+    const qsa = Document.prototype.querySelectorAll;
+    window.__restoreQsa = () => { Document.prototype.querySelectorAll = qsa };
+    Document.prototype.querySelectorAll = function (selector) {
+      if (selector === 'table[data-wire-pinned]') window.__layoutPasses++;
+      return qsa.call(this, selector);
+    };
+  })()`);
   await eval_(`Livewire.first().call('toggleColumnPin', 'email')`);
   await waitFor(`!! document.querySelector('thead th[data-pinned=email]')`);
+  await new Promise((r) => setTimeout(r, 300));
+  const passes = await eval_(`(() => { window.__restoreQsa(); return window.__layoutPasses })()`);
+  const morphed = await eval_(`document.querySelectorAll('table[data-wire-pinned] *').length`);
+  check('one re-render measures the pinned offsets a handful of times, not once per element', passes > 0 && passes <= 6, `${passes} passes over ${morphed} elements`);
   await waitFor(`parseFloat(document.querySelector('thead th[data-pinned=email]').style.left) > document.querySelector('thead th[data-pinned=name]').getBoundingClientRect().width`).catch(() => {});
   const offset = await eval_(`({ select: document.querySelector('thead th:has([data-testid=table-select-all])').getBoundingClientRect().width, left: parseFloat(document.querySelector('thead th[data-pinned=email]').style.left), name: document.querySelector('thead th[data-pinned=name]').getBoundingClientRect().width, cell: parseFloat(document.querySelector('tbody td[data-pinned=email]').style.left) })`);
   check('a second pinned column sits right after the first, head and body alike', Math.abs(offset.left - offset.name - offset.select) <= 1 && Math.abs(offset.cell - offset.left) <= 1, JSON.stringify(offset));
