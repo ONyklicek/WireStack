@@ -6,6 +6,7 @@ namespace NyonCode\WireCore\Widgets;
 
 use NyonCode\WireCore\Exceptions\InvalidChartDataException;
 use NyonCode\WireCore\Foundation\Concerns\HasExtraAttributes;
+use NyonCode\WireCore\Foundation\Concerns\HasIcon;
 use NyonCode\WireCore\Foundation\Concerns\InteractsWithColor;
 use NyonCode\WireCore\Foundation\Icons\Icon;
 use NyonCode\WireCore\Foundation\Support\EvaluatesClosures;
@@ -24,6 +25,7 @@ class ChartItem
 {
     use EvaluatesClosures;
     use HasExtraAttributes;
+    use HasIcon;
     use InteractsWithColor;
 
     protected float $value = 0.0;
@@ -31,8 +33,6 @@ class ChartItem
     protected ?string $formattedValue = null;
 
     protected ?float $percentage = null;
-
-    protected ?string $icon = null;
 
     public function __construct(protected string $label) {}
 
@@ -76,7 +76,7 @@ class ChartItem
      */
     public function getColor(): string
     {
-        return $this->color ?? 'primary';
+        return $this->resolveColorState() ?? 'primary';
     }
 
     /**
@@ -104,18 +104,6 @@ class ChartItem
     public function hasPercentage(): bool
     {
         return $this->percentage !== null;
-    }
-
-    public function icon(string|Icon|null $icon): static
-    {
-        $this->icon = $icon instanceof Icon ? $icon->value() : $icon;
-
-        return $this;
-    }
-
-    public function getIcon(): ?string
-    {
-        return $this->icon;
     }
 
     public function getLabel(): string

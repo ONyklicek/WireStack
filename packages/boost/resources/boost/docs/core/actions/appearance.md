@@ -22,13 +22,14 @@ Action::make('edit')
 // Or hide just the label
 Action::make('edit')
     ->icon('pencil')
-    ->hideLabel();          // onlyIcon() is the same call under a name that reads better here
+    ->hiddenLabel();        // the label still names the button for assistive technology
 ```
 
-`iconButton()` and `hideLabel()` are not the same thing: the first also gives the
+`iconButton()` and `hiddenLabel()` are not the same thing: the first also gives the
 button the square icon-button shape and its own colour resolver, the second only
-takes the words away. `onlyIcon()` is an alias of `hideLabel(true)`, kept because
-that is what the call means at a row-action call site.
+takes the words away. `hiddenLabel()` is the name every labelled component uses;
+the older `hideLabel()` and `onlyIcon()` still work, raise a deprecation notice,
+and are removed in 3.0.
 
 ## URL Actions
 

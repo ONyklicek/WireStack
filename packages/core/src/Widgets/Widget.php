@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace NyonCode\WireCore\Widgets;
 
+use Closure;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Contracts\View\View;
 use NyonCode\WireCore\Foundation\Concerns\CanBeDisabled;
@@ -15,6 +16,7 @@ use NyonCode\WireCore\Foundation\Concerns\HasVisibility;
 use NyonCode\WireCore\Foundation\Concerns\InteractsWithStateConditions;
 use NyonCode\WireCore\Foundation\Contracts\ActionContract;
 use NyonCode\WireCore\Foundation\Contracts\HasFieldActions;
+use NyonCode\WireCore\Foundation\Contracts\Polls;
 use NyonCode\WireCore\Foundation\Schema\Section;
 use NyonCode\WireCore\Foundation\Support\EvaluatesClosures;
 use NyonCode\WireCore\Widgets\Concerns\CanBeLazy;
@@ -29,7 +31,7 @@ use NyonCode\WireCore\Widgets\Concerns\HasWidgetFilter;
  *
  * @phpstan-consistent-constructor
  */
-abstract class Widget implements HasFieldActions, Htmlable
+abstract class Widget implements HasFieldActions, Htmlable, Polls
 {
     use CanBeDisabled;
     use CanBeLazy;
@@ -49,6 +51,10 @@ abstract class Widget implements HasFieldActions, Htmlable
     protected ?string $heading = null;
 
     protected ?string $description = null;
+
+    private ?Closure $headingUsing = null;
+
+    private ?Closure $descriptionUsing = null;
 
     protected ?string $key = null;
 
@@ -83,30 +89,36 @@ abstract class Widget implements HasFieldActions, Htmlable
         return $this->key;
     }
 
-    /** Set the widget heading. */
-    public function heading(?string $heading): static
+    /**
+     * Set the widget heading (a string, or a Closure asked when the widget
+     * renders). A Closure is held beside the string slot so a subclass that
+     * declares `protected ?string $heading = '…'` keeps working.
+     */
+    public function heading(string|Closure|null $heading): static
     {
-        $this->heading = $heading;
+        $this->headingUsing = $heading instanceof Closure ? $heading : null;
+        $this->heading = $heading instanceof Closure ? null : $heading;
 
         return $this;
     }
 
     public function getHeading(): ?string
     {
-        return $this->heading;
+        return $this->headingUsing !== null ? $this->evaluate($this->headingUsing) : $this->heading;
     }
 
-    /** Set the descriptive subheading shown under the heading. */
-    public function description(?string $description): static
+    /** Set the descriptive subheading shown under the heading (a string or a Closure). */
+    public function description(string|Closure|null $description): static
     {
-        $this->description = $description;
+        $this->descriptionUsing = $description instanceof Closure ? $description : null;
+        $this->description = $description instanceof Closure ? null : $description;
 
         return $this;
     }
 
     public function getDescription(): ?string
     {
-        return $this->description;
+        return $this->descriptionUsing !== null ? $this->evaluate($this->descriptionUsing) : $this->description;
     }
 
     /**

@@ -54,7 +54,7 @@ class WpDashboard extends Component
 
             // Only the second widget polls, so everything else on the page is a
             // witness for what a tick must not re-render.
-            return $i === 2 ? $widget->pollingInterval('10s') : $widget;
+            return $i === 2 ? $widget->poll('10s') : $widget;
         }, range(1, $this->count));
     }
 

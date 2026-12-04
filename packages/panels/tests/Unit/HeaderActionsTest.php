@@ -132,6 +132,45 @@ class HaListTickets extends ListPage
     }
 }
 
+/** Header actions folded into groups the user may not see. */
+class HaListHiddenGroups extends ListPage
+{
+    protected static ?string $resource = HaTicketResource::class;
+
+    public static int $ran = 0;
+
+    protected function headerActions(): array
+    {
+        return [
+            ActionGroup::make([
+                Action::make('secret')->action(fn () => static::$ran++),
+                Action::make('secretModal')->form([TextInput::make('note')])->action(fn () => static::$ran++),
+            ])->hidden(),
+            ActionGroup::make([
+                ActionGroup::make([Action::make('deep')->action(fn () => static::$ran++)]),
+            ])->visible(fn () => false),
+        ];
+    }
+}
+
+/** A record page whose group hides for one record only. */
+class HaEditGroupedTicket extends EditPage
+{
+    protected static ?string $resource = HaTicketResource::class;
+
+    protected function headerActions(): array
+    {
+        return [
+            ActionGroup::make([
+                Action::make('archive')->action(fn (Model $record) => $record->update(['subject' => 'Archived'])),
+                ActionGroup::make([
+                    Action::make('purge')->action(fn (Model $record) => $record->update(['subject' => 'Purged'])),
+                ]),
+            ])->hidden(fn (?Model $record): bool => $record?->getAttribute('subject') === 'Hidden'),
+        ];
+    }
+}
+
 class HaCreateTicket extends CreatePage
 {
     protected static ?string $resource = HaTicketResource::class;
@@ -520,4 +559,43 @@ it('draws a bare page of the application own with no heading at all', function (
     expect($html)->toContain('data-testid="ha-bare"')
         ->and($html)->not->toContain('<h1')
         ->and($html)->not->toContain('data-testid="page-header-actions"');
+});
+
+it('refuses a header action inside a hidden group, directly and through its modal', function () {
+    haSignIn();
+    HaListHiddenGroups::$ran = 0;
+
+    $component = Livewire::test(HaListHiddenGroups::class)
+        ->call('executeHeaderAction', 'secret')
+        ->call('openHeaderActionModal', 'secretModal');
+
+    expect($component->get('tableState.modal.actions'))->toBeEmpty()
+        ->and($component->html())->not->toContain('secret')
+        ->and(HaListHiddenGroups::$ran)->toBe(0);
+});
+
+it('refuses a header action inside a nested group of a hidden group', function () {
+    haSignIn();
+    HaListHiddenGroups::$ran = 0;
+
+    Livewire::test(HaListHiddenGroups::class)->call('executeHeaderAction', 'deep');
+
+    expect(HaListHiddenGroups::$ran)->toBe(0);
+});
+
+it('refuses a record page action whose group hides for that record, at any depth', function () {
+    haSignIn();
+
+    $hidden = HaTicket::query()->create(['subject' => 'Hidden']);
+    $shown = HaTicket::query()->create(['subject' => 'Shown']);
+
+    Livewire::test(HaEditGroupedTicket::class, ['record' => $hidden->getKey()])
+        ->call('mountAction', 'archive')
+        ->call('mountAction', 'purge');
+
+    expect($hidden->fresh()->getAttribute('subject'))->toBe('Hidden');
+
+    Livewire::test(HaEditGroupedTicket::class, ['record' => $shown->getKey()])->call('mountAction', 'archive');
+
+    expect($shown->fresh()->getAttribute('subject'))->toBe('Archived');
 });

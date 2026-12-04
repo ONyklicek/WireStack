@@ -36,12 +36,12 @@
             data-testid="action-group-trigger" @wireEl('action-group-trigger')
             :aria-expanded="open"
             aria-haspopup="menu"
-            class="relative {{ $group->getTriggerClasses() }}"
-            @if($group->getTooltip()) title="{{ $group->getTooltip() }}" @endif
+            class="relative {{ $group->getTriggerClasses($record) }}"
+            @if($tooltip = $group->getTooltip($record)) title="{{ $tooltip }}" @endif
         >
-            {{ $group->getTriggerIconHtml() }}
-            @if($group->getLabel())
-                <span>{{ $group->getLabel() }}</span>
+            {{ $group->getTriggerIconHtml($record) }}
+            @if($label = $group->getLabel($record))
+                <span>{{ $label }}</span>
                 {{ $group->getChevronSvg() }}
             @endif
             {{ $group->getBadgeHtml() }}

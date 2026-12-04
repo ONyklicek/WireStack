@@ -72,7 +72,7 @@ function abShapes(): array
     return [
         'plain' => fn () => Action::make('edit')->label('Edit'),
         'icon' => fn () => Action::make('edit')->label('Edit')->icon('outline:pencil'),
-        'icon only' => fn () => Action::make('edit')->label('Edit')->icon('outline:pencil')->hideLabel(),
+        'icon only' => fn () => Action::make('edit')->label('Edit')->icon('outline:pencil')->hiddenLabel(),
         'icon after' => fn () => Action::make('edit')->label('Edit')->icon('outline:pencil', 'after'),
         'coloured' => fn () => Action::make('del')->label('Delete')->color('danger'),
         'sized' => fn () => Action::make('edit')->label('Edit')->size('lg'),

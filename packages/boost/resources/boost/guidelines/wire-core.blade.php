@@ -57,7 +57,7 @@ Row, header and bulk actions are objects with a fluent API and lifecycle hooks:
 - Color, icon and visibility come from the shared `HasColor`, `HasIcons`, `HasVisibility` concerns.
 - On actions, `->label()`, `->icon()`, `->color()`, `->tooltip()` and `->size()` each accept `string|Closure|null`,
   so they can be computed per row — the Closure receives the record: `->color(fn ($record) => $record->isPaid() ? 'success' : 'danger')`.
-  This differs from table columns, where `->color()` is static and per-state colors use `->colorUsing()` / `->colors()`.
+  Table columns take the same row Closure on `->color()`; per-state colors use `->colorUsing()` / `->colors()`.
 - `->action(fn ($record) => …)` runs the action; the callback receives the current record.
 - Actions are not table-only. Any Livewire component can declare and run them (modal, form, wizard,
   confirmation, full lifecycle) with the `WithActions` trait plus a @verbatim`<x-wire-actions::modal-host />`@endverbatim component —

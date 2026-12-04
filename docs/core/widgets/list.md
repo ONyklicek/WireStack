@@ -114,7 +114,7 @@ class OperationsDashboard extends Dashboard
             ListWidget::make()                                              // [tl! focus:start]
                 ->heading('Recent orders')
                 ->description('The last ten, newest first')
-                ->pollingInterval('30s')
+                ->poll('30s')
                 ->items(fn () => Order::with('customer')
                     ->latest()
                     ->limit(10)                      // the limit belongs to the query
@@ -141,7 +141,7 @@ class OperationsDashboard extends Dashboard
 
 Everything else a list widget takes is shared and documented centrally:
 `items()`, `emptyState()`, `filter()`, `lazy()`, `heading()`, `columnSpan()`,
-`pollingInterval()` and the authorization setters are on the
+`poll()` and the authorization setters are on the
 [widget base](index.md#widget-api-reference).
 
 ---

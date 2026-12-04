@@ -124,6 +124,7 @@ The modal form binds to the public `actionModalFormData` property; `fillFormUsin
 ## Rules
 
 - A field's `make($name)` argument is the key under the form `statePath`.
+- A repeater's empty text is `->emptyStateHeading()` (the older `emptyLabel()` is deprecated until 3.0).
 - Put validation on the field (`->required()`, `->rules([...])`); `->rules()` also accepts a Closure for state-dependent rules.
 - Prefer conditioning shortcuts over hand-written closures: `requiredIf`/`requiredUnless`/`requiredWith`, `visibleWhen`/`hiddenWhen`/`disabledWhen`.
 - Opt into live validation per field with `->validateLive()` / `->validateOnBlur()`.

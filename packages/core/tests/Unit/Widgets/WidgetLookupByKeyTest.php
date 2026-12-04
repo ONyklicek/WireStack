@@ -31,7 +31,7 @@ class WlkDashboard extends Component
                 ->heading('Widget '.$i)
                 ->stats([Stat::make('Users', (string) $i)])
                 ->filter(['a' => 'A', 'b' => 'B'])
-                ->pollingInterval('10s')
+                ->poll('10s')
                 ->visible(function () use ($i): bool {
                     self::$asked[$i] = (self::$asked[$i] ?? 0) + 1;
 

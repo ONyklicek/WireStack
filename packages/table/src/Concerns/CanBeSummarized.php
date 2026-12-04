@@ -301,8 +301,8 @@ trait CanBeSummarized
                 decimals: $this->summaryDecimals,
                 decimalSeparator: $this->summaryDecimalSeparator,
                 thousandsSeparator: $this->summaryThousandsSeparator,
-                prefix: $this->prefix ?? null,
-                suffix: $this->suffix ?? null,
+                prefix: $this->getPrefix(),
+                suffix: $this->getSuffix(),
                 number: $this->summaryNumberFormatter(),
             ),
         );

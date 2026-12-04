@@ -56,6 +56,7 @@ app(Tours::class)->register(
 
 - Extend existing Foundation concerns instead of duplicating `match` maps or resolvers.
 - Attach modals/confirmations to actions rather than hand-rolling modal state.
+- Canonical names (the old ones are deprecated until 3.0): `->hiddenLabel()` on an action (not `hideLabel()`/`onlyIcon()`), `isConfirmationRequired()`, `poll()` / `pollOnlyVisible()` and `emptyStateHeading()` on widgets, `dehydrateState()` on an `EditableEntry` (override `castStateForSave()` for a control's cast).
 - A public component method that only PHP should call gets `#[ServerOnly]`
   (`NyonCode\WireCore\Foundation\Attributes\ServerOnly`); a server-decided public property gets `#[Locked]`.
 - Guard an action with `authorize()` / `permission()` / `authorizeUsing()`, not by hiding it: the host re-checks

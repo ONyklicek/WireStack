@@ -36,8 +36,13 @@ it('exposes input type variants', function () {
         ->and(TextInputColumn::make('a')->numeric()->getInputType())->toBe('number')
         ->and(TextInputColumn::make('a')->email()->getInputType())->toBe('email')
         ->and(TextInputColumn::make('a')->tel()->getInputType())->toBe('tel')
-        ->and(TextInputColumn::make('a')->url()->getInputType())->toBe('url')
         ->and(TextInputColumn::make('a')->password()->getInputType())->toBe('password');
+});
+
+it('keeps url() as a deprecated spelling of type(\'url\')', function () {
+    $column = expectDeprecation(fn () => TextInputColumn::make('a')->url(), 'TextInputColumn::url', 'TextInputColumn::type');
+
+    expect($column->getInputType())->toBe('url');
 });
 
 it('integer and decimal set a numeric step', function () {
@@ -329,9 +334,9 @@ it('exposes blade getters and save behaviour flags', function () {
     expect($column->getInputPrefix())->toBe('$')
         ->and($column->getInputSuffix())->toBe('kg')
         ->and($column->getHelperText())->toBe('hint')
-        ->and($column->getSaveOnBlur())->toBeFalse()
-        ->and($column->getSaveOnEnter())->toBeFalse()
-        ->and($column->getLiveValidation())->toBeTrue()
+        ->and($column->shouldSaveOnBlur())->toBeFalse()
+        ->and($column->shouldSaveOnEnter())->toBeFalse()
+        ->and($column->hasLiveValidation())->toBeTrue()
         ->and($column->getLiveDebounce())->toBe(250);
 });
 
@@ -423,4 +428,29 @@ it('tells the row how many lines the message takes', function () {
 it('keeps the helper text wrapping in the input and its space while an error shows', function () {
     expect(editableCell())->toMatch('/<p :class="error && \'invisible\'" class="[^"]*w-0 min-w-full whitespace-normal break-words/')
         ->not->toContain('x-show="!error"');
+});
+
+it('keeps the get*() save-behaviour getters as deprecated aliases', function () {
+    $column = TextInputColumn::make('a')->saveOnBlur(false)->saveOnEnter(false)->liveValidation();
+
+    expect(expectDeprecation(fn () => $column->getSaveOnBlur(), 'TextInputColumn::getSaveOnBlur', 'TextInputColumn::shouldSaveOnBlur'))->toBeFalse()
+        ->and(expectDeprecation(fn () => $column->getSaveOnEnter(), 'TextInputColumn::getSaveOnEnter', 'TextInputColumn::shouldSaveOnEnter'))->toBeFalse()
+        ->and(expectDeprecation(fn () => $column->getLiveValidation(), 'TextInputColumn::getLiveValidation', 'TextInputColumn::hasLiveValidation'))->toBeTrue();
+});
+
+it('takes a Closure for the helper text and for required()', function () {
+    $record = new class extends Model
+    {
+        protected $guarded = [];
+    };
+
+    $column = TextInputColumn::make('a')
+        ->helperText(fn () => 'Shown under the input')
+        ->required(fn ($record) => $record->strict === true)
+        ->rule('max:5');
+
+    expect($column->getHelperText())->toBe('Shown under the input')
+        ->and($column->getRules((clone $record)->forceFill(['strict' => true])))->toBe(['required', 'max:5'])
+        ->and($column->getRules((clone $record)->forceFill(['strict' => false])))->toBe(['max:5'])
+        ->and(TextInputColumn::make('a')->required()->required(fn () => true)->getRules($record))->toBe(['required']);
 });

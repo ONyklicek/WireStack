@@ -51,38 +51,6 @@ class IconColumn extends Column
         return $this;
     }
 
-    /** Set the icon shown for a truthy value in boolean() mode. */
-    public function trueIcon(string|Icon|null $icon): static
-    {
-        $this->trueIcon = $icon instanceof Icon ? $icon->value() : ($icon ?? 'check-circle');
-
-        return $this;
-    }
-
-    /** Set the icon shown for a falsy value in boolean() mode. */
-    public function falseIcon(string|Icon $icon): static
-    {
-        $this->falseIcon = $icon instanceof Icon ? $icon->value() : $icon;
-
-        return $this;
-    }
-
-    /** Set the color used for a truthy value in boolean() mode. */
-    public function trueColor(string|Color $color): static
-    {
-        $this->trueColor = $color instanceof Color ? $color->value : $color;
-
-        return $this;
-    }
-
-    /** Set the color used for a falsy value in boolean() mode. */
-    public function falseColor(string|Color $color): static
-    {
-        $this->falseColor = $color instanceof Color ? $color->value : $color;
-
-        return $this;
-    }
-
     public function renderCell(Model $record): string
     {
         if (! $this->canView() || ! $this->isVisibleForRecord($record)) {
@@ -91,7 +59,7 @@ class IconColumn extends Column
 
         $state = $this->getState($record);
         $icon = $this->getIconForState($state);
-        $color = $this->getColorForState($state);
+        $color = $this->withColorRecord($record, fn () => $this->getColorForState($state));
 
         if (! $icon) {
             return $this->getEmptyCellText();

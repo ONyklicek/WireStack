@@ -194,7 +194,7 @@
              rendered an add button over blank space and left the user to infer
              the list was empty rather than broken. --}}
         <p data-testid="form-repeater-{{ $statePath }}-empty" class="rounded-lg border border-dashed border-gray-200 px-3 py-4 text-center text-sm text-gray-500 dark:border-gray-600 dark:text-gray-400">
-            {{ $field->getEmptyLabel() }}
+            {{ $field->getEmptyStateHeading() }}
         </p>
     @endif
 

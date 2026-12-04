@@ -263,6 +263,11 @@ it('says the card layout is empty instead of showing bare space', function () {
 });
 
 it('lets the empty message be named', function () {
-    expect(Repeater::make('items')->getEmptyLabel())->toBe('No items yet')
-        ->and(Repeater::make('items')->emptyLabel('No contacts yet')->getEmptyLabel())->toBe('No contacts yet');
+    expect(Repeater::make('items')->getEmptyStateHeading())->toBe('No items yet')
+        ->and(Repeater::make('items')->emptyStateHeading('No contacts yet')->getEmptyStateHeading())->toBe('No contacts yet')
+        ->and(Repeater::make('items')->emptyStateHeading(fn () => 'Computed')->getEmptyStateHeading())->toBe('Computed');
+
+    $legacy = expectDeprecation(fn () => Repeater::make('items')->emptyLabel('Old name'), 'Repeater::emptyLabel', 'Repeater::emptyStateHeading');
+
+    expect(expectDeprecation(fn () => $legacy->getEmptyLabel(), 'Repeater::getEmptyLabel', 'Repeater::getEmptyStateHeading'))->toBe('Old name');
 });

@@ -74,7 +74,7 @@ final class TableStateSchema
         $hidden = [];
 
         foreach ($table->getColumns() as $column) {
-            if ($column->isToggleable() && ! $column->isVisible()) {
+            if ($column->isToggledHiddenByDefault()) {
                 $hidden[] = $column->getName();
             }
         }

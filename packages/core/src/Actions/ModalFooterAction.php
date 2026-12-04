@@ -11,6 +11,7 @@ use NyonCode\WireCore\Foundation\Colors\Color;
 use NyonCode\WireCore\Foundation\Concerns\InteractsWithColor;
 use NyonCode\WireCore\Foundation\Icons\Icon;
 use NyonCode\WireCore\Foundation\Support\ContextualCallback;
+use NyonCode\WireCore\Foundation\Support\EvaluatesClosures;
 use NyonCode\WireCore\Foundation\Support\NameLabel;
 
 /**
@@ -34,6 +35,7 @@ use NyonCode\WireCore\Foundation\Support\NameLabel;
  */
 class ModalFooterAction
 {
+    use EvaluatesClosures;
     use HasVisibility;
     use InteractsWithColor;
 
@@ -159,7 +161,7 @@ class ModalFooterAction
 
     public function getColor(): string
     {
-        return $this->color ?? Color::Gray->value;
+        return $this->resolveColorState() ?? Color::Gray->value;
     }
 
     public function isOutlined(): bool

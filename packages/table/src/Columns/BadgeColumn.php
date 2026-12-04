@@ -34,7 +34,7 @@ class BadgeColumn extends Column
             return $this->getEmptyCellText();
         }
 
-        $color = $this->getColorForState($state);
+        $color = $this->withColorRecord($record, fn () => $this->getColorForState($state));
         $icon = $this->getIconForState($state);
 
         // §7: the badge markup is a function of its (low-cardinality) state, so the

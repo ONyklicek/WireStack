@@ -35,7 +35,7 @@ it('accepts an Infolist instance', function () {
 it('does not require confirmation when an infolist is set', function () {
     $action = ViewAction::make()->infolist([TextEntry::make('name')]);
 
-    expect($action->doesRequireConfirmation())->toBeFalse();
+    expect($action->isConfirmationRequired())->toBeFalse();
 });
 
 it('reports hasInfolist in the modal config', function () {

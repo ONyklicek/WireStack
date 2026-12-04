@@ -97,7 +97,7 @@ it('builds solid button render data from canonical size and color resolvers', fu
     $data = Action::make('approve')
         ->color('success')
         ->size('md')
-        ->getRenderData($record);
+        ->toButtonRenderArray($record);
 
     expect($data['classes'])->toContain('px-3 py-2 text-sm gap-2')
         ->and($data['classes'])->toContain('bg-emerald-700 text-white hover:bg-emerald-800 focus:ring-emerald-500 dark:bg-emerald-400 dark:text-gray-950 dark:hover:bg-emerald-300');
@@ -122,7 +122,7 @@ it('builds outlined button render data from canonical resolvers', function () {
         ->outlined()
         ->color('primary')
         ->size('sm')
-        ->getRenderData($record);
+        ->toButtonRenderArray($record);
 
     expect($data['classes'])->toContain('px-2.5 py-1.5 text-sm gap-1.5')
         ->and($data['classes'])->toContain('border border-primary-600 text-primary-600 hover:bg-primary-50 focus:ring-primary-500 dark:border-primary-400 dark:text-primary-400 dark:hover:bg-primary-900/20');
@@ -140,7 +140,7 @@ it('builds icon button render data from canonical icon button resolver', functio
         ->iconButton()
         ->color('danger')
         ->size('lg')
-        ->getRenderData($record);
+        ->toButtonRenderArray($record);
 
     expect($data['classes'])->toContain('p-2.5')
         ->and($data['classes'])->toContain('text-red-700 hover:bg-red-50 focus:ring-red-500 dark:text-red-400 dark:hover:bg-red-900/20')
@@ -154,7 +154,7 @@ it('builds quiet button render data (neutral at rest, color on intent)', functio
     };
     $record->forceFill(['id' => 1]);
 
-    $data = Action::make('edit')->quiet()->color('primary')->getRenderData($record);
+    $data = Action::make('edit')->quiet()->color('primary')->toButtonRenderArray($record);
 
     expect($data['classes'])->toContain('text-gray-600')
         ->and($data['classes'])->toContain('hover:text-primary-600')
@@ -169,7 +169,7 @@ it('honors ->solid() as an escape hatch under a quiet table', function () {
     };
     $record->forceFill(['id' => 1]);
 
-    $data = Action::make('approve')->quiet()->solid()->color('success')->getRenderData($record);
+    $data = Action::make('approve')->quiet()->solid()->color('success')->toButtonRenderArray($record);
 
     // solid() wins: the filled button returns, quiet is ignored.
     expect($data['classes'])->toContain('bg-emerald-700 text-white');
@@ -182,8 +182,8 @@ it('leaves outlined and icon buttons unaffected by quiet', function () {
     };
     $record->forceFill(['id' => 1]);
 
-    $outlined = Action::make('edit')->quiet()->outlined()->color('primary')->getRenderData($record);
-    $icon = Action::make('delete')->quiet()->icon('trash')->iconButton()->color('danger')->getRenderData($record);
+    $outlined = Action::make('edit')->quiet()->outlined()->color('primary')->toButtonRenderArray($record);
+    $icon = Action::make('delete')->quiet()->icon('trash')->iconButton()->color('danger')->toButtonRenderArray($record);
 
     expect($outlined['classes'])->toContain('border border-primary-600')
         ->and($icon['classes'])->toContain('text-red-700 hover:bg-red-50');
@@ -302,13 +302,33 @@ it('can be set as icon button', function () {
 // ─── Hide Label ─────────────────────────────────────────────────────────────
 
 it('does not hide label by default', function () {
-    expect(Action::make('test')->isHideLabel())->toBeFalse();
+    expect(Action::make('test')->isLabelHidden())->toBeFalse();
 });
 
 it('can hide label', function () {
-    expect(Action::make('test')->hideLabel()->isHideLabel())->toBeTrue();
+    expect(Action::make('test')->hiddenLabel()->isLabelHidden())->toBeTrue()
+        ->and(Action::make('test')->hiddenLabel()->hiddenLabel(false)->isLabelHidden())->toBeFalse();
 });
 
-it('onlyIcon is an alias for hideLabel', function () {
-    expect(Action::make('test')->onlyIcon()->isHideLabel())->toBeTrue();
+it('keeps hideLabel(), onlyIcon() and isHideLabel() as deprecated aliases', function () {
+    expect(expectDeprecation(fn () => Action::make('test')->hideLabel(), 'Action::hideLabel', 'Action::hiddenLabel')->isLabelHidden())->toBeTrue()
+        ->and(expectDeprecation(fn () => Action::make('test')->onlyIcon(), 'Action::onlyIcon', 'Action::hiddenLabel')->isLabelHidden())->toBeTrue()
+        ->and(expectDeprecation(fn () => Action::make('test')->hiddenLabel()->isHideLabel(), 'Action::isHideLabel', 'Action::isLabelHidden'))->toBeTrue();
+});
+
+it('renders a hidden label as the icon alone', function () {
+    $record = new class extends Model {};
+    $data = Action::make('edit')->label('Edit')->icon('pencil')->hiddenLabel()->toButtonRenderArray($record);
+
+    expect($data['label'])->toBe('')
+        ->and($data['hideLabel'])->toBeTrue();
+});
+
+it('keeps getRenderData() as a deprecated alias of toButtonRenderArray()', function () {
+    $record = new class extends Model {};
+    $action = Action::make('edit')->color('primary');
+
+    $data = expectDeprecation(fn () => $action->getRenderData($record), 'Action::getRenderData', 'Action::toButtonRenderArray');
+
+    expect($data)->toEqual($action->toButtonRenderArray($record));
 });

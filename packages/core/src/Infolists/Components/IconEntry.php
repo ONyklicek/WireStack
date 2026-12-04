@@ -36,38 +36,6 @@ class IconEntry extends Entry
         return $this;
     }
 
-    /** Set the icon shown for a truthy state in boolean() mode. */
-    public function trueIcon(string $icon): static
-    {
-        $this->trueIcon = $icon;
-
-        return $this;
-    }
-
-    /** Set the icon shown for a falsy state in boolean() mode. */
-    public function falseIcon(string $icon): static
-    {
-        $this->falseIcon = $icon;
-
-        return $this;
-    }
-
-    /** Set the color used for a truthy state in boolean() mode (default success). */
-    public function trueColor(string $color): static
-    {
-        $this->trueColor = $color;
-
-        return $this;
-    }
-
-    /** Set the color used for a falsy state in boolean() mode (default danger). */
-    public function falseColor(string $color): static
-    {
-        $this->falseColor = $color;
-
-        return $this;
-    }
-
     public function getResolvedIcon(): ?string
     {
         return $this->getIconForState($this->getState());

@@ -368,7 +368,10 @@ trait InteractsWithTableActions
         // An inactive record whose state withholds its actions refuses the modal
         // too: the inert action cell is a client fact, and a modal opened from a
         // forged mount would run the action at the end of it.
-        if (! $record || $this->isRowActionLocked($recordKey, $record) || $action->isDisabled($record)) {
+        // A hidden or unauthorized action — on its own or through a group it sits
+        // in — opens nothing either: the submit would only be refused, and its
+        // form defaults are not the caller's to read.
+        if (! $record || $this->isRowActionLocked($recordKey, $record) || $action->isDisabled($record) || ! $action->canExecute($record)) {
             return;
         }
 
