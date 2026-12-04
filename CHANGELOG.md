@@ -147,6 +147,8 @@ All notable changes to the Wire ecosystem will be documented in this file.
 - **A column's `color()`, `prefix()` and `suffix()` take a Closure given the row's `$record`.** `color()` tints
   the column's icon (and a `RatingColumn`'s stars) per row, the same way `iconColor()` does; a `BadgeColumn`'s
   `colors()` / `colorUsing()` are unchanged. A `HeaderAction`'s `url()` takes a Closure.
+- **A column and an infolist `TextEntry` share one `weight()`.** Both take a `FontWeight`, a keyword or a
+  Closure, and both answer `getWeight()` and `getWeightClass()`.
 
 ### Deprecated
 
@@ -162,6 +164,7 @@ removed in 3.0.
   a link, as it does on every other surface.
 - `toggleable()->hidden()` (or `->visible(false)`) on a column to start it unticked in the picker — use
   `toggleable(isToggledHiddenByDefault: true)`. In 3.0 `hidden()` takes a column out of the table on every column.
+- `Column::getTextWeight()` — use `getWeight()`, the getter an infolist entry already had.
 
 ### Fixed
 

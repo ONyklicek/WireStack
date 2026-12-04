@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace NyonCode\WireTable\Concerns;
 
+use NyonCode\WireCore\Core\Support\Deprecation;
 use NyonCode\WireCore\Foundation\Colors\Color;
 use NyonCode\WireCore\Foundation\Concerns\HasFontWeight;
-use NyonCode\WireCore\Foundation\Enums\FontWeight;
+use NyonCode\WireCore\Foundation\Concerns\InteractsWithFontWeight;
 use NyonCode\WireTable\Columns\Column;
 
 /**
@@ -28,11 +29,11 @@ use NyonCode\WireTable\Columns\Column;
  */
 trait HasTextStyling
 {
+    // weight() / getWeight(): the shared font-weight state, as on an infolist entry.
+    use InteractsWithFontWeight;
+
     /** @var string|null Text size class or value (e.g., 'sm', 'lg', '1.2rem') */
     protected ?string $textSize = null;
-
-    /** @var string|null Font weight (e.g., 'bold', '500') */
-    protected ?string $textWeight = null;
 
     /** @var string|null Text color (e.g., 'red-500', '#FF0000') */
     protected ?string $textColor = null;
@@ -50,17 +51,14 @@ trait HasTextStyling
         return $this->textSize;
     }
 
-    /** Set the cell font weight (a `FontWeight` enum or keyword like `semibold`). */
-    public function weight(string|FontWeight $weight): static
-    {
-        $this->textWeight = $weight instanceof FontWeight ? $weight->value : $weight;
-
-        return $this;
-    }
-
+    /**
+     * @deprecated since 2.11, use getWeight() instead; removed in 3.0.
+     */
     public function getTextWeight(): ?string
     {
-        return $this->textWeight;
+        Deprecation::method('Column::getTextWeight', 'Column::getWeight', '3.0');
+
+        return $this->getWeight();
     }
 
     /** Set the cell text color (a palette name or `Color` enum). */
@@ -95,8 +93,8 @@ trait HasTextStyling
             };
         }
 
-        if ($this->textWeight) {
-            $classes[] = HasFontWeight::getFontWeightClasses($this->textWeight);
+        if ($weight = $this->getWeight()) {
+            $classes[] = HasFontWeight::getFontWeightClasses($weight);
         }
 
         if ($this->textColor) {
