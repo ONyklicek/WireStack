@@ -6,6 +6,11 @@ namespace NyonCode\WireCore\Core\Components;
 
 /**
  * Shared date-specific behavior for date columns and date pickers.
+ *
+ * Never adopted: no column or field extends it, and nothing in the stack
+ * reads it.
+ *
+ * @deprecated since 2.11, no replacement; removed in 3.0.
  */
 class DateComponent extends DataComponent
 {

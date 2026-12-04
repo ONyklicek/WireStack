@@ -134,3 +134,38 @@ if (class_exists(BoostTestCase::class)) {
         __DIR__.'/../packages/boost/tests/Feature',
     );
 }
+
+/**
+ * Run `$callback` and assert it raised exactly the deprecation notice the
+ * convention prescribes for a renamed method — `Old::method() is deprecated,
+ * use New::method() instead` — returning whatever the callback returned so the
+ * alias's own result can be asserted in the same breath.
+ */
+function expectDeprecation(callable $callback, string $old, ?string $new = null): mixed
+{
+    NyonCode\WireCore\Core\Support\Deprecation::enable();
+    NyonCode\WireCore\Core\Support\Deprecation::reset();
+
+    $messages = [];
+    set_error_handler(static function (int $errno, string $message) use (&$messages): bool {
+        $messages[] = $message;
+
+        return true;
+    }, E_USER_DEPRECATED);
+
+    try {
+        $result = $callback();
+    } finally {
+        restore_error_handler();
+    }
+
+    expect($messages)->not->toBeEmpty()
+        ->and($messages[0])->toContain($old.'() is deprecated')
+        ->and($messages[0])->toContain('v3.0');
+
+    if ($new !== null) {
+        expect($messages[0])->toContain('use '.$new.'() instead');
+    }
+
+    return $result;
+}

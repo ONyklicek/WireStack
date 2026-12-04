@@ -126,6 +126,17 @@ All notable changes to the Wire ecosystem will be documented in this file.
 - **Discovered resources and dashboards are cached with the configuration.** Once the configuration is
   cached, the folders are no longer walked on every boot; caching the configuration again rescans them.
 
+### Deprecated
+
+Each one still works and raises a PHP deprecation notice (`E_USER_DEPRECATED`) once per request, and each is
+removed in 3.0.
+
+- `Action::getRenderData()` — use `toButtonRenderArray()`.
+- The `NyonCode\WireCore\Actions\Concerns\HasColor` trait — use `NyonCode\WireCore\Foundation\Concerns\HasColor`.
+- The `HasButtonStyles` action trait, which no action uses any more.
+- `TextComponent`, `SelectComponent`, `BooleanComponent`, `DateComponent` and `RelationComponent` under
+  `NyonCode\WireCore\Core\Components` — nothing extends them; they are removed without a replacement.
+
 ### Fixed
 
 - **A form save is one unit.** The record, its relationship rows, the fields that save themselves and

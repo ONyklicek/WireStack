@@ -11,6 +11,7 @@ use NyonCode\WireCore\Actions\Contracts\RendersAsMenuItem;
 use NyonCode\WireCore\Actions\Contracts\ResolvesActionClick;
 use NyonCode\WireCore\Actions\Support\FixedClickResolver;
 use NyonCode\WireCore\Actions\Support\MountActionClickResolver;
+use NyonCode\WireCore\Core\Support\Deprecation;
 use NyonCode\WireCore\Foundation\Concerns\InteractsWithClientNavigation;
 use NyonCode\WireCore\Foundation\View\Primitives;
 use NyonCode\WireCore\Foundation\View\Skeleton;
@@ -424,10 +425,14 @@ class Action extends BaseAction implements RendersAsButton, RendersAsMenuItem
     /**
      * BC alias for {@see toButtonRenderArray()} kept for callers that pass a record.
      *
+     * @deprecated since 2.11, use toButtonRenderArray() instead; removed in 3.0.
+     *
      * @return array<string, mixed>
      */
     public function getRenderData(Model $record): array
     {
+        Deprecation::method('Action::getRenderData', 'Action::toButtonRenderArray', '3.0');
+
         return $this->toButtonRenderArray($record);
     }
 
