@@ -483,6 +483,36 @@ class FieldPreview extends Component
                 ])
                 ->cards(),
 
+            // Options the user can see and may not pick: greyed out, skipped by
+            // the bulk toggles, and refused on the server.
+            'radio-disabled' => Radio::make('plan')
+                ->label('Billing plan')
+                ->helperText('Team is not available on this workspace.')
+                ->options([
+                    'free' => 'Free',
+                    'pro' => 'Pro',
+                    'team' => 'Team',
+                ])
+                ->descriptions([
+                    'free' => 'For personal projects and quick trials.',
+                    'pro' => 'For growing teams that need more room.',
+                    'team' => 'Advanced controls, SSO, and audit logs.',
+                ])
+                ->disabledOptions(['team']),
+
+            'checkbox-list-disabled' => CheckboxList::make('permissions')
+                ->label('Permissions')
+                ->helperText('Delete is reserved for administrators.')
+                ->options([
+                    'view' => 'View records',
+                    'create' => 'Create records',
+                    'edit' => 'Edit records',
+                    'delete' => 'Delete records',
+                ])
+                ->disabledOptions(['delete'])
+                ->bulkToggleable()
+                ->columns(2),
+
             'radio-color' => Radio::make('priority')
                 ->label('Priority')
                 ->helperText('Any accent color via ->color().')
