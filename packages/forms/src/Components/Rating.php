@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace NyonCode\WireForms\Components;
 
+use NyonCode\WireCore\Foundation\Colors\Color;
 use NyonCode\WireCore\Foundation\Colors\SemanticPalette;
+use NyonCode\WireCore\Foundation\Concerns\InteractsWithColor;
 use NyonCode\WireForms\Exceptions\FormConfigurationException;
 use NyonCode\WireForms\Support\FieldBounds;
 
@@ -13,11 +15,12 @@ use NyonCode\WireForms\Support\FieldBounds;
  */
 class Rating extends Field
 {
+    // color(): the canonical colour slot — a hue, a Color enum or a Closure.
+    use InteractsWithColor;
+
     protected int $max = 5;
 
     protected bool $allowHalf = false;
-
-    protected string $color = 'warning';
 
     protected bool $clearable = true;
 
@@ -44,14 +47,6 @@ class Rating extends Field
         return $this;
     }
 
-    /** Colour token for the filled stars: warning, primary, danger, success. */
-    public function color(string $color): static
-    {
-        $this->color = $color;
-
-        return $this;
-    }
-
     /** Allow clicking the active star to clear the rating. */
     public function clearable(bool $condition = true): static
     {
@@ -72,9 +67,10 @@ class Rating extends Field
         return $this->allowHalf;
     }
 
+    /** Colour token for the filled stars; "warning" (the classic amber star) when none was chosen. */
     public function getColor(): string
     {
-        return $this->color;
+        return $this->resolveColorState() ?? Color::Warning->value;
     }
 
     /**
@@ -91,7 +87,7 @@ class Rating extends Field
         // a role can be pointed at has an arm, so `info` is cyan and a role moved
         // in `wire-core.colors` moves the stars with it. Amber keeps the classic
         // -400 star, and is what anything unrecognised falls to.
-        return match (SemanticPalette::hue($this->color)) {
+        return match (SemanticPalette::hue($this->getColor())) {
             'primary' => 'text-primary-500',
             'blue' => 'text-blue-500',
             'emerald' => 'text-emerald-500',

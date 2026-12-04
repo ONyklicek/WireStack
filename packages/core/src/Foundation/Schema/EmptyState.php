@@ -7,6 +7,7 @@ namespace NyonCode\WireCore\Foundation\Schema;
 use Closure;
 use Illuminate\Contracts\Support\Htmlable;
 use NyonCode\WireCore\Foundation\Components\LayoutComponent;
+use NyonCode\WireCore\Foundation\Concerns\HasIcon;
 use NyonCode\WireCore\Foundation\Icons\Icon;
 
 /**
@@ -19,7 +20,7 @@ use NyonCode\WireCore\Foundation\Icons\Icon;
  */
 class EmptyState extends LayoutComponent
 {
-    protected ?string $icon = null;
+    use HasIcon;
 
     protected string|Closure|null $heading = null;
 
@@ -27,14 +28,6 @@ class EmptyState extends LayoutComponent
 
     /** @var array<int, Htmlable|string> */
     protected array $actions = [];
-
-    /** Set the centered icon. */
-    public function icon(string|Icon|null $icon): static
-    {
-        $this->icon = $icon instanceof Icon ? $icon->value() : $icon;
-
-        return $this;
-    }
 
     /** Set the heading shown under the icon. */
     public function heading(string|Closure|null $heading): static
@@ -62,11 +55,6 @@ class EmptyState extends LayoutComponent
         $this->actions = $actions;
 
         return $this;
-    }
-
-    public function getIcon(): ?string
-    {
-        return $this->icon;
     }
 
     public function getHeading(): ?string

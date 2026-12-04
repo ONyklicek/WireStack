@@ -6,8 +6,8 @@ namespace NyonCode\WireCore\Foundation\Schema;
 
 use Closure;
 use NyonCode\WireCore\Foundation\Components\LayoutComponent;
+use NyonCode\WireCore\Foundation\Concerns\HasIcon;
 use NyonCode\WireCore\Foundation\Concerns\HasLabel;
-use NyonCode\WireCore\Foundation\Icons\Icon;
 
 /**
  * A single step inside a {@see Wizard} layout: a labelled, optionally described
@@ -17,9 +17,9 @@ use NyonCode\WireCore\Foundation\Icons\Icon;
  */
 class Step extends LayoutComponent
 {
-    protected string|Closure|null $description = null;
+    use HasIcon;
 
-    protected ?string $icon = null;
+    protected string|Closure|null $description = null;
 
     /** @var int|array<string|int, int|string> */
     protected int|array $columns = 1;
@@ -28,14 +28,6 @@ class Step extends LayoutComponent
     public function description(string|Closure|null $description): static
     {
         $this->description = $description;
-
-        return $this;
-    }
-
-    /** Set the step icon shown in the wizard progress indicator. */
-    public function icon(string|Icon|null $icon): static
-    {
-        $this->icon = $icon instanceof Icon ? $icon->value() : $icon;
 
         return $this;
     }
@@ -55,11 +47,6 @@ class Step extends LayoutComponent
     public function getDescription(): ?string
     {
         return $this->evaluate($this->description);
-    }
-
-    public function getIcon(): ?string
-    {
-        return $this->icon;
     }
 
     /**

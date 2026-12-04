@@ -6,6 +6,7 @@ use NyonCode\Wire\Suite\Tests\TestCase as SuiteTestCase;
 use NyonCode\Wire\Tests\TestCase;
 use NyonCode\WireAdmin\Tests\TestCase as AdminTestCase;
 use NyonCode\WireBoost\Tests\TestCase as BoostTestCase;
+use NyonCode\WireCore\Core\Support\Deprecation;
 use NyonCode\WireCore\Tests\TestCase as CoreTestCase;
 use NyonCode\WireForms\Tests\TestCase as FormsTestCase;
 use NyonCode\WireModuleAudit\Tests\TestCase as ModuleAuditTestCase;
@@ -143,8 +144,8 @@ if (class_exists(BoostTestCase::class)) {
  */
 function expectDeprecation(callable $callback, string $old, ?string $new = null): mixed
 {
-    NyonCode\WireCore\Core\Support\Deprecation::enable();
-    NyonCode\WireCore\Core\Support\Deprecation::reset();
+    Deprecation::enable();
+    Deprecation::reset();
 
     $messages = [];
     set_error_handler(static function (int $errno, string $message) use (&$messages): bool {

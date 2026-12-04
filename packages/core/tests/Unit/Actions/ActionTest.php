@@ -314,7 +314,7 @@ it('onlyIcon is an alias for hideLabel', function () {
 });
 
 it('keeps getRenderData() as a deprecated alias of toButtonRenderArray()', function () {
-    $record = new class extends Illuminate\Database\Eloquent\Model {};
+    $record = new class extends Model {};
     $action = Action::make('edit')->color('primary');
 
     $data = expectDeprecation(fn () => $action->getRenderData($record), 'Action::getRenderData', 'Action::toButtonRenderArray');

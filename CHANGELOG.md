@@ -125,6 +125,16 @@ All notable changes to the Wire ecosystem will be documented in this file.
   own with `SearchConfig::maxTerms()`.
 - **Discovered resources and dashboards are cached with the configuration.** Once the configuration is
   cached, the folders are no longer walked on every boot; caching the configuration again rescans them.
+- **Colours and icons take a Closure on every surface that has one.** Widget stats, list, progress and chart
+  items, modal footer actions, halts, modals and confirmation dialogs, callouts, form alerts, ratings and
+  sliders accept a Closure for their colour; sections, steps, tabs, empty states, callouts, alerts and the
+  widget items accept a Closure for their icon. A Closure may return a `Color` or `Icon` enum. A notification
+  action's `color()` accepts the `Color` enum.
+- **`ActionGroup` takes a Closure for its label, icon, size, tooltip and colour, and has `visible()` /
+  `hidden()`.** A Closure is given the row's `$record` (null on the toolbar); a hidden group renders nothing,
+  and a hidden nested group drops out of its parent's menu.
+- **The form `Alert` and the schema `Callout` share one implementation.** `Alert` keeps `title()` and
+  `getTitle()`, gains `heading()`, and renders the same markup as before.
 
 ### Deprecated
 
