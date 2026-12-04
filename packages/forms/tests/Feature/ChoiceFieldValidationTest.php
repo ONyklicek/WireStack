@@ -178,6 +178,34 @@ it('refuses a value outside options a closure returns', function (Closure $field
     'boolean radio' => [fn () => Radio::make('status')->boolean(), 'maybe', '0'],
 ]);
 
+it('refuses a single value forged into a list field', function (Closure $field) {
+    // A list field's item rules sit at `labels.*`, and Laravel expands that to
+    // nothing for a scalar: without a rule on the field's own key, a forged
+    // "a" passed and was stored where the column expects a list.
+    CfvHost::$schema = fn (): array => [$field()];
+
+    Livewire::test(CfvHost::class)
+        ->set('data.labels', 'a')
+        ->call('save')
+        ->assertHasErrors(['data.labels']);
+
+    expect(CfvContact::count())->toBe(0);
+})->with([
+    'checkbox list' => [fn () => CheckboxList::make('labels')->options(['a' => 'A', 'b' => 'B'])],
+    'multiple select without limits' => [fn () => Select::make('labels')->multiple()->options(['a' => 'A', 'b' => 'B'])],
+    'multiple select from a closure' => [fn () => Select::make('labels')->multiple()->options(fn (): array => ['a' => 'A'])],
+    'checkbox list that takes any value' => [fn () => CheckboxList::make('labels')->options(['a' => 'A'])->allowAnyValue()],
+]);
+
+it('still takes an empty list field when it is optional', function () {
+    CfvHost::$schema = fn (): array => [CheckboxList::make('labels')->options(['a' => 'A'])];
+
+    Livewire::test(CfvHost::class)
+        ->set('data.labels', [])
+        ->call('save')
+        ->assertHasNoErrors();
+});
+
 it('evaluates closure options against the live state of the form', function () {
     CfvHost::$schema = fn (): array => [
         TextInput::make('active'),

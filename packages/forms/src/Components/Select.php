@@ -362,9 +362,12 @@ class Select extends Field implements DehydratesState, ProvidesImplicitValidatio
      */
     public function implicitValidationRules(): array
     {
-        return $this->isMultiple()
-            ? [...$this->itemCountRules(), ...$this->optionValidationRules()]
-            : $this->optionValidationRules();
+        if (! $this->isMultiple()) {
+            return $this->optionValidationRules();
+        }
+
+        // Both halves say `array`; once is enough.
+        return array_values(array_unique([...$this->optionValidationRules(), ...$this->itemCountRules()], SORT_REGULAR));
     }
 
     /** A remote search or a "create option" form brings values the static list does not hold. */

@@ -10,6 +10,7 @@ use NyonCode\WireForms\Concerns\CanBeSearchable;
 use NyonCode\WireForms\Concerns\HasChoiceVariants;
 use NyonCode\WireForms\Concerns\HasOptionDescriptions;
 use NyonCode\WireForms\Concerns\HasOptions;
+use NyonCode\WireForms\Contracts\ProvidesImplicitValidationRules;
 use NyonCode\WireForms\Contracts\ProvidesItemValidationRules;
 use NyonCode\WireForms\Support\FieldBounds;
 
@@ -22,7 +23,7 @@ use NyonCode\WireForms\Support\FieldBounds;
  * options alone: search, bulk toggle, grouping and columns are list chrome and do
  * not apply.
  */
-class CheckboxList extends Field implements ProvidesItemValidationRules
+class CheckboxList extends Field implements ProvidesImplicitValidationRules, ProvidesItemValidationRules
 {
     use CanBeSearchable;
 

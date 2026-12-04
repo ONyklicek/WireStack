@@ -137,8 +137,11 @@ trait HasOptions
      */
     public function implicitValidationRules(): array
     {
+        // A list field's membership rule is mounted per item ({@see itemValidationRules()}),
+        // and Laravel expands `field.*` to nothing for a scalar: the field's own key has
+        // to say it holds a list, or a forged single value is stored in its place.
         if ($this->getStateType() === 'array') {
-            return [];
+            return $this->isRequired() ? ['array'] : ['nullable', 'array'];
         }
 
         $rule = $this->optionMembershipRule();

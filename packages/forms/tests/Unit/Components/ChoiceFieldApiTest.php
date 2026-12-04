@@ -159,8 +159,9 @@ it('labels a multiple select from its option list once, asking a label callback 
 });
 
 it('counts the items of a multiple select and a tags field', function () {
-    expect(Select::make('t')->multiple()->minItems(1)->maxItems(3)->implicitValidationRules())->toBe(['array', 'min:1', 'max:3'])
-        ->and(Select::make('t')->multiple()->implicitValidationRules())->toBe([])
+    expect(Select::make('t')->multiple()->minItems(1)->maxItems(3)->implicitValidationRules())->toBe(['nullable', 'array', 'min:1', 'max:3'])
+        ->and(Select::make('t')->multiple()->required()->implicitValidationRules())->toBe(['array'])
+        ->and(Select::make('t')->multiple()->implicitValidationRules())->toBe(['nullable', 'array'])
         ->and(Tags::make('t')->maxItems(2)->implicitValidationRules())->toBe(['nullable', 'array', 'max:2'])
         ->and(Tags::make('t')->required()->implicitValidationRules())->toBe(['array'])
         ->and(Tags::make('t')->allowDuplicates()->itemValidationRules())->toBe(['string', 'max:'.Tags::MAX_TAG_LENGTH]);

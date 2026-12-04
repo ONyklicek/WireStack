@@ -145,10 +145,10 @@ test('allowAnyValue() drops the implicit rule', function () {
         ->and(Select::make('a')->allowAnyValue()->allowsAnyValue())->toBeTrue();
 });
 
-test('multiple select does not add an implicit in: rule (array state)', function () {
+test('multiple select says it holds a list, and checks its items, not the list, against in:', function () {
     $field = Select::make('tags')->options(SelectTestStatus::class)->multiple();
 
-    expect($field->getValidationRules())->toBe([]);
+    expect($field->getValidationRules())->toBe(['nullable', 'array']);
 });
 
 test('an explicit in/enum rule is not duplicated by the implicit one', function () {

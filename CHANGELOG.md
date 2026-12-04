@@ -98,7 +98,8 @@ All notable changes to the Wire ecosystem will be documented in this file.
   item, the count, duplicates and (with `allowNew(false)`) membership. A `MorphToSelect` pair is validated as
   form rules. The edit-option modal opens and saves only for an offered value and receives only editable data,
   a relationship search cannot be widened by a scope ending in `orWhere()`, and the search endpoint answers only
-  a select that searches the server.
+  a select that searches the server. A `CheckboxList` or multiple `Select` refuses a single value sent in place
+  of its list, which used to pass and be stored as a scalar.
 - **A column taken out with `hidden()` or `visible(false)` stays out.** Every column was toggleable by default,
   so a hidden column was still listed in the column picker, `toggleColumn()` could show its cells, and search
   and sort still ran on it; `toggleable(false)->hidden()` ignored `hidden()` altogether and exported the column.
