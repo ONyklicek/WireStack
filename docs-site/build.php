@@ -417,8 +417,13 @@ foreach ($pages as $page) {
     ];
 }
 
+// A docs path, as a link from the home page of the version and locale being built.
+$homeLink = static fn (string $path): string => relativePageUrl($versionRoot.'/index.html', $versionRoot.'/'.$path.'/index.html');
+
 $homeHtml = renderTemplate($siteRoot.'/templates/home.php', [
-    'siteTitle' => 'WireStack Docs',
+    'siteTitle' => 'WireStack',
+    'docLink' => $homeLink,
+    'repoUrl' => 'https://github.com/ONyklicek/WireStack',
     't' => $t,
     'navSections' => buildNavSections($pages, null, $versionRoot),
     'versionMenu' => buildVersionMenu($siteVersions, 'index.html', $outputSubdir, $localeSubdir, $activeVersionLabel),
@@ -428,8 +433,8 @@ $homeHtml = renderTemplate($siteRoot.'/templates/home.php', [
     'isVersionHome' => true,
     'canonicalUrl' => $absoluteUrl('index.html', $localeSubdir),
     'alternateUrls' => $alternatesFor('index.html'),
-    'ogTitle' => 'WireStack Docs — '.$t('Forms, Tables & Sorting for Livewire'),
-    'ogDescription' => $t('Complete static documentation for the Wire ecosystem: forms, tables, sortable, and core runtime, with real runtime preview screenshots.'),
+    'ogTitle' => 'WireStack — '.$t('Tables, forms and admin panels for Laravel & Livewire'),
+    'ogDescription' => $t('WireStack is an open-source admin layer for Laravel and Livewire: fluent tables, forms, resources and ready-made admin areas you adopt one package at a time.'),
     'ogImage' => $brandCardUrl,
     'searchIndexUrl' => 'search-index.json',
     'cssUrl' => 'assets/site.css',
@@ -474,66 +479,41 @@ $homeHtml = renderTemplate($siteRoot.'/templates/home.php', [
     ],
     'galleryCards' => [
         [
-            'title' => 'Forms Layout',
-            'href' => relativePageUrl($versionRoot.'/index.html', $versionRoot.'/forms/overview/index.html'),
-            'copy' => 'Primary form rendering with sections and inputs.',
-            'image' => 'assets/previews/forms-overview.png',
+            'title' => 'Table Selection',
+            'href' => $homeLink('table/selection'),
+            'copy' => 'Bulk-selected rows with the selection toolbar ready for a bulk action.',
+            'image' => 'assets/previews/table-selection.png',
+        ],
+        [
+            'title' => 'Sub-rows',
+            'href' => $homeLink('table/sub-rows'),
+            'copy' => 'Expanded invoice line items with sortable headers, row actions, and a per-invoice subtotal.',
+            'image' => 'assets/previews/table-subrows.png',
+        ],
+        [
+            'title' => 'Summary Footer',
+            'href' => $homeLink('table/summaries'),
+            'copy' => 'Per-row rollup totals, a sum + average footer, and the page/all scope toggle.',
+            'image' => 'assets/previews/table-summary.png',
         ],
         [
             'title' => 'Forms Repeater',
-            'href' => relativePageUrl($versionRoot.'/index.html', $versionRoot.'/forms/fields/repeater/index.html'),
+            'href' => $homeLink('forms/fields/repeater'),
             'copy' => 'Focused nested repeater with item actions.',
             'image' => 'assets/previews/forms-repeater.png',
         ],
         [
-            'title' => 'Table Surface',
-            'href' => relativePageUrl($versionRoot.'/index.html', $versionRoot.'/table/overview/index.html'),
-            'copy' => 'Table toolbar, search, filters, and rows.',
-            'image' => 'assets/previews/table-overview.png',
+            'title' => 'Widget Dashboard',
+            'href' => $homeLink('core/widgets'),
+            'copy' => 'A stats overview with sparklines and a Chart.js chart widget composed in a grid.',
+            'image' => 'assets/previews/widgets-overview.png',
         ],
         [
-            'title' => 'Table Selection',
-            'href' => relativePageUrl($versionRoot.'/index.html', $versionRoot.'/table/actions/index.html'),
-            'copy' => 'Bulk-selected rows with active selection state.',
-            'image' => 'assets/previews/table-selection.png',
+            'title' => 'Toast Notifications',
+            'href' => $homeLink('core/notifications'),
+            'copy' => 'Countdown bar with hover-to-pause, action buttons, a collapsible stack, and a max-visible “+N more” cap.',
+            'image' => 'assets/previews/core-toasts.png',
         ],
-        [
-            'title' => 'Sortable Overview',
-            'href' => relativePageUrl($versionRoot.'/index.html', $versionRoot.'/sortable/overview/index.html'),
-            'copy' => 'Full reorderable table runtime.',
-            'image' => 'assets/previews/sortable-overview.png',
-        ],
-        [
-            'title' => 'Sortable Detail',
-            'href' => relativePageUrl($versionRoot.'/index.html', $versionRoot.'/sortable/row-sorting/index.html'),
-            'copy' => 'Closer look at drag and order affordances.',
-            'image' => 'assets/previews/sortable-detail.png',
-        ],
-        [
-            'title' => 'Core Overview',
-            'href' => relativePageUrl($versionRoot.'/index.html', $versionRoot.'/core/foundation/index.html'),
-            'copy' => 'Stats and shared action primitives.',
-            'image' => 'assets/previews/core-overview.png',
-        ],
-        [
-            'title' => 'Core Modal',
-            'href' => relativePageUrl($versionRoot.'/index.html', $versionRoot.'/core/modals/index.html'),
-            'copy' => 'Modal surface from the core runtime.',
-            'image' => 'assets/previews/core-modal.png',
-        ],
-    ],
-    'stats' => [
-        ['label' => 'Docs pages', 'value' => (string) count($pages)],
-        ['label' => 'Preview states', 'value' => '8'],
-        // Counted, not typed: the section list is the package graph and it grew
-        // from five to nine in 2.0. A hardcoded number goes stale silently.
-        ['label' => 'Sections', 'value' => (string) count(array_unique(array_column($pages, 'section')))],
-    ],
-    'quickLinks' => [
-        ['label' => 'Getting Started', 'href' => relativePageUrl($versionRoot.'/index.html', $versionRoot.'/start/getting-started/index.html')],
-        ['label' => 'Documentation Index', 'href' => relativePageUrl($versionRoot.'/index.html', $versionRoot.'/documentation/index.html')],
-        ['label' => 'Forms', 'href' => relativePageUrl($versionRoot.'/index.html', $versionRoot.'/forms/overview/index.html')],
-        ['label' => 'Table', 'href' => relativePageUrl($versionRoot.'/index.html', $versionRoot.'/table/overview/index.html')],
     ],
 ]);
 
