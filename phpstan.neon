@@ -39,6 +39,8 @@ parameters:
     ignoreErrors:
         # Public-API traits meant for consumer code, not analyzed internally
         - { identifier: trait.unused, path: packages/core/src/Actions/Concerns/HasButtonStyles.php }
+        # Deprecated alias of Foundation HasColor, kept for consumers until 3.0.
+        - { identifier: trait.unused, path: packages/core/src/Actions/Concerns/HasColor.php }
         - { identifier: trait.unused, path: packages/core/src/Actions/Concerns/InteractsWithActions.php }
         - { identifier: trait.unused, path: packages/core/src/Actions/Concerns/InteractsWithHalt.php }
         - { identifier: trait.unused, path: packages/core/src/Audit/Concerns/HasAuditable.php }

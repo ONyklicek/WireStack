@@ -8,6 +8,11 @@ use Closure;
 
 /**
  * Shared select-specific behavior for SelectColumn and Select field.
+ *
+ * Never adopted: no column or field extends it, and nothing in the stack
+ * reads it.
+ *
+ * @deprecated since 2.11, no replacement; removed in 3.0.
  */
 class SelectComponent extends DataComponent
 {

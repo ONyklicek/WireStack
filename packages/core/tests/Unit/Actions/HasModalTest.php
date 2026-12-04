@@ -19,7 +19,7 @@ it('can require confirmation', function () {
     $action = Action::make('delete')->requiresConfirmation();
 
     expect($action->hasModal())->toBeTrue()
-        ->and($action->doesRequireConfirmation())->toBeTrue();
+        ->and($action->isConfirmationRequired())->toBeTrue();
 });
 
 // ─── Modal Heading & Description ───────────────────────────────────────────
@@ -372,4 +372,10 @@ it('leaves the default alone for a modal object that did not ask for full screen
 
     expect(Action::make('a')->modal(Modal::make())->isSlideOverOnMobile())->toBeTrue()
         ->and(Action::make('a')->modal(Modal::make()->fullScreenOnMobile())->isFullScreenOnMobile())->toBeTrue();
+});
+
+it('keeps doesRequireConfirmation() as a deprecated alias of isConfirmationRequired()', function () {
+    $action = Action::make('delete')->requiresConfirmation();
+
+    expect(expectDeprecation(fn () => $action->doesRequireConfirmation(), 'Action::doesRequireConfirmation', 'Action::isConfirmationRequired'))->toBeTrue();
 });

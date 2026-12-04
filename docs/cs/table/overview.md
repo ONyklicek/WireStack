@@ -683,7 +683,11 @@ volba těchto odkazů — viz [Konfigurace → Navigace](../start/configuration.
 ### Prázdný stav
 
 ```php
-->emptyState(?string $heading = null, ?string $description = null, ?string $icon = null)
+->emptyState(string|Closure|null $heading = null, string|Closure|null $description = null, string|Icon|Closure|null $icon = null)
+// nebo po jedné části:
+->emptyStateHeading(string|Closure|null $heading)
+->emptyStateDescription(string|Closure|null $description)
+->emptyStateIcon(string|Icon|Closure|null $icon)
 ```
 
 ```php

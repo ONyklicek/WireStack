@@ -150,12 +150,18 @@ rollback and the sync node — and leaves the subclass its control's markup and 
 value it reads back. That split is the reason a custom entry gets optimistic
 locking for free rather than a second implementation of it.
 
+The value a request sends is shaped by `dehydrateState(mixed $state, ?Model $record = null)` — the
+same seam a table column uses. Override `castStateForSave()` for the control's own cast; the older
+`formatForSave()` still works when a subclass overrides it, raises a deprecation notice and is
+removed in 3.0.
+
 ## Validation
 
 Rules run on the server **before** the write; a failing value is rejected and the control shows the error inline without persisting.
 
 ```php
 TextInputEntry::make('email')->rules(['required', 'email']);
+TextInputEntry::make('code')->rules(fn () => ['required', 'size:'.config('app.code_length')]);
 ```
 
 ## Guarding edits

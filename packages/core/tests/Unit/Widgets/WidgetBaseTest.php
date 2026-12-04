@@ -73,22 +73,22 @@ it('is not polling by default', function () {
 });
 
 it('can enable polling', function () {
-    $widget = CustomWidget::make()->pollingInterval('15s');
+    $widget = CustomWidget::make()->poll('15s');
 
     expect($widget->isPolling())->toBeTrue()
         ->and($widget->getPollingInterval())->toBe('15s');
 });
 
 it('generates correct polling directive', function () {
-    $widget = CustomWidget::make()->pollingInterval('30s');
+    $widget = CustomWidget::make()->poll('30s');
 
     expect($widget->getPollingDirective())->toBe('wire:poll.30s.visible');
 });
 
 it('can disable visible-only polling', function () {
     $widget = CustomWidget::make()
-        ->pollingInterval('10s')
-        ->pollingOnlyVisible(false);
+        ->poll('10s')
+        ->pollOnlyVisible(false);
 
     expect($widget->getPollingDirective())->toBe('wire:poll.10s');
 });
@@ -138,7 +138,7 @@ it('needs no anchor until something replaces it on its own', function () {
     // anchor is what a poll tick, a deferred load and a filter change all need,
     // and only those three.
     expect(CustomWidget::make()->usesPartialAnchor())->toBeFalse()
-        ->and(CustomWidget::make()->pollingInterval('10s')->usesPartialAnchor())->toBeTrue()
+        ->and(CustomWidget::make()->poll('10s')->usesPartialAnchor())->toBeTrue()
         ->and(CustomWidget::make()->lazy()->usesPartialAnchor())->toBeTrue()
         ->and(CustomWidget::make()->filter(['week' => 'Week'])->usesPartialAnchor())->toBeTrue();
 });

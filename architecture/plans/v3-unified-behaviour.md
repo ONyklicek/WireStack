@@ -48,6 +48,28 @@ Tři zjištění, která plán zakládají:
    closure dostane. To je otázka `evaluate()` a jeho pojmenovaných argumentů, ne
    dvou implementací.
 
+### 1.1a Hotovo ve 2.x (2.11)
+
+Sloupcová část zjištění 1 a 2 je zavřená bez BC breaku pro dokumentovaný vzor:
+
+- `Column::canView()` = oprávnění **a** pravidlo `visible()`/`hidden()`, vyhodnocené
+  jednou bez záznamu (`Column::isFullyHidden()`), pokud sloupec **nevolal**
+  `toggleable()`. Takový sloupec pro požadavek neexistuje: `Table::getColumns()` a
+  `findColumn()` ho nevrací, takže zmizí z hlavičky, buněk, výběru sloupců, exportu,
+  sumářů, hledání, řazení, sloupcových filtrů, `TableIntrospector`, řazení sloupců
+  v sortable i z uloženého stavu. Celé deklarované pole dává `getDeclaredColumns()`.
+- `toggleable(bool $toggleable = true, bool|Closure $isToggledHiddenByDefault = false)`
+  s getterem `isToggledHiddenByDefault()`; `WithTable::resetColumns()` a
+  `TableStateSchema` čtou ten. `toggleable()->hidden()` dál znamená „začíná skrytý"
+  a vyvolá deprecation (ve 3.0 zmizí, pak `hidden()` znamená všude „neexistuje").
+- `toggleColumn()` odmítne sloupec, který není přepínatelný nebo neprojde `canView()`.
+
+Zbývá do v3: `toggleable()->hidden()` přestane být výchozím stavem přepínače
+(jen `isToggledHiddenByDefault`), jeden trait viditelnosti (§ 1.2 odrážka 3) a
+buňka přes `visible(fn ($record) => …)` (§ 1.2 odrážka 4). Pasti § 1.3 bod 2 a 3
+jsou ve 2.x vyřešené (export a sumáře čtou `getColumns()`, uložený pohled sloupec
+nevrátí); bod 1 platí dál pro buňkovou část.
+
 ### 1.2 Cíl
 
 - **`visible()` / `hidden()` znamená všude „vykreslit / nevykreslit"**, sloupec
@@ -141,8 +163,53 @@ nechtěl zmrazit. Rozhodnutí do v3:
 
 Ve 2.x (2026-12-03) už dostal **vícehodnotový `Select` a `CheckboxList`**
 s pevnými volbami `in:` na každou položku a `BelongsToSelect` kontrolu
-příslušnosti k omezenému dotazu voleb (i při vzdáleném hledání). Zbývá z bodů
-výše jen closure a `allowAnyValue()`.
+příslušnosti k omezenému dotazu voleb (i při vzdáleném hledání).
+
+Ve 2.11 (2026-12-04, větev `fix/choice-fields`) přibylo i zbylé: volby
+z closure se validují (vyhodnotí se znovu při validaci), `allowAnyValue()`
+existuje na `HasOptions`, vzdálené hledání ověřuje hodnotu přes
+`getOptionLabelUsing()` / `getOptionLabelsUsing()`, `disabledOptions()` se
+odmítají (kromě hodnoty, kterou už má záznam), `Tags` a `MorphToSelect` validují
+jako pravidla a vícehodnotový `Select` hlídá `minItems()`/`maxItems()`. Pravidlo
+má jednoho vlastníka (`HasOptions::optionMembershipRule()` +
+`Validation\Rules\OfferedOption`). Zbývá jen napojit tabulkový `SelectColumn`
+a `BulkEditAction` na stejného vlastníka.
+
+### 4.1 Volby: co zbylo na v3 (audit 2026-12-04)
+
+- **`Select` a `BelongsToSelect` jedno pole.** `Select::relationship()` je ve
+  2.x `@deprecated` (na prostém `Select` se nikdy nečetlo). Ve v3 buď
+  `relationship()` z prostého `Select` odstranit, nebo — lepší, Filament-like —
+  udělat `Select` relačně schopným (logika `BelongsToSelect` do sdíleného
+  conceru) a `BelongsToSelect` nechat jako alias.
+- **`preload()` jedno chování.** Dnes: u vlastního `getSearchResultsUsing()`
+  `preload()` jen nasází první výsledky a hledání zůstává na serveru; u
+  `BelongsToSelect` bez callbacku pošle celý seznam a hledání přepne do
+  prohlížeče. Ve v3 jedna sémantika („nasázet, hledat dál na serveru") a celý
+  seznam jen přes `searchable(false)`.
+- **Callbacky dotazu přes `evaluate()`.** `modifyOptionsQueryUsing()` se volá
+  pozičně (`$callback($query)`), aby fungovaly closure s libovolným jménem
+  parametru. Ve v3 přes `evaluate()` s `$query` a `$get` jako všude jinde.
+- **`MorphToSelect\Type::getOptions()` načte celé tabulky** všech typů při
+  vykreslení. Ve v3 vzdálené hledání per typ (stejný endpoint jako `Select`)
+  a `preload()` per typ.
+- **Validace vícehodnotového vzdáleného selectu volá `getOptionLabelsUsing()`
+  jednou na položku** (pravidlo je per položka). Ve v3 jedno dávkové ověření
+  celé hodnoty na klíči pole.
+- **`MorphToSelect` uvnitř `Repeater`u** nedostává pravidla pro dvojici
+  (`ProvidesCompanionValidationRules` čte jen `FormValidationResolver`, ne
+  `Repeater::getItemValidationRules()`); uloží ji ale `columnsFromState()`.
+- **`maxItems()` u vícehodnotového `Select`u v prohlížeči.** Kombobox (core
+  `select-control`) limit nezná; server ho vynutí, UI nechá vybrat víc.
+- **`Tags` délka položky** je pevně `Tags::MAX_TAG_LENGTH` (255). Ve v3
+  konfigurovatelná (`maxItemLength()`), sdílená s `HasCharacterLimits`.
+
+Zastaralé aliasy voleb jsou v tabulce § 11.1.
+
+---|---|---|
+| `BelongsToSelect::isPreload()` | `isPreloaded()` | `packages/forms/src/Components/BelongsToSelect.php` |
+| `Select::relationship()` na prostém `Select` | `BelongsToSelect::relationship()` | `packages/forms/src/Components/Select.php` |
+| callback `BelongsToSelect::createOptionUsing()` s parametrem jiného jména než `$data` (volaný pozičně) | `fn (array $data) => …` vyhodnocený přes `evaluate()` | `packages/forms/src/Components/BelongsToSelect.php::createOption()` |
 
 ---
 
@@ -430,3 +497,57 @@ originu, ne o volbu; zůstává.
   a prochází sidebar — po změně musí instalátor bránu zapsat, jinak padne.
 - Driver sweep a workbench běží nad ručně zapojeným skeletonem: brána se tam
   musí definovat taky, jinak všechny drivery zčervenají najednou.
+
+---
+
+## 11. Slovník API (audit konzistence 2026-12-04)
+
+Ve 2.11 se sjednotilo, co šlo bez BC zlomu: Closure u barev, ikon, prefixů,
+nadpisů a prázdných stavů; `hiddenLabel()`; `poll()`; `emptyStateHeading()`;
+`dehydrateState()` u editovatelných entry; `isConfirmationRequired()`; sdílené
+true/false settery. Tady je to, co zlom potřebuje.
+
+| # | Dnes | Proč to ve 2.x nejde | V3 |
+|---|---|---|---|
+| 11 | `Column::url()` neexistuje, odkaz buňky je `actionUrl()`; `TextInputColumn::url()` byl typ inputu (ve 2.11 deprecated → `type('url')`) | jméno je obsazené podtřídou | `Column::url(string\|Closure)` pro odkaz buňky, `actionUrl()` jako alias |
+| 13 | `badge()` znamená u sloupce „vykresli hodnotu jako odznak", u akce/navigace „počítadlo vedle popisku" | dva významy jednoho jména | `badge()` = počítadlo všude; sloupec `asBadge()` |
+| 16 | getter velikosti obrázku vrací jednou `?string`, jinde `?int`/`string\|int` | změna návratového typu | jeden `?string` (CSS délka) všude |
+| 17 | `nullable()` = u TextInputColumn „'' → null", u polí „validační pravidlo nullable" | dva významy | jeden význam (převod `''` → `null` + pravidlo) |
+| 18 | `live()` = u tabulky polling + detekce změn, u polí Livewire `wire:model.live` | dva významy | tabulka `liveUpdates()`, `live()` jen pro pole |
+| 19 | `ButtonColumn::visibleWhen()` vedle `visible(Closure)` | duplicitní API | odstranit, `visible(fn ($record))` |
+| 20 | `money()` má u sloupce, entry a pole jiné pořadí/jména parametrů | pojmenované argumenty by se rozbily | `money(string\|Closure $currency, ?string $locale = null, int $divideBy = 1)` všude |
+| 21 | `displayFormat()` = u data formát zobrazení, u TextInputColumn formátovač Closure | dva významy | TextInputColumn `formatStateUsing()` |
+| 27 | parametry `$visible`/`$hidden`/`$disabled` vs `$condition`; `Form::disabled(bool)` bez Closure | pojmenované argumenty by se rozbily | `$condition` všude, `bool\|Closure` všude |
+| — | on/off (`onColor`, `onIcon`) u toggle vs true/false (`trueColor`) u boolean | dvě slovní zásoby pro jedno | `true*`/`false*` všude, `on*`/`off*` jako aliasy |
+| — | `description()` (pod hodnotou) vs `helperText()` (pod inputem) vs `hint()` | tři jména, překryvy | `helperText()` pro pole, `description()` pro hodnoty; `hint()` beze změny |
+| — | modální `icon($icon, $color)` — druhý parametr barva, `HasIcon::icon($icon, $position)` | pozice parametru | `icon()` + `iconColor()` odděleně |
+| — | `Filter::emptyState()` = „na co se filtr vynuluje", u tabulky/widgetu prázdný stav | dva významy | `Filter::getResetState()` |
+| — | `ButtonColumn::iconOnly()` (styl + skrytý popisek) vs `Action::iconButton()` (styl) | podobná jména, jiný rozsah | `iconButton()` + `hiddenLabel()` všude |
+| — | `Filter` má veřejné vlastnosti `$label`, `$default`, `$placeholder`, `$multiple` | sdílené concerns mají `protected`, změna viditelnosti láme čtení `$filter->label` | Filter na `HasLabel`, `HasDefault`, `HasPlaceholder` a sdílený `multiple()` |
+| — | `EditableEntry::permission()` skrývá i zakazuje zápis; `TextInputColumn::editPermission()` jen zakazuje zápis a kontroluje roli `Super Admin` + `hasPermissionTo` mimo Gate | jiný význam, a kontrola mimo Gate by změnila, kdo smí zapisovat | `editPermission()` na obou, přes Gate (`isAuthorized`), bez natvrdo zapsané role |
+| — | `IconColumn::boolean($trueIcon, $falseIcon)` vs `IconEntry::boolean(bool $condition)` | jiná signatura | `boolean(bool\|Closure $condition = true)` + settery |
+| — | widget `heading`/`description` a další typované vlastnosti (`?string`) nejdou rozšířit na `string\|Closure\|null` | podtřída aplikace je redeklaruje | rozšířit typ vlastnosti, zrušit vedlejší `…Using` slot |
+
+### 11.1 Zastaralé ve 2.x, odstraněné ve 3.0
+
+Každý alias hlásí `E_USER_DEPRECATED` přes `Deprecation::method()`.
+
+| Zastaralé | Náhrada |
+|---|---|
+| `Action::getRenderData()` | `toButtonRenderArray()` |
+| `Action::hideLabel()`, `Action::onlyIcon()` | `hiddenLabel()` |
+| `Action::isHideLabel()` | `isLabelHidden()` |
+| `Action::doesRequireConfirmation()` | `isConfirmationRequired()` |
+| `Actions\Concerns\HasColor` (trait) | `Foundation\Concerns\HasColor` |
+| `Actions\Concerns\HasButtonStyles` (trait) | `InteractsWithColor`, `HasSize` |
+| `Core\Components\{Text,Select,Boolean,Date,Relation}Component` | bez náhrady, odstranit |
+| `Column::getTextWeight()` | `getWeight()` |
+| `Column::toggleable()->hidden()` | `toggleable(isToggledHiddenByDefault: true)` |
+| `TextInputColumn::url()` | `type('url')` |
+| `TextInputColumn::getSaveOnBlur()` / `getSaveOnEnter()` / `getLiveValidation()` | `shouldSaveOnBlur()` / `shouldSaveOnEnter()` / `hasLiveValidation()` |
+| `Repeater::emptyLabel()` / `getEmptyLabel()` | `emptyStateHeading()` / `getEmptyStateHeading()` |
+| widget `pollingInterval()` / `pollingOnlyVisible()` | `poll()` / `pollOnlyVisible()` |
+| `EditableEntry::formatForSave()` | `dehydrateState()` (vlastní přetypování `castStateForSave()`) |
+| `BelongsToSelect::isPreload()` | `isPreloaded()` |
+| `Select::relationship()` na prostém `Select` | `BelongsToSelect::relationship()` |
+| callback `BelongsToSelect::createOptionUsing()` s parametrem jiného jména než `$data` | `fn (array $data) => …` přes `evaluate()` |

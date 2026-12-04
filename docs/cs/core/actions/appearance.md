@@ -21,13 +21,13 @@ Action::make('edit')
 // Nebo skrýt jen label
 Action::make('edit')
     ->icon('pencil')
-    ->hideLabel();          // onlyIcon() je totéž volání pod jménem, které se tu čte líp
+    ->hiddenLabel();        // label tlačítko dál pojmenuje pro asistenční technologie
 ```
 
-`iconButton()` a `hideLabel()` nejsou totéž: první dá tlačítku i čtvercový tvar
-icon buttonu a vlastní resolver barev, druhé jen odebere slova. `onlyIcon()` je
-alias pro `hideLabel(true)` — zůstal, protože přesně tohle to volání na místě
-řádkové akce znamená.
+`iconButton()` a `hiddenLabel()` nejsou totéž: první dá tlačítku i čtvercový tvar
+icon buttonu a vlastní resolver barev, druhé jen odebere slova. `hiddenLabel()` je
+jméno, které používá každá komponenta s labelem; starší `hideLabel()` a
+`onlyIcon()` dál fungují, vyvolají upozornění na zastarání a ve 3.0 zmizí.
 
 ## URL akce
 

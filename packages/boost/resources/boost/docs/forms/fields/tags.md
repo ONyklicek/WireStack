@@ -25,13 +25,28 @@ Tags::make('skills')
     ->suggestions(['PHP', 'Laravel', 'Vue', 'React', 'TypeScript'])
 ```
 
-When `allowNew(false)` only suggestions can be picked:
+When `allowNew(false)` only suggestions can be picked — and the server holds the
+submitted chips to them too, so a tag typed into the request fails validation:
 
 ```php
 Tags::make('category')
     ->suggestions(fn () => Category::pluck('name')->toArray())
     ->allowNew(false)
 ```
+
+## What Is Accepted
+
+The chips come back from the browser, so the server checks them against the
+field's configuration, whatever the input allowed:
+
+- each chip is a string of at most 255 characters (`Tags::MAX_TAG_LENGTH`);
+- no chip twice, unless `allowDuplicates()` (a `distinct` rule on the items);
+- the count within `minItems()` / `maxItems()`;
+- with `allowNew(false)`, only a suggestion — or, in relationship mode, the title
+  of a row the scoped related query returns.
+
+A failing chip carries its error at its own index (`tags.1`), and nothing is
+saved.
 
 ## Limits
 
@@ -40,6 +55,8 @@ Tags::make('tags')
     ->minItems(1)
     ->maxItems(5)
 ```
+
+The input stops at the maximum, and the server enforces both bounds.
 
 ## Split Keys
 
@@ -66,14 +83,20 @@ field's name is no column of the parent:
   the relation is synced to the chips: a title that matches a row attaches that
   row, a chip that was removed detaches its row, and a title with no row creates
   one, `['name' => $title]`, on the related model.
-- **`allowNew(false)` closes the list.** A title with no row is then left out
-  instead of created, so only existing rows can be attached.
+- **`allowNew(false)` closes the list.** A title with no row then fails
+  validation instead of being created, so only existing rows can be attached.
+- **`modifyOptionsQueryUsing()` scopes the rows**, the same method as on
+  [`BelongsToSelect`](belongs-to-select.md#scoped-options). Only a row the scoped
+  query returns is ever attached; a title that exists only outside the scope (a
+  tag another tenant owns) is treated as new — created when `allowNew()`, refused
+  when not — and never attached.
 
 ```php
 Tags::make('tags')
     ->relationship('tags', 'name')
-    ->suggestions(fn () => Tag::pluck('name')->all())
-    ->allowNew(false)   // attach existing tags only, never create one
+    ->modifyOptionsQueryUsing(fn ($query) => $query->where('team_id', auth()->user()->team_id))
+    ->suggestions(fn () => Tag::where('team_id', auth()->user()->team_id)->pluck('name')->all())
+    ->allowNew(false)   // attach existing tags of this team only, never create one
 ```
 
 The sync runs inside the save's transaction, so it commits or rolls back with the
@@ -91,6 +114,8 @@ is written to the parent like any other value.
 | `allowNew(bool)` | bool | Allow tags not in suggestions (default `true`) |
 | `allowDuplicates(bool)` | bool | Allow the same tag twice (default `false`) |
 | `relationship(?string, ?string)` | — | Many-to-many relationship name and title attribute |
+| `titleAttribute(?string)` | string | Title attribute on its own (same as the second argument of `relationship()`) |
+| `modifyOptionsQueryUsing(?Closure)` | — | Scope the related rows: `fn (Builder $query) => Builder` |
 | `placeholder(string\|Closure)` | string | Input placeholder |
 | `disabled(bool\|Closure)` | bool | Disable the input |
 | `readOnly(bool\|Closure)` | bool | Read-only mode |

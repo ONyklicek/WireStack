@@ -62,7 +62,7 @@
         @if($actionIcon)
             {!! icon($actionIcon, 'w-4 h-4') !!}
         @endif
-        @unless($action->isHideLabel())
+        @unless($action->isLabelHidden())
             <span>{{ $actionLabel }}</span>
         @endunless
     </a>
@@ -82,7 +82,7 @@
         @if($actionIcon)
             {!! icon($actionIcon, 'w-4 h-4') !!}
         @endif
-        @unless($action->isHideLabel())
+        @unless($action->isLabelHidden())
             <span>{{ $actionLabel }}</span>
         @endunless
     </button>
@@ -104,7 +104,7 @@
         @if($actionIcon)
             {!! icon($actionIcon, 'w-4 h-4') !!}
         @endif
-        @unless($action->isHideLabel())
+        @unless($action->isLabelHidden())
             <span>{{ $actionLabel }}</span>
         @endunless
     </button>

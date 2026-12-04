@@ -6,6 +6,7 @@ use NyonCode\Wire\Suite\Tests\TestCase as SuiteTestCase;
 use NyonCode\Wire\Tests\TestCase;
 use NyonCode\WireAdmin\Tests\TestCase as AdminTestCase;
 use NyonCode\WireBoost\Tests\TestCase as BoostTestCase;
+use NyonCode\WireCore\Core\Support\Deprecation;
 use NyonCode\WireCore\Tests\TestCase as CoreTestCase;
 use NyonCode\WireForms\Tests\TestCase as FormsTestCase;
 use NyonCode\WireModuleAudit\Tests\TestCase as ModuleAuditTestCase;
@@ -133,4 +134,39 @@ if (class_exists(BoostTestCase::class)) {
         __DIR__.'/../packages/boost/tests/Unit',
         __DIR__.'/../packages/boost/tests/Feature',
     );
+}
+
+/**
+ * Run `$callback` and assert it raised exactly the deprecation notice the
+ * convention prescribes for a renamed method — `Old::method() is deprecated,
+ * use New::method() instead` — returning whatever the callback returned so the
+ * alias's own result can be asserted in the same breath.
+ */
+function expectDeprecation(callable $callback, string $old, ?string $new = null): mixed
+{
+    Deprecation::enable();
+    Deprecation::reset();
+
+    $messages = [];
+    set_error_handler(static function (int $errno, string $message) use (&$messages): bool {
+        $messages[] = $message;
+
+        return true;
+    }, E_USER_DEPRECATED);
+
+    try {
+        $result = $callback();
+    } finally {
+        restore_error_handler();
+    }
+
+    expect($messages)->not->toBeEmpty()
+        ->and($messages[0])->toContain($old.'() is deprecated')
+        ->and($messages[0])->toContain('v3.0');
+
+    if ($new !== null) {
+        expect($messages[0])->toContain('use '.$new.'() instead');
+    }
+
+    return $result;
 }

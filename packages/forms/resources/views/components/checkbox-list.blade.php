@@ -27,6 +27,7 @@
             statePath: @js($field->getWireModelAttribute()),
             values: @js(array_keys($options)),
             labels: @js($options),
+            disabled: @js($field->getDisabledOptionValues()),
             {{-- Entangled only where the chips need it. `@entangle` compiles to
                  a `$__livewire` lookup, so emitting it unconditionally would
                  make every checkbox list — including the ones with no chips —

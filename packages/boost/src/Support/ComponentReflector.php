@@ -189,7 +189,7 @@ class ComponentReflector
                     'searchable' => $this->callBool($table, 'isSearchable'),
                     'defaultSort' => $this->callValue($table, 'getDefaultSort'),
                     'defaultSortDirection' => $this->callValue($table, 'getDefaultSortDirection'),
-                    'columns' => $this->mapComponents($this->callArray($table, 'getColumns')),
+                    'columns' => $this->mapComponents($this->callArray($table, 'getDeclaredColumns')),
                     'filters' => $this->mapComponents($this->callArray($table, 'getFilters')),
                     'headerActions' => $this->mapComponents($this->callArray($table, 'getHeaderActions')),
                     'actions' => $this->mapComponents($this->callArray($table, 'getActions')),

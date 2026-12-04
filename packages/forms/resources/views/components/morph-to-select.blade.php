@@ -68,4 +68,11 @@
     </select>
 </div>
 
+{{-- The pair is validated under its own two keys, not the field's. --}}
+@foreach([$typeStatePath, $idStatePath] as $pairPath)
+    @error($pairPath)
+        <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p>
+    @enderror
+@endforeach
+
 @include('wire-forms::partials.field-wrapper-end')

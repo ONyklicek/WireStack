@@ -72,11 +72,17 @@ A cell no fluent method draws is a column class: `php artisan make:wire-column P
 The view is never overwritten; `--force` replaces the class. Stubs: `vendor:publish --tag=wire-table::stubs`.
 
 `BadgeColumn` (and `IconColumn`) color/icon resolution — pick by intent:
-- one fixed color for every row: `->color('success')` (takes `string|Color|null`, never a Closure);
+- one color for every row: `->color('success')`, or a Closure given the row: `->color(fn ($record) => …)`;
 - a static state → color map: `->colors(['active' => 'success', 'draft' => 'gray'])`;
 - a value computed per row: `->colorUsing(fn ($state) => …)` (the Closure receives the cell state);
 - nothing at all when the state is an enum implementing `HasColor` — the color resolves automatically.
 The same four-way choice applies to icons: `->icon()`, `->icons([...])`, `->iconUsing(fn ($state) => …)`, or an enum with `HasIcon`.
+
+Column visibility has three meanings, and only one of them is authorization:
+- `->hidden()` / `->visible(false)` alone — the column does not exist: no cell, no picker entry, no search, no sort.
+- `->toggleable(isToggledHiddenByDefault: true)` — hidden until the user ticks it in the column picker.
+- `->permission()` / `->authorize()` / `->authorizeUsing()` — who may see it at all; never express that with `hidden()`.
+`toggleable()->hidden()` is the deprecated spelling of the second; write the named argument.
 
 Dot-notation relation columns (`TextColumn::make('company.name')`) resolve by mechanism, not one JOIN for
 everything. **Display** always eager-loads the relation (`with()`) — every relation type, including nested chains

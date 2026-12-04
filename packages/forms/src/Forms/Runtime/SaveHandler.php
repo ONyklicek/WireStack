@@ -68,9 +68,15 @@ final class SaveHandler
         // the record's (or, for a new record, its own default).
         $data = $this->withoutUnwritableState($data);
 
-        // 1c. A morph select's two columns carry no rule of their own; they are
-        // checked against the types and records the field offers here, before
-        // anything is written.
+        // 1c. A morph select's two columns are validated under their own keys,
+        // so they come back in the validated data — for a field the user could
+        // not edit too. They are written from morphColumns() alone, which takes
+        // them for writable fields only and checks them once more against the
+        // types and records the field offers, before anything is written.
+        foreach ($this->morphToSelectFields() as $field) {
+            unset($data[$field->getTypeColumn()], $data[$field->getIdColumn()]);
+        }
+
         $morphColumns = $this->morphColumns();
 
         // 2. Mutate data
@@ -352,9 +358,9 @@ final class SaveHandler
     /**
      * The `{name}_type` / `{name}_id` columns of every writable MorphToSelect.
      *
-     * Read from raw state — those sub-fields carry no validation rule, so
-     * validate() dropped them — and checked by the field itself against what it
-     * offers ({@see MorphToSelect::columnsFromState()}).
+     * Read from raw state, the one source for writable and unwritable fields
+     * alike, and checked by the field itself against what it offers
+     * ({@see MorphToSelect::columnsFromState()}).
      *
      * @return array<string, mixed>
      */

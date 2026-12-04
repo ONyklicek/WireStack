@@ -87,14 +87,29 @@ k odebrání.
 Ve výchozím stavu vypnuté — u seznamu pěti možností je to druhá kopie týchž pěti
 slov.
 
-Stav je pole, které posílá zpátky prohlížeč, takže s literálním seznamem
-možností (nebo třídou enumu) se proti možnostem validuje každá jeho položka:
-na každou položku se připojí pravidlo `in:` (`permissions.*`). Seskupený seznam
-počítá i hodnoty svých skupin, pokud je `groups()` literální mapa. Klíč, který
-seznam nikdy nenabídl, neprojde validací místo toho, aby se uložil. Možnosti
-dané Closure se takhle nekontrolují — jejich množina může záviset na stavu,
-který jste nechtěli zmrazit — takže tam přidejte vlastní `->rules()`. Viz
+Stav je pole, které posílá zpátky prohlížeč, takže se proti možnostem validuje
+každá jeho položka: na každou položku se připojí pravidlo (`permissions.*`) —
+`in:` pro literální seznam nebo třídu enumu, a pro možnosti (nebo `groups()`)
+dané Closure kontrola, která closure při odeslání vyhodnotí znovu. Seskupený
+seznam počítá i hodnoty svých skupin. Klíč, který seznam nikdy nenabídl, neprojde
+validací místo toho, aby se uložil; `allowAnyValue()` kontrolu vypne. Viz
 [Výběrová pole se drží svých možností](../validation.md#vyberova-pole-se-drzi-svych-moznosti).
+
+## Zakázané možnosti a popisy
+
+```php
+CheckboxList::make('permissions')
+    ->options(['posts.view' => 'Zobrazit příspěvky', 'posts.delete' => 'Mazat příspěvky'])
+    ->disabledOptions(['posts.delete'])                       // zobrazená, nejde zaškrtnout
+    ->descriptions(['posts.delete' => 'Tohle může udělit jen vlastník.'])
+```
+
+Zakázaná možnost se vykreslí jako disabled checkbox a hromadná přepnutí ji nechají
+tak, jak je — zaškrtnutou nebo ne. Pokud se přesto odešle, neprojde validací,
+ledaže ji záznam už má: úprava si ponechá oprávnění, které uživatel sám udělit
+nemohl. `descriptions()` přidá pod možnost řádek pomocného textu, jako na
+[`Radio`](radio.md#popisy); varianty s přepínacími tlačítky na něj nemají místo.
+
 
 ## Hromadné přepnutí
 
@@ -174,6 +189,9 @@ sloupce jsou výbava seznamu a neuplatní se.
 | `groups(array\|Closure)` | array | Definice skupin (také zapíná seskupený layout) |
 | `default(array\|Closure)` | array | Předvybrané hodnoty |
 | `disabled(bool\|Closure)` | bool | Znepřístupnit všechny checkboxy |
+| `disabledOptions(array\|Closure)` | array | Klíče možností vykreslené jako zakázané a odmítnuté při odeslání |
+| `descriptions(array\|Closure)` | array | Pomocný text pro každou možnost (`value => description`) |
+| `allowAnyValue(bool $condition = true)` | bool | Přijmout jakoukoli odeslanou hodnotu, nejen nabízenou (výchozí: `false`) |
 | `required()` | — | Označit jako povinné |
 | `live()` | — | Spustit Livewire update při změně |
 

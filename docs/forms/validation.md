@@ -283,12 +283,15 @@ record's value; see [Fields The User Could Not Edit](save-lifecycle.md#fields-th
 
 ### Choice Fields Hold To Their Options
 
-A `Select`, `Radio` or `CheckboxList` whose options are known up front — a
-literal array or an enum class — gets an implicit `in:` rule over them. A
-multiple `Select` and a `CheckboxList` hold an array, so the rule is mounted on
-every item (`tags.*`), and a grouped `CheckboxList` counts its groups' values as
-options too. A value the field never offered fails validation with the usual
-`in` message; nothing is written.
+A `Select`, `Radio` or `CheckboxList` accepts only a value it offers. Options
+known up front — a literal array or an enum class — become an implicit `in:`
+rule; options from a Closure are evaluated again when the form validates, with
+the same state a render sees, and the value is checked against that. A multiple
+`Select` and a `CheckboxList` hold an array, so the rule is mounted on every item
+(`tags.*`), and a grouped `CheckboxList` counts its groups' values as options too.
+A value the field never offered, or one it renders disabled (`disabledOptions()`),
+fails validation with the usual `in` message; nothing is written. The value the
+record already holds always passes.
 
 ```php
 Select::make('tags')
@@ -296,12 +299,16 @@ Select::make('tags')
     ->options(['urgent' => 'Urgent', 'billing' => 'Billing']); // ['urgent', 'hacked'] fails on tags.1
 ```
 
-The rule steps aside where the field may legitimately hold a value it did not
-list: options given by a Closure (their set may depend on state you did not mean
-to freeze), a `Select` that searches the server (`getSearchResultsUsing()`), and
-one with a create-option form. A relationship select (`relationship()` or
-`BelongsToSelect`) is checked in those cases too, against its scoped options
-query instead — see [BelongsToSelect](fields/belongs-to-select.md).
+Where the field may legitimately hold a value it did not list, it is asked
+instead: a `Select` that searches the server (`getSearchResultsUsing()`) or has a
+create-option form accepts a value its label callback resolves, or one its
+create modal made; a `BelongsToSelect` accepts a row its scoped options query
+returns — see [BelongsToSelect](fields/belongs-to-select.md). A remote select
+with no label callback cannot verify a value it never listed, and refuses it.
+`allowAnyValue()` is the explicit opt-out, and your own `in:` / `Rule::in()` /
+`Rule::enum()` rule replaces the implicit one. [Tags](fields/tags.md#what-is-accepted)
+and [MorphToSelect](fields/morph-to-select.md#what-is-accepted) hold to their own
+configuration the same way.
 
 ### Rules Inside Nested Repeaters
 

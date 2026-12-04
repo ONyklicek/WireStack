@@ -15,9 +15,8 @@ use NyonCode\WireCore\Foundation\Icons\Icon;
  */
 trait HasPrefixAndSuffix
 {
-    protected string|Closure|null $prefix = null;
-
-    protected string|Closure|null $suffix = null;
+    // prefix() / suffix() and their getters: the shared affix text.
+    use HasAffixText;
 
     protected string|Closure|null $prefixIcon = null;
 
@@ -28,22 +27,6 @@ trait HasPrefixAndSuffix
     protected ?ActionContract $suffixAction = null;
 
     protected ?ActionContract $hintAction = null;
-
-    /** Show static text inside the field, before the input. */
-    public function prefix(string|Closure|null $prefix): static
-    {
-        $this->prefix = $prefix;
-
-        return $this;
-    }
-
-    /** Show static text inside the field, after the input. */
-    public function suffix(string|Closure|null $suffix): static
-    {
-        $this->suffix = $suffix;
-
-        return $this;
-    }
 
     /** Show an icon inside the field, before the input. */
     public function prefixIcon(string|Icon|Closure|null $icon): static
@@ -89,16 +72,6 @@ trait HasPrefixAndSuffix
         $this->hintAction = $action;
 
         return $this;
-    }
-
-    public function getPrefix(): ?string
-    {
-        return $this->evaluate($this->prefix);
-    }
-
-    public function getSuffix(): ?string
-    {
-        return $this->evaluate($this->suffix);
     }
 
     public function getPrefixIcon(): ?string

@@ -181,7 +181,7 @@ formulář sdílený zakládáním i editací, a read-only pohled:
 use App\Models\Order;
 use NyonCode\WireCore\Infolists\Infolist;
 use NyonCode\WireCore\Infolists\Components\TextEntry;
-use NyonCode\WireForms\Components\Select;
+use NyonCode\WireForms\Components\BelongsToSelect;
 use NyonCode\WireForms\Components\TextInput;
 use NyonCode\WireForms\Forms\Form;
 use NyonCode\WireTable\Columns\MoneyColumn;
@@ -221,7 +221,7 @@ final class OrderResource implements
     {
         return $form->schema([
             TextInput::make('number')->required(),
-            Select::make('customer_id')
+            BelongsToSelect::make('customer_id')
                 ->relationship('customer', 'name')
                 ->required(),
         ]);

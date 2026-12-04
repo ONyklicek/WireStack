@@ -398,3 +398,19 @@ it('has no attributes to render when given nothing', function () {
         ->and(TextColumn::make('name')->extraAttributes([])->getExtraAttributes())->toBeNull()
         ->and(TextColumn::make('name')->extraAttributes('')->getExtraAttributes())->toBeNull();
 });
+
+it('resolves a column description per row, and never calls a plain string', function () {
+    $record = new class extends Model
+    {
+        protected $guarded = [];
+    };
+    $record->forceFill(['name' => 'Ada']);
+
+    $column = TextColumn::make('a')->description(fn ($record) => 'by '.$record->name, 'above');
+
+    expect($column->getDescription($record))->toBe('by Ada')
+        ->and($column->getDescription())->toBeNull()
+        ->and($column->getDescriptionPosition())->toBe('above')
+        ->and(TextColumn::make('a')->description(fn () => null)->getDescription($record))->toBeNull()
+        ->and(TextColumn::make('a')->description('date')->getDescription($record))->toBe('date');
+});

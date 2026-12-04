@@ -5,55 +5,18 @@ declare(strict_types=1);
 namespace NyonCode\WireTable\Columns;
 
 use Illuminate\Database\Eloquent\Model;
-use NyonCode\WireCore\Foundation\Colors\Color;
-use NyonCode\WireCore\Foundation\Icons\Icon;
+use NyonCode\WireCore\Foundation\Concerns\InteractsWithBooleanState;
 use NyonCode\WireCore\Foundation\Icons\IconManager;
 
 class BooleanColumn extends Column
 {
-    protected string $trueIcon = 'check-circle';
-
-    protected string $falseIcon = 'x-circle';
-
-    protected string $trueColor = 'success';
-
-    protected string $falseColor = 'danger';
+    // trueIcon()/falseIcon()/trueColor()/falseColor() come from InteractsWithBooleanState,
+    // the setters IconColumn and IconEntry share; this column always renders by truthiness.
+    use InteractsWithBooleanState;
 
     protected ?string $trueLabel = null;
 
     protected ?string $falseLabel = null;
-
-    /** Set the icon shown for a truthy value. */
-    public function trueIcon(string|Icon $icon): static
-    {
-        $this->trueIcon = $icon instanceof Icon ? $icon->value() : $icon;
-
-        return $this;
-    }
-
-    /** Set the icon shown for a falsy value. */
-    public function falseIcon(string|Icon $icon): static
-    {
-        $this->falseIcon = $icon instanceof Icon ? $icon->value() : $icon;
-
-        return $this;
-    }
-
-    /** Set the color used for a truthy value. */
-    public function trueColor(string|Color $color): static
-    {
-        $this->trueColor = $color instanceof Color ? $color->value : $color;
-
-        return $this;
-    }
-
-    /** Set the color used for a falsy value. */
-    public function falseColor(string|Color $color): static
-    {
-        $this->falseColor = $color instanceof Color ? $color->value : $color;
-
-        return $this;
-    }
 
     /** Set tooltip labels for the true and false states. */
     public function labels(?string $trueLabel, ?string $falseLabel): static

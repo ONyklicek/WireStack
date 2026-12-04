@@ -13,11 +13,13 @@ use Illuminate\Support\Traits\Macroable;
 use NyonCode\WireCore\Core\Components\DataComponent;
 use NyonCode\WireCore\Core\Query\Contracts\HasSearchColumns;
 use NyonCode\WireCore\Core\Query\Contracts\HasSearchValueType;
+use NyonCode\WireCore\Core\Support\Deprecation;
 use NyonCode\WireCore\Core\Support\Trans;
 use NyonCode\WireCore\Foundation\Colors\Color;
 use NyonCode\WireCore\Foundation\Colors\NoticePalette;
 use NyonCode\WireCore\Foundation\Concerns\CanBeCopyable;
 use NyonCode\WireCore\Foundation\Concerns\FormatsStateUsing;
+use NyonCode\WireCore\Foundation\Concerns\HasAffixText;
 use NyonCode\WireCore\Foundation\Concerns\HasColor;
 use NyonCode\WireCore\Foundation\Concerns\HasDefault;
 use NyonCode\WireCore\Foundation\Concerns\HasFontWeight;
@@ -27,6 +29,7 @@ use NyonCode\WireCore\Foundation\Concerns\HasSize;
 use NyonCode\WireCore\Foundation\Concerns\HasTooltip;
 use NyonCode\WireCore\Foundation\Concerns\HasVisibility;
 use NyonCode\WireCore\Foundation\Concerns\InteractsWithClientNavigation;
+use NyonCode\WireCore\Foundation\Concerns\InteractsWithColor;
 use NyonCode\WireCore\Foundation\Enums\Breakpoint;
 use NyonCode\WireCore\Foundation\Icons\Icon;
 use NyonCode\WireCore\Foundation\Icons\IconManager;
@@ -67,6 +70,7 @@ class Column extends DataComponent implements HasSearchColumns, HasSearchValueTy
     use CanBeSummarized;
     use CanBeTruncated;
     use FormatsStateUsing;
+    use HasAffixText;
     use HasAggregate;
     use HasAlignment;
     use HasColor;
@@ -81,9 +85,13 @@ class Column extends DataComponent implements HasSearchColumns, HasSearchValueTy
     use HasTextStyling;
     use HasTooltip;
     use HasView;
-    use HasVisibility;
+    use HasVisibility {
+        visible as protected setVisibilityRule;
+        hidden as protected setHiddenRule;
+    }
     use HasWidth;
     use InteractsWithClientNavigation;
+    use InteractsWithColor;
 
     /**
      * Macroable, for the reason `Table` and `BaseAction` already are: an
@@ -103,6 +111,19 @@ class Column extends DataComponent implements HasSearchColumns, HasSearchValueTy
 
     /** @var bool Whether the column can be toggled in the UI */
     protected bool $toggleable = true;
+
+    /**
+     * Whether `toggleable()` was called. The default stays toggleable, but only
+     * a column that *asked* to be toggleable turns `hidden()` into "starts
+     * hidden, the user may show it" — see {@see isFullyHidden()}.
+     */
+    protected bool $toggleableDeclared = false;
+
+    /** Whether a toggleable column starts unticked in the column picker. */
+    protected bool|Closure $toggledHiddenByDefault = false;
+
+    /** {@see isFullyHidden()}, resolved once: the rule is asked without a record. */
+    private ?bool $fullyHidden = null;
 
     /** @var Closure|null Custom formatter for the cell value */
 
@@ -125,20 +146,11 @@ class Column extends DataComponent implements HasSearchColumns, HasSearchValueTy
     /** @var array<string, string> Additional HTML attributes for the column header */
     protected array $extraHeaderAttributes = [];
 
-    /** @var string|null Text to prepend to the cell content */
-    protected ?string $prefix = null;
-
-    /** @var string|null Text to append to the cell content */
-    protected ?string $suffix = null;
-
     /** @var Closure|null Callback to generate URL for clickable cells */
     protected ?Closure $urlCallback = null;
 
     /** @var bool Whether to open links in a new tab */
     protected bool $openUrlInNewTab = false;
-
-    /** @var string|null Text/icon color (e.g., 'primary', 'danger', '#FF0000') */
-    protected ?string $color = null;
 
     // $icon and $iconPosition are provided by Foundation\Concerns\HasIcon
     // (string|Closure|null), giving columns the same closure-aware icon API as
@@ -306,9 +318,7 @@ class Column extends DataComponent implements HasSearchColumns, HasSearchValueTy
             ? (string) $contentUsing($state, $record, $this)
             : $this->formatValue($state, $record);
 
-        $description = $this->description !== null
-            ? (is_callable($this->description) ? ($this->description)($record) : $this->description)
-            : null;
+        $description = $this->getDescription($record);
 
         $url = $this->getUrl($record);
 
@@ -330,7 +340,7 @@ class Column extends DataComponent implements HasSearchColumns, HasSearchValueTy
             'copyMessage' => $this->copyable ? ($this->copyMessage ?? Trans::get('wire-table::messages.copied')) : null,
             'tooltip' => $this->tooltip,
             'description' => $description,
-            'descriptionPosition' => $this->descriptionPosition,
+            'descriptionPosition' => $this->getDescriptionPosition(),
         ]));
     }
 
@@ -403,12 +413,10 @@ class Column extends DataComponent implements HasSearchColumns, HasSearchValueTy
         // plain text column pays three null checks here, not three resolutions —
         // which is what keeps the common path exactly as cheap as it was.
         $url = $this->urlCallback !== null ? $this->getUrl($record) : null;
-        $description = $this->description instanceof Closure
-            ? ($this->description)($record)
-            : (is_string($this->description) ? $this->description : null);
+        $description = $this->getDescription($record);
         // Either half being per-record makes the icon per-record: a static memo
         // would otherwise serve row two the colour row one resolved.
-        $iconHtml = $this->icon instanceof Closure || $this->iconColor instanceof Closure
+        $iconHtml = $this->icon instanceof Closure || $this->iconColor instanceof Closure || $this->color instanceof Closure
             ? $this->iconHtmlFor($record)
             : ($this->staticIconHtml ??= $this->iconHtmlFor(null));
 
@@ -499,13 +507,71 @@ class Column extends DataComponent implements HasSearchColumns, HasSearchValueTy
             'copyMessage' => $this->copyable ? ($this->copyMessage ?? Trans::get('wire-table::messages.copied')) : null,
             'tooltip' => $this->tooltip,
             'description' => ($description === null || $description === '') ? null : Skeleton::slot('description'),
-            'descriptionPosition' => $this->descriptionPosition,
+            'descriptionPosition' => $this->getDescriptionPosition(),
         ]), 'content', 'icon', 'url', 'copyValue', 'description');
     }
 
+    /**
+     * Whether the column exists for this request at all — the header, the
+     * cells, the column picker, the export, the summaries, search, sort and the
+     * column filters all ask this.
+     *
+     * Two things take a column away: a failed `permission()` / `authorize()` /
+     * `authorizeUsing()`, which always wins, and `hidden()` / `visible(false)`
+     * on a column that did not declare itself toggleable ({@see isFullyHidden()}).
+     * A column the user merely unticked in the picker still exists; it is
+     * {@see isToggledHiddenByDefault()} and the table state that hide it.
+     */
     public function canView(): bool
     {
-        return $this->isAuthorized();
+        return $this->isAuthorized() && ! $this->isFullyHidden();
+    }
+
+    /** Show the column only when the condition is true (a bool or a Closure asked once, without a record). */
+    public function visible(bool|Closure $condition = true): static
+    {
+        $this->fullyHidden = null;
+
+        return $this->setVisibilityRule($condition);
+    }
+
+    /**
+     * Take the column out of the table when the condition is true.
+     *
+     * Without `toggleable()` the column does not exist for the request: no
+     * header, no cells, no entry in the column picker, no export, search or
+     * sort. To start a column hidden and let the user show it, use
+     * `toggleable(isToggledHiddenByDefault: true)` instead.
+     */
+    public function hidden(bool|Closure $condition = true): static
+    {
+        $this->fullyHidden = null;
+
+        return $this->setHiddenRule($condition);
+    }
+
+    /**
+     * Whether `hidden()` / `visible(false)` removed the column outright: the
+     * rule hides it and the column did not declare itself toggleable. Asked once
+     * per column, without a record; per-row hiding is {@see visibleForRecord()}.
+     */
+    public function isFullyHidden(): bool
+    {
+        if ($this->fullyHidden !== null) {
+            return $this->fullyHidden;
+        }
+
+        if ($this->toggleableDeclared && $this->toggleable) {
+            return $this->fullyHidden = false;
+        }
+
+        return $this->fullyHidden = $this->isHiddenByVisibilityRule();
+    }
+
+    /** The `visible()` / `hidden()` rule alone, authorization aside. */
+    protected function isHiddenByVisibilityRule(): bool
+    {
+        return ! $this->evaluate($this->isVisible) || $this->isHidden();
     }
 
     /**
@@ -659,12 +725,12 @@ class Column extends DataComponent implements HasSearchColumns, HasSearchValueTy
             $formatted = Str::limit($formatted, $this->limit);
         }
 
-        if ($this->prefix) {
-            $formatted = $this->prefix.$formatted;
+        if ($this->prefix !== null && ($prefix = $this->getPrefix($record))) {
+            $formatted = $prefix.$formatted;
         }
 
-        if ($this->suffix) {
-            $formatted = $formatted.$this->suffix;
+        if ($this->suffix !== null && ($suffix = $this->getSuffix($record))) {
+            $formatted = $formatted.$suffix;
         }
 
         return $formatted;
@@ -695,7 +761,9 @@ class Column extends DataComponent implements HasSearchColumns, HasSearchValueTy
             ? ($record !== null ? $this->evaluate($this->iconColor, ['record' => $record]) : null)
             : $this->iconColor;
 
-        return $this->renderIcon($icon, is_string($color) && $color !== '' ? $color : null);
+        $color = is_string($color) && $color !== '' ? $color : null;
+
+        return $this->renderIcon($icon, $color ?? $this->getColor($record));
     }
 
     /**
@@ -703,7 +771,8 @@ class Column extends DataComponent implements HasSearchColumns, HasSearchValueTy
      */
     protected function renderIcon(string $icon, ?string $iconColor = null): string
     {
-        $role = $iconColor ?? (is_string($this->color) && $this->color !== '' ? $this->color : null);
+        $role = $iconColor ?? $this->getColor();
+        $role = $role === '' ? null : $role;
 
         if (! $this->iconTile) {
             return app(IconManager::class)->render(
@@ -790,13 +859,46 @@ class Column extends DataComponent implements HasSearchColumns, HasSearchValueTy
     }
 
     /**
-     * Set whether the column can be toggled in the UI.
+     * Let the user show and hide the column in the column picker, optionally
+     * starting it hidden (a bool, or a Closure asked once without a record).
      */
-    public function toggleable(bool $toggleable = true): static
+    public function toggleable(bool $toggleable = true, bool|Closure $isToggledHiddenByDefault = false): static
     {
         $this->toggleable = $toggleable;
+        $this->toggleableDeclared = true;
+        $this->toggledHiddenByDefault = $isToggledHiddenByDefault;
+        $this->fullyHidden = null;
 
         return $this;
+    }
+
+    /**
+     * Whether the column starts unticked in the column picker — the state a
+     * fresh table, and a reset, begin from.
+     *
+     * `toggleable()->hidden()` still means this, as it did before
+     * `isToggledHiddenByDefault` existed, and raises a deprecation notice.
+     */
+    public function isToggledHiddenByDefault(): bool
+    {
+        if (! $this->toggleable || ! $this->canView()) {
+            return false;
+        }
+
+        if ((bool) $this->evaluate($this->toggledHiddenByDefault)) {
+            return true;
+        }
+
+        if ($this->toggleableDeclared && $this->isHiddenByVisibilityRule()) {
+            Deprecation::warn(
+                'Calling hidden() or visible(false) on a toggleable() column to start it hidden is deprecated, use toggleable(isToggledHiddenByDefault: true) instead. It will be removed in v3.0.',
+                'Column::toggleable()->hidden()',
+            );
+
+            return true;
+        }
+
+        return false;
     }
 
     /**
@@ -902,30 +1004,17 @@ class Column extends DataComponent implements HasSearchColumns, HasSearchValueTy
         return $this->extraHeaderAttributes;
     }
 
-    /** Prepend static text before the cell value. */
-    public function prefix(?string $prefix): static
-    {
-        $this->prefix = $prefix;
+    // prefix() / suffix() come from Foundation\Concerns\HasAffixText; a Closure
+    // is given the row's `$record` (null where there is no row, as in a summary).
 
-        return $this;
+    public function getPrefix(?Model $record = null): ?string
+    {
+        return $this->evaluate($this->prefix, ['record' => $record]);
     }
 
-    public function getPrefix(): ?string
+    public function getSuffix(?Model $record = null): ?string
     {
-        return $this->prefix;
-    }
-
-    /** Append static text after the cell value. */
-    public function suffix(?string $suffix): static
-    {
-        $this->suffix = $suffix;
-
-        return $this;
-    }
-
-    public function getSuffix(): ?string
-    {
-        return $this->suffix;
+        return $this->evaluate($this->suffix, ['record' => $record]);
     }
 
     /** Turn the cell into a link; the Closure receives `$record` and returns the URL (optionally opening in a new tab). */
@@ -972,17 +1061,52 @@ class Column extends DataComponent implements HasSearchColumns, HasSearchValueTy
         return $this;
     }
 
-    /** Set one fixed cell color for every row (a palette name or `Color` enum). For per-row color use a `BadgeColumn` with `colorUsing()`. */
-    public function color(string|Color|null $color): static
-    {
-        $this->color = $color instanceof Color ? $color->value : $color;
+    // color() comes from Foundation\Concerns\InteractsWithColor: a palette name,
+    // a `Color` enum, or a Closure given the row's `$record` — resolved per row
+    // exactly as `iconColor()` is. A `BadgeColumn`'s state-mapped colours are
+    // `colors()` / `colorUsing()`, a separate vocabulary.
 
-        return $this;
+    /**
+     * The column colour for a row. A Closure needs the row, so asked without one
+     * it answers null — the colour falls back to the neutral one, as a Closure
+     * icon colour does.
+     */
+    public function getColor(?Model $record = null): ?string
+    {
+        $record ??= $this->colorRecord;
+
+        if ($this->color instanceof Closure && $record === null) {
+            return null;
+        }
+
+        return $this->resolveColorState(['record' => $record]);
     }
 
-    public function getColor(): ?string
+    /**
+     * The row a state-colour lookup answers for. A state map's fallback is
+     * `getColor()` without arguments, so a `color()` Closure would otherwise
+     * never see the record on a badge, icon, tag or poll column.
+     */
+    private ?Model $colorRecord = null;
+
+    /**
+     * Run a colour lookup with the row in scope for a `color()` Closure.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $resolve
+     * @return T
+     */
+    protected function withColorRecord(Model $record, Closure $resolve): mixed
     {
-        return $this->color;
+        $previous = $this->colorRecord;
+        $this->colorRecord = $record;
+
+        try {
+            return $resolve();
+        } finally {
+            $this->colorRecord = $previous;
+        }
     }
 
     // icon(), getIcon() and getIconPosition() come from Foundation\Concerns\HasIcon.

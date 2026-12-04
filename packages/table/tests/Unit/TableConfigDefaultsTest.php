@@ -133,9 +133,9 @@ it('takes a text input column\'s saving and validation defaults from config', fu
 
     $column = TextInputColumn::make('name');
 
-    expect($column->getSaveOnBlur())->toBeFalse()
-        ->and($column->getSaveOnEnter())->toBeFalse()
-        ->and($column->getLiveValidation())->toBeTrue()
+    expect($column->shouldSaveOnBlur())->toBeFalse()
+        ->and($column->shouldSaveOnEnter())->toBeFalse()
+        ->and($column->hasLiveValidation())->toBeTrue()
         ->and($column->getLiveDebounce())->toBe(250);
 });
 
@@ -149,9 +149,9 @@ it('lets a text input column override the configured defaults', function () {
 
     $column = TextInputColumn::make('name')->saveOnBlur()->saveOnEnter()->liveValidation(true, 900);
 
-    expect($column->getSaveOnBlur())->toBeTrue()
-        ->and($column->getSaveOnEnter())->toBeTrue()
-        ->and($column->getLiveValidation())->toBeTrue()
+    expect($column->shouldSaveOnBlur())->toBeTrue()
+        ->and($column->shouldSaveOnEnter())->toBeTrue()
+        ->and($column->hasLiveValidation())->toBeTrue()
         ->and($column->getLiveDebounce())->toBe(900);
 });
 

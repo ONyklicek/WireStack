@@ -11,8 +11,8 @@ use NyonCode\WireForms\Support\FieldBounds;
  * Minimum / maximum item-count constraints for multi-value fields.
  *
  * Shared by every field that caps how many entries a value may hold
- * (Select in `multiple()` mode, Tags, Repeater). Pure configuration
- * plumbing — the fields keep their own validation-rule assembly.
+ * (Select in `multiple()` mode, Tags, Repeater), and the one owner of the
+ * rules that enforce the cap on the server ({@see itemCountRules()}).
  */
 trait HasItemLimits
 {
@@ -58,5 +58,26 @@ trait HasItemLimits
     public function getMaxItems(): ?int
     {
         return $this->maxItems;
+    }
+
+    /**
+     * The count rules for the field's own key: `array`, then `min:` / `max:`
+     * for whichever limit is set. Nothing at all when neither is.
+     *
+     * @return array<int, string>
+     */
+    public function itemCountRules(): array
+    {
+        $rules = [];
+
+        if ($this->minItems !== null) {
+            $rules[] = 'min:'.$this->minItems;
+        }
+
+        if ($this->maxItems !== null) {
+            $rules[] = 'max:'.$this->maxItems;
+        }
+
+        return $rules === [] ? [] : ['array', ...$rules];
     }
 }

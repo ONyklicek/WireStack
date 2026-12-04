@@ -133,7 +133,7 @@ it('falls back to a full render for a widget that offers no filter', function ()
 it('escapes the widget key it splices into the filter and polling expressions', function () {
     // The same rule getActionExpression() follows: a key is a string spliced
     // into a Livewire expression, and a quote in it must not end the argument.
-    $widget = ListWidget::make()->filter(['week' => 'W'])->key("sa'les")->pollingInterval('5s');
+    $widget = ListWidget::make()->filter(['week' => 'W'])->key("sa'les")->poll('5s');
 
     expect($widget->getFilterExpression())->toBe("filterWidget('sa\\'les', \$event.target.value)")
         ->and($widget->getPollingDirective())->toContain("refreshWidget('sa\\'les')");

@@ -11,9 +11,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 use NyonCode\WireCore\Core\Query\Search\WordSearch;
+use NyonCode\WireCore\Core\Support\Deprecation;
 use NyonCode\WireCore\Foundation\Components\Component;
 use NyonCode\WireCore\Foundation\Components\LayoutComponent;
+use NyonCode\WireForms\Concerns\HasOptionsQuery;
 use NyonCode\WireForms\Forms\Runtime\RelationshipSaveHandler;
+use NyonCode\WireForms\Support\OptionKey;
+use ReflectionFunction;
 
 /**
  * BelongsTo relationship select with auto-loading options from related model.
@@ -28,14 +32,9 @@ class BelongsToSelect extends Select
 {
     // The parent record it introspects the belongsTo relationship from arrives
     // through the shared setter every field now carries; see BelongsToRecord.
-
-    protected bool $preload = false;
-
-    /** @var Closure|null fn(Builder) => Builder — modify the options query */
-    protected ?Closure $modifyOptionsQueryUsing = null;
-
-    /** @var Closure|null fn(array) => Model — custom create handler */
-    protected ?Closure $createOptionUsing = null;
+    // preload() and createOptionUsing() are Select's; the options-query scope is
+    // the one every relation-backed choice shares.
+    use HasOptionsQuery;
 
     /**
      * The relationship options already loaded, keyed by the query that loaded
@@ -47,35 +46,18 @@ class BelongsToSelect extends Select
      */
     private array $relationshipOptions = [];
 
-    /** Eager-load all related options up front instead of searching on demand. */
-    public function preload(bool $condition = true): static
-    {
-        $this->preload = $condition;
-
-        return $this;
-    }
-
-    /** Modify the options query with a callback (e.g. to scope or order it). */
-    public function modifyOptionsQueryUsing(?Closure $callback): static
-    {
-        $this->modifyOptionsQueryUsing = $callback;
-
-        return $this;
-    }
-
-    /** Handle creation of a new related record from a typed-in option. */
-    public function createOptionUsing(?Closure $callback): static
-    {
-        $this->createOptionUsing = $callback;
-
-        return $this;
-    }
-
     // ─── Getters ───────────────────────────────────────────────────
 
+    /**
+     * Whether the options ship with the render.
+     *
+     * @deprecated since 2.11, use isPreloaded() instead; removed in 3.0.
+     */
     public function isPreload(): bool
     {
-        return $this->preload;
+        Deprecation::method(self::class.'::isPreload', self::class.'::isPreloaded', '3.0');
+
+        return $this->isPreloaded();
     }
 
     /**
@@ -131,7 +113,7 @@ class BelongsToSelect extends Select
 
         return $this->isSearchable()
             && ! $this->isNative()
-            && ! $this->isPreload()
+            && ! $this->isPreloaded()
             && $this->getRelationship() !== null
             && $this->getTitleAttribute() !== null;
     }
@@ -208,8 +190,7 @@ class BelongsToSelect extends Select
 
     /**
      * The related model's query limited to the given keys *and* to the options
-     * scope. The scope is applied as a subquery rather than by adding a key
-     * condition to it, so a scope ending in `orWhere()` cannot be widened.
+     * scope, which a scope ending in `orWhere()` cannot widen.
      *
      * @param  array<int, mixed>  $keys
      * @return Builder<Model>|null
@@ -218,77 +199,55 @@ class BelongsToSelect extends Select
     {
         $relatedModel = $this->resolveRelatedModel();
 
-        if ($relatedModel === null) {
-            return null;
-        }
-
-        $scope = $relatedModel->newQuery();
-
-        if ($this->modifyOptionsQueryUsing) {
-            $scope = ($this->modifyOptionsQueryUsing)($scope) ?? $scope;
-        }
-
-        $key = $relatedModel->getQualifiedKeyName();
-
-        return $relatedModel->newQuery()
-            ->whereKey($keys)
-            ->whereIn($key, $scope->select($key));
+        return $relatedModel === null ? null : $this->scopedOptionKeysQuery($relatedModel, $keys);
     }
 
     /**
-     * Every value must be a related row the options query returns — whether
-     * the field ships its list or searches the server, which the list-based
-     * `in:` rule cannot see. Applied where that rule is not: a remote search, a
-     * create-option form, an empty list. Not where the owner took the options
-     * or the search over themselves, since those may hold other values.
+     * Every value must be a related row the scoped options query returns —
+     * whatever else the field is configured with. A list of options of its
+     * own, a search callback, a create-option form: the scope applies to all
+     * of them, because the related row is what gets written. Listed options
+     * narrow it further; a disabled one is refused unless the record holds it.
      *
-     * @return array<int, mixed>
+     * When no related model resolves (a form with no model), there is no
+     * query to ask, and the field falls back to what a plain select checks:
+     * its list, and the label callbacks.
      */
-    public function implicitValidationRules(): array
+    protected function optionMembershipRule(): mixed
     {
-        $rules = parent::implicitValidationRules();
-
-        if ($rules !== [] || $this->isMultiple() || ! $this->checksRelatedMembership()) {
-            return $rules;
+        if ($this->allowsAnyValue() || $this->resolveRelatedModel() === null) {
+            return parent::optionMembershipRule();
         }
 
-        return $this->isRequired()
-            ? [$this->relatedMembershipRule()]
-            : ['nullable', $this->relatedMembershipRule()];
+        return $this->offeredOptionRule();
     }
 
-    /**
-     * The same membership check, per item of a multiple select.
-     *
-     * @return array<int, mixed>
-     */
-    public function itemValidationRules(): array
+    protected function offersOptionValue(mixed $value): bool
     {
-        $rules = parent::itemValidationRules();
-
-        if ($rules !== [] || ! $this->isMultiple() || ! $this->checksRelatedMembership()) {
-            return $rules;
+        if ($this->resolveRelatedModel() === null) {
+            return parent::offersOptionValue($value);
         }
 
-        return [$this->relatedMembershipRule()];
-    }
+        $key = OptionKey::of($value);
 
-    private function checksRelatedMembership(): bool
-    {
-        return $this->options === []
-            && ! parent::hasSearchResultsCallback()
-            && $this->resolveRelatedModel() !== null;
-    }
+        if ($key === null) {
+            return false;
+        }
 
-    private function relatedMembershipRule(): Closure
-    {
-        // Not an implicit rule: the validator never runs it on an empty value,
-        // which `nullable` / `required` already decide.
-        return function (string $attribute, mixed $value, Closure $fail): void {
-            if (is_array($value) || $this->scopedToKeys([$value])?->exists() !== true) {
-                $fail('validation.in')->translate();
-            }
-        };
+        if ($this->holdsStoredOptionValue($key) || $this->wasCreatedOption($key)) {
+            return true;
+        }
+
+        if ($this->isOptionDisabled($key)) {
+            return false;
+        }
+
+        // Options of the owner's own, when the field offers only those.
+        if ($this->options !== [] && ! $this->acceptsValuesOutsideOptions() && ! $this->isListedOptionKey($key)) {
+            return false;
+        }
+
+        return $this->scopedToKeys([$key])?->exists() === true;
     }
 
     /**
@@ -310,28 +269,38 @@ class BelongsToSelect extends Select
             return [];
         }
 
-        // Word by word, like every other search box: `novak jan` finds
-        // "Jan Novák", and a `%` typed into the box is a percent sign.
-        $query = $relatedModel::query();
+        // Scope first, closed in its own group, so the search narrows it and an
+        // `orWhere()` in it cannot bring rows back. Word by word, like every
+        // other search box: `novak jan` finds "Jan Novák", and a `%` typed
+        // into the box is a percent sign. The limit goes last, on what is left.
+        $query = $this->scopedOptionsQuery($relatedModel);
         app(WordSearch::class)->apply($query, [$titleAttribute], $search);
-        $query->limit(50);
 
-        if ($this->modifyOptionsQueryUsing) {
-            $query = ($this->modifyOptionsQueryUsing)($query) ?? $query;
-        }
-
-        return $query->pluck($titleAttribute, $relatedModel->getKeyName())->all();
+        return $query->limit(50)->pluck($titleAttribute, $relatedModel->getKeyName())->all();
     }
 
     /**
-     * Create a new related record using the inline form data.
+     * Create a new related record using the inline form data — through
+     * {@see createOptionUsing()} when set, evaluated like every field callback
+     * (`$data`, `$get`, `$set` …), or by creating the related model.
      *
      * @param  array<string, mixed>  $data
      */
-    public function createOption(array $data): ?Model
+    public function createOption(array $data): mixed
     {
-        if ($this->createOptionUsing) {
-            return ($this->createOptionUsing)($data);
+        if ($this->createOptionCallback !== null) {
+            if (! self::takesNamedData($this->createOptionCallback)) {
+                // Called positionally before 2.11, so any parameter name worked.
+                Deprecation::warn(
+                    'A BelongsToSelect::createOptionUsing() callback should name its parameter $data; '
+                    .'a differently named one is passed positionally until 3.0.',
+                    self::class.'::createOptionUsing',
+                );
+
+                return ($this->createOptionCallback)($data);
+            }
+
+            return parent::createOption($data);
         }
 
         $relatedModel = $this->resolveRelatedModel();
@@ -653,15 +622,11 @@ class BelongsToSelect extends Select
 
         // A remote combobox loads its matches over AJAX. A native <select> has no
         // AJAX, so native() needs the whole list even on a searchable field.
-        if ($this->isSearchable() && ! $this->isPreload() && ! $this->isNative()) {
+        if ($this->isSearchable() && ! $this->isPreloaded() && ! $this->isNative()) {
             return [];
         }
 
-        $query = $relatedModel::query();
-
-        if ($this->modifyOptionsQueryUsing) {
-            $query = ($this->modifyOptionsQueryUsing)($query) ?? $query;
-        }
+        $query = $this->scopedOptionsQuery($relatedModel);
 
         $cacheKey = $query->toSql().'|'.serialize($query->getBindings()).'|'.$titleAttribute;
 
@@ -701,6 +666,23 @@ class BelongsToSelect extends Select
             // "Not a relation" is the answer, not a failure.
             return null;
         }
+    }
+
+    /**
+     * Whether a create callback takes `$data` by name — or has nothing the
+     * evaluation could not fill, which is the same thing.
+     */
+    private static function takesNamedData(Closure $callback): bool
+    {
+        $parameters = (new ReflectionFunction($callback))->getParameters();
+
+        foreach ($parameters as $parameter) {
+            if ($parameter->getName() === 'data') {
+                return true;
+            }
+        }
+
+        return $parameters === [];
     }
 
     /**
