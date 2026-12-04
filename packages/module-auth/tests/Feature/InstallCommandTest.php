@@ -191,7 +191,8 @@ it('names the code flows that are on, and the table they need', function () {
         ->expectsOutputToContain('One-time codes: sign-in, address confirmation')
         // Published rather than run from the package, so the line that makes
         // them work has to be said out loud.
-        ->expectsOutputToContain('php artisan migrate'));
+        ->expectsOutputToContain('php artisan migrate')
+        ->assertSuccessful());
 });
 
 it('warns about a mailed second factor that will never be sent', function () {
@@ -200,5 +201,7 @@ it('warns about a mailed second factor that will never be sent', function () {
     config()->set('wire-module-auth.codes.second_factor', true);
     config()->set('fortify.features', []);
 
-    amInstall(fn ($command) => $command->expectsOutputToContain('Fortify\'s two-factor feature is off'));
+    amInstall(fn ($command) => $command
+        ->expectsOutputToContain('Fortify\'s two-factor feature is off')
+        ->assertSuccessful());
 });

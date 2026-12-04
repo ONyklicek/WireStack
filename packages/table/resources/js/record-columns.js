@@ -100,11 +100,28 @@
         watch()
     }
 
+    // One measurement per frame, however many asked for it. `morph.updated`
+    // fires once per element the morph touched — thousands on a wide editable
+    // grid — and each call used to queue its own document-wide pass, which made
+    // a re-render quadratic in the size of the page (~1.4 s of a 3 s update on
+    // 50 rows × 20 columns) even where nothing is pinned. The morph is
+    // synchronous, so the one pass still runs after the last element changed.
+    let queued = false
+
+    const schedule = () => {
+        if (queued) return
+        queued = true
+        requestAnimationFrame(() => {
+            queued = false
+            watch()
+        })
+    }
+
     document.addEventListener('livewire:navigated', watch)
     document.addEventListener('livewire:init', () => {
         // A morph rewrites a cell's style to what the server rendered, which
         // drops the offset — so measure again before the next paint.
-        window.Livewire?.hook('morph.updated', () => requestAnimationFrame(watch))
+        window.Livewire?.hook('morph.updated', schedule)
     })
 
     // ── Resizing ───────────────────────────────────────────────────────
