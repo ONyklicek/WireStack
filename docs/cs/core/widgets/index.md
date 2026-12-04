@@ -38,8 +38,8 @@ use NyonCode\WireCore\Widgets\Widget;
 Každý widget podporuje:
 
 ```php
-->heading(?string $heading)          // titulek widgetu
-->description(?string $description)  // podtitulek
+->heading(string|Closure|null $heading)          // titulek widgetu
+->description(string|Closure|null $description)  // podtitulek
 ->columnSpan(int|string $span)       // column span gridu (1-12, 'full')
 ->extraAttributes(array $attrs)      // vlastní HTML atributy
 ->hidden(bool|Closure $hidden)       // řízení viditelnosti
@@ -808,9 +808,9 @@ Neautorizované widgety jsou automaticky vyloučeny z `getVisibleWidgets()`.
 
 ```php
 Widget::make(): static                              // statická factory
-->heading(?string $heading): static
+->heading(string|Closure|null $heading): static
 ->getHeading(): ?string
-->description(?string $description): static
+->description(string|Closure|null $description): static
 ->getDescription(): ?string
 ->key(string $key): static
 ->getKey(): ?string

@@ -189,3 +189,19 @@ it('hides and refuses every action in a hidden group, at any depth', function ()
         // A record-aware rule asked without a record falls back to visible.
         ->and($header->canExecute())->toBeTrue();
 });
+
+it('takes a Closure for a widget heading and description', function () {
+    $widget = new class extends \NyonCode\WireCore\Widgets\Widget
+    {
+        protected function viewName(): string
+        {
+            return 'none';
+        }
+    };
+    $widget->heading(fn () => 'Revenue')->description(fn () => 'This month');
+
+    expect($widget->getHeading())->toBe('Revenue')
+        ->and($widget->getDescription())->toBe('This month')
+        ->and($widget->heading('Plain')->getHeading())->toBe('Plain')
+        ->and($widget->description(null)->getDescription())->toBeNull();
+});

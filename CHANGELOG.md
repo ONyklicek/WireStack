@@ -163,6 +163,8 @@ All notable changes to the Wire ecosystem will be documented in this file.
 - **A column's `getDescription()` returns text.** It takes the row (`getDescription(?Model $record = null)`) and
   returns the resolved string — a Closure is called with the record, and answers null without one — instead
   of handing back the stored Closure. `getDescriptionPosition()` is new.
+- **A widget's `heading()` and `description()` accept a Closure**, asked when the widget renders. A widget class
+  that declares `protected ?string $heading = '…'` keeps working.
 
 ### Deprecated
 

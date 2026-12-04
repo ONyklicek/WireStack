@@ -38,8 +38,8 @@ use NyonCode\WireCore\Widgets\Widget;
 Every widget supports:
 
 ```php
-->heading(?string $heading)          // widget title
-->description(?string $description)  // subtitle text
+->heading(string|Closure|null $heading)          // widget title
+->description(string|Closure|null $description)  // subtitle text
 ->columnSpan(int|string $span)       // grid column span (1-12, 'full')
 ->extraAttributes(array $attrs)      // custom HTML attributes
 ->hidden(bool|Closure $hidden)       // visibility control
@@ -802,9 +802,9 @@ Unauthorized widgets are automatically excluded from `getVisibleWidgets()`.
 
 ```php
 Widget::make(): static                              // static factory
-->heading(?string $heading): static
+->heading(string|Closure|null $heading): static
 ->getHeading(): ?string
-->description(?string $description): static
+->description(string|Closure|null $description): static
 ->getDescription(): ?string
 ->key(string $key): static
 ->getKey(): ?string
