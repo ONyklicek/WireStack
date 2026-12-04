@@ -21,7 +21,9 @@ trait BelongsToActionGroup
     protected ?ActionGroup $parentGroup = null;
 
     /**
-     * @internal set by {@see ActionGroup} on the actions it holds
+     * Record the group this action sits in (set by {@see ActionGroup}).
+     *
+     * @internal
      */
     public function setParentGroup(?ActionGroup $group): static
     {

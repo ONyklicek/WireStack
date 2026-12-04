@@ -9,6 +9,7 @@ use NyonCode\WireCore\Actions\ActionHalt;
 use NyonCode\WireCore\Actions\HeaderAction;
 use NyonCode\WireCore\Actions\ModalFooterAction;
 use NyonCode\WireCore\Foundation\Colors\Color;
+use NyonCode\WireCore\Foundation\Concerns\HasEmptyStateHeading;
 use NyonCode\WireCore\Foundation\Enums\Size;
 use NyonCode\WireCore\Foundation\Icons\Icon;
 use NyonCode\WireCore\Foundation\Schema\Callout;
@@ -16,6 +17,7 @@ use NyonCode\WireCore\Foundation\Schema\EmptyState;
 use NyonCode\WireCore\Foundation\Schema\Section;
 use NyonCode\WireCore\Foundation\Schema\Step;
 use NyonCode\WireCore\Foundation\Schema\Tab;
+use NyonCode\WireCore\Foundation\Support\EvaluatesClosures;
 use NyonCode\WireCore\Modals\ConfirmationDialog;
 use NyonCode\WireCore\Modals\Modal;
 use NyonCode\WireCore\Notifications\NotificationAction;
@@ -205,4 +207,15 @@ it('takes a Closure for a widget heading and description', function () {
         ->and($widget->getDescription())->toBe('This month')
         ->and($widget->heading('Plain')->getHeading())->toBe('Plain')
         ->and($widget->description(null)->getDescription())->toBeNull();
+});
+
+it('has no empty-state heading until a surface supplies a default or one is set', function () {
+    $surface = new class
+    {
+        use EvaluatesClosures;
+        use HasEmptyStateHeading;
+    };
+
+    expect($surface->getEmptyStateHeading())->toBeNull()
+        ->and($surface->emptyStateHeading('Nothing here')->getEmptyStateHeading())->toBe('Nothing here');
 });
