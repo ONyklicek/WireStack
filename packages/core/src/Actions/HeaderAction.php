@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace NyonCode\WireCore\Actions;
 
+use Closure;
 use Illuminate\Database\Eloquent\Model;
 use NyonCode\WireCore\Actions\Concerns\HasBadge;
 use NyonCode\WireCore\Actions\Contracts\RendersAsMenuItem;
@@ -24,12 +25,12 @@ class HeaderAction extends BaseAction implements RendersAsMenuItem
     use HasBadge;
     use InteractsWithClientNavigation;
 
-    protected ?string $url = null;
+    protected string|Closure|null $url = null;
 
     protected bool $openUrlInNewTab = false;
 
-    /** Make the action navigate to a URL instead of running a callback. */
-    public function url(?string $url, bool $openInNewTab = false): static
+    /** Make the action navigate to a URL instead of running a callback (a string, or a Closure taking no arguments). */
+    public function url(string|Closure|null $url, bool $openInNewTab = false): static
     {
         $this->url = $url;
         $this->openUrlInNewTab = $openInNewTab;
@@ -44,7 +45,7 @@ class HeaderAction extends BaseAction implements RendersAsMenuItem
      */
     public function getUrl(?Model $record = null): ?string
     {
-        return $this->url;
+        return $this->url instanceof Closure ? ($this->url)() : $this->url;
     }
 
     public function shouldOpenUrlInNewTab(): bool

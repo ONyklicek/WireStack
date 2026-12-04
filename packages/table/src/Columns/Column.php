@@ -18,6 +18,7 @@ use NyonCode\WireCore\Foundation\Colors\Color;
 use NyonCode\WireCore\Foundation\Colors\NoticePalette;
 use NyonCode\WireCore\Foundation\Concerns\CanBeCopyable;
 use NyonCode\WireCore\Foundation\Concerns\FormatsStateUsing;
+use NyonCode\WireCore\Foundation\Concerns\HasAffixText;
 use NyonCode\WireCore\Foundation\Concerns\HasColor;
 use NyonCode\WireCore\Foundation\Concerns\HasDefault;
 use NyonCode\WireCore\Foundation\Concerns\HasFontWeight;
@@ -27,6 +28,7 @@ use NyonCode\WireCore\Foundation\Concerns\HasSize;
 use NyonCode\WireCore\Foundation\Concerns\HasTooltip;
 use NyonCode\WireCore\Foundation\Concerns\HasVisibility;
 use NyonCode\WireCore\Foundation\Concerns\InteractsWithClientNavigation;
+use NyonCode\WireCore\Foundation\Concerns\InteractsWithColor;
 use NyonCode\WireCore\Foundation\Enums\Breakpoint;
 use NyonCode\WireCore\Foundation\Icons\Icon;
 use NyonCode\WireCore\Foundation\Icons\IconManager;
@@ -67,6 +69,7 @@ class Column extends DataComponent implements HasSearchColumns, HasSearchValueTy
     use CanBeSummarized;
     use CanBeTruncated;
     use FormatsStateUsing;
+    use HasAffixText;
     use HasAggregate;
     use HasAlignment;
     use HasColor;
@@ -84,6 +87,7 @@ class Column extends DataComponent implements HasSearchColumns, HasSearchValueTy
     use HasVisibility;
     use HasWidth;
     use InteractsWithClientNavigation;
+    use InteractsWithColor;
 
     /**
      * Macroable, for the reason `Table` and `BaseAction` already are: an
@@ -125,20 +129,11 @@ class Column extends DataComponent implements HasSearchColumns, HasSearchValueTy
     /** @var array<string, string> Additional HTML attributes for the column header */
     protected array $extraHeaderAttributes = [];
 
-    /** @var string|null Text to prepend to the cell content */
-    protected ?string $prefix = null;
-
-    /** @var string|null Text to append to the cell content */
-    protected ?string $suffix = null;
-
     /** @var Closure|null Callback to generate URL for clickable cells */
     protected ?Closure $urlCallback = null;
 
     /** @var bool Whether to open links in a new tab */
     protected bool $openUrlInNewTab = false;
-
-    /** @var string|null Text/icon color (e.g., 'primary', 'danger', '#FF0000') */
-    protected ?string $color = null;
 
     // $icon and $iconPosition are provided by Foundation\Concerns\HasIcon
     // (string|Closure|null), giving columns the same closure-aware icon API as
@@ -408,7 +403,7 @@ class Column extends DataComponent implements HasSearchColumns, HasSearchValueTy
             : (is_string($this->description) ? $this->description : null);
         // Either half being per-record makes the icon per-record: a static memo
         // would otherwise serve row two the colour row one resolved.
-        $iconHtml = $this->icon instanceof Closure || $this->iconColor instanceof Closure
+        $iconHtml = $this->icon instanceof Closure || $this->iconColor instanceof Closure || $this->color instanceof Closure
             ? $this->iconHtmlFor($record)
             : ($this->staticIconHtml ??= $this->iconHtmlFor(null));
 
@@ -659,12 +654,12 @@ class Column extends DataComponent implements HasSearchColumns, HasSearchValueTy
             $formatted = Str::limit($formatted, $this->limit);
         }
 
-        if ($this->prefix) {
-            $formatted = $this->prefix.$formatted;
+        if ($this->prefix !== null && ($prefix = $this->getPrefix($record))) {
+            $formatted = $prefix.$formatted;
         }
 
-        if ($this->suffix) {
-            $formatted = $formatted.$this->suffix;
+        if ($this->suffix !== null && ($suffix = $this->getSuffix($record))) {
+            $formatted = $formatted.$suffix;
         }
 
         return $formatted;
@@ -695,7 +690,9 @@ class Column extends DataComponent implements HasSearchColumns, HasSearchValueTy
             ? ($record !== null ? $this->evaluate($this->iconColor, ['record' => $record]) : null)
             : $this->iconColor;
 
-        return $this->renderIcon($icon, is_string($color) && $color !== '' ? $color : null);
+        $color = is_string($color) && $color !== '' ? $color : null;
+
+        return $this->renderIcon($icon, $color ?? $this->getColor($record));
     }
 
     /**
@@ -703,7 +700,8 @@ class Column extends DataComponent implements HasSearchColumns, HasSearchValueTy
      */
     protected function renderIcon(string $icon, ?string $iconColor = null): string
     {
-        $role = $iconColor ?? (is_string($this->color) && $this->color !== '' ? $this->color : null);
+        $role = $iconColor ?? $this->getColor();
+        $role = $role === '' ? null : $role;
 
         if (! $this->iconTile) {
             return app(IconManager::class)->render(
@@ -902,30 +900,17 @@ class Column extends DataComponent implements HasSearchColumns, HasSearchValueTy
         return $this->extraHeaderAttributes;
     }
 
-    /** Prepend static text before the cell value. */
-    public function prefix(?string $prefix): static
-    {
-        $this->prefix = $prefix;
+    // prefix() / suffix() come from Foundation\Concerns\HasAffixText; a Closure
+    // is given the row's `$record` (null where there is no row, as in a summary).
 
-        return $this;
+    public function getPrefix(?Model $record = null): ?string
+    {
+        return $this->evaluate($this->prefix, ['record' => $record]);
     }
 
-    public function getPrefix(): ?string
+    public function getSuffix(?Model $record = null): ?string
     {
-        return $this->prefix;
-    }
-
-    /** Append static text after the cell value. */
-    public function suffix(?string $suffix): static
-    {
-        $this->suffix = $suffix;
-
-        return $this;
-    }
-
-    public function getSuffix(): ?string
-    {
-        return $this->suffix;
+        return $this->evaluate($this->suffix, ['record' => $record]);
     }
 
     /** Turn the cell into a link; the Closure receives `$record` and returns the URL (optionally opening in a new tab). */
@@ -972,17 +957,23 @@ class Column extends DataComponent implements HasSearchColumns, HasSearchValueTy
         return $this;
     }
 
-    /** Set one fixed cell color for every row (a palette name or `Color` enum). For per-row color use a `BadgeColumn` with `colorUsing()`. */
-    public function color(string|Color|null $color): static
-    {
-        $this->color = $color instanceof Color ? $color->value : $color;
+    // color() comes from Foundation\Concerns\InteractsWithColor: a palette name,
+    // a `Color` enum, or a Closure given the row's `$record` — resolved per row
+    // exactly as `iconColor()` is. A `BadgeColumn`'s state-mapped colours are
+    // `colors()` / `colorUsing()`, a separate vocabulary.
 
-        return $this;
-    }
-
-    public function getColor(): ?string
+    /**
+     * The column colour for a row. A Closure needs the row, so asked without one
+     * it answers null — the colour falls back to the neutral one, as a Closure
+     * icon colour does.
+     */
+    public function getColor(?Model $record = null): ?string
     {
-        return $this->color;
+        if ($this->color instanceof Closure && $record === null) {
+            return null;
+        }
+
+        return $this->resolveColorState(['record' => $record]);
     }
 
     // icon(), getIcon() and getIconPosition() come from Foundation\Concerns\HasIcon.

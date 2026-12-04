@@ -36,8 +36,13 @@ it('exposes input type variants', function () {
         ->and(TextInputColumn::make('a')->numeric()->getInputType())->toBe('number')
         ->and(TextInputColumn::make('a')->email()->getInputType())->toBe('email')
         ->and(TextInputColumn::make('a')->tel()->getInputType())->toBe('tel')
-        ->and(TextInputColumn::make('a')->url()->getInputType())->toBe('url')
         ->and(TextInputColumn::make('a')->password()->getInputType())->toBe('password');
+});
+
+it('keeps url() as a deprecated spelling of type(\'url\')', function () {
+    $column = expectDeprecation(fn () => TextInputColumn::make('a')->url(), 'TextInputColumn::url', 'TextInputColumn::type');
+
+    expect($column->getInputType())->toBe('url');
 });
 
 it('integer and decimal set a numeric step', function () {

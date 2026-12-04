@@ -135,6 +135,9 @@ All notable changes to the Wire ecosystem will be documented in this file.
   and a hidden nested group drops out of its parent's menu.
 - **The form `Alert` and the schema `Callout` share one implementation.** `Alert` keeps `title()` and
   `getTitle()`, gains `heading()`, and renders the same markup as before.
+- **A column's `color()`, `prefix()` and `suffix()` take a Closure given the row's `$record`.** `color()` tints
+  the column's icon (and a `RatingColumn`'s stars) per row, the same way `iconColor()` does; a `BadgeColumn`'s
+  `colors()` / `colorUsing()` are unchanged. A `HeaderAction`'s `url()` takes a Closure.
 
 ### Deprecated
 
@@ -146,6 +149,8 @@ removed in 3.0.
 - The `HasButtonStyles` action trait, which no action uses any more.
 - `TextComponent`, `SelectComponent`, `BooleanComponent`, `DateComponent` and `RelationComponent` under
   `NyonCode\WireCore\Core\Components` — nothing extends them; they are removed without a replacement.
+- `TextInputColumn::url()` (the URL input type) — use `type('url')`. In 3.0 `url()` on a column makes its cell
+  a link, as it does on every other surface.
 
 ### Fixed
 

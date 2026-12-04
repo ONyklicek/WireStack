@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Validator;
 use NyonCode\WireCore\Core\Capabilities\Capability;
+use NyonCode\WireCore\Core\Support\Deprecation;
 use NyonCode\WireCore\Foundation\Concerns\CanBeNullable;
 use NyonCode\WireCore\Foundation\Contracts\DehydratesState;
 use NyonCode\WireCore\Foundation\Contracts\HydratesState;
@@ -210,12 +211,17 @@ class TextInputColumn extends Column implements DehydratesState, HydratesState, 
         return $this;
     }
 
-    /** Use a URL input. */
+    /**
+     * Use a URL input.
+     *
+     * @deprecated since 2.11, use type('url') instead; removed in 3.0. In 3.0 a
+     *             column's `url()` makes its cell a link, as it does everywhere else.
+     */
     public function url(): static
     {
-        $this->inputType = 'url';
+        Deprecation::method('TextInputColumn::url', 'TextInputColumn::type', '3.0');
 
-        return $this;
+        return $this->type('url');
     }
 
     /** Use a password (masked) input. */
