@@ -149,6 +149,9 @@ All notable changes to the Wire ecosystem will be documented in this file.
   `colors()` / `colorUsing()` are unchanged. A `HeaderAction`'s `url()` takes a Closure.
 - **A column and an infolist `TextEntry` share one `weight()`.** Both take a `FontWeight`, a keyword or a
   Closure, and both answer `getWeight()` and `getWeightClass()`.
+- **Empty states share one name for their heading.** A table, a widget and a form repeater all take
+  `emptyStateHeading()` (a string or a Closure). A table also gains `emptyStateDescription()` and
+  `emptyStateIcon()`, and its `emptyState()` and a widget's `emptyState()` accept Closures.
 
 ### Deprecated
 
@@ -168,6 +171,8 @@ removed in 3.0.
 - `Action::hideLabel()` and `Action::onlyIcon()` — use `hiddenLabel()`, the name every labelled component uses;
   `Action::isHideLabel()` — use `isLabelHidden()`. `iconButton()` stays: it changes the button's shape, not only
   its text.
+- `Repeater::emptyLabel()` and `Repeater::getEmptyLabel()` — use `emptyStateHeading()` and
+  `getEmptyStateHeading()`.
 
 ### Fixed
 

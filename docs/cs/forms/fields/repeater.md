@@ -221,7 +221,7 @@ Repeater::make('contacts')
     ->minItems(1)                     // na spodní hranici zmizí tlačítko odebrání
     ->maxItems(10)                    // na horní hranici zmizí tlačítko přidání
     ->addButtonLabel('Přidat kontakt')
-    ->emptyLabel('Zatím žádné kontakty')   // zobrazí se místo řádků, když žádné nejsou
+    ->emptyStateHeading('Zatím žádné kontakty')   // zobrazí se místo řádků, když žádné nejsou
 ```
 
 ## Tabulkové rozvržení
@@ -288,7 +288,7 @@ class EditInvoice extends Component
                     ->itemLabel(fn (array $state) => $state['description'] ?? null)
                     ->minItems(1)
                     ->maxItems(50)
-                    ->emptyLabel('Tato faktura zatím nemá položky')
+                    ->emptyStateHeading('Tato faktura zatím nemá položky')
                     ->schema([
                         TextInput::make('description')->label('Popis')->required(),
                         TextInput::make('quantity')->label('Ks')->numeric(),
@@ -327,7 +327,7 @@ zbytek sdílené plochy polí je v [Pole formuláře](index.md).
 ->itemKeyName(string $name)                            // klíč odstraněný z duplikátu — výchozí 'id'
 ->itemLabel(string|Closure|null $label)                // string | fn(array $state, int $index): ?string
 ->addButtonLabel(?string $label)                       // výchozí __('Add item')
-->emptyLabel(?string $label)                           // výchozí __('No items yet')
+->emptyStateHeading(string|Closure|null $heading)      // výchozí __('No items yet')
 ->minItems(?int $count)
 ->maxItems(?int $count)
 ->disabled(bool|Closure $condition = true)             // vypne přidání, mazání, duplikaci i přeuspořádání
@@ -341,7 +341,7 @@ zbytek sdílené plochy polí je v [Pole formuláře](index.md).
 ->getItemKeyName(): string
 ->getItemLabel(array $itemState, int $index): ?string
 ->hasItemLabel(): bool
-->getEmptyLabel(): string
+->getEmptyStateHeading(): ?string
 ->getItemExpansion(): ItemExpansion                    // All|None|First|Last
 ->isItemCollapsedByDefault(int $index, int $count): bool
 ->isAddable(): bool
@@ -351,6 +351,8 @@ zbytek sdílené plochy polí je v [Pole formuláře](index.md).
 ->isTable(): bool
 ->getItemSchema(int $index): array
 ```
+
+`emptyLabel()` / `getEmptyLabel()` jsou starší jména pro `emptyStateHeading()` / `getEmptyStateHeading()`; dál fungují, vyvolají upozornění na zastarání a ve 3.0 zmizí.
 
 ## Kdy ho použít
 
