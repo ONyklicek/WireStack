@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 use Livewire\Livewire;
 use NyonCode\WireForms\Components\BelongsToSelect;
@@ -580,4 +581,32 @@ it('shows the error of either half of a morph-to pair', function () {
         ->call('check');
 
     $test->assertSee($test->errors()->first('data.target_type'));
+});
+
+// ─── Direct checks ────────────────────────────────────────────────
+
+it('asks a relationship select for a key, a disabled option and its own list before the scope', function () {
+    $field = BelongsToSelect::make('company_id')->relationship('company', 'name')
+        ->record(new CfvContact)
+        ->options([1 => 'Mine', 3 => 'Mine VIP'])
+        ->disabledOptions([3]);
+
+    expect($field->offersOption(['1']))->toBeFalse()
+        ->and($field->offersOption(3))->toBeFalse()
+        ->and($field->offersOption(2))->toBeFalse()
+        ->and($field->offersOption(1))->toBeTrue();
+});
+
+it('still refuses an undeclared type or an unscoped record when the save checks the pair itself', function () {
+    $field = MorphToSelect::make('target')->types([
+        Type::make(CfvCompany::class)->titleAttribute('name')->modifyOptionsQueryUsing(cfvScoped(...)),
+    ]);
+
+    expect(fn () => $field->columnsFromState(['target_type' => CfvTag::class, 'target_id' => 1]))
+        ->toThrow(ValidationException::class)
+        ->and(fn () => $field->columnsFromState(['target_type' => CfvCompany::class, 'target_id' => 2]))
+        ->toThrow(ValidationException::class)
+        ->and($field->columnsFromState(['target_type' => CfvCompany::class, 'target_id' => 1]))
+        ->toBe(['target_type' => CfvCompany::class, 'target_id' => 1])
+        ->and($field->getTypes()[0]->hasOption(null))->toBeFalse();
 });
