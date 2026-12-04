@@ -178,7 +178,7 @@ user holding the `Super Admin` role always passes.
 ->numeric()                                // type="number"
 ->integer()                                // type="number", step="1"
 ->decimal(int $places = 2)                 // type="number", step derived from $places
-->email() / ->tel() / ->url() / ->password()
+->email() / ->tel() / ->password() / ->type('url')   // url() is the deprecated spelling of type('url')  // [tl! focus]
 
 // Formatted numbers
 ->money(int $decimals = 0, string $thousandsSeparator = ' ', string $decimalSeparator = ',')
@@ -187,7 +187,7 @@ user holding the `Super Admin` role always passes.
 // Validation
 ->rules(array|Closure $rules)              // Laravel rules; a Closure receives the record
 ->rule(string $rule)                       // append a single rule
-->required(bool $required = true)          // appends 'required'; false is a no-op
+->required(bool|Closure $required = true)   // appends 'required'; false is a no-op  // [tl! focus]
 ->validationMessages(array $messages)
 ->validationAttribute(string $attribute)
 ->liveValidation(bool $live = true, int $debounce = 500)
@@ -215,7 +215,7 @@ user holding the `Super Admin` role always passes.
 
 // Appearance
 ->inputPrefix(?string $prefix) / ->inputSuffix(?string $suffix)
-->helperText(string|Closure|null $text)
+->helperText(string|Closure|null $text)    // [tl! focus]
 ->inputClass(?string $class)
 ->autocomplete(?string $autocomplete)
 ->autofocus(bool $autofocus = true)

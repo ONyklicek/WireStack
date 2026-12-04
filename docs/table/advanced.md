@@ -1255,7 +1255,7 @@ TextColumn::make('notes')
 
 `toggleable()->hidden()` still means the same and raises a deprecation notice; it is removed in 3.0. A bare
 `hidden()` without `toggleable()` takes the column out of the table altogether — see
-[visibility](columns/index.md#visibility--toggleability).
+[visibility](columns/index.md#visibility-toggleability).
 
 By default the shown/hidden set lives only for the component's lifetime (it
 resets on a full page reload).

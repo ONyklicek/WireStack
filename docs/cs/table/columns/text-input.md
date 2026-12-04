@@ -177,7 +177,7 @@ a uživatel s rolí `Super Admin` projde vždy.
 ->numeric()                                // type="number"
 ->integer()                                // type="number", step="1"
 ->decimal(int $places = 2)                 // type="number", step odvozený z $places
-->email() / ->tel() / ->url() / ->password()
+->email() / ->tel() / ->password() / ->type('url')   // url() je zastaralý zápis type('url')  // [tl! focus]
 
 // Formátovaná čísla
 ->money(int $decimals = 0, string $thousandsSeparator = ' ', string $decimalSeparator = ',')
@@ -186,7 +186,7 @@ a uživatel s rolí `Super Admin` projde vždy.
 // Validace
 ->rules(array|Closure $rules)              // Laravel pravidla; Closure dostane záznam
 ->rule(string $rule)                       // přidá jedno pravidlo
-->required(bool $required = true)          // přidá 'required'; false nedělá nic
+->required(bool|Closure $required = true)   // přidá 'required'; false nedělá nic  // [tl! focus]
 ->validationMessages(array $messages)
 ->validationAttribute(string $attribute)
 ->liveValidation(bool $live = true, int $debounce = 500)
@@ -214,7 +214,7 @@ a uživatel s rolí `Super Admin` projde vždy.
 
 // Vzhled
 ->inputPrefix(?string $prefix) / ->inputSuffix(?string $suffix)
-->helperText(string|Closure|null $text)
+->helperText(string|Closure|null $text)    // [tl! focus]
 ->inputClass(?string $class)
 ->autocomplete(?string $autocomplete)
 ->autofocus(bool $autofocus = true)
