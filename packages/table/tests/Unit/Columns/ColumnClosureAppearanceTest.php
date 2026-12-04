@@ -2,9 +2,12 @@
 
 declare(strict_types=1);
 
+use Illuminate\Database\Eloquent\Model;
 use NyonCode\WireCore\Actions\HeaderAction;
 use NyonCode\WireCore\Foundation\Colors\Color;
+use NyonCode\WireTable\Columns\BadgeColumn;
 use NyonCode\WireTable\Columns\RatingColumn;
+use NyonCode\WireTable\Columns\TagsColumn;
 use NyonCode\WireTable\Columns\TextColumn;
 use Workbench\App\Models\User;
 
@@ -62,3 +65,21 @@ it('takes a Closure for a header action URL', function () {
         ->and(HeaderAction::make('docs')->url('/x')->getUrl())->toBe('/x')
         ->and(HeaderAction::make('docs')->getUrl())->toBeNull();
 });
+
+it('lets a color() Closure answer per row on the state-coloured columns', function (string $class) {
+    $paid = new class extends Model
+    {
+        protected $guarded = [];
+    };
+    $paid->forceFill(['id' => 1, 'status' => 'x', 'paid' => true]);
+    $open = (clone $paid)->forceFill(['id' => 2, 'paid' => false]);
+
+    $column = $class::make('status')->color(fn ($record) => $record->paid ? 'success' : 'danger');
+
+    expect($column->renderCell($paid))->toContain('emerald')->not->toContain('red-')
+        ->and($column->renderCell($open))->toContain('red-')->not->toContain('emerald')
+        ->and($column->getColor())->toBeNull();
+})->with([
+    BadgeColumn::class,
+    TagsColumn::class,
+]);

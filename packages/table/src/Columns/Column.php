@@ -1073,11 +1073,40 @@ class Column extends DataComponent implements HasSearchColumns, HasSearchValueTy
      */
     public function getColor(?Model $record = null): ?string
     {
+        $record ??= $this->colorRecord;
+
         if ($this->color instanceof Closure && $record === null) {
             return null;
         }
 
         return $this->resolveColorState(['record' => $record]);
+    }
+
+    /**
+     * The row a state-colour lookup answers for. A state map's fallback is
+     * `getColor()` without arguments, so a `color()` Closure would otherwise
+     * never see the record on a badge, icon, tag or poll column.
+     */
+    private ?Model $colorRecord = null;
+
+    /**
+     * Run a colour lookup with the row in scope for a `color()` Closure.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $resolve
+     * @return T
+     */
+    protected function withColorRecord(Model $record, Closure $resolve): mixed
+    {
+        $previous = $this->colorRecord;
+        $this->colorRecord = $record;
+
+        try {
+            return $resolve();
+        } finally {
+            $this->colorRecord = $previous;
+        }
     }
 
     // icon(), getIcon() and getIconPosition() come from Foundation\Concerns\HasIcon.

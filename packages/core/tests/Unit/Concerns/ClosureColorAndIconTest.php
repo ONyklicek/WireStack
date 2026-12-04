@@ -23,6 +23,7 @@ use NyonCode\WireCore\Widgets\ChartItem;
 use NyonCode\WireCore\Widgets\ListItem;
 use NyonCode\WireCore\Widgets\ProgressItem;
 use NyonCode\WireCore\Widgets\Stat;
+use NyonCode\WireCore\Widgets\Widget;
 
 function closureColorRecord(array $attributes = []): Model
 {
@@ -191,7 +192,7 @@ it('hides and refuses every action in a hidden group, at any depth', function ()
 });
 
 it('takes a Closure for a widget heading and description', function () {
-    $widget = new class extends \NyonCode\WireCore\Widgets\Widget
+    $widget = new class extends Widget
     {
         protected function viewName(): string
         {

@@ -246,6 +246,9 @@ removed in 3.0.
   looked up once per request.
 - A column description that happened to name a PHP function (`->description('date')`) was called as one
   instead of being shown; only a Closure is called now.
+- A `color()` Closure on a badge, icon, tags or poll column answers per row; the state-colour fallback used to
+  ask it without the record.
+
 
 
 ## [2.10.12]

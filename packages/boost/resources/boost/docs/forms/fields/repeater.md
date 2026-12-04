@@ -220,7 +220,7 @@ Repeater::make('contacts')
     ->minItems(1)                     // the remove button disappears at the floor
     ->maxItems(10)                    // the add button disappears at the ceiling
     ->addButtonLabel('Add contact')
-    ->emptyLabel('No contacts yet')   // shown in place of the rows when there are none
+    ->emptyStateHeading('No contacts yet')   // shown in place of the rows when there are none
 ```
 
 ## Table Layout
@@ -286,7 +286,7 @@ class EditInvoice extends Component
                     ->itemLabel(fn (array $state) => $state['description'] ?? null)
                     ->minItems(1)
                     ->maxItems(50)
-                    ->emptyLabel('This invoice has no lines yet')
+                    ->emptyStateHeading('This invoice has no lines yet')
                     ->schema([
                         TextInput::make('description')->label('Description')->required(),
                         TextInput::make('quantity')->label('Qty')->numeric(),
@@ -326,7 +326,7 @@ The repeated-collection surface. Folding vocabulary (`collapsible()`,
 ->itemKeyName(string $name)                            // the key stripped from a duplicate — default 'id'
 ->itemLabel(string|Closure|null $label)                // string | fn(array $state, int $index): ?string
 ->addButtonLabel(?string $label)                       // default __('Add item')
-->emptyLabel(?string $label)                           // default __('No items yet')
+->emptyStateHeading(string|Closure|null $heading)      // default __('No items yet')
 ->minItems(?int $count)
 ->maxItems(?int $count)
 ->disabled(bool|Closure $condition = true)             // switches off add, delete, duplicate and reorder
@@ -340,7 +340,7 @@ The repeated-collection surface. Folding vocabulary (`collapsible()`,
 ->getItemKeyName(): string
 ->getItemLabel(array $itemState, int $index): ?string
 ->hasItemLabel(): bool
-->getEmptyLabel(): string
+->getEmptyStateHeading(): ?string
 ->getItemExpansion(): ItemExpansion                    // All|None|First|Last
 ->isItemCollapsedByDefault(int $index, int $count): bool
 ->isAddable(): bool
@@ -350,6 +350,8 @@ The repeated-collection surface. Folding vocabulary (`collapsible()`,
 ->isTable(): bool
 ->getItemSchema(int $index): array
 ```
+
+`emptyLabel()` / `getEmptyLabel()` are the older names of `emptyStateHeading()` / `getEmptyStateHeading()`; they still work, raise a deprecation notice and are removed in 3.0.
 
 ## When To Use It
 

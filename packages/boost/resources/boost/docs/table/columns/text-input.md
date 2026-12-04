@@ -63,6 +63,7 @@ TextInputColumn::make('name')
     ->rules(['required', 'string', 'max:255'])   // replaces the rule list
     ->rule('alpha_dash')                         // appends one rule
     ->required()                                 // shorthand: appends 'required'
+    ->required(fn ($record) => $record->is_paid)  // or only for the rows where the Closure says so
     ->validationMessages(['max' => 'Too long!'])
     ->validationAttribute('full name')           // name used in messages
 ```
@@ -214,7 +215,7 @@ user holding the `Super Admin` role always passes.
 
 // Appearance
 ->inputPrefix(?string $prefix) / ->inputSuffix(?string $suffix)
-->helperText(?string $text)
+->helperText(string|Closure|null $text)
 ->inputClass(?string $class)
 ->autocomplete(?string $autocomplete)
 ->autofocus(bool $autofocus = true)

@@ -59,7 +59,7 @@ class IconColumn extends Column
 
         $state = $this->getState($record);
         $icon = $this->getIconForState($state);
-        $color = $this->getColorForState($state);
+        $color = $this->withColorRecord($record, fn () => $this->getColorForState($state));
 
         if (! $icon) {
             return $this->getEmptyCellText();
