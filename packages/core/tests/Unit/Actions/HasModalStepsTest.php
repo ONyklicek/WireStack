@@ -22,7 +22,7 @@ it('treats an action with steps as a form modal, not a confirmation', function (
         ->and($action->getStepCount())->toBe(2)
         ->and($action->hasFormModal())->toBeTrue()
         ->and($action->hasFormInstance())->toBeTrue()
-        ->and($action->doesRequireConfirmation())->toBeFalse();
+        ->and($action->isConfirmationRequired())->toBeFalse();
 });
 
 it('resolves a Form instance for each step', function () {
@@ -51,5 +51,5 @@ it('returns no step form or step when the action is not a wizard', function () {
 it('still treats a plain modal action as a confirmation', function () {
     $action = Action::make('delete')->requiresConfirmation();
 
-    expect($action->doesRequireConfirmation())->toBeTrue();
+    expect($action->isConfirmationRequired())->toBeTrue();
 });

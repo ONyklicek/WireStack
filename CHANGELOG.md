@@ -186,6 +186,8 @@ removed in 3.0.
 - `EditableEntry::formatForSave()` — use `dehydrateState()` (override `castStateForSave()` for a control's own cast).
 - `TextInputColumn::getSaveOnBlur()`, `getSaveOnEnter()` and `getLiveValidation()` — use `shouldSaveOnBlur()`,
   `shouldSaveOnEnter()` and `hasLiveValidation()`.
+- `Action::doesRequireConfirmation()` — use `isConfirmationRequired()`, the getter that pairs with
+  `requiresConfirmation()`.
 
 ### Fixed
 
