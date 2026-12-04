@@ -141,8 +141,54 @@ nechtěl zmrazit. Rozhodnutí do v3:
 
 Ve 2.x (2026-12-03) už dostal **vícehodnotový `Select` a `CheckboxList`**
 s pevnými volbami `in:` na každou položku a `BelongsToSelect` kontrolu
-příslušnosti k omezenému dotazu voleb (i při vzdáleném hledání). Zbývá z bodů
-výše jen closure a `allowAnyValue()`.
+příslušnosti k omezenému dotazu voleb (i při vzdáleném hledání).
+
+Ve 2.11 (2026-12-04, větev `fix/choice-fields`) přibylo i zbylé: volby
+z closure se validují (vyhodnotí se znovu při validaci), `allowAnyValue()`
+existuje na `HasOptions`, vzdálené hledání ověřuje hodnotu přes
+`getOptionLabelUsing()` / `getOptionLabelsUsing()`, `disabledOptions()` se
+odmítají (kromě hodnoty, kterou už má záznam), `Tags` a `MorphToSelect` validují
+jako pravidla a vícehodnotový `Select` hlídá `minItems()`/`maxItems()`. Pravidlo
+má jednoho vlastníka (`HasOptions::optionMembershipRule()` +
+`Validation\Rules\OfferedOption`). Zbývá jen napojit tabulkový `SelectColumn`
+a `BulkEditAction` na stejného vlastníka.
+
+### 4.1 Volby: co zbylo na v3 (audit 2026-12-04)
+
+- **`Select` a `BelongsToSelect` jedno pole.** `Select::relationship()` je ve
+  2.x `@deprecated` (na prostém `Select` se nikdy nečetlo). Ve v3 buď
+  `relationship()` z prostého `Select` odstranit, nebo — lepší, Filament-like —
+  udělat `Select` relačně schopným (logika `BelongsToSelect` do sdíleného
+  conceru) a `BelongsToSelect` nechat jako alias.
+- **`preload()` jedno chování.** Dnes: u vlastního `getSearchResultsUsing()`
+  `preload()` jen nasází první výsledky a hledání zůstává na serveru; u
+  `BelongsToSelect` bez callbacku pošle celý seznam a hledání přepne do
+  prohlížeče. Ve v3 jedna sémantika („nasázet, hledat dál na serveru") a celý
+  seznam jen přes `searchable(false)`.
+- **Callbacky dotazu přes `evaluate()`.** `modifyOptionsQueryUsing()` se volá
+  pozičně (`$callback($query)`), aby fungovaly closure s libovolným jménem
+  parametru. Ve v3 přes `evaluate()` s `$query` a `$get` jako všude jinde.
+- **`MorphToSelect\Type::getOptions()` načte celé tabulky** všech typů při
+  vykreslení. Ve v3 vzdálené hledání per typ (stejný endpoint jako `Select`)
+  a `preload()` per typ.
+- **Validace vícehodnotového vzdáleného selectu volá `getOptionLabelsUsing()`
+  jednou na položku** (pravidlo je per položka). Ve v3 jedno dávkové ověření
+  celé hodnoty na klíči pole.
+- **`MorphToSelect` uvnitř `Repeater`u** nedostává pravidla pro dvojici
+  (`ProvidesCompanionValidationRules` čte jen `FormValidationResolver`, ne
+  `Repeater::getItemValidationRules()`); uloží ji ale `columnsFromState()`.
+- **`maxItems()` u vícehodnotového `Select`u v prohlížeči.** Kombobox (core
+  `select-control`) limit nezná; server ho vynutí, UI nechá vybrat víc.
+- **`Tags` délka položky** je pevně `Tags::MAX_TAG_LENGTH` (255). Ve v3
+  konfigurovatelná (`maxItemLength()`), sdílená s `HasCharacterLimits`.
+
+### Deprecated in 2.x, removed in 3.0
+
+| Alias (2.x) | Náhrada | Kde |
+|---|---|---|
+| `BelongsToSelect::isPreload()` | `isPreloaded()` | `packages/forms/src/Components/BelongsToSelect.php` |
+| `Select::relationship()` na prostém `Select` | `BelongsToSelect::relationship()` | `packages/forms/src/Components/Select.php` |
+| callback `BelongsToSelect::createOptionUsing()` s parametrem jiného jména než `$data` (volaný pozičně) | `fn (array $data) => …` vyhodnocený přes `evaluate()` | `packages/forms/src/Components/BelongsToSelect.php::createOption()` |
 
 ---
 

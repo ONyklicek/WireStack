@@ -88,6 +88,17 @@ All notable changes to the Wire ecosystem will be documented in this file.
 - **State the browser has no reason to change is locked.** The notification bell's limit (also clamped to
   1–100), the notifications list page size, the settings group, the current team and the navigation pins' zone.
 - **A widget key is escaped in the polling and filter expressions** it is written into.
+- **Every choice field checks what comes back on the server, whatever its options are.** Options from a
+  closure (`Select::boolean()` included) were never checked, a `Select` with a remote search or a create-option
+  form accepted any value, a `BelongsToSelect` with options or a search callback of its own skipped its scoped
+  query, a disabled option could be submitted, and `Tags` took any string, any count and, in relationship
+  mode, attached rows outside its scope. Closure options are now evaluated again on submit, a remote value must
+  resolve through `getOptionLabelUsing()` / `getOptionLabelsUsing()`, a relationship select always checks its
+  scoped query, disabled options are refused unless the record already holds them, and `Tags` validates each
+  item, the count, duplicates and (with `allowNew(false)`) membership. A `MorphToSelect` pair is validated as
+  form rules. The edit-option modal opens and saves only for an offered value and receives only editable data,
+  a relationship search cannot be widened by a scope ending in `orWhere()`, and the search endpoint answers only
+  a select that searches the server.
 
 ### Changed
 
@@ -125,9 +136,33 @@ All notable changes to the Wire ecosystem will be documented in this file.
   own with `SearchConfig::maxTerms()`.
 - **Discovered resources and dashboards are cached with the configuration.** Once the configuration is
   cached, the folders are no longer walked on every boot; caching the configuration again rescans them.
+- **A choice value the field cannot vouch for fails validation.** What the security fix above refuses used to be
+  saved: a value outside closure options, a disabled option the record did not already hold, a remote-search
+  value with no label callback to resolve it, a tag outside the suggestions of a closed list, an overlong or
+  repeated tag. Add `getOptionLabelUsing()` to a remote select, or call `allowAnyValue()` where any value is
+  fine. A closed relationship `Tags` field now fails on a new title instead of silently leaving it out.
+- **A multiple `Select` enforces `minItems()` / `maxItems()` on the server**, as `array`, `min:` and `max:` rules.
+- **Choice fields share one vocabulary.** `disabledOptions()` and `allowAnyValue()` work on `Select`, `Radio` and
+  `CheckboxList`; `descriptions()` on `Radio` and `CheckboxList`; `modifyOptionsQueryUsing()` on
+  `BelongsToSelect`, `Tags` and `MorphToSelect\Type`; `titleAttribute()` beside `relationship()` everywhere it is
+  taken. `Radio::boolean()` and `Select::boolean()` take the same `(bool $condition = true, ?string $trueLabel,
+  ?string $falseLabel)`. `BelongsToSelect::createOptionUsing()` is evaluated like every field callback, with
+  `$data` by name. `Form::editableData()` returns what the user could edit, relationship fields included.
+
+### Deprecated
+
+- **`BelongsToSelect::isPreload()`** — use `isPreloaded()`, the getter every select has. Removed in 3.0.
+- **`Select::relationship()` on a plain `Select`** — it was always ignored there and now raises a deprecation
+  notice; use `BelongsToSelect`. Removed from `Select` in 3.0.
+- **A `BelongsToSelect::createOptionUsing()` callback whose parameter is not named `$data`** — it is still
+  handed the data positionally, with a deprecation notice, until 3.0.
 
 ### Fixed
 
+- **Choice field details.** A multiple `Select` labels its selection from one evaluation of its options instead
+  of one per value. A `BelongsToSelect` search applies its 50-row limit after the scope and the search term, and
+  a `MorphToSelect` shows the error of either half of its pair. A `CheckboxList`'s bulk toggles leave disabled
+  options as they are.
 - **A form save is one unit.** The record, its relationship rows, the fields that save themselves and
   `afterSave()` now run in one transaction, and a failure anywhere also deletes the files stored for that save.
   The optimistic lock reads the row under `lockForUpdate()`, so two saves can no longer both pass it.
