@@ -160,6 +160,9 @@ All notable changes to the Wire ecosystem will be documented in this file.
   `permission()`/`getPermission()` are gone in favour of the inherited `HasAuthorization` ones (same behaviour).
 - **`TextInputColumn` takes Closures where its neighbours do.** `helperText()` comes from the shared
   `HasHelperText` concern and accepts a Closure; `required()` accepts a Closure asked per record.
+- **A column's `getDescription()` returns text.** It takes the row (`getDescription(?Model $record = null)`) and
+  returns the resolved string — a Closure is called with the record, and answers null without one — instead
+  of handing back the stored Closure. `getDescriptionPosition()` is new.
 
 ### Deprecated
 
@@ -236,6 +239,9 @@ removed in 3.0.
   group is read from the cache once a request, the audit table's schema is asked once, an export's summary
   totals are batched, a relationship select loads its options once, and the field behind a state update is
   looked up once per request.
+- A column description that happened to name a PHP function (`->description('date')`) was called as one
+  instead of being shown; only a Closure is called now.
+
 
 ## [2.10.12]
 

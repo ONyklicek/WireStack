@@ -318,9 +318,7 @@ class Column extends DataComponent implements HasSearchColumns, HasSearchValueTy
             ? (string) $contentUsing($state, $record, $this)
             : $this->formatValue($state, $record);
 
-        $description = $this->description !== null
-            ? (is_callable($this->description) ? ($this->description)($record) : $this->description)
-            : null;
+        $description = $this->getDescription($record);
 
         $url = $this->getUrl($record);
 
@@ -342,7 +340,7 @@ class Column extends DataComponent implements HasSearchColumns, HasSearchValueTy
             'copyMessage' => $this->copyable ? ($this->copyMessage ?? Trans::get('wire-table::messages.copied')) : null,
             'tooltip' => $this->tooltip,
             'description' => $description,
-            'descriptionPosition' => $this->descriptionPosition,
+            'descriptionPosition' => $this->getDescriptionPosition(),
         ]));
     }
 
@@ -415,9 +413,7 @@ class Column extends DataComponent implements HasSearchColumns, HasSearchValueTy
         // plain text column pays three null checks here, not three resolutions —
         // which is what keeps the common path exactly as cheap as it was.
         $url = $this->urlCallback !== null ? $this->getUrl($record) : null;
-        $description = $this->description instanceof Closure
-            ? ($this->description)($record)
-            : (is_string($this->description) ? $this->description : null);
+        $description = $this->getDescription($record);
         // Either half being per-record makes the icon per-record: a static memo
         // would otherwise serve row two the colour row one resolved.
         $iconHtml = $this->icon instanceof Closure || $this->iconColor instanceof Closure || $this->color instanceof Closure
@@ -511,7 +507,7 @@ class Column extends DataComponent implements HasSearchColumns, HasSearchValueTy
             'copyMessage' => $this->copyable ? ($this->copyMessage ?? Trans::get('wire-table::messages.copied')) : null,
             'tooltip' => $this->tooltip,
             'description' => ($description === null || $description === '') ? null : Skeleton::slot('description'),
-            'descriptionPosition' => $this->descriptionPosition,
+            'descriptionPosition' => $this->getDescriptionPosition(),
         ]), 'content', 'icon', 'url', 'copyValue', 'description');
     }
 

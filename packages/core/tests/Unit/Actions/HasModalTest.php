@@ -375,7 +375,7 @@ it('leaves the default alone for a modal object that did not ask for full screen
 });
 
 it('keeps doesRequireConfirmation() as a deprecated alias of isConfirmationRequired()', function () {
-    $action = \NyonCode\WireCore\Actions\Action::make('delete')->requiresConfirmation();
+    $action = Action::make('delete')->requiresConfirmation();
 
     expect(expectDeprecation(fn () => $action->doesRequireConfirmation(), 'Action::doesRequireConfirmation', 'Action::isConfirmationRequired'))->toBeTrue();
 });
