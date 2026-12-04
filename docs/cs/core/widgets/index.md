@@ -68,26 +68,26 @@ use NyonCode\WireCore\Widgets\Concerns\HasPolling;
 
 ```php
 StatsOverviewWidget::make()
-    ->pollingInterval('30s')
+    ->poll('30s')
     ->stats([...])
 
 ChartWidget::make()
-    ->pollingInterval('60s')
-    ->pollingOnlyVisible()            // pozastavit polling, když je widget mimo obrazovku
+    ->poll('60s')
+    ->pollOnlyVisible()            // pozastavit polling, když je widget mimo obrazovku
 ```
 
 ### Polling API
 
 ```php
-->pollingInterval(?string $interval)       // '5s', '10s', '30s', '60s', atd.
+->poll(?string $interval = '5s')           // '5s', '10s', '30s', '60s', atd.
 ->getPollingInterval(): ?string
 ->isPolling(): bool
-->pollingOnlyVisible(bool $only = true)    // pollovat jen když viditelné ve viewportu
+->pollOnlyVisible(bool $only = true)       // pollovat jen když viditelné ve viewportu
 ->isPollingOnlyVisible(): bool
 ->getPollingDirective(): ?string           // vrací řetězec wire:poll direktivy
 ```
 
-> **Polling je ve výchozím stavu vědomý si viditelnosti.** `pollingOnlyVisible` je výchozí `true`, takže widgety používají `wire:poll.visible` a pozastavují requesty, když jsou vyscrollovány mimo dohled. Zavolejte `->pollingOnlyVisible(false)` pro udržení obnovování mimo obrazovku.
+> **Polling je ve výchozím stavu vědomý si viditelnosti.** `pollOnlyVisible` je výchozí `true`, takže widgety používají `wire:poll.visible` a pozastavují requesty, když jsou vyscrollovány mimo dohled. Zavolejte `->pollOnlyVisible(false)` pro udržení obnovování mimo obrazovku.
 
 <a id="a-tick-refreshes-the-widget-not-the-dashboard"></a>
 ### Tik obnoví widget, ne celý dashboard
@@ -115,7 +115,7 @@ si klíč pojmenujte sami:
 ```php
 StatsOverviewWidget::make()
     ->key('revenue')               // [tl! focus]
-    ->pollingInterval('30s')
+    ->poll('30s')
     ->stats([...])
 ```
 
@@ -840,8 +840,8 @@ Zděděné z traitů:
 ->extraAttributes(array $attrs): static      // HasExtraAttributes
 ->getExtraAttributes(): array
 
-->pollingInterval(?string $interval): static // HasPolling
-->pollingOnlyVisible(bool $only = true): static
+->poll(?string $interval = '5s'): static // HasPolling
+->pollOnlyVisible(bool $only = true): static
 
 ->lazy(bool $condition = true): static       // CanBeLazy
 ->isLazy(): bool

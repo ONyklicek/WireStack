@@ -68,26 +68,26 @@ use NyonCode\WireCore\Widgets\Concerns\HasPolling;
 
 ```php
 StatsOverviewWidget::make()
-    ->pollingInterval('30s')
+    ->poll('30s')
     ->stats([...])
 
 ChartWidget::make()
-    ->pollingInterval('60s')
-    ->pollingOnlyVisible()            // pause polling when widget is off-screen
+    ->poll('60s')
+    ->pollOnlyVisible()            // pause polling when widget is off-screen
 ```
 
 ### Polling API
 
 ```php
-->pollingInterval(?string $interval)       // '5s', '10s', '30s', '60s', etc.
+->poll(?string $interval = '5s')           // '5s', '10s', '30s', '60s', etc.
 ->getPollingInterval(): ?string
 ->isPolling(): bool
-->pollingOnlyVisible(bool $only = true)    // only poll when visible in viewport
+->pollOnlyVisible(bool $only = true)       // only poll when visible in viewport
 ->isPollingOnlyVisible(): bool
 ->getPollingDirective(): ?string           // returns wire:poll directive string
 ```
 
-> **Polling is visibility-aware by default.** `pollingOnlyVisible` defaults to `true`, so widgets use `wire:poll.visible` and pause requests while scrolled out of view. Call `->pollingOnlyVisible(false)` to keep refreshing off-screen.
+> **Polling is visibility-aware by default.** `pollOnlyVisible` defaults to `true`, so widgets use `wire:poll.visible` and pause requests while scrolled out of view. Call `->pollOnlyVisible(false)` to keep refreshing off-screen.
 
 ### A tick refreshes the widget, not the dashboard
 
@@ -115,7 +115,7 @@ name the key yourself:
 ```php
 StatsOverviewWidget::make()
     ->key('revenue')               // [tl! focus]
-    ->pollingInterval('30s')
+    ->poll('30s')
     ->stats([...])
 ```
 
@@ -834,8 +834,8 @@ Inherited from traits:
 ->extraAttributes(array $attrs): static      // HasExtraAttributes
 ->getExtraAttributes(): array
 
-->pollingInterval(?string $interval): static // HasPolling
-->pollingOnlyVisible(bool $only = true): static
+->poll(?string $interval = '5s'): static // HasPolling
+->pollOnlyVisible(bool $only = true): static
 
 ->lazy(bool $condition = true): static       // CanBeLazy
 ->isLazy(): bool

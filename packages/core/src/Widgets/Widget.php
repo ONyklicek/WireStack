@@ -15,6 +15,7 @@ use NyonCode\WireCore\Foundation\Concerns\HasVisibility;
 use NyonCode\WireCore\Foundation\Concerns\InteractsWithStateConditions;
 use NyonCode\WireCore\Foundation\Contracts\ActionContract;
 use NyonCode\WireCore\Foundation\Contracts\HasFieldActions;
+use NyonCode\WireCore\Foundation\Contracts\Polls;
 use NyonCode\WireCore\Foundation\Schema\Section;
 use NyonCode\WireCore\Foundation\Support\EvaluatesClosures;
 use NyonCode\WireCore\Widgets\Concerns\CanBeLazy;
@@ -29,7 +30,7 @@ use NyonCode\WireCore\Widgets\Concerns\HasWidgetFilter;
  *
  * @phpstan-consistent-constructor
  */
-abstract class Widget implements HasFieldActions, Htmlable
+abstract class Widget implements HasFieldActions, Htmlable, Polls
 {
     use CanBeDisabled;
     use CanBeLazy;

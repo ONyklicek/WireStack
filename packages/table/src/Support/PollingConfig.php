@@ -67,6 +67,15 @@ final class PollingConfig
         return $this;
     }
 
+    /** Turn polling off, keeping the other settings for a later every(). */
+    public function stop(): self
+    {
+        $this->enabled = false;
+        $this->interval = null;
+
+        return $this;
+    }
+
     public function keepAlive(bool $keepAlive = true): self
     {
         $this->keepAlive = $keepAlive;

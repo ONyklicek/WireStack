@@ -152,6 +152,8 @@ All notable changes to the Wire ecosystem will be documented in this file.
 - **Empty states share one name for their heading.** A table, a widget and a form repeater all take
   `emptyStateHeading()` (a string or a Closure). A table also gains `emptyStateDescription()` and
   `emptyStateIcon()`, and its `emptyState()` and a widget's `emptyState()` accept Closures.
+- **Tables and widgets poll with the same names.** Both implement `Foundation\Contracts\Polls`: `poll()` and
+  `pollOnlyVisible()` set polling up, and `poll(null)` turns it off on a table too.
 
 ### Deprecated
 
@@ -173,6 +175,8 @@ removed in 3.0.
   its text.
 - `Repeater::emptyLabel()` and `Repeater::getEmptyLabel()` — use `emptyStateHeading()` and
   `getEmptyStateHeading()`.
+- A widget's `pollingInterval()` and `pollingOnlyVisible()` — use `poll()` and `pollOnlyVisible()`, the names a
+  table uses.
 
 ### Fixed
 

@@ -21,6 +21,7 @@ use NyonCode\WireCore\Core\Support\Trans;
 use NyonCode\WireCore\Foundation\Concerns\HasColor;
 use NyonCode\WireCore\Foundation\Concerns\HasEmptyStateHeading;
 use NyonCode\WireCore\Foundation\Concerns\HasSheetOnMobile;
+use NyonCode\WireCore\Foundation\Contracts\Polls;
 use NyonCode\WireCore\Foundation\Icons\Icon;
 use NyonCode\WireCore\Foundation\Icons\IconManager;
 use NyonCode\WireCore\Foundation\Preferences\Contracts\PreferenceDriver;
@@ -49,7 +50,7 @@ use Throwable;
 
 /** @phpstan-consistent-constructor */
 #[\AllowDynamicProperties]
-class Table implements Htmlable
+class Table implements Htmlable, Polls
 {
     use Concerns\CollapsesActionsOnMobile;
     use Concerns\HasColumnFilterLayout;

@@ -141,7 +141,7 @@ class SalesDashboard extends Dashboard
 
 Vše ostatní, co progress widget bere, je sdílené a zdokumentované centrálně:
 `items()`, `emptyState()`, `filter()`, `lazy()`, `heading()`, `columnSpan()`,
-`pollingInterval()` a settery autorizace jsou na
+`poll()` a settery autorizace jsou na
 [základní třídě widgetu](index.md#reference-widget-api).
 
 ---
