@@ -165,6 +165,9 @@ removed in 3.0.
 - `toggleable()->hidden()` (or `->visible(false)`) on a column to start it unticked in the picker — use
   `toggleable(isToggledHiddenByDefault: true)`. In 3.0 `hidden()` takes a column out of the table on every column.
 - `Column::getTextWeight()` — use `getWeight()`, the getter an infolist entry already had.
+- `Action::hideLabel()` and `Action::onlyIcon()` — use `hiddenLabel()`, the name every labelled component uses;
+  `Action::isHideLabel()` — use `isLabelHidden()`. `iconButton()` stays: it changes the button's shape, not only
+  its text.
 
 ### Fixed
 

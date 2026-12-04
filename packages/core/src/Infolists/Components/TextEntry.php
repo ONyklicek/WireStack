@@ -19,6 +19,7 @@ class TextEntry extends Entry
 {
     use CanBeCopyable;
     use FormatsState;
+
     // weight() / getWeight() / getWeightClass(): shared with table columns.
     use InteractsWithFontWeight;
 

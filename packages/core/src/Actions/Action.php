@@ -98,21 +98,40 @@ class Action extends BaseAction implements RendersAsButton, RendersAsMenuItem
     }
 
     /**
-     * Hide the label text, leaving the icon.
+     * Hide the label text, leaving the icon — the name every labelled component
+     * uses (`HasLabel::hiddenLabel()`). The label still resolves, for the tooltip
+     * and assistive technology. For the square icon-button style, see
+     * {@see iconButton()}, which changes how the button looks, not what it says.
      */
-    public function hideLabel(bool $hideLabel = true): static
+    public function hiddenLabel(bool $condition = true): static
     {
-        $this->hideLabel = $hideLabel;
+        $this->hideLabel = $condition;
 
         return $this;
     }
 
     /**
-     * Alias for hideLabel(true).
+     * Hide the label text, leaving the icon.
+     *
+     * @deprecated since 2.11, use hiddenLabel() instead; removed in 3.0.
+     */
+    public function hideLabel(bool $hideLabel = true): static
+    {
+        Deprecation::method('Action::hideLabel', 'Action::hiddenLabel', '3.0');
+
+        return $this->hiddenLabel($hideLabel);
+    }
+
+    /**
+     * Hide the label text, leaving the icon.
+     *
+     * @deprecated since 2.11, use hiddenLabel() instead; removed in 3.0.
      */
     public function onlyIcon(bool $onlyIcon = true): static
     {
-        return $this->hideLabel($onlyIcon);
+        Deprecation::method('Action::onlyIcon', 'Action::hiddenLabel', '3.0');
+
+        return $this->hiddenLabel($onlyIcon);
     }
 
     /**
@@ -154,9 +173,19 @@ class Action extends BaseAction implements RendersAsButton, RendersAsMenuItem
         return $this->solid;
     }
 
-    public function isHideLabel(): bool
+    public function isLabelHidden(): bool
     {
         return $this->hideLabel;
+    }
+
+    /**
+     * @deprecated since 2.11, use isLabelHidden() instead; removed in 3.0.
+     */
+    public function isHideLabel(): bool
+    {
+        Deprecation::method('Action::isHideLabel', 'Action::isLabelHidden', '3.0');
+
+        return $this->isLabelHidden();
     }
 
     public function isDivider(): bool

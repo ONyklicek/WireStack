@@ -302,15 +302,26 @@ it('can be set as icon button', function () {
 // ─── Hide Label ─────────────────────────────────────────────────────────────
 
 it('does not hide label by default', function () {
-    expect(Action::make('test')->isHideLabel())->toBeFalse();
+    expect(Action::make('test')->isLabelHidden())->toBeFalse();
 });
 
 it('can hide label', function () {
-    expect(Action::make('test')->hideLabel()->isHideLabel())->toBeTrue();
+    expect(Action::make('test')->hiddenLabel()->isLabelHidden())->toBeTrue()
+        ->and(Action::make('test')->hiddenLabel()->hiddenLabel(false)->isLabelHidden())->toBeFalse();
 });
 
-it('onlyIcon is an alias for hideLabel', function () {
-    expect(Action::make('test')->onlyIcon()->isHideLabel())->toBeTrue();
+it('keeps hideLabel(), onlyIcon() and isHideLabel() as deprecated aliases', function () {
+    expect(expectDeprecation(fn () => Action::make('test')->hideLabel(), 'Action::hideLabel', 'Action::hiddenLabel')->isLabelHidden())->toBeTrue()
+        ->and(expectDeprecation(fn () => Action::make('test')->onlyIcon(), 'Action::onlyIcon', 'Action::hiddenLabel')->isLabelHidden())->toBeTrue()
+        ->and(expectDeprecation(fn () => Action::make('test')->hiddenLabel()->isHideLabel(), 'Action::isHideLabel', 'Action::isLabelHidden'))->toBeTrue();
+});
+
+it('renders a hidden label as the icon alone', function () {
+    $record = new class extends Model {};
+    $data = Action::make('edit')->label('Edit')->icon('pencil')->hiddenLabel()->toButtonRenderArray($record);
+
+    expect($data['label'])->toBe('')
+        ->and($data['hideLabel'])->toBeTrue();
 });
 
 it('keeps getRenderData() as a deprecated alias of toButtonRenderArray()', function () {
