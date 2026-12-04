@@ -114,9 +114,7 @@ class ActionGroup implements Htmlable
         // Hand the group to what it holds, so a hidden group's actions are
         // refused at execution too, not only left undrawn.
         foreach ($actions as $action) {
-            if ($action instanceof BaseAction || $action instanceof self) {
-                $action->setParentGroup($this);
-            }
+            $action->setParentGroup($this);
         }
     }
 
