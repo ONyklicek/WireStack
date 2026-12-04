@@ -86,14 +86,29 @@ list it summarises. With nothing selected the row is absent entirely, and a
 Off by default — on a list of five options it is a second copy of the same five
 words.
 
-The state is an array the browser sends back, so with a literal option list (or
-an enum class) every item in it is validated against the options: an `in:` rule
-is mounted on each item (`permissions.*`). A grouped list counts its groups'
-values too, when `groups()` is a literal map. A key the list never offered fails
-validation instead of being saved. Options given by a Closure are not checked
-this way — their set may depend on state you did not mean to freeze — so add
-`->rules()` of your own there. See
+The state is an array the browser sends back, so every item in it is validated
+against the options: a rule is mounted on each item (`permissions.*`) — `in:` for
+a literal list or an enum class, a check that evaluates the closure again on
+submit for options (or `groups()`) given by a Closure. A grouped list counts its
+groups' values too. A key the list never offered fails validation instead of
+being saved; `allowAnyValue()` opts out. See
 [Choice Fields Hold To Their Options](../validation.md#choice-fields-hold-to-their-options).
+
+## Disabled Options And Descriptions
+
+```php
+CheckboxList::make('permissions')
+    ->options(['posts.view' => 'View posts', 'posts.delete' => 'Delete posts'])
+    ->disabledOptions(['posts.delete'])                       // shown, not tickable
+    ->descriptions(['posts.delete' => 'Only an owner can grant this.'])
+```
+
+A disabled option renders a disabled checkbox, and the bulk toggles leave it as it
+is — ticked or not. Submitted anyway, it fails validation, unless the record
+already holds it: an edit keeps a permission the user could not have granted.
+`descriptions()` puts a line of helper text under an option, as on
+[`Radio`](radio.md#descriptions); the toggle-button variants have no room for it.
+
 
 ## Bulk Toggle
 
@@ -173,6 +188,9 @@ are list chrome and do not apply.
 | `groups(array\|Closure)` | array | Group definitions (also enables grouped layout) |
 | `default(array\|Closure)` | array | Pre-selected values |
 | `disabled(bool\|Closure)` | bool | Disable all checkboxes |
+| `disabledOptions(array\|Closure)` | array | Option keys rendered disabled and refused on submit |
+| `descriptions(array\|Closure)` | array | Per-option helper text (`value => description`) |
+| `allowAnyValue(bool $condition = true)` | bool | Accept any submitted value, not only an offered one (default: `false`) |
 | `required()` | — | Mark as required |
 | `live()` | — | Trigger Livewire update on change |
 

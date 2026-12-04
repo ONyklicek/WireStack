@@ -283,12 +283,15 @@ hodnotu záznamu; viz [Pole, která uživatel nemohl upravit](save-lifecycle.md#
 <a id="choice-fields-hold-to-their-options"></a>
 ### Výběrová pole se drží svých možností
 
-`Select`, `Radio` nebo `CheckboxList`, jejichž možnosti jsou známé předem —
-literální pole nebo třída enumu — dostanou implicitní pravidlo `in:` nad nimi.
-Vícenásobný `Select` a `CheckboxList` drží pole, takže se pravidlo připojí na
-každou položku (`tags.*`), a seskupený `CheckboxList` počítá za možnosti i
-hodnoty svých skupin. Hodnota, kterou pole nikdy nenabídlo, neprojde validací
-s obvyklou hláškou `in`; nic se nezapíše.
+`Select`, `Radio` nebo `CheckboxList` přijme jen hodnotu, kterou nabízí. Možnosti
+známé předem — literální pole nebo třída enumu — se stanou implicitním pravidlem
+`in:`; možnosti z Closure se při validaci formuláře vyhodnotí znovu, se stejným
+stavem, jaký vidí render, a hodnota se kontroluje proti nim. Vícenásobný `Select`
+a `CheckboxList` drží pole, takže se pravidlo připojí na každou položku (`tags.*`),
+a seskupený `CheckboxList` počítá za možnosti i hodnoty svých skupin. Hodnota,
+kterou pole nikdy nenabídlo, nebo taková, kterou vykresluje jako zakázanou
+(`disabledOptions()`), neprojde validací s obvyklou hláškou `in`; nic se
+nezapíše. Hodnota, kterou záznam už drží, projde vždy.
 
 ```php
 Select::make('tags')
@@ -296,12 +299,17 @@ Select::make('tags')
     ->options(['urgent' => 'Urgent', 'billing' => 'Billing']); // ['urgent', 'hacked'] neprojde na tags.1
 ```
 
-Pravidlo ustoupí tam, kde pole smí legitimně držet hodnotu, kterou nevypsalo:
-možnosti dané Closure (jejich množina může záviset na stavu, který jste
-nechtěli zmrazit), `Select`, který hledá na serveru (`getSearchResultsUsing()`),
-a select s formulářem pro vytvoření možnosti. Relační select (`relationship()`
-nebo `BelongsToSelect`) se v těchto případech kontroluje také, jen proti svému
-zúženému dotazu na možnosti — viz [BelongsToSelect](fields/belongs-to-select.md).
+Tam, kde pole smí legitimně držet hodnotu, kterou nevypsalo, se místo toho
+ptá: `Select`, který hledá na serveru (`getSearchResultsUsing()`) nebo má
+formulář pro vytvoření možnosti, přijme hodnotu, kterou jeho callback popisku
+převede na popisek, nebo tu, kterou vytvořil jeho modal; `BelongsToSelect`
+přijme řádek, který vrátí jeho zúžený dotaz na možnosti — viz
+[BelongsToSelect](fields/belongs-to-select.md). Remote select bez callbacku
+popisku nemůže ověřit hodnotu, kterou nikdy nevypsal, a odmítne ji.
+`allowAnyValue()` je explicitní vypnutí a vaše vlastní pravidlo `in:` /
+`Rule::in()` / `Rule::enum()` nahradí to implicitní. [Tags](fields/tags.md#co-se-prijme)
+a [MorphToSelect](fields/morph-to-select.md#co-se-prijme) se drží své vlastní
+konfigurace stejně.
 
 <a id="rules-inside-nested-repeaters"></a>
 ### Pravidla uvnitř vnořených repeaterů

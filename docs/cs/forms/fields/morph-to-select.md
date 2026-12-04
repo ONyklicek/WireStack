@@ -41,17 +41,21 @@ MorphToSelect::make('subject')
 <a id="what-is-accepted"></a>
 ## Co se přijme
 
-Obě hodnoty se vracejí z prohlížeče, takže se dvojice při uložení zkontroluje
-proti tomu, co pole nabízí, dřív než se zapíše kterýkoli sloupec:
+Obě hodnoty se vracejí z prohlížeče, takže se dvojice validuje jako hodnota
+každého jiného pole — jako pravidla na jejích dvou vlastních klíčích
+(`commentable_type`, `commentable_id`), kdykoli se formulář validuje, nejen při
+uložení:
 
 - typ musí být jeden z deklarovaných `types()`;
 - id musí být záznam, který vrací dotaz daného typu, se zúžením
-  `modifyOptionsQueryUsing()` toho typu.
+  `modifyOptionsQueryUsing()` toho typu;
+- obě, nebo žádná: polovina dvojice — typ bez záznamu — selže na chybějící
+  polovině a prázdná dvojice (obě hodnoty prázdné) relaci vyčistí. `required()`
+  udělá povinnými obě poloviny.
 
-Cokoli jiného shodí uložení validační chybou na selectu typu nebo id. Polovina
-dvojice — typ bez záznamu — selže stejně a prázdná dvojice (obě hodnoty prázdné)
-relaci vyčistí. Bez této kontroly by podvržený request mohl relaci nasměrovat na
-libovolnou třídu modelu a libovolný řádek.
+Chyba se zobrazí pod polem. Uložení dvojici zkontroluje ještě jednou, dřív než
+se zapíše kterýkoli sloupec. Bez toho by podvržený request mohl relaci nasměrovat
+na libovolnou třídu modelu a libovolný řádek.
 
 ```php
 MorphToSelect::make('commentable')
@@ -64,6 +68,11 @@ MorphToSelect::make('commentable')
 
 Id nepublikovaného příspěvku se tu odmítne, přestože je to `Post`. Skrytý nebo
 disabled `MorphToSelect` nezapíše ani jeden sloupec.
+
+`titleAttribute()` a `modifyOptionsQueryUsing()` na `Type` jsou tytéž metody se
+stejným významem jako na [`BelongsToSelect`](belongs-to-select.md) a
+[`Tags`](tags.md). Záznamy všech typů se vypisují při vykreslení pole, takže
+velké tabulky držte zúžené.
 
 ## Kdy ho použít
 

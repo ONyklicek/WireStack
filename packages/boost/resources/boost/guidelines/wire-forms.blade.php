@@ -89,14 +89,22 @@ Every value a save reads came back from the browser, so the server decides what 
   stored. Do slow side effects (mail, HTTP) after `save()` returns or in a queued job, not in `afterSave()`.
   `optimisticLock()` re-reads the row under `lockForUpdate()` inside that transaction — no `DB::transaction()` wrapper
   is needed around `save()`.
-- **Choice fields hold to what they offer.** A `Select`/`Radio`/`CheckboxList` with a literal or enum option list gets
-  an `in:` rule, on every item for a multiple select or checkbox list (`tags.*`): a forged value fails validation
-  instead of being silently dropped. Closure options, a plain `Select` with `getSearchResultsUsing()` and a select
-  with a create-option form get no `in:` rule — add `->rules([Rule::exists(...)])` yourself, or use
-  `BelongsToSelect`, which checks every value (each item when multiple) against its `modifyOptionsQueryUsing()`
-  scope. Its edit-option modal reaches only rows in that scope; `createOptionUsing()` receives the option form's
-  `writableData()`.
-- `MorphToSelect` refuses (validation error) a type it does not declare or an id the type's scoped query does not return.
+- **Choice fields hold to what they offer.** A `Select`/`Radio`/`CheckboxList` accepts only an offered value, on every
+  item for a multiple select or checkbox list (`tags.*`): literal or enum options become `in:`, closure options are
+  evaluated again on submit. A remote-search or create-option `Select` accepts a value its `getOptionLabelUsing()` /
+  `getOptionLabelsUsing()` resolves (or its create modal made) — without a label callback it refuses unlisted values,
+  so add one. `BelongsToSelect` always checks its `modifyOptionsQueryUsing()` scope, whatever its options or search.
+  `disabledOptions()` are refused unless the record already holds the value. Opt out with `->allowAnyValue()`; an
+  own `in:`/`Rule::in()`/`Rule::enum()` replaces the implicit rule. Edit-option opens/saves only an offered value and
+  `updateOptionUsing()` gets `editableData()`; `createOptionUsing()` gets `writableData()`.
+- A multiple `Select` and `Tags` enforce `minItems()`/`maxItems()` server-side. `Tags` items: string ≤ 255, distinct
+  unless `allowDuplicates()`, and with `allowNew(false)` a suggestion or a scoped related row.
+- `MorphToSelect` validates its `{name}_type`/`{name}_id` pair as form rules: a declared type, an id the type's scoped
+  query returns, both or neither.
+- Shared choice vocabulary: `disabledOptions()`/`allowAnyValue()` (Select, Radio, CheckboxList), `descriptions()`
+  (Radio, CheckboxList), `modifyOptionsQueryUsing()` + `titleAttribute()` (BelongsToSelect, Tags, MorphToSelect\Type),
+  `boolean(bool $condition = true, ?string $trueLabel = null, ?string $falseLabel = null)` (Radio, Select). For a
+  relationship use `BelongsToSelect` — `Select::relationship()` is deprecated (ignored); `isPreload()` → `isPreloaded()`.
 - `requiredIf()`/`requiredUnless()`/`visibleWhen()`/`hiddenWhen()`/`disabledWhen()` match across browser shapes: `5`
   matches `"5"`, an enum case matches its value. Still strict: `0` ≠ `false`, `"05"` ≠ `5`. Write the expected value
   in its natural type.
@@ -242,7 +250,8 @@ visible, authorized and not disabled on the form's record (an affix action of a 
 
 `Tags::make('tags')->relationship('tags', 'name')` is a many-to-many: an edit form loads the chips from the
 related rows, and after the record is saved the relation is synced to the chips, creating a related row
-(`['name' => $title]`) for a new title unless `->allowNew(false)` closes the list.
+(`['name' => $title]`) for a new title unless `->allowNew(false)` closes the list (then a new title fails
+validation). `->modifyOptionsQueryUsing()` scopes which rows can be attached.
 
 ### Prefill a form from an action
 

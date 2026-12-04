@@ -66,13 +66,10 @@ Select::make('status')->options(Status::class)
 Enum bez `HasLabel` stále funguje — z názvu case se udělá headline pro popisek
 (`LowPriority` → `Low Priority`). Closura vracející třídu enumu se rozvine také.
 
-**Automatická validace.** Jednohodnotový `Select` (nebo [`Radio`](radio.md)), jehož možnosti jsou
-enum nebo pevné pole, je automaticky omezen na tyto hodnoty pravidlem `in:` — odeslání
-mimo ně je odmítnuto, aniž byste ho museli znovu uvádět, takže podvržený požadavek neuloží
-hodnotu, kterou pole nikdy nenabídlo. Přeskočí se pro možnosti z closure (sada může záviset
-na jiném stavu), pro vzdálené vyhledávání nebo `createOptionForm()` (obojí přináší hodnoty mimo
-seznam), pro `multiple()` selecty (stav pole) a když deklarujete vlastní pravidlo `in:` /
-`Rule::in()` / `Rule::enum()`.
+**Automatická validace.** `Select` (nebo [`Radio`](radio.md), [`CheckboxList`](checkbox-list.md))
+přijme jen hodnotu, kterou nabízí, aniž byste seznam museli uvádět znovu — podvržený požadavek
+neuloží hodnotu, kterou pole nikdy neukázalo. Jak se kontroluje který druh seznamu možností
+a jak kontrolu vypnout, viz [Validace](#validace).
 
 > Stejná zkratka `->options(Enum::class)` funguje na [`Radio`](radio.md),
 > [`CheckboxList`](checkbox-list.md), table `SelectColumn` a table
@@ -122,19 +119,30 @@ Select::make('author_id')
 - `getOptionLabelUsing()` (single) / `getOptionLabelsUsing()` (multiple) resolvují
   popisek nebo popisky pro aktuální výběr, takže trigger zůstane čitelný i když
   vybraná možnost nebyla nikdy přednačtená.
-- `preload()` dychtivě naplní remote seznam při renderu (spustí search callback s
-  prázdným výrazem) místo čekání na první stisk klávesy.
+- `preload()` pošle možnosti už s renderem místo čekání na první stisk klávesy.
+  S vlastním search callbackem to znamená spustit ho s prázdným výrazem: tento
+  základ je seznamem, dokud se nic nepíše — callback tedy může na prázdný výraz
+  odpovědět užším výběrem (nejpoužívanější, nejnovější) — a napsaný výraz vypíše
+  jen shody ze serveru, nikdy nad nimi ten základ. ([`BelongsToSelect`](belongs-to-select.md),
+  který hledá sám, místo toho pošle celý svůj zúžený seznam.) Zpětně ho přečtete
+  přes `isPreloaded()`.
 
 Hostitel musí vystavit search endpoint — jakákoli `WithForms` komponenta nebo table
 action modal to dělá. [`BelongsToSelect`](belongs-to-select.md) dostane remote hledání
 řízené relací automaticky.
 
-Endpoint odpoví jen pro select, který uživatel vidí a smí upravit; skrytý nebo
-disabled select žádné hledání neobslouží. Obyčejný select s remote hledáním navíc
-nemá implicitní pravidlo `in:` — server nikdy neviděl celý seznam, takže výsledek
-hledání nerozezná od podvrženého klíče. Hodnotu validujte sami (`->rules([Rule::exists(...)])`),
-nebo použijte [`BelongsToSelect`](belongs-to-select.md), jehož vlastní hledání přes
-relaci kontroluje každou hodnotu proti zúženému dotazu.
+Endpoint odpoví jen pro select, který uživatel vidí a smí upravit, a jen pro ten,
+který opravdu hledá na serveru — skrytý, disabled, přednačtený nebo nativní select
+žádné hledání neobslouží.
+
+Server nikdy neviděl celý seznam, takže se při odeslání zeptá callbacku popisku:
+hodnota, kterou `getOptionLabelUsing()` (nebo u `multiple()` `getOptionLabelsUsing()`)
+převede na popisek, je platná; hodnota, pro kterou vrátí `null`, ne. Zužte ten
+callback stejně jako hledání a klíč z jiného tenantu validací neprojde. Remote
+select **bez** callbacku popisku nemůže ověřit nic, co nevypsal, takže takovou
+hodnotu odmítne; přidejte callback, nebo kontrolu vypněte přes `allowAnyValue()`.
+[`BelongsToSelect`](belongs-to-select.md) místo toho kontroluje svůj zúžený dotaz
+na relaci a nepotřebuje ani jedno.
 
 <a id="create--edit-options"></a>
 ## Vytvoření a úprava možností
@@ -152,16 +160,22 @@ Select::make('category_id')
     ->editOptionForm([
         TextInput::make('name')->required(),
     ])
-    ->fillEditOptionUsing(fn ($value) => Category::find($value)->only('name'))
-    ->updateOptionUsing(fn ($value, array $data) => Category::find($value)->update($data))
+    ->fillEditOptionUsing(fn ($value) => Category::query()->visibleTo(auth()->user())->findOrFail($value)->only('name'))
+    ->updateOptionUsing(fn ($value, array $data) => Category::query()->visibleTo(auth()->user())->findOrFail($value)->update($data))
 ```
+
+Možnost načítejte a zapisujte přes stejný scope, ze kterého pocházejí možnosti
+(tady scope `visibleTo()` na modelu), ne přes holé `find()`: vybraná hodnota se
+vrací z prohlížeče.
 
 Prvek „+ Create“ (a pro vybranou hodnotu „Edit“) se objeví v patičce panelu comboboxu
 a otevře izolovaný modal. Validace drží modal otevřený s
 chybami; při úspěchu se nová hodnota vybere (přidá u multi-selectu).
 
 - `createOptionUsing()` vrací hodnotu nové možnosti — skalární klíč nebo model,
-  jehož klíč se použije.
+  jehož klíč se použije. Tato hodnota při odeslání projde validací, i když ji
+  seznam možností neobsahuje: hostitel si na serveru pamatuje, které hodnoty
+  vytvořil jeho modal možnosti.
 - Editace cílí na jedinou vybranou možnost, takže není dostupná na `multiple()`.
 - Funguje v samostatných `WithForms` komponentách **i** uvnitř table action modalů.
 - Aby nově vytvořená hodnota vykreslila popisek, spárujte s `getOptionLabelUsing()`
@@ -175,6 +189,10 @@ chybami; při úspěchu se nová hodnota vybere (přidá u multi-selectu).
   se nedostane klíč, na který se formulář nikdy neptal.
 - Žádný z modalů se neotevře pro select, který uživatel nevidí nebo nesmí
   upravit: co modal uloží, skončí jako hodnota pole.
+- *Edit* se otevře a `updateOptionUsing()` proběhne jen pro vybranou hodnotu,
+  kterou select nabízí — stejná kontrola, jakou dělá jeho validace — takže klíč
+  dopsaný do požadavku nedosáhne na žádný z callbacků. `updateOptionUsing()`
+  dostane `$data` omezená na to, co formulář úpravy deklaruje a uživatel mohl změnit.
 
 ### Plnohodnotný formulář, ne seznam polí
 
@@ -279,24 +297,28 @@ Select::make('tags')
     ->options([...])
 ```
 
-S literálním seznamem možností (nebo třídou enumu) se každá vybraná položka
-kontroluje proti němu: pravidlo se připojí na každou položku (`tags.*`), takže
-hodnota, kterou select nikdy nenabídl, neprojde validací místo toho, aby se
-uložila. Viz
+Každá vybraná položka se kontroluje proti tomu, co select nabízí: pravidlo se
+připojí na každou položku (`tags.*`), takže hodnota, kterou select nikdy nenabídl,
+neprojde validací místo toho, aby se uložila. `minItems()` / `maxItems()` se
+vynucují i na serveru — `array`, `min:` a `max:` na vlastním klíči pole. Viz
 [Výběrová pole se drží svých možností](../validation.md#vyberova-pole-se-drzi-svych-moznosti).
 
 ## Relace
 
+Select nad relací je [`BelongsToSelect`](belongs-to-select.md):
+
 ```php
-Select::make('author_id')
+use NyonCode\WireForms\Components\BelongsToSelect;
+
+BelongsToSelect::make('author_id')
     ->relationship('author', 'name')
     ->searchable()
 ```
 
-Pro select navázaný na relaci použijte [`BelongsToSelect`](belongs-to-select.md): ten
-kontroluje každou ukládanou hodnotu — u `multiple()` každou položku — proti svému
-zúženému dotazu na možnosti, což pravidlo `in:` obyčejného selectu u remote
-hledání nebo formuláře pro vytvoření možnosti udělat neumí.
+Možnosti načítá z relace a každou ukládanou hodnotu — u `multiple()` každou
+položku — kontroluje proti svému zúženému dotazu na možnosti. Obyčejný `Select`
+`relationship()` nikdy nečetl: jeho zavolání tam vyvolá deprecation notice a ve
+verzi 3.0 bude ze `Select` odstraněno.
 
 ## Nativní vs vlastní
 
@@ -361,7 +383,7 @@ otevře seznam dělaný pro palec: bottom sheet s 48px řádky, 16px písmem (iO
 nezoomuje), hledáním připnutým nahoře a úchytem, kterým se zavře tažením dolů.
 
 ```php
-Select::make('customer_id')
+BelongsToSelect::make('customer_id')
     ->relationship('customer', 'name')
     ->searchable()
     ->touchOnMobile()           // telefon: dotykový seznam; desktop: combobox
@@ -383,12 +405,18 @@ Select::make('customer_id')
 
 ```php
 Select::make('active')
-    ->boolean()         // Možnosti Ano/Ne
+    ->boolean()                                         // Možnosti Ano/Ne
+
+Select::make('newsletter')
+    ->boolean(trueLabel: 'Odebírá', falseLabel: 'Neodebírá')
 ```
+
+Možnosti jsou `1` a `0` a validací projdou jen ony. Signatura je stejná na
+[`Radio`](radio.md#boolean): `boolean(bool $condition = true, ?string $trueLabel = null, ?string $falseLabel = null)`.
 
 ## Zakázané možnosti
 
-Vykreslit konkrétní možnosti jako nevybíratelné:
+Vykreslit konkrétní možnosti jako nevybíratelné — a při odeslání je odmítnout:
 
 ```php
 Select::make('status')
@@ -409,6 +437,44 @@ Select::make('tier')
     ->disabledOptions(fn () => Plan::unavailable()->pluck('id')->toArray())
 ```
 
+Zakázaná možnost neprojde validací stejně jako hodnota, kterou select nikdy
+nenabídl — s jednou výjimkou: záznam, který ji už má, si ji ponechá. Úprava
+záznamu, jehož tarif mezitím přestal být dostupný, tak neselže na poli, na které
+uživatel nesáhl. `disabledOptions()` je stejná metoda na [`Radio`](radio.md) a
+[`CheckboxList`](checkbox-list.md).
+
+## Validace
+
+Výběrové pole přijme, co nabízí, a nic jiného. Jak to pozná, záleží na tom,
+odkud možnosti pocházejí; kontroluje se v tomto pořadí:
+
+1. **Vaše vlastní pravidlo na sadu hodnot vyhrává.** `in:` / `Rule::in()` / `Rule::enum()`
+   v `rules()` nahradí to implicitní.
+2. **`allowAnyValue()`** implicitní pravidlo zahodí — pro seznam, který je
+   návrhem, ne uzavřenou sadou.
+3. **Pevné pole nebo třída enumu** se stane `Rule::in()` s těmito klíči.
+4. **Na cokoli jiného se pole ptá až při validaci**, se stejným stavem, jaký vidí
+   render: možnosti z closure se vyhodnotí znovu (`$get()` závislého selectu čte
+   aktuální hodnotu rodiče), remote select nebo select s vytvořením možnosti se
+   ptá svého callbacku popisku a hodnot, které vytvořil jeho modal, a zakázaná
+   možnost se odmítne.
+5. **Aktuální hodnota záznamu projde vždy**, takže ponechání uložené hodnoty při
+   úpravě nikdy neselže.
+
+Nepovinné pole dostane k pravidlu `nullable`, takže i jeho vymazání projde
+validací. Select s `multiple()` nese pravidlo na každé položce a k tomu počet položek.
+
+```php
+Select::make('city_id')
+    ->options(fn (callable $get) => City::where('country_id', $get('country_id'))->pluck('name', 'id')->all())
+    // město z jiné země neprojde, protože closure se při odeslání spustí znovu
+
+Select::make('keywords')
+    ->multiple()
+    ->getSearchResultsUsing(fn (string $search) => Keyword::search($search)->pluck('name', 'name')->all())
+    ->allowAnyValue()   // volný vstup: cokoli napsaného je v pořádku
+```
+
 ## Metody
 
 | Metoda | Typ | Popis |
@@ -419,18 +485,19 @@ Select::make('tier')
 | `native(bool $native = true)` | bool | Použít nativní `<select>` prohlížeče místo comboboxu (výchozí: `false`) |
 | `touchOnMobile(bool $condition = true)` | bool | Dotykový seznam přes celou výšku pod mobilním breakpointem, nad ním combobox (výchozí: `wire-core.mobile.touch`, `false`) |
 | `nativeOnMobile(bool $condition = true)` | bool | Nativní `<select>` prohlížeče jen pod mobilním breakpointem, nad ním combobox (výchozí: `wire-core.mobile.native`, `false`) |
-| `maxItems(int\|null)` | int | Maximum vybraných položek (multi-select) |
-| `minItems(int\|null)` | int | Minimum vybraných položek (multi-select) |
-| `disabledOptions(array\|Closure)` | array | Klíče možností vykreslené jako zakázané |
+| `maxItems(int\|null)` | int | Maximum vybraných položek (multi-select), vynucené na serveru |
+| `minItems(int\|null)` | int | Minimum vybraných položek (multi-select), vynucené na serveru |
+| `disabledOptions(array\|Closure)` | array | Klíče možností vykreslené jako zakázané a odmítnuté při odeslání |
 | `noSearchResultsMessage(string\|null)` | string | Zpráva, když hledání nic nenajde |
 | `loadingMessage(string\|null)` | string | Zpráva během načítání možností |
 | `searchPrompt(string\|null)` | string | Prompt zobrazený v hledacím boxu |
-| `boolean()` | — | Zkratka pro možnosti Ano/Ne |
-| `relationship(?string, ?string)` | — | Načíst možnosti z relace |
+| `boolean(bool $condition = true, ?string $trueLabel = null, ?string $falseLabel = null)` | — | Zkratka pro možnosti Ano/Ne (`1` / `0`) |
+| `allowAnyValue(bool $condition = true)` | bool | Přijmout jakoukoli odeslanou hodnotu, nejen nabízenou (výchozí: `false`) |
+| `relationship(?string, ?string)` | — | Na obyčejném `Select` deprecated — použijte [`BelongsToSelect`](belongs-to-select.md) |
 | `getSearchResultsUsing(Closure)` | — | Remote hledání: resolvovat shody na serveru (implikuje `searchable()`) |
 | `getOptionLabelUsing(Closure)` / `getOptionLabelsUsing(Closure)` | — | Resolvovat popisek nebo popisky pro aktuální výběr |
-| `preload()` | bool | Dychtivě naplnit vzdálený seznam možností při renderu |
-| `createOptionForm(array\|Closure)` / `createOptionUsing(Closure)` | — | Vytvořit novou možnost z modalu |
+| `preload(bool $condition = true)` | bool | Poslat možnosti už s renderem (zpětně čitelné přes `isPreloaded()`) |
+| `createOptionForm(array\|Closure)` / `createOptionUsing(?Closure)` | — | Vytvořit novou možnost z modalu |
 | `editOptionForm(array\|Closure)` / `fillEditOptionUsing(Closure)` / `updateOptionUsing(Closure)` | — | Upravit vybranou možnost z modalu |
 | `createOptionModal(Closure)` / `editOptionModal(Closure)` | — | Konfigurace modalu možnosti přes kanonický objekt `Modal` |
 | `createOptionModalHeading(string)` / `editOptionModalHeading(string)` | string | Nadpisy modalu (zkratka) |
