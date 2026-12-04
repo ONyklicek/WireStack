@@ -165,6 +165,9 @@ All notable changes to the Wire ecosystem will be documented in this file.
   of handing back the stored Closure. `getDescriptionPosition()` is new.
 - **A widget's `heading()` and `description()` accept a Closure**, asked when the widget renders. A widget class
   that declares `protected ?string $heading = '…'` keeps working.
+- **`BooleanColumn`, `IconColumn` and `IconEntry` share one set of true/false setters.** `trueIcon()`,
+  `falseIcon()`, `trueColor()` and `falseColor()` come from `InteractsWithBooleanState` on all three: each takes
+  an enum or a string, and null restores the default. `IconEntry` now accepts the `Icon` and `Color` enums too.
 
 ### Deprecated
 
