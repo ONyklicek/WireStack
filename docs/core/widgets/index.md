@@ -87,6 +87,9 @@ ChartWidget::make()
 ->getPollingDirective(): ?string           // returns wire:poll directive string
 ```
 
+`poll()` and `pollOnlyVisible()` are the names a table uses too. The older `pollingInterval()` and
+`pollingOnlyVisible()` still work, raise a deprecation notice and are removed in 3.0.
+
 > **Polling is visibility-aware by default.** `pollOnlyVisible` defaults to `true`, so widgets use `wire:poll.visible` and pause requests while scrolled out of view. Call `->pollOnlyVisible(false)` to keep refreshing off-screen.
 
 ### A tick refreshes the widget, not the dashboard

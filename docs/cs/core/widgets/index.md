@@ -87,6 +87,9 @@ ChartWidget::make()
 ->getPollingDirective(): ?string           // vrací řetězec wire:poll direktivy
 ```
 
+`poll()` a `pollOnlyVisible()` jsou stejná jména, jaká používá tabulka. Starší `pollingInterval()` a
+`pollingOnlyVisible()` dál fungují, vyvolají upozornění na zastarání a ve 3.0 zmizí.
+
 > **Polling je ve výchozím stavu vědomý si viditelnosti.** `pollOnlyVisible` je výchozí `true`, takže widgety používají `wire:poll.visible` a pozastavují requesty, když jsou vyscrollovány mimo dohled. Zavolejte `->pollOnlyVisible(false)` pro udržení obnovování mimo obrazovku.
 
 <a id="a-tick-refreshes-the-widget-not-the-dashboard"></a>

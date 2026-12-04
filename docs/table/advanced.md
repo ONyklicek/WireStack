@@ -1253,9 +1253,9 @@ TextColumn::make('notes')
     ->visibleFrom('lg')             // default visible from lg, but user can override
 ```
 
-`toggleable()->hidden()` znamená pořád totéž a vyvolá upozornění na zastarání; ve 3.0 zmizí. Samotné
-`hidden()` bez `toggleable()` sloupec z tabulky vyjme úplně — viz
-[viditelnost](columns/index.md#viditelnost-a-prepinatelnost).
+`toggleable()->hidden()` still means the same and raises a deprecation notice; it is removed in 3.0. A bare
+`hidden()` without `toggleable()` takes the column out of the table altogether — see
+[visibility](columns/index.md#visibility--toggleability).
 
 By default the shown/hidden set lives only for the component's lifetime (it
 resets on a full page reload).
