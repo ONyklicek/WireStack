@@ -27,6 +27,21 @@ it('renders only the combobox by default', function () {
         ->not->toContain('<select');
 });
 
+it('gives a select bound to a Livewire property no commit hand-off', function () {
+    // It owns its value through the entangle; only an editable cell hands a
+    // pick on, and the controller must not call what it was never given.
+    expect(renderSelectControl())
+        ->toContain("\$wire.entangle('data.status')")
+        ->not->toContain('commit:');
+});
+
+it('hands a pick on only to the commit an Alpine parent gives it', function () {
+    expect(renderSelectControl(['stateExpression' => 'value']))->toContain('commit: null');
+
+    expect(renderSelectControl(['stateExpression' => 'value', 'commitExpression' => '(next) => change(next)']))
+        ->toContain('commit: (next) => change(next)');
+});
+
 it('renders only the native select when native everywhere', function () {
     $html = renderSelectControl(['nativeMode' => NativeControlMode::Always, 'required' => true]);
 

@@ -133,7 +133,8 @@ shod se ohlásí čtečce obrazovky.
 zužuje seznam, na který už se díváte, a nechává ho vypadat jako on sám.
 
 - `/` odkudkoli na stránce do něj dá kurzor, pokud už kurzor není v jiném poli.
-- Escape ho vymaže a dá fokus na první řádek.
+- Escape ho vymaže a dá fokus na první řádek. Nad prázdným polem není co mazat
+  a Escape zavře mobilní panel, stejně jako z kteréhokoli jiného řádku.
 - Přechod na jinou stránku ho vymaže — filtr, který by vás následoval, je menu
   s polovinou řádků pryč a ničím na obrazovce, co by řeklo proč.
 - V liště je skrytý: 64 pixelů nemá na pole místo a odpovědí je tam ⌘K.

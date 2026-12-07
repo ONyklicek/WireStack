@@ -10,7 +10,7 @@
     <form
         wire:submit="save"
         class="space-y-4 sm:space-y-6"
-        @if($unsavedChanges) x-data="wireUnsavedChanges(@js($unsavedChanges))" @endif
+        @if($unsavedChanges) x-data="wireUnsavedChanges(@js($unsavedChanges))" x-bind:inert="restoring" x-bind:aria-busy="restoring" @endif
     >
         @include('wire-panels::pages.partials.draft-banner')
 
