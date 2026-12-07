@@ -239,6 +239,11 @@ removed in 3.0.
 
 ### Fixed
 
+- **Footer totals over a paginated table count every filtered row.** Once the page's rows were fetched, the
+  `query`-scope totals ran over that one page: a sub-row column's grand total added up only the children of the
+  parents on screen, and a parent column's total read zero past the first page. An expanded parent's
+  panel also showed the sub-row grand total, counted over that parent alone; it now shows only its `subRows`
+  summaries.
 - **A modal footer action with no colour is neutral.** `ModalFooterAction` defaults to gray, but a filled one was
   drawn with the modal submit's colours, whose gray is the primary accent, so "Save & Close" beside "Save" read
   as a second primary button. A gray, `secondary` or unknown footer action now draws the neutral footer button,
