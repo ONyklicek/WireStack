@@ -164,3 +164,28 @@ it('draws the draft banner in the warning role', function () {
         ->toContain('text-violet-900 hover:bg-violet-100')
         ->not->toContain('amber-');
 });
+
+/*
+ * Restore is a $wire.$set: the inputs show the draft at once, the server has it
+ * a roundtrip later, and its answer is written over the form. Typing in between
+ * was lost, and a save sent in between wrote the draft. The form is inert while
+ * `restoring` (unsaved-changes.js); the browser half, with every answer held
+ * 800ms and the typing done through the keyboard, is
+ * workbench/scripts/verify-draft-restore-race.mjs.
+ */
+it('holds the form inert while a draft is being restored', function () {
+    $note = UcNote::query()->create(['body' => 'Draft']);
+
+    $pattern = '/<form[^>]*x-data="wireUnsavedChanges\([^"]*\)" x-bind:inert="restoring" x-bind:aria-busy="restoring"/';
+
+    expect(Livewire::test(UcEditNote::class, ['record' => $note->getKey()])->html())->toMatch($pattern)
+        ->and(Livewire::test(UcCreateNote::class)->html())->toMatch($pattern);
+});
+
+it('lifts the hold only once the restore has been answered', function () {
+    $source = file_get_contents(__DIR__.'/../../../forms/resources/js/unsaved-changes.js');
+    $bundle = file_get_contents(__DIR__.'/../../../forms/dist/wire-forms-fields.js');
+
+    expect($source)->toContain("this.restoring = true\n        Promise.resolve(this.\$wire.\$set(this.path, JSON.parse(stored)))")
+        ->and($bundle)->toMatch('/restoring=!0,Promise\.resolve\(this\.\$wire\.\$set\(this\.path,JSON\.parse\((\w)\)\)\)\.catch\(\(\)=>\{\}\)\.finally\(\(\)=>\{this\.restoring=!1\}\)/');
+});

@@ -163,6 +163,11 @@ const wireSearchableSelect = (config = {}) => ({
      * value it had, and an unchanged value wakes no watcher.
      */
     commitSelection(value) {
+        // Only an editable table cell hands its selection on (`commit`). A select
+        // entangled with a Livewire property already holds it in `selected`;
+        // calling a commit it never had threw on every pick and every clear.
+        if (typeof config.commit !== 'function') return
+
         config.commit(value)
 
         const held = window.Alpine.evaluate(this.$el, config.stateKey)
