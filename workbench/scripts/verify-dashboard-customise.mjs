@@ -50,7 +50,7 @@ const click = async (testid) => {
   await sleep(800);
 };
 
-const declared = ['billing-totals', 'invoiced-by-status', 'latest-invoices', 'work-totals', 'task-progress', 'due-soon'];
+const declared = ['kpis', 'invoiced-by-month', 'invoiced-by-status', 'latest-invoices', 'task-progress', 'due-soon'];
 
 try {
   // ─── 1. The page an application gets, before anybody touches it ──────────

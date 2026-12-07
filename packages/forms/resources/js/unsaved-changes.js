@@ -35,6 +35,7 @@ const wireUnsavedChanges = (config = {}) => ({
     saving: false,
     draftKey: config.draftKey ?? null,
     draftAvailable: false,
+    restoring: false,
 
     init() {
         this.baseline = this.snapshot()
@@ -124,14 +125,27 @@ const wireUnsavedChanges = (config = {}) => ({
         }
     },
 
-    /** Put the kept draft back into the form. The baseline stays: it is still unsaved. */
+    /**
+     * Put the kept draft back into the form. The baseline stays: it is still unsaved.
+     *
+     * The inputs show the draft at once, the server has it a roundtrip later, and
+     * its answer is written over the form's state. Anything typed in between was
+     * lost, and a save sent in between wrote the draft, not what was on screen.
+     * So the form is `restoring` until that answer is back (the page makes it
+     * inert for that long), and nothing can be typed into it in between.
+     */
     restoreDraft() {
         const stored = this.readDraft()
         this.draftAvailable = false
 
-        if (stored !== null) {
-            this.$wire.$set(this.path, JSON.parse(stored))
-        }
+        if (stored === null) return
+
+        this.restoring = true
+        Promise.resolve(this.$wire.$set(this.path, JSON.parse(stored)))
+            .catch(() => {})
+            .finally(() => {
+                this.restoring = false
+            })
     },
 
     discardDraft() {

@@ -302,7 +302,9 @@ nebo vypršelá session neztratily. Dokud se formulář liší od posledního ul
 jeho stav se zapisuje do `localStorage` každých pár sekund a při odchodu ze
 stránky. Stránka, která při načtení najde koncept odlišný od toho, co načetla,
 ukáže *Máte změny z dřívější návštěvy, které se neuložily* s tlačítky *Obnovit je*
-a *Zahodit*. Úspěšné uložení koncept zahodí.
+a *Zahodit*. Obnovení trvá jednu cestu na server a tam zpět; do té doby je
+formulář neaktivní, takže nic, co v tu chvíli napíšete, se neztratí. Úspěšné
+uložení koncept zahodí.
 
 Klíčem je třída stránky, klíč záznamu (`new` na stránce vytváření) a id
 přihlášeného uživatele, takže dva lidé na jednom počítači nikdy nedostanou

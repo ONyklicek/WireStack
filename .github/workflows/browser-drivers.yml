@@ -1,0 +1,119 @@
+name: Browser drivers
+
+# Every CDP driver in workbench/scripts, against the workbench, in a real Chrome.
+#
+# The drivers are the only gate over what Alpine and Livewire do in a browser:
+# Pest sees the markup, not whether a click on it throws. Until this ran, none of
+# them ran in CI, and a select that threw on every pick (since 2.10.0) and a mobile
+# menu Escape could not close shipped through seven releases with a driver that
+# would have caught each one sitting in the repository.
+#
+# Four jobs split the sweep (DRIVER_SHARD), about 45 drivers each. Each job builds
+# the workbench from scratch, so every shard starts from the seeded database, and
+# verify-drivers.sh puts that database back before every driver, so no driver
+# depends on which ran before it. Nightly as well, because a driver can go red
+# from a change to a package no PR here touched (Livewire, Alpine, Chrome).
+
+on:
+  push:
+    branches: [2.x]
+    paths:
+      - 'packages/**'
+      - 'workbench/**'
+      - 'scripts/verify-drivers.sh'
+      - 'testbench.yaml'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'composer.json'
+      - '.github/workflows/browser-drivers.yml'
+  pull_request:
+    paths:
+      - 'packages/**'
+      - 'workbench/**'
+      - 'scripts/verify-drivers.sh'
+      - 'testbench.yaml'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'composer.json'
+      - '.github/workflows/browser-drivers.yml'
+  schedule:
+    - cron: '30 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-drivers-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  drivers:
+    name: Drivers ${{ matrix.shard }}/4
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: dom, curl, libxml, mbstring, zip, fileinfo, pdo_sqlite, sqlite3, gd, exif, intl
+          coverage: none
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: |
+          composer install --prefer-dist --no-interaction --no-progress
+          npm ci --no-audit --no-fund
+
+      # The skeleton as the drivers expect it: published assets, migrations,
+      # the seeded database, the storage link, and the workbench's own build.
+      # Then the preview pages' own CSS and JS: without the Vite manifest every
+      # preview is a 500.
+      - name: Build the workbench
+        run: |
+          bash scripts/workbench-clean.sh
+          npm run build
+
+      # Headless Chrome on a Linux runner has no pointing device, so it answers
+      # `(hover: hover)` with no and every hover style, which Tailwind puts behind
+      # that query, never applies. Every driver launches CHROME_BIN, most of them
+      # by hand, so the device is declared once here, in front of the binary: a
+      # mouse, as on the desktops the drivers were written on.
+      - name: Give Chrome a mouse
+        run: |
+          printf '#!/bin/sh\nexec /usr/bin/google-chrome --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 "$@"\n' > "$RUNNER_TEMP/chrome"
+          chmod +x "$RUNNER_TEMP/chrome"
+          cat "$RUNNER_TEMP/chrome"
+
+      - name: Run drivers ${{ matrix.shard }}/4
+        env:
+          CHROME_BIN: ${{ runner.temp }}/chrome
+          DRIVER_SHARD: ${{ matrix.shard }}/4
+        run: bash scripts/verify-drivers.sh
+
+      - name: Keep the driver logs, the server log and the screenshots
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-drivers-${{ matrix.shard }}
+          path: |
+            /tmp/wire-driver-*.log
+            /tmp/wire-verify-drivers.log
+            /tmp/wire-*-shots/
+            vendor/orchestra/testbench-core/laravel/storage/logs/
+          if-no-files-found: ignore
