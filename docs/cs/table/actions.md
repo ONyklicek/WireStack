@@ -161,6 +161,10 @@ tímto uživatelem, a tlačítko v toastu nese jen token. *Zpět* obnoví každ�
 jednou.
 
 ```php
+->columns([
+    TextColumn::make('title')->label('Document'),
+    TagsColumn::make('tags')->label('Tags'),
+])
 ->bulkActions([
     DeleteBulkAction::make()
         ->undoable() // [tl! focus]
@@ -168,7 +172,7 @@ jednou.
 ])
 ```
 
-<!-- preview: core-toasts -->
+<!-- preview: table-undoable-delete -->
 
 ### Úprava mnoha záznamů najednou — `BulkEditAction`
 

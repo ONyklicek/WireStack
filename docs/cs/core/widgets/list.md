@@ -78,7 +78,7 @@ ListWidget::make()
     ->emptyState('Nothing escalated today.');
 ```
 
-<!-- preview: widgets-progress-list -->
+<!-- preview: widgets-list -->
 
 ## Položky, které někam vedou
 

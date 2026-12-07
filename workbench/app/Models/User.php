@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Workbench\App\Models;
 
 use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -75,5 +76,22 @@ class User extends Authenticatable implements HasAvatar, HasTenants, MustVerifyE
             'password' => 'hashed',
             'is_active' => 'boolean',
         ];
+    }
+
+    /**
+     * A phone number for each seeded user, for the PhoneColumn screenshot.
+     *
+     * The users table has no phone column, and the column the docs show reads
+     * the attribute the way it would read a real one — four countries, so the
+     * shot shows the grouping following the prefix.
+     */
+    protected function phone(): Attribute
+    {
+        return Attribute::get(fn (): ?string => [
+            'amelia@example.com' => '+420123456789',
+            'mason@example.com' => '+12125551234',
+            'sofia@example.com' => '+447911123456',
+            'ethan@example.com' => '+4915123456789',
+        ][$this->email] ?? null);
     }
 }

@@ -38,7 +38,12 @@ const fire = (event, detail) => window.dispatchEvent(new CustomEvent(event, { de
 for (let i = 1; i <= 8; i++) fire('demo-max', { type: ['success', 'error', 'warning', 'info'][i % 4], message: 'Queued ' + i });
 ```
 
-<!-- preview: core-toasts -->
+<!-- preview: core-toasts-only -->
+
+`wireToast` belongs to the **first container that starts** on the page, and
+sends to that container's `event-name`. Keep the default container first in the
+document: a `demo-stack` container rendered above it would take `wireToast` for
+itself, and `wireToast.success()` would land in the stack.
 
 ### Countdown bar
 

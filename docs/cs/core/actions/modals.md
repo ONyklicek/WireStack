@@ -139,12 +139,15 @@ use NyonCode\WireCore\Infolists\Components\TextEntry;
 
 ViewAction::make()
     ->slideOver()
-    ->infolist([
+    ->modalHeading('Customer details')
+    ->infolist([ // [tl! focus:start]
         TextEntry::make('name')->weight('bold'),
         TextEntry::make('email')->copyable(),
         TextEntry::make('created_at')->dateTime()->since(),
-    ]);
+    ]); // [tl! focus:end]
 ```
+
+<!-- preview: core-modal-infolist -->
 
 ## Vícekrokový wizard
 
@@ -192,8 +195,15 @@ form-data bag i pro `HeaderAction` (která nemá záznam). Rozpracovaný příkl
 use NyonCode\WireCore\Actions\ModalFooterAction;
 
 Action::make('edit')
-    ->form([...])
-    ->modalFooterActions([
+    ->label('Edit product')
+    ->icon('pencil')
+    ->modalHeading('Edit product')
+    ->form([
+        TextInput::make('name')->label('Name')->default('Aurora desk lamp'),
+        TextInput::make('sku')->label('SKU')->default('LMP-2041'),
+        Textarea::make('description')->label('Description')->rows(3)->default('Warm, dimmable light for a long evening of reading.'),
+    ])
+    ->modalFooterActions([ // [tl! focus:start]
         ModalFooterAction::make('save')
             ->label('Save')
             ->color('primary')
@@ -201,8 +211,12 @@ Action::make('edit')
         ModalFooterAction::make('save-and-close')
             ->label('Save & Close')
             ->action(fn () => $this->saveAndClose()),
-    ]);
+    ]); // [tl! focus:end]
 ```
+
+<!-- preview: core-modal-footer-actions -->
+
+Akce v patičce stojí před vlastními tlačítky modalu Cancel a odeslat (`->position()` jednu přesune za ně).
 
 ## Vrstvené (vnořené) modaly
 

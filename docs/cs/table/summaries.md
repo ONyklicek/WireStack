@@ -298,14 +298,22 @@ souhrn v rozsahu `query` (výchozí rozsah) a celkový součet všech dětí se 
 v hlavní patičce, bez rollup sloupce:
 
 ```php
+->columns([
+    TextColumn::make('number')->label('Invoice'),
+    TextColumn::make('customer')->label('Customer'),
+    BadgeColumn::make('status')
+        ->label('Status')
+        ->colors(['paid' => 'success', 'pending' => 'warning', 'overdue' => 'danger']),
+])
 ->subRows('items')
 ->subRowColumns([
-    TextColumn::make('product'),
+    TextColumn::make('product')->label('Product'),
     TextColumn::make('line_total')
+        ->label('Line total')
         ->suffix(' Kč')
         ->summaryDecimals(0)
-        ->summarizeSum('Subtotal', scope: 'subRows')  // patička panelu pro každého rodiče
-        ->summarizeSum('Celkem'),                     // celkový součet v hlavní patičce
+        ->summarizeSum('Subtotal', scope: 'subRows')  // patička panelu pro každého rodiče [tl! focus:start]
+        ->summarizeSum('Grand total'),                // celkový součet v hlavní patičce [tl! focus:end]
 ])
 ```
 
@@ -314,7 +322,7 @@ v hlavní patičce, bez rollup sloupce:
 │ ▸ │ INV-1001   │  …          │
 │ ▸ │ INV-1002   │  …          │
 ├───┴────────────┴─────────────┤
-│           Celkem: 35 900 Kč  │ ← všechny položky všech filtrovaných faktur
+│      Grand total: 35 900 Kč  │ ← všechny položky všech filtrovaných faktur
 └──────────────────────────────┘
 ```
 
@@ -328,8 +336,6 @@ rodičů na aktuální stránce, `Selection` jen děti zaškrtnutých rodičů.
 Protože sloupce podřádků nezarovnávají s rodičovským gridem, tyto součty se
 vykreslují jako řádky patičky přes celou šířku. Podporují se jen přímé relace
 rodič→dítě (`HasMany`, `HasOne` a jejich morph varianty).
-
-<!-- preview: table-subrows -->
 
 ## Vlastní closure souhrny
 

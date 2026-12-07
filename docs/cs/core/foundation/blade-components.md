@@ -144,20 +144,45 @@ Stejné layouty jsou také vystaveny jako slot-based `wire::` tagy pro prosté B
 
 <!-- preview: layout-tags -->
 
-Jako tagy existují i záložky a wizard:
+Jako tagy existují i záložky a wizard. Obojí řídí Alpine: aktivní záložka nebo
+krok je jen client-side stav, bez validace jednotlivých kroků. Každý
+`<x-wire::tab>` pojmenuje svou záložku přes `label` a tag z těch popisků
+vykreslí lištu záložek:
 
 ```blade
-{{-- Alpine-driven; jen client-side stav (bez validace jednotlivých kroků) --}}
 <x-wire::tabs>
-    <x-wire::tab label="Profile">…</x-wire::tab>
-    <x-wire::tab label="Security">…</x-wire::tab>
+    <x-wire::tab label="Profile">
+        <p class="text-sm text-gray-600 dark:text-gray-300">Your name, your photo and the e-mail address other people see.</p>
+    </x-wire::tab>
+    <x-wire::tab label="Security">
+        <p class="text-sm text-gray-600 dark:text-gray-300">Your password, two-factor authentication and active sessions.</p>
+    </x-wire::tab>
+    <x-wire::tab label="Billing">
+        <p class="text-sm text-gray-600 dark:text-gray-300">Your plan, payment method and past invoices.</p>
+    </x-wire::tab>
 </x-wire::tabs>
+```
 
+<!-- preview: core-blade-tabs -->
+
+Wizard čísluje kroky podle `label` každého `<x-wire::step>` a pod aktuálním
+krokem přidá tlačítka Zpět a Další:
+
+```blade
 <x-wire::wizard>
-    <x-wire::step label="Account">…</x-wire::step>
-    <x-wire::step label="Confirm">…</x-wire::step>
+    <x-wire::step label="Account">
+        <p class="text-sm text-gray-600 dark:text-gray-300">Choose a name and an e-mail address for the new account.</p>
+    </x-wire::step>
+    <x-wire::step label="Team">
+        <p class="text-sm text-gray-600 dark:text-gray-300">Invite the people who will work with you.</p>
+    </x-wire::step>
+    <x-wire::step label="Confirm">
+        <p class="text-sm text-gray-600 dark:text-gray-300">Check the details and create the account.</p>
+    </x-wire::step>
 </x-wire::wizard>
 ```
+
+<!-- preview: core-blade-wizard -->
 
 Pro validované vícekrokové toky použijte action-modal wizardy (`HasModal::steps()`) nebo form schema `Wizard`
 místo toho — samostatné `<x-wire::tabs>` / `<x-wire::wizard>` jen přepínají panely client-side.

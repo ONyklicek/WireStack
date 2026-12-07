@@ -36,10 +36,21 @@ MetricColumn::make('open_tickets')                                              
 ## Přidání trendu
 
 ```php
-MetricColumn::make('orders.count')
-    ->label('Objednávky')
-    ->trend(fn (Customer $record): array => $record->orders_per_month)
+->columns([
+    TextColumn::make('number')->label('Invoice')->sortable(),
+    TextColumn::make('customer')->label('Customer'),
+    MetricColumn::make('items_total')
+        ->sums('items', 'line_total')
+        ->numeric(0)
+        ->label('Invoiced')
+        ->trend(fn (Invoice $record): array => $record->monthly_totals),
+])
 ```
+
+<!-- preview: table-metric-trend -->
+
+`monthly_totals` je accessor na modelu: kolik bylo zákazníkovi faktury
+vyfakturováno v každém z posledních dvanácti měsíců, měsíc bez faktury jako `0`.
 
 Řada je obyčejné pole čísel v pořadí čtení, od nejstaršího. Kreslí ji stejná
 geometrie, jakou používá stats widget, takže buňka tabulky a dlaždice na

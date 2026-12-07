@@ -30,19 +30,17 @@ vycentrovaný `div`, a proto je užitečné minimum nadpis plus jedna akce.
 sám o sobě sedí tam, kde by byl nadpis, místo aby se vznášel pod mezerou.
 
 **Akce jsou předrenderované HTML, ne objekty akcí.** Tohle lidi překvapí a stojí
-za to být přesný: setter je typovaný `Htmlable|string`, ale render cesta každou
-položku přetypuje přes `(string) $action`. Objekt se tedy přijme jen tehdy, když
-má `__toString()` — a `Action` z tohohle frameworku implementuje `Htmlable`
-**bez** toho, aby byl `Stringable`, takže předání akce napřímo vyhodí:
+za to být přesný: setter je typovaný `Htmlable|string` a render cesta z každé
+položky udělá markup tak, že na `Htmlable` zavolá `toHtml()` a řetězec vezme, jak
+je. `Action` z tohohle frameworku je `Htmlable`, ale jeho `toHtml()` vrací
+**prázdný řetězec** — tlačítko kreslí `render()`, ne `toHtml()` — takže akce
+předaná napřímo, nebo jako `$action->toHtml()`, nechá řádek tlačítek bez chyby
+prázdný.
 
-```text
-Error: Object of class NyonCode\WireCore\Actions\Action could not be converted to string
-```
-
-Předejte ji vykreslenou — `->toHtml()`, nebo vlastní Blade řetězec:
+Předejte ji vykreslenou přes `->render()`, nebo jako vlastní Blade řetězec:
 
 ```php
-->actions([$action->toHtml()])
+->actions([$action->render()])
 ```
 
 Stav „žádné záznamy“ u tabulky i samostatný tag `<x-wire::empty-state>` se
@@ -64,14 +62,16 @@ use NyonCode\WireCore\Actions\Action;
 
 EmptyState::make()
     ->icon('outline:users')
-    ->heading('Žádní členové týmu')
-    ->description('Pozvi někoho ke spolupráci na tomhle projektu.')
+    ->heading('No team members')
+    ->description('Invite someone to collaborate on this project.')
     ->actions([
-        Action::make('invite')->label('Pozvat kolegu')->toHtml(),   // [tl! focus]
+        Action::make('invite')->label('Invite a teammate')->render(),   // [tl! focus]
     ])
 ```
 
-Všimněte si toho `->toHtml()`. Když předáte víc tlačítek, zalomí se na další řádky
+<!-- preview: core-empty-state -->
+
+Všimněte si toho `->render()`. Když předáte víc tlačítek, zalomí se na další řádky
 a řádek je vycentrovaný pod popisem.
 
 ## Closure místo řetězce
@@ -121,7 +121,7 @@ class ProjectOverview extends Component
                                 Action::make('invite')
                                     ->label('Pozvat kolegu')
                                     ->action(fn () => $this->invite())
-                                    ->toHtml(),
+                                    ->render(),
                             ])
                             ->visible(fn (): bool => $this->members->isEmpty()),
                     ]),                                                      // [tl! focus:end]

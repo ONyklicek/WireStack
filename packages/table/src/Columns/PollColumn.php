@@ -342,6 +342,11 @@ class PollColumn extends Column
      */
     public function forProgress(string $progressColumn = 'progress', int $completeValue = 100): static
     {
+        // The bar is the display of the 'progress' state, and the cell's own
+        // state is the number — so the preset names the state, unless a
+        // resolver of the column's already does.
+        $this->stateResolver ??= fn (): string => 'progress';
+
         return $this->pollWhile(fn (Model $record) => ($record->{$progressColumn} ?? 0) < $completeValue)
             ->displayForState('progress', function (Model $record) use ($progressColumn, $completeValue) {
                 $progress = $record->{$progressColumn} ?? 0;

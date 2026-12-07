@@ -38,7 +38,12 @@ const fire = (event, detail) => window.dispatchEvent(new CustomEvent(event, { de
 for (let i = 1; i <= 8; i++) fire('demo-max', { type: ['success', 'error', 'warning', 'info'][i % 4], message: 'Queued ' + i });
 ```
 
-<!-- preview: core-toasts -->
+<!-- preview: core-toasts-only -->
+
+`wireToast` patří **prvnímu kontejneru, který se na stránce spustí**, a posílá na
+jeho `event-name`. Držte výchozí kontejner v dokumentu první: kontejner
+`demo-stack` vykreslený nad ním by si `wireToast` vzal pro sebe a
+`wireToast.success()` by skončil ve stacku.
 
 ### Odpočtová lišta
 

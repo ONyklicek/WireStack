@@ -36,10 +36,21 @@ MetricColumn::make('open_tickets')                                              
 ## Adding a trend
 
 ```php
-MetricColumn::make('orders.count')
-    ->label('Orders')
-    ->trend(fn (Customer $record): array => $record->orders_per_month)
+->columns([
+    TextColumn::make('number')->label('Invoice')->sortable(),
+    TextColumn::make('customer')->label('Customer'),
+    MetricColumn::make('items_total')
+        ->sums('items', 'line_total')
+        ->numeric(0)
+        ->label('Invoiced')
+        ->trend(fn (Invoice $record): array => $record->monthly_totals),
+])
 ```
+
+<!-- preview: table-metric-trend -->
+
+`monthly_totals` is an accessor on the model: what the invoice's customer was
+billed in each of the last twelve months, a month without an invoice as `0`.
 
 The series is a plain array of numbers in reading order, oldest first. It is
 drawn by the same geometry a stats widget uses, so a table cell and a dashboard

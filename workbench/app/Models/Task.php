@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Workbench\App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 
 class Task extends Model
@@ -22,5 +23,20 @@ class Task extends Model
             'due_at' => 'datetime',
             'labels' => 'array',
         ];
+    }
+
+    /**
+     * How far along the task is, 0–100, read off its status — for the
+     * PollColumn progress screenshot. The tasks table stores no percentage.
+     */
+    protected function progress(): Attribute
+    {
+        return Attribute::get(fn (): int => match ($this->status) {
+            'todo' => 0,
+            'blocked' => 25,
+            'in_progress' => 55,
+            'review' => 85,
+            default => 100,
+        });
     }
 }

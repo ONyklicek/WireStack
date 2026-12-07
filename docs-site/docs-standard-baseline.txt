@@ -1,12 +1,10 @@
 docs/core/actions/modals.md#76b57ab2
-docs/core/actions/modals.md#dc12aa92
 docs/core/actions/standalone.md#398d6e9a
 docs/core/foundation/blade-components.md#622a7d2f
 docs/core/foundation/enums.md#afa1502e
 docs/core/foundation/enums.md#b209a6d5
 docs/core/foundation/icons.md#ce14e93f
 docs/core/infolists/actions.md#aecd41fb
-docs/core/infolists/entries.md#1d61be29
 docs/core/infolists/index.md#8dc2d811
 docs/core/infolists/index.md#eca06823
 docs/core/infolists/index.md#a9f687ca
@@ -72,7 +70,6 @@ docs/table/advanced.md#725ac5c0
 docs/table/advanced.md#a700366b
 docs/table/advanced.md#f8560000
 docs/table/advanced.md#a7705baa
-docs/table/columns/badge.md#818b74e6
 docs/table/columns/badge.md#bfc1115c
 docs/table/columns/button.md#eae03f5b
 docs/table/columns/button.md#e1071dce

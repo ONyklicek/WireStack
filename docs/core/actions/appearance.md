@@ -16,7 +16,8 @@ framework resolves through.
 ```php
 Action::make('edit')
     ->icon('pencil')
-    ->iconButton()          // renders as icon-only button
+    ->iconButton()          // the icon-button shape: no fill, the colour on the glyph
+    ->hideLabel()
     ->tooltip('Edit record');
 
 // Or hide just the label
@@ -25,10 +26,16 @@ Action::make('edit')
     ->hideLabel();          // onlyIcon() is the same call under a name that reads better here
 ```
 
-`iconButton()` and `hideLabel()` are not the same thing: the first also gives the
-button the square icon-button shape and its own colour resolver, the second only
-takes the words away. `onlyIcon()` is an alias of `hideLabel(true)`, kept because
-that is what the call means at a row-action call site.
+<!-- preview: core-action-icon-button -->
+
+`iconButton()` and `hideLabel()` are not the same thing: the first gives the
+button the icon-button shape and its own colour resolver — no fill, the colour on
+the glyph — the second only takes the words away and keeps the solid button.
+`iconButton()` does **not** remove the label by itself; on its own it draws the
+glyph and the label in the action's colour, so pair it with `hideLabel()` for a
+bare icon. The tooltip is the button's `title`, shown on hover. `onlyIcon()` is
+an alias of `hideLabel(true)`, kept because that is what the call means at a
+row-action call site.
 
 ## URL Actions
 
@@ -71,8 +78,18 @@ Uses Alpine.js `@keydown` under the hood.
 Action::make('cancel')
     ->outlined()                    // outline variant, instead of the default solid fill
     ->color('gray')
-    ->size('sm');                   // xs, sm, md, lg
+    ->size('sm');
+
+Action::make('save')->icon('check')->color('primary')->size('xs');
+Action::make('save')->icon('check')->color('primary')->size('sm');
+Action::make('save')->icon('check')->color('primary')->size('md');   // the default
+Action::make('save')->icon('check')->color('primary')->size('lg');
 ```
+
+<!-- preview: core-action-sizes -->
+
+The size is `xs`, `sm`, `md` (the default) or `lg` — the canonical `Size`
+vocabulary every button in the framework reads.
 
 ## Quiet Row Actions
 

@@ -75,16 +75,28 @@ again on the next visit.
 ## Basic Usage
 
 ```php
-Tour::make('getting-started')
-    ->welcome(
+Tour::make('welcome-tour')
+    ->resource('invoices')
+    ->page('index')
+    ->welcome( // [tl! focus:start]
         TourWelcome::make()
-            ->heading('Welcome aboard')
-            ->text('A minute, and you will know where everything is.'),
-    )
+            ->heading('Two minutes, and you will know your way around')
+            ->text('We will point at a couple of things and then leave you to it.')
+            ->later('Not just now'),
+    ) // [tl! focus:end]
     ->steps([
-        TourStep::make('admin-sidebar')->text('Every area of the application is here.'),
+        TourStep::make('admin-sidebar')
+            ->heading('Everything lives here')
+            ->text('The sidebar holds every area this application has.')
+            ->placement('right-start'),
+
+        TourStep::make('table-search')
+            ->heading('Find a row')
+            ->text('Search narrows the table as you type.'),
     ]);
 ```
+
+<!-- preview: core-tour-welcome -->
 
 ## Content
 

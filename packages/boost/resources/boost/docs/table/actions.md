@@ -162,6 +162,10 @@ record — asking the policy's `restore` where the model has one — and refresh
 the table. A token is good for one use.
 
 ```php
+->columns([
+    TextColumn::make('title')->label('Document'),
+    TagsColumn::make('tags')->label('Tags'),
+])
 ->bulkActions([
     DeleteBulkAction::make()
         ->undoable() // [tl! focus]
@@ -169,7 +173,7 @@ the table. A token is good for one use.
 ])
 ```
 
-<!-- preview: core-toasts -->
+<!-- preview: table-undoable-delete -->
 
 ### Editing Many Records At Once — `BulkEditAction`
 

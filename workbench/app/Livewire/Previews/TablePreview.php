@@ -25,6 +25,8 @@ use NyonCode\WireTable\Columns\ColorColumn;
 use NyonCode\WireTable\Columns\IconColumn;
 use NyonCode\WireTable\Columns\ImageColumn;
 use NyonCode\WireTable\Columns\MetricColumn;
+use NyonCode\WireTable\Columns\MoneyColumn;
+use NyonCode\WireTable\Columns\PhoneColumn;
 use NyonCode\WireTable\Columns\PollColumn;
 use NyonCode\WireTable\Columns\RatingColumn;
 use NyonCode\WireTable\Columns\SelectColumn;
@@ -37,6 +39,9 @@ use NyonCode\WireTable\Columns\ToggleColumn;
 use NyonCode\WireTable\Concerns\WithTable;
 use NyonCode\WireTable\Enums\ColumnFilterLayout;
 use NyonCode\WireTable\Enums\FiltersLayout;
+use NyonCode\WireTable\Export\ExportAction;
+use NyonCode\WireTable\Export\ExportFormat;
+use NyonCode\WireTable\Export\TableExport;
 use NyonCode\WireTable\Filters\DateFilter;
 use NyonCode\WireTable\Filters\NumberRangeFilter;
 use NyonCode\WireTable\Filters\QueryBuilderFilter;
@@ -50,6 +55,7 @@ use NyonCode\WireTable\Table;
 use Workbench\App\Models\Document;
 use Workbench\App\Models\GestureRow;
 use Workbench\App\Models\Invoice;
+use Workbench\App\Models\InvoiceItem;
 use Workbench\App\Models\Task;
 use Workbench\App\Models\User;
 
@@ -66,13 +72,25 @@ class TablePreview extends Component
     ];
 
     /** Variants that expand only the first invoice (a single drill-down). */
-    private const EXPAND_FIRST_VARIANTS = ['subrows', 'subrows-limit', 'subrows-filter'];
+    private const EXPAND_FIRST_VARIANTS = ['subrows', 'subrows-limit', 'subrows-filter', 'subrows-grand-total'];
 
     /** Whether the one-off expansion seed above has already been applied. */
     public bool $expansionSeeded = false;
 
     /** Whether the one-off modal auto-open below has already been applied. */
     public bool $modalSeeded = false;
+
+    /**
+     * Variants that exist to be the screenshot under one docs section: each
+     * builds exactly the code printed above its marker, nothing more.
+     */
+    private const DOCS_VARIANTS = [
+        'phone-column', 'badge-colors', 'badge-icons', 'badge-size',
+        'boolean-basic', 'boolean-icons', 'boolean-labels', 'money-column',
+        'text-column', 'metric-trend', 'poll-progress', 'filter-select',
+        'filter-text', 'filter-date', 'undoable-delete', 'export-defaults',
+        'subrows-grand-total',
+    ];
 
     /** Variants that auto-open the header-action form modal for visual QA. */
     private const MODAL_VARIANTS = ['modal-form', 'modal-slideover-mobile', 'modal-slideover-compose', 'modal-fullscreen-mobile', 'modal-wizard', 'modal-nested'];
@@ -91,6 +109,15 @@ class TablePreview extends Component
     public function mount(string $variant = 'overview'): void
     {
         $this->variant = $variant;
+
+        // The undo screenshot deletes two documents. Bring back whatever an
+        // earlier capture left in the bin, so every load starts from the same
+        // four — the two seeded as archived stay where the seeder put them.
+        if ($variant === 'undoable-delete') {
+            Document::onlyTrashed()
+                ->whereNotIn('title', ['Legacy onboarding', 'Old pricing sheet'])
+                ->restore();
+        }
 
         // Verification aid: the *-tablet variants raise the mobile-sheet
         // breakpoint to md so tablet-width screenshots show the sheet.
@@ -154,6 +181,10 @@ class TablePreview extends Component
 
     public function table(Table $table): Table
     {
+        if (in_array($this->variant, self::DOCS_VARIANTS, true)) {
+            return $this->docsSectionTable($table);
+        }
+
         if (in_array($this->variant, self::INVOICE_VARIANTS, true)) {
             return match ($this->variant) {
                 'summary' => $this->summaryTable($table),
@@ -307,6 +338,274 @@ class TablePreview extends Component
         }
 
         return $table;
+    }
+
+    /**
+     * One table per docs section, written as the code the section prints —
+     * labels, values, colours and icons — so the screenshot under it is what
+     * that code draws. Change one side and change the other.
+     */
+    private function docsSectionTable(Table $table): Table
+    {
+        return match ($this->variant) {
+            // docs/table/columns/phone.md — Basic Usage
+            'phone-column' => $table
+                ->model(User::class)
+                ->columns([
+                    TextColumn::make('name')->label('Name'),
+                    PhoneColumn::make('phone')->label('Phone'),
+                ])
+                ->searchable(false)
+                ->paginated(false),
+
+            // docs/table/columns/badge.md — Basic Usage
+            'badge-colors' => $table
+                ->model(Task::class)
+                ->columns([
+                    TextColumn::make('title')->label('Task'),
+                    BadgeColumn::make('status')
+                        ->label('Status')
+                        ->colors([
+                            'todo' => 'gray',
+                            'in_progress' => 'info',
+                            'review' => 'primary',
+                            'blocked' => 'danger',
+                            'done' => 'success',
+                        ]),
+                ])
+                ->searchable(false)
+                ->paginated(false),
+
+            // docs/table/columns/badge.md — With Icons
+            'badge-icons' => $table
+                ->model(Task::class)
+                ->columns([
+                    TextColumn::make('title')->label('Task'),
+                    BadgeColumn::make('priority')
+                        ->label('Priority')
+                        ->colors([
+                            'high' => 'danger',
+                            'medium' => 'warning',
+                            'low' => 'gray',
+                        ])
+                        ->icons([
+                            'high' => 'arrow-up',
+                            'medium' => 'minus',
+                            'low' => 'arrow-down',
+                        ]),
+                ])
+                ->searchable(false)
+                ->paginated(false),
+
+            // docs/table/columns/badge.md — Size
+            'badge-size' => $table
+                ->model(Task::class)
+                ->columns([
+                    TextColumn::make('title')->label('Task'),
+                    BadgeColumn::make('status')->label('Status')->size('xs'),
+                    BadgeColumn::make('priority')->label('Priority')->size('lg'),
+                ])
+                ->searchable(false)
+                ->paginated(false),
+
+            // docs/table/columns/boolean.md — Basic Usage
+            'boolean-basic' => $table
+                ->model(User::class)
+                ->columns([
+                    TextColumn::make('name')->label('Name'),
+                    BooleanColumn::make('is_active')->label('Active'),
+                    BooleanColumn::make('email_verified_at')->label('Verified'),
+                ])
+                ->searchable(false)
+                ->paginated(false),
+
+            // docs/table/columns/boolean.md — Custom Icons & Colors
+            'boolean-icons' => $table
+                ->model(Task::class)
+                ->columns([
+                    TextColumn::make('title')->label('Task'),
+                    BooleanColumn::make('completed')
+                        ->label('Completed')
+                        ->trueIcon('check-circle')
+                        ->falseIcon('x-circle')
+                        ->trueColor('success')
+                        ->falseColor('danger'),
+                ])
+                ->searchable(false)
+                ->paginated(false),
+
+            // docs/table/columns/boolean.md — With Labels
+            'boolean-labels' => $table
+                ->model(Document::class)
+                ->columns([
+                    TextColumn::make('title')->label('Document'),
+                    BooleanColumn::make('is_published')
+                        ->label('State')
+                        ->labels('Published', 'Draft'),
+                ])
+                ->searchable(false)
+                ->paginated(false),
+
+            // docs/table/columns/money.md — Basic Usage
+            'money-column' => $table
+                ->model(InvoiceItem::class)
+                ->columns([
+                    TextColumn::make('product')->label('Product'),
+                    MoneyColumn::make('unit_price')->label('Unit price'),
+                    MoneyColumn::make('line_total')->label('Line total (CZK)')->withoutCurrency(),
+                ])
+                ->searchable(false)
+                ->paginated()
+                ->perPage(5),
+
+            // docs/table/columns/text.md — Basic Usage
+            'text-column' => $table
+                ->model(User::class)
+                ->columns([
+                    TextColumn::make('name')
+                        ->sortable()
+                        ->searchable(),
+                    TextColumn::make('email')
+                        ->searchable()
+                        ->copyable()
+                        ->copyMessage('Copied!')
+                        ->icon('mail'),
+                ])
+                ->paginated(false),
+
+            // docs/table/columns/metric.md — Adding a trend
+            'metric-trend' => $table
+                ->model(Invoice::class)
+                ->columns([
+                    TextColumn::make('number')->label('Invoice')->sortable(),
+                    TextColumn::make('customer')->label('Customer'),
+                    MetricColumn::make('items_total')
+                        ->sums('items', 'line_total')
+                        ->numeric(0)
+                        ->label('Invoiced')
+                        ->trend(fn (Invoice $record): array => $record->monthly_totals),
+                ])
+                ->searchable(false)
+                ->defaultSort('number', 'desc')
+                ->paginated()
+                ->perPage(5),
+
+            // docs/table/columns/poll.md — Progress Bar Preset
+            'poll-progress' => $table
+                ->model(Task::class)
+                ->columns([
+                    TextColumn::make('title')->label('Task'),
+                    PollColumn::make('progress')
+                        ->label('Progress')
+                        ->forProgress()
+                        ->intervalSeconds(2)
+                        ->stopWhen(fn ($record) => $record->progress >= 100),
+                ])
+                ->searchable(false)
+                ->paginated(false),
+
+            // docs/table/filters/select.md, text.md, date.md — one filter each,
+            // over the same invoice list.
+            'filter-select', 'filter-text', 'filter-date' => $this->invoiceFilterTable($table),
+
+            // docs/table/actions.md — Taking A Delete Back
+            'undoable-delete' => $table
+                ->model(Document::class)
+                ->columns([
+                    TextColumn::make('title')->label('Document'),
+                    TagsColumn::make('tags')->label('Tags'),
+                ])
+                ->bulkActions([
+                    DeleteBulkAction::make()
+                        ->undoable()
+                        ->action(fn ($records) => $records->each->delete()),
+                ])
+                ->searchable(false)
+                ->paginated(false),
+
+            // docs/table/exports.md — Configure Export Defaults
+            'export-defaults' => $table
+                ->model(User::class)
+                ->columns([
+                    TextColumn::make('name')->label('Name')->searchable()->sortable(),
+                    TextColumn::make('email')->label('Email')->searchable(),
+                    TextColumn::make('role')->label('Role'),
+                ])
+                ->headerActions([
+                    ExportAction::makeExport()
+                        ->formats([ExportFormat::Csv, ExportFormat::Excel])
+                        ->exportConfig(
+                            TableExport::make()
+                                ->fileName('users')
+                                ->delimiter(';')
+                                ->withHeadings()
+                        ),
+                ])
+                ->paginated(false),
+
+            // docs/table/summaries.md — Grand Totals From Sub-Row Columns
+            'subrows-grand-total' => $table
+                ->model(Invoice::class)
+                ->columns([
+                    TextColumn::make('number')->label('Invoice'),
+                    TextColumn::make('customer')->label('Customer'),
+                    BadgeColumn::make('status')
+                        ->label('Status')
+                        ->colors(['paid' => 'success', 'pending' => 'warning', 'overdue' => 'danger']),
+                ])
+                ->subRows('items')
+                ->subRowColumns([
+                    TextColumn::make('product')->label('Product'),
+                    TextColumn::make('line_total')
+                        ->label('Line total')
+                        ->suffix(' Kč')
+                        ->summaryDecimals(0)
+                        ->summarizeSum('Subtotal', scope: 'subRows')
+                        ->summarizeSum('Grand total'),
+                ])
+                ->searchable(false)
+                ->paginated()
+                ->perPage(3),
+        };
+    }
+
+    /**
+     * The invoice list the filter pages photograph with the panel open. Each
+     * variant carries the one filter its page prints, so the panel in the shot
+     * holds exactly that filter.
+     */
+    private function invoiceFilterTable(Table $table): Table
+    {
+        return $table
+            ->model(Invoice::class)
+            ->columns([
+                TextColumn::make('number')->label('Invoice'),
+                TextColumn::make('customer')->label('Customer'),
+                BadgeColumn::make('status')->label('Status')->colors($this->statusColors()),
+                TextColumn::make('issued_at')->label('Issued')->date(),
+            ])
+            ->filters(match ($this->variant) {
+                'filter-select' => [
+                    SelectFilter::make('status')
+                        ->options([
+                            'paid' => 'Paid',
+                            'pending' => 'Pending',
+                            'overdue' => 'Overdue',
+                        ]),
+                ],
+                'filter-text' => [
+                    TextFilter::make('customer'),
+                ],
+                default => [
+                    DateFilter::make('issued_at')
+                        ->label('Issued')
+                        ->presets(),
+                ],
+            })
+            ->searchable(false)
+            ->defaultSort('number', 'asc')
+            ->paginated()
+            ->perPage(5);
     }
 
     /**

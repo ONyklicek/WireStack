@@ -288,7 +288,7 @@ newcomer sees, whether a change is stored at once, how many widgets fit. See
 [Widgets → Customisable dashboards](index.md#customisable-dashboards) for the
 store, the tray, `group()`, `sizes()` and those three.
 
-Four widgets, each with its own `key()`, on a dashboard in edit mode:
+Four widgets, each with its own `key()`, on the `DashboardPage` that draws them — here in edit mode:
 
 ```php
 final class SalesDashboard extends Dashboard
@@ -312,9 +312,15 @@ final class SalesDashboard extends Dashboard
         ];
     }
 }
+
+// the page that draws it, Customise button included
+final class ShowSales extends DashboardPage
+{
+    protected static ?string $dashboard = SalesDashboard::class;
+}
 ```
 
-<!-- preview: widgets-editable -->
+<!-- preview: widgets-dashboard-page -->
 
 ### Filters over the whole dashboard
 

@@ -93,7 +93,7 @@ ProgressWidget::make()
     ]);
 ```
 
-<!-- preview: widgets-progress-list -->
+<!-- preview: widgets-progress -->
 
 ## Hodnoty na řádcích
 

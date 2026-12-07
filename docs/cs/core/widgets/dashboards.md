@@ -288,7 +288,7 @@ nováček, jestli se změna uloží hned, kolik widgetů se vejde. Úložiště,
 `group()`, `sizes()` i ty tři popisují
 [Widgety → Přizpůsobitelné dashboardy](index.md#prizpusobitelne-dashboardy).
 
-Čtyři widgety, každý s vlastním `key()`, na dashboardu v režimu úprav:
+Čtyři widgety, každý s vlastním `key()`, na `DashboardPage`, která je kreslí — zde v režimu úprav:
 
 ```php
 final class SalesDashboard extends Dashboard
@@ -312,9 +312,15 @@ final class SalesDashboard extends Dashboard
         ];
     }
 }
+
+// stránka, která ho kreslí, včetně tlačítka Upravit
+final class ShowSales extends DashboardPage
+{
+    protected static ?string $dashboard = SalesDashboard::class;
+}
 ```
 
-<!-- preview: widgets-editable -->
+<!-- preview: widgets-dashboard-page -->
 
 ### Filtry nad celým dashboardem
 

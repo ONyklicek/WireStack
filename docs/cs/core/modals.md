@@ -22,6 +22,7 @@ Nejběžnější použití — spouštěné z akcí:
 
 ```php
 Action::make('delete')
+    ->color('danger')
     ->requiresConfirmation()
     ->modalHeading('Delete this record?')
     ->modalDescription('This action cannot be undone.')
@@ -31,17 +32,39 @@ Action::make('delete')
     ->action(fn ($record) => $record->delete());
 ```
 
+<!-- preview: core-modal-confirmation -->
+
 ## Slide-over
 
-Panel se vysouvá zprava:
+Panel se vysouvá zprava — tady s formulářem a s hlavičkou a patičkou, které zůstanou na obrazovce, zatímco formulář scrolluje:
 
 ```php
 Action::make('details')
-    ->slideOver()
-    ->stickyHeader()
-    ->stickyFooter()
-    ->modalMaxHeight('60vh');
+    ->label('Shipping details')
+    ->icon('truck')
+    ->slideOver() // [tl! focus:start]
+    ->stickyHeader()                 // nadpis zůstane na místě, zatímco formulář scrolluje
+    ->stickyFooter() // a tlačítka také [tl! focus:end]
+    ->modalHeading('Shipping details')
+    ->modalDescription('Where order #1042 goes, and how it gets there.')
+    ->form([
+        TextInput::make('recipient')->label('Recipient')->default('Ada Lovelace'),
+        TextInput::make('street')->label('Street')->default('12 Analytical Row'),
+        TextInput::make('city')->label('City')->default('London'),
+        Select::make('carrier')->label('Carrier')->options([
+            'dhl' => 'DHL Express',
+            'ups' => 'UPS Standard',
+            'post' => 'Royal Mail',
+        ])->default('dhl'),
+        Textarea::make('instructions')->label('Delivery instructions')->rows(4),
+    ])
+    ->modalSubmitActionLabel('Save details');
 ```
+
+<!-- preview: core-modal-slide-over -->
+
+`->modalMaxHeight('60vh')` omezí, jak vysoké tělo panelu naroste, než začne
+scrollovat; se sticky hlavičkou a patičkou se hýbe jen formulář.
 
 ## Konfigurace modalu
 
@@ -101,14 +124,58 @@ se slide-over stane sheetem, jen když sám zavolá `->slideOverOnMobile()`.
 ```
 
 ```php
-Action::make('pickColour')
-    ->form([/* … */])
-    ->dialogOnMobile()               // malý dialog zůstane na telefonu kartou
-
-Action::make('composeEmail')
-    ->form([/* … */])
-    ->fullScreenOnMobile()           // dlouhý formulář zabere celou obrazovku
+HeaderAction::make('invite')
+    ->label('Invite user')
+    ->icon('plus')
+    ->color('primary')
+    ->modalHeading('Invite user')
+    ->modalDescription('Send an invitation with a role and a personal note.')
+    ->form([
+        TextInput::make('name')->label('Name')->required(),
+        TextInput::make('email')->label('Email')->required(),
+        Select::make('role')->label('Role')->options([
+            'admin' => 'Administrator',
+            'manager' => 'Manager',
+            'editor' => 'Editor',
+            'viewer' => 'Viewer',
+        ]),
+        Textarea::make('note')->label('Personal note')->rows(4),
+        Toggle::make('send_copy')->label('Send me a copy'),
+    ])
+    ->slideOverOnMobile();         // na telefonu spodní sheet [tl! focus]
 ```
+
+<!-- preview: table-modal-slideover-mobile -->
+
+Tentýž formulář s `->fullScreenOnMobile()` zabere místo toho celou obrazovku —
+lepší volba pro dlouhý formulář:
+
+```php
+HeaderAction::make('invite')
+    ->label('Invite user')
+    ->icon('plus')
+    ->color('primary')
+    ->modalHeading('Invite user')
+    ->modalDescription('Send an invitation with a role and a personal note.')
+    ->form([
+        TextInput::make('name')->label('Name')->required(),
+        TextInput::make('email')->label('Email')->required(),
+        Select::make('role')->label('Role')->options([
+            'admin' => 'Administrator',
+            'manager' => 'Manager',
+            'editor' => 'Editor',
+            'viewer' => 'Viewer',
+        ]),
+        Textarea::make('note')->label('Personal note')->rows(4),
+        Toggle::make('send_copy')->label('Send me a copy'),
+    ])
+    ->fullScreenOnMobile();        // na telefonu celá obrazovka [tl! focus]
+```
+
+<!-- preview: table-modal-fullscreen-mobile -->
+
+Malý dialog — výběr barvy, ano/ne — se čte líp, když zůstane plovoucí kartou jako
+na desktopu: `->dialogOnMobile()`.
 
 Breakpoint je `->mobileBreakpoint()`, jinak `wire-core.mobile.breakpoint`
 (`sm`, `< 640px`); `'md'` (`< 768px`) a `'lg'` (`< 1024px`) ho rozšíří. Viz

@@ -94,7 +94,7 @@ ProgressWidget::make()
     ]);
 ```
 
-<!-- preview: widgets-progress-list -->
+<!-- preview: widgets-progress -->
 
 ## Values On The Rows
 

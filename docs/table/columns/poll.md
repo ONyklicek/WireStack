@@ -44,11 +44,17 @@ PollColumn::make('job_status')
 ## Progress Bar Preset
 
 ```php
-PollColumn::make('progress')
-    ->forProgress()            // progress bar UI (0-100)
-    ->intervalSeconds(2)
-    ->stopWhen(fn ($record) => $record->progress >= 100)
+->columns([
+    TextColumn::make('title')->label('Task'),
+    PollColumn::make('progress')
+        ->label('Progress')
+        ->forProgress()            // progress bar UI (0-100)
+        ->intervalSeconds(2)
+        ->stopWhen(fn ($record) => $record->progress >= 100),
+])
 ```
+
+<!-- preview: table-poll-progress -->
 
 ## Conditional Polling
 

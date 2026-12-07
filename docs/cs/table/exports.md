@@ -64,6 +64,8 @@ public function table(Table $table): Table
 }
 ```
 
+<!-- preview: table-export-defaults -->
+
 Stahování stále probíhá přes `exportTable('csv')`, `exportTable('xlsx')` nebo `exportTable('pdf')`. První `ExportAction` na tabulce poskytuje výchozí nastavení exportu.
 
 ## Exportované sloupce

@@ -294,14 +294,22 @@ column a `query`-scoped summary (the default scope) and the grand total of all
 children renders in the main footer, no rollup column needed:
 
 ```php
+->columns([
+    TextColumn::make('number')->label('Invoice'),
+    TextColumn::make('customer')->label('Customer'),
+    BadgeColumn::make('status')
+        ->label('Status')
+        ->colors(['paid' => 'success', 'pending' => 'warning', 'overdue' => 'danger']),
+])
 ->subRows('items')
 ->subRowColumns([
-    TextColumn::make('product'),
+    TextColumn::make('product')->label('Product'),
     TextColumn::make('line_total')
+        ->label('Line total')
         ->suffix(' Kč')
         ->summaryDecimals(0)
-        ->summarizeSum('Subtotal', scope: 'subRows')  // per-parent panel footer
-        ->summarizeSum('Celkem'),                     // main footer grand total
+        ->summarizeSum('Subtotal', scope: 'subRows')  // per-parent panel footer [tl! focus:start]
+        ->summarizeSum('Grand total'),                // main footer grand total [tl! focus:end]
 ])
 ```
 
@@ -310,7 +318,7 @@ children renders in the main footer, no rollup column needed:
 │ ▸ │ INV-1001   │  …          │
 │ ▸ │ INV-1002   │  …          │
 ├───┴────────────┴─────────────┤
-│           Celkem: 35 900 Kč  │ ← all items of all filtered invoices
+│      Grand total: 35 900 Kč  │ ← all items of all filtered invoices
 └──────────────────────────────┘
 ```
 
@@ -325,8 +333,6 @@ of checked parents.
 Because sub-row columns don't align with the parent grid, these totals render
 as full-width footer rows. Only direct parent→child relations (`HasMany`,
 `HasOne`, and their morph variants) are supported.
-
-<!-- preview: table-subrows -->
 
 ## Custom Closure Summaries
 

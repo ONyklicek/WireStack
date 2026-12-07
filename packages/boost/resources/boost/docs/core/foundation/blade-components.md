@@ -144,20 +144,45 @@ The same layouts are also exposed as slot-based `wire::` tags for plain Blade vi
 
 <!-- preview: layout-tags -->
 
-Tabs and a wizard come as tags too:
+Tabs and a wizard come as tags too. Both are Alpine-driven: the active tab or
+step is client-side state only, with no per-step validation. Each
+`<x-wire::tab>` names its tab with `label`, and the tag draws the tab bar from
+those labels:
 
 ```blade
-{{-- Alpine-driven; client-side state only (no per-step validation) --}}
 <x-wire::tabs>
-    <x-wire::tab label="Profile">…</x-wire::tab>
-    <x-wire::tab label="Security">…</x-wire::tab>
+    <x-wire::tab label="Profile">
+        <p class="text-sm text-gray-600 dark:text-gray-300">Your name, your photo and the e-mail address other people see.</p>
+    </x-wire::tab>
+    <x-wire::tab label="Security">
+        <p class="text-sm text-gray-600 dark:text-gray-300">Your password, two-factor authentication and active sessions.</p>
+    </x-wire::tab>
+    <x-wire::tab label="Billing">
+        <p class="text-sm text-gray-600 dark:text-gray-300">Your plan, payment method and past invoices.</p>
+    </x-wire::tab>
 </x-wire::tabs>
+```
 
+<!-- preview: core-blade-tabs -->
+
+A wizard numbers its steps from the `label` of each `<x-wire::step>`, and adds
+Back and Next below the current one:
+
+```blade
 <x-wire::wizard>
-    <x-wire::step label="Account">…</x-wire::step>
-    <x-wire::step label="Confirm">…</x-wire::step>
+    <x-wire::step label="Account">
+        <p class="text-sm text-gray-600 dark:text-gray-300">Choose a name and an e-mail address for the new account.</p>
+    </x-wire::step>
+    <x-wire::step label="Team">
+        <p class="text-sm text-gray-600 dark:text-gray-300">Invite the people who will work with you.</p>
+    </x-wire::step>
+    <x-wire::step label="Confirm">
+        <p class="text-sm text-gray-600 dark:text-gray-300">Check the details and create the account.</p>
+    </x-wire::step>
 </x-wire::wizard>
 ```
+
+<!-- preview: core-blade-wizard -->
 
 For validated multi-step flows use action-modal wizards (`HasModal::steps()`) or the form schema `Wizard`
 instead — the standalone `<x-wire::tabs>` / `<x-wire::wizard>` only switch panels client-side.

@@ -313,6 +313,119 @@ const captures = [
     action: `document.querySelector('[data-testid="table-filters-trigger"]')?.click();`,
     wait: 900,
   },
+  // Core: actions, modals opened on mount, roles, schema blocks, widgets, entries.
+  { slug: 'core-action-icon-button', path: 'core-action-icon-button' },
+  { slug: 'core-action-sizes', path: 'core-action-sizes' },
+  { slug: 'core-semantic-roles', path: 'core-semantic-roles' },
+  { slug: 'core-modal-confirmation', path: 'core-modal-confirmation', fullPage: true, viewport: { width: 1440, height: 820 }, wait: 1200 },
+  { slug: 'core-modal-slide-over', path: 'core-modal-slide-over', fullPage: true, viewport: { width: 1440, height: 820 }, wait: 1200 },
+  { slug: 'core-modal-infolist', path: 'core-modal-infolist', fullPage: true, viewport: { width: 1440, height: 820 }, wait: 1200 },
+  { slug: 'core-modal-footer-actions', path: 'core-modal-footer-actions', fullPage: true, viewport: { width: 1440, height: 820 }, wait: 1200 },
+  { slug: 'table-modal-slideover-mobile', path: 'table-modal-slideover-mobile', fullPage: true, viewport: { width: 390, height: 844 }, wait: 1200 },
+  { slug: 'table-modal-fullscreen-mobile', path: 'table-modal-fullscreen-mobile', fullPage: true, viewport: { width: 390, height: 844 }, wait: 1200 },
+  {
+    slug: 'core-toasts-only',
+    path: 'core-toasts-only',
+    fullPage: true,
+    viewport: { width: 1440, height: 820 },
+    action: `
+      (() => {
+        const fire = (ev, detail) => window.dispatchEvent(new CustomEvent(ev, { detail }));
+        fire('table-notification', { type: 'success', title: 'Deleted', message: 'Item deleted', actions: [{ label: 'Undo', event: 'demo-undo', color: 'primary', close: true }] });
+        fire('table-notification', { type: 'warning', title: 'Action required', message: 'Payment needs review before it can settle.', duration: 0, actions: [{ label: 'Review now', event: 'demo-undo', close: true }] });
+        ['success', 'error', 'warning', 'info', 'info'].forEach((t, i) => fire('demo-stack', { type: t, message: 'Stacked ' + (i + 1) }));
+        for (let i = 1; i <= 8; i++) fire('demo-max', { type: ['success', 'error', 'warning', 'info'][i % 4], message: 'Queued ' + i });
+      })()
+    `,
+    wait: 900,
+  },
+  ...['core-callout-colors', 'core-callout-dismissible', 'core-empty-state', 'core-section', 'core-section-settings',
+    'core-fieldset', 'core-flex', 'core-blade-tabs', 'core-blade-wizard', 'core-icons',
+    'widgets-progress', 'widgets-list', 'widgets-table', 'widgets-custom',
+    'infolists-text', 'infolists-icon', 'infolists-html', 'infolists-changes',
+  ].map((slug) => ({ slug, path: slug })),
+  {
+    slug: 'widgets-dashboard-page',
+    path: 'widgets-dashboard-page',
+    action: `document.querySelector('[data-testid="widget-layout-edit"]').click();`,
+    wait: 1200,
+  },
+  // The tour: a cookie set before the page loads, and cleared after, so no
+  // later shot of the admin carries a tour over it.
+  {
+    slug: 'core-tour-welcome',
+    path: 'zoned/admin/invoices',
+    fullPage: true,
+    viewport: { width: 1440, height: 820 },
+    cookies: [{ name: 'wire-tour-welcome', value: '1' }],
+    clearCookies: true,
+  },
+  {
+    slug: 'core-tour-step',
+    path: 'demo',
+    fullPage: true,
+    viewport: { width: 1440, height: 820 },
+    wait: 2500,
+    action: 'void 0',
+    clearCookies: true,
+  },
+  // Table: one shot per column / filter section, written as the docs' code.
+  ...['table-phone-column', 'table-badge-colors', 'table-badge-icons', 'table-badge-size',
+    'table-boolean-basic', 'table-boolean-icons', 'table-boolean-labels', 'table-money-column',
+    'table-text-column', 'table-metric-trend', 'table-export-defaults', 'table-poll-progress',
+  ].map((slug) => ({ slug, path: slug })),
+  ...['table-filter-select', 'table-filter-text'].map((slug) => ({
+    slug, path: slug,
+    action: `document.querySelector('[data-testid="table-filters-trigger"]')?.click();`,
+    alsoInclude: ['[data-testid="table-filters-panel"]'],
+    wait: 900,
+  })),
+  {
+    slug: 'table-filter-date',
+    path: 'table-filter-date',
+    action: `
+      (async () => {
+        document.querySelector('[data-testid="table-filters-trigger"]').click();
+        await new Promise((r) => setTimeout(r, 700));
+        document.querySelector('[data-testid="form-date-range-tableState.filters.issued_at.from-toggle"]').click();
+      })()
+    `,
+    alsoInclude: ['[data-testid="table-filters-panel"]', '[data-testid="form-date-range-tableState.filters.issued_at.from-panel"]'],
+    wait: 900,
+  },
+  {
+    slug: 'table-undoable-delete',
+    path: 'table-undoable-delete',
+    action: `
+      (async () => {
+        const p = (ms) => new Promise((r) => setTimeout(r, ms));
+        const b = document.querySelectorAll('[data-testid="table-row-select"]');
+        b[1].click(); await p(300); b[3].click(); await p(500);
+        document.querySelector('[data-testid="bulk-action-delete"]').click(); await p(900);
+        document.querySelector('[data-testid="confirmation-confirm"]').click();
+      })()
+    `,
+    alsoInclude: ['[aria-live="polite"][role="status"]'],
+    wait: 1200,
+  },
+  {
+    slug: 'table-selection-range',
+    path: 'table-selection-gestures',
+    fullPage: true,
+    viewport: { width: 1440, height: 620 },
+    action: `
+      (async () => {
+        const rows = () => [...document.querySelectorAll('tbody tr')];
+        const p = (ms) => new Promise((r) => setTimeout(r, ms));
+        rows()[1].querySelector('td').click(); await p(400);
+        for (let i = 1; i < 5; i++) {
+          rows()[i].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', shiftKey: true, bubbles: true, cancelable: true }));
+          await p(250);
+        }
+      })()
+    `,
+    wait: 900,
+  },
   // Frames that are a fixed height: shot at the height of their content.
   ...[
     'forms-repeater-table', 'forms-repeater-controls', 'forms-grid-spans',
@@ -602,6 +715,13 @@ try {
         });
       }
 
+      if (capture.cookies) {
+        await page('Network.enable');
+        for (const cookie of capture.cookies) {
+          await page('Network.setCookie', { ...cookie, url: new URL(url).origin, path: '/' });
+        }
+      }
+
       await page('Page.navigate', { url });
       await waitForLoad(cdp, sessionId);
       await sleep(2200);
@@ -717,6 +837,11 @@ try {
       // Put back whatever the capture wrote. The preview server's database is not
       // rebuilt between runs, so a capture that only ever adds rows documents a
       // longer list every time it is refreshed.
+      if (capture.clearCookies) {
+        await page('Network.enable');
+        await page('Network.clearBrowserCookies');
+      }
+
       if (capture.cleanup) {
         await page('Runtime.evaluate', { expression: capture.cleanup, awaitPromise: true });
         await sleep(600);
