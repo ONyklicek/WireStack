@@ -20,6 +20,7 @@ use NyonCode\WireCore\Foundation\Colors\Color;
 use NyonCode\WireCore\Foundation\Concerns\HasColor;
 use NyonCode\WireCore\Foundation\Concerns\HasSize;
 use NyonCode\WireCore\Foundation\Contracts\ActionContract;
+use ReflectionMethod;
 
 /**
  * Abstract BaseAction
@@ -207,23 +208,16 @@ abstract class BaseAction implements ActionContract, Htmlable
     }
 
     /**
-     * Render this action on its own, with no host-supplied record or click.
+     * This action's own markup, so it can be echoed — `{{ $action }}` in Blade,
+     * or handed to any slot that takes an Htmlable.
      *
-     * Each kind owns its markup — a row action the canonical button, a header
-     * or bulk action its toolbar button — so this is where that path is named
-     * once, and {@see toHtml()} goes through it rather than beside it.
-     *
-     * Not abstract: an application's own BaseAction subclass written before
-     * this existed keeps working, and draws what it drew before — nothing.
-     */
-    public function render(): string
-    {
-        return '';
-    }
-
-    /**
-     * The same markup as {@see render()}, so an action can be echoed —
-     * `{{ $action }}` in Blade, or handed to any slot that takes an Htmlable.
+     * Each kind owns that markup in its `render()` — a row action the canonical
+     * button, a header or bulk action its toolbar button — and this goes through
+     * it rather than beside it. `render()` is deliberately not declared here: an
+     * application's own subclass may already have one with a signature of its
+     * own, and declaring it would stop that class from loading. A subclass with
+     * no `render()` callable without arguments draws what it drew before —
+     * nothing.
      *
      * The button it draws calls the host by the action's NAME — an `Action`
      * renders `mountAction('…')`, a header or bulk action the table's own
@@ -233,6 +227,16 @@ abstract class BaseAction implements ActionContract, Htmlable
      */
     public function toHtml(): string
     {
-        return $this->render();
+        if (! method_exists($this, 'render')) {
+            return '';
+        }
+
+        $render = new ReflectionMethod($this, 'render');
+
+        if (! $render->isPublic() || $render->getNumberOfRequiredParameters() > 0) {
+            return '';
+        }
+
+        return (string) $this->render();
     }
 }

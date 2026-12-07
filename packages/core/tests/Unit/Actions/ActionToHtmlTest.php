@@ -48,6 +48,37 @@ it('renders the same group from toHtml() as from render()', function () {
 test('a subclass of its own that never declared render() still loads and draws nothing', function () {
     $action = new class('legacy') extends BaseAction {};
 
-    expect($action->render())->toBe('')
+    expect(method_exists($action, 'render'))->toBeFalse()
         ->and($action->toHtml())->toBe('');
+});
+
+/*
+ * BaseAction declares no render() of its own, so a subclass an application
+ * wrote with a render() of a different shape — no return type, a required
+ * argument — still loads. Declared on the base, either one would be a fatal
+ * "must be compatible" error the moment the class is loaded.
+ */
+test('a subclass whose own render() has no return type still loads and is echoed', function () {
+    $action = new class('legacy') extends BaseAction
+    {
+        public function render()
+        {
+            return '<button>legacy</button>';
+        }
+    };
+
+    expect($action->toHtml())->toBe('<button>legacy</button>');
+});
+
+test('a subclass whose own render() needs an argument still loads and draws nothing when echoed', function () {
+    $action = new class('legacy') extends BaseAction
+    {
+        public function render(string $context): string
+        {
+            return "<button>{$context}</button>";
+        }
+    };
+
+    expect($action->toHtml())->toBe('')
+        ->and($action->render('toolbar'))->toBe('<button>toolbar</button>');
 });
