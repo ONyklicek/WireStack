@@ -26,6 +26,9 @@ order's shipments, a project's tasks — without leaving the table.
 ## Basic Setup
 
 ```php
+use NyonCode\WireCore\Actions\Action;
+use NyonCode\WireCore\Actions\DeleteAction;
+use NyonCode\WireTable\Columns\BadgeColumn;
 use NyonCode\WireTable\Columns\TextColumn;
 use NyonCode\WireTable\Table;
 
@@ -36,13 +39,32 @@ public function table(Table $table): Table
         ->columns([
             TextColumn::make('number')->label('Invoice')->sortable(),
             TextColumn::make('customer')->label('Customer'),
-            TextColumn::make('total')->money(),
+            BadgeColumn::make('status')->label('Status')->colors([
+                'paid' => 'success',
+                'pending' => 'warning',
+                'overdue' => 'danger',
+            ]),
+            TextColumn::make('items_total')->label('Total')
+                ->sums('items', 'line_total')->numeric(0)->suffix(' Kč')->alignment('right')
+                ->summaryDecimals(0)->summarizeSum('Grand total'),
         ])
-        ->subRows('items')                      // Eloquent relationship method
+        ->defaultSort('number', 'asc')
+        ->paginated()
+        ->perPage(4)
+        ->stackedOnMobile()
+        ->subRows('items')                      // Eloquent relationship method [tl! focus:start]
         ->subRowColumns([                       // columns for the child table
             TextColumn::make('product')->label('Product'),
-            TextColumn::make('quantity')->numeric()->label('Qty'),
-            TextColumn::make('unit_price')->money()->label('Unit'),
+            TextColumn::make('quantity')->label('Qty')->numeric(0)->alignment('right'),
+            TextColumn::make('unit_price')->label('Unit')->numeric(0)->suffix(' Kč')->alignment('right'),
+            TextColumn::make('line_total')->label('Line total')
+                ->numeric(0)->suffix(' Kč')->alignment('right')
+                ->summaryDecimals(0)->summarizeSum('Subtotal', scope: 'subRows'),
+        ])                                      // [tl! focus:end]
+        ->subRowsSortable(default: 'line_total', direction: 'desc')
+        ->subRowActions([
+            Action::make('edit')->label('Edit')->icon('pencil')->color('primary'),
+            DeleteAction::make(),
         ]);
 }
 ```
@@ -50,6 +72,8 @@ public function table(Table $table): Table
 `subRows('items')` expects a relationship method (`items()`) on the parent model.
 The child columns are independent of the parent columns — they can be entirely
 different fields.
+
+<!-- preview: table-subrows -->
 
 ## When to Use Them
 
@@ -69,9 +93,14 @@ chevron. In a table mixing record kinds that promises children a row can never
 have. `subRowsVisible()` decides it per record:
 
 ```php
+// The invoice table above: always open, and no chevron on an overdue invoice
 ->subRows('items')
-->subRowsVisible(fn (Order $record) => $record->isPiecework());
+->subRowsVisible(fn (Invoice $invoice) => $invoice->status !== 'overdue')
+->subRowsExpandable(false)
+->subRowsHideWhenEmpty();
 ```
+
+<!-- preview: table-subrows-fixed -->
 
 Records the condition rejects lose their chevron, their child panel and their
 share of the eager load. The expander **cell** still renders — empty — because
@@ -209,8 +238,10 @@ is shared across all expanded parents.
 ## Limit and "Show More"
 
 ```php
-->subRowsLimit(5)
+->subRowsLimit(2)
 ```
+
+<!-- preview: table-subrows-limit -->
 
 When a limit is set and more children exist, a **"Show N more"** button renders at
 the bottom of the child table. Clicking it reveals the full set for that parent
@@ -246,8 +277,17 @@ renders above the child table for any filterable sub-row column and narrows the
 **children** — the parent rows are untouched:
 
 ```php
-->subRowsFilterable()
+->subRowColumns([
+    TextColumn::make('product')->label('Product')->filterable(),   // [tl! focus]
+    TextColumn::make('quantity')->label('Qty')->numeric(0)->alignment('right'),
+    TextColumn::make('unit_price')->label('Unit')->numeric(0)->suffix(' Kč')->alignment('right'),
+    TextColumn::make('line_total')->label('Line total')->numeric(0)->suffix(' Kč')->alignment('right')
+        ->summaryDecimals(0)->summarizeSum('Subtotal', scope: 'subRows'),
+])
+->subRowsFilterable()                                              // [tl! focus]
 ```
+
+<!-- preview: table-subrows-filter -->
 
 ```text
 Filter:  [ Product…    ]  [ price from – to ]   ✕ Reset

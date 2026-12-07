@@ -69,11 +69,13 @@ dat:
 ```php
 SelectFilter::make('status')
     ->options([
-        'active' => 'Active',
-        'inactive' => 'Inactive',
-        'banned' => 'Banned',
+        'paid' => 'Paid',
+        'pending' => 'Pending',
+        'overdue' => 'Overdue',
     ])
 ```
+
+<!-- preview: table-filter-select -->
 
 ## S placeholderem
 

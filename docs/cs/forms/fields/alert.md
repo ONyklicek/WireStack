@@ -57,12 +57,27 @@ Alert::make('irreversible')
 
 ## Barvy
 
+Čtyři zkratky, každá s ikonou a titulkem:
+
 ```php
-Alert::make('a')->info();      // výchozí
-Alert::make('a')->success();
-Alert::make('a')->warning();
-Alert::make('a')->danger();
+Alert::make('alert_info')->info()->icon('outline:information-circle')            // [tl! focus]
+    ->title('Changes apply to every user')
+    ->message('The new role takes effect at the next sign-in.'),
+Alert::make('alert_success')->success()->icon('outline:check-circle')            // [tl! focus]
+    ->title('Domain verified')
+    ->message('Mail from this domain is now delivered.'),
+Alert::make('alert_warning')->warning()->icon('outline:exclamation-triangle')    // [tl! focus]
+    ->title('This cannot be undone')
+    ->message('Deleting the project removes every task in it.')
+    ->dismissible(),
+Alert::make('alert_danger')->danger()->icon('outline:x-circle')                  // [tl! focus]
+    ->title('Account suspended')
+    ->message('Billing failed three times. Update the card to restore access.'),
 ```
+
+<!-- preview: field-alert -->
+
+`->info()` je výchozí.
 
 `->color()` bere ještě `emerald`, `green`, `yellow`, `red`, `amber`, `black`
 a `white`. Cokoli mimo ten seznam je informační modrá.

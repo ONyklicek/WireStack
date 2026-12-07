@@ -114,6 +114,10 @@ formulář na editaci, které se rozejdou, jsou přesně ta chyba, které tenhle
 předchází. Kde se opravdu musí lišit, předá stránka formulář, který resource
 teprve tvaruje, místo aby resource deklaroval dva.
 
+<!-- preview: landing-invoice-form -->
+
+<!-- preview: landing-invoice-view -->
+
 ## Jak se k stránce dostane záznam
 
 Editace a detail ukazují jeden záznam a ten přichází jako **klíč**:
@@ -413,6 +417,8 @@ viditelnosti, mřížka i odpověď na tik pollingu jedním widgetem místo cel�
 napsat widgety přímo na stránku a žádný dashboard nedeklarovat. Co dashboard
 deklaruje a co je widget, popisují [Widgety](../core/widgets/index.md).
 
+<!-- preview: landing-dashboard -->
+
 ## Akce v hlavičce
 
 Stránka dá akce vedle svého nadpisu tím, že je deklaruje:
@@ -529,6 +535,8 @@ model má. Bez ní tu žádná kontrola není a strážcem je routa stránky: kd
 stránku otevřít, smí spravovat její záznamy. Záměrně to není kontrola, která
 odpoví ano, protože každý autorizační callback odmítne request bez přihlášeného
 uživatele a nechráněná stránka by vypsala záznamy bez možnosti je změnit.
+
+<!-- preview: resource-manage -->
 
 ## Záznamy v koši
 
@@ -698,6 +706,8 @@ záznam. Na [`RelationManager`](../table/relation-managers.md) se nic nemění �
 namountovat si ho přímo funguje přesně jako dřív; tohle jen odstraňuje nutnost
 opakovat to zapojení na každé stránce. Resource, který žádný nedeklaruje,
 nevykreslí žádný, což je běžný stav, ne chyba.
+
+<!-- preview: resource-relation-manager -->
 
 ## Kde stránka sedí
 

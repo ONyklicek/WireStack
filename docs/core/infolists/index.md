@@ -19,19 +19,45 @@ use NyonCode\WireCore\Foundation\Schema\Section;
 use NyonCode\WireCore\Foundation\Colors\Color;
 
 Infolist::make()
-    ->record($user)
+    ->record([
+        'name' => 'Ada Lovelace',
+        'email' => 'ada@analytical.engine',
+        'status' => 'active',
+        'verified' => true,
+        'created_at' => now()->subMonths(8)->toDateTimeString(),
+        'lifetime_value' => 184500,
+        'plan' => 'Enterprise',
+        'seats' => 24,
+        'address' => ['city' => 'London', 'country' => 'United Kingdom'],
+    ])
     ->schema([
-        Section::make('Profile')->icon('user')->columns(2)->schema([   // [tl! focus:start]
-            TextEntry::make('name')->weight('bold'),
-            TextEntry::make('email')->icon('envelope')->copyable(),
-            TextEntry::make('created_at')->dateTime()->since(),
-            TextEntry::make('status')
-                ->badge()
-                ->color(fn ($state) => $state === 'active' ? Color::Success : Color::Gray),
-            IconEntry::make('is_verified')->boolean(),
-        ]),                                                              // [tl! focus:end]
+        Section::make('Customer') // [tl! focus:start]
+            ->icon('user')
+            ->description('Account profile, status, and billing summary')
+            ->columns(2)
+            ->schema([
+                TextEntry::make('name')->label('Full name')->weight('bold')->icon('user-circle'),
+                TextEntry::make('email')->icon('envelope')->copyable(),
+                TextEntry::make('status')
+                    ->badge()
+                    ->color(fn ($state) => $state === 'active' ? Color::Success : Color::Gray),
+                IconEntry::make('verified')->label('Verified')->boolean(),
+                TextEntry::make('created_at')->label('Customer since')->dateTime()->since(),
+                TextEntry::make('lifetime_value')->label('Lifetime value')->money('Kč')->weight('semibold'),
+            ]),
+        Section::make('Subscription')
+            ->icon('credit-card')
+            ->columns(2)
+            ->schema([
+                TextEntry::make('plan')->badge()->color(Color::Info),
+                TextEntry::make('seats')->numeric()->icon('users'),
+                TextEntry::make('address.city')->label('City')->icon('map-pin'),
+                TextEntry::make('address.country')->label('Country'),
+            ]), // [tl! focus:end]
     ]);
 ```
+
+<!-- preview: infolists-overview -->
 
 > **New to this?** An infolist is just a list of things to show about one record. You build it in PHP, hand it a record, and echo it in Blade. The rest of this page builds up from the simplest possible example.
 
@@ -288,6 +314,77 @@ Flex::make()->from('lg')->schema([
     Section::make('Summary')->schema([ /* entries */ ]),
 ]);
 ```
+
+The order screen below puts a summary section above a `Flex` of two — line items on the left, the customer on the right:
+
+```php
+Infolist::make()
+    ->record($order)
+    ->schema([
+        Section::make('Order #1042')
+            ->icon('shopping-bag')
+            ->description('Placed by Ada Lovelace · 3 items')
+            ->columns(3)
+            ->headerActions([
+                Action::make('edit')->label('Edit')->icon('pencil-square')->outlined(),
+                Action::make('fulfill')
+                    ->label('Mark fulfilled')
+                    ->icon('check-circle')
+                    ->color(Color::Success)
+                    ->visible(! $this->fulfilled),
+            ])
+            ->schema([
+                BadgeEntry::make('status')
+                    ->label('Status')
+                    ->state(fn () => $this->fulfilled ? 'Fulfilled' : 'Processing')
+                    ->icon($this->fulfilled ? 'check-circle' : 'clock')
+                    ->color($this->fulfilled ? Color::Success : Color::Warning),
+                TextEntry::make('placed_at')->label('Placed')->dateTime()->since(),
+                TextEntry::make('total')->label('Total')->money('Kč')->weight('semibold'),
+            ]),
+
+        Flex::make()->from('md')->schema([ // [tl! focus]
+            Section::make('Line items')
+                ->icon('list-bullet')
+                ->schema([
+                    RepeatableEntry::make('items')
+                        ->columns(3)
+                        ->schema([
+                            TextEntry::make('product')->weight('medium'),
+                            TextEntry::make('qty')->label('Qty')->numeric(),
+                            TextEntry::make('price')->label('Unit price')->money('Kč'),
+                        ])
+                        ->actions([
+                            Action::make('viewProduct')->label('View')->icon('arrow-top-right-on-square')->outlined(),
+                        ]),
+                ]),
+
+            Section::make('Customer & delivery')
+                ->icon('user')
+                ->columns(1)
+                ->schema([
+                    TextEntry::make('customer')->label('Customer')->weight('medium')->icon('user-circle'),
+                    TextEntry::make('email')
+                        ->label('Email')
+                        ->icon('envelope')
+                        ->copyable()
+                        ->actions([
+                            Action::make('resendReceipt')->label('Resend receipt')->icon('paper-airplane')->outlined(),
+                        ]),
+                    BooleanEntry::make('email_verified')->label('Email verified'),
+                    ListEntry::make('segments')->label('Segments')->badge()->color(Color::Info)->limitList(3),
+                    BadgeEntry::make('carrier')->label('Carrier')->icon('truck')->color(Color::Gray),
+                    TextEntry::make('tracking')->label('Tracking number')->copyable()->weight('medium'),
+                    BooleanEntry::make('delivered')
+                        ->label('Delivered')
+                        ->trueColor('success')
+                        ->falseIcon('clock')->falseColor('warning'),
+                ]),
+        ]), // [tl! focus]
+    ]);
+```
+
+<!-- preview: infolists-order -->
 
 ## Infolist API
 

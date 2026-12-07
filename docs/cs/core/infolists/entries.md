@@ -10,24 +10,99 @@ Entry je jeden fakt o záznamu. Po které třídě sáhnete, rozhoduje to, co ho
 slovník popisku, ikony, barvy, velikosti a viditelnosti z
 [Foundation](../foundation/index.md).
 
+Jeden záznam, zobrazený přes šest typů entries z této stránky:
+
+```php
+use NyonCode\WireCore\Foundation\Colors\Color;
+use NyonCode\WireCore\Foundation\Schema\Section;
+use NyonCode\WireCore\Infolists\Components\BadgeEntry;
+use NyonCode\WireCore\Infolists\Components\BooleanEntry;
+use NyonCode\WireCore\Infolists\Components\ColorEntry;
+use NyonCode\WireCore\Infolists\Components\KeyValueEntry;
+use NyonCode\WireCore\Infolists\Components\ListEntry;
+use NyonCode\WireCore\Infolists\Components\RepeatableEntry;
+use NyonCode\WireCore\Infolists\Components\TextEntry;
+use NyonCode\WireCore\Infolists\Infolist;
+
+Infolist::make()
+    ->record([
+        'status' => 'published',
+        'is_featured' => true,
+        'is_archived' => false,
+        'brand_color' => '#6366f1',
+        'tags' => ['laravel', 'livewire', 'tailwind'],
+        'meta' => ['SKU' => 'WIRE-001', 'Weight' => '1.2 kg', 'Origin' => 'CZ'],
+        'items' => [
+            ['label' => 'Wire Forms license', 'price' => 4900, 'qty' => 2],
+            ['label' => 'Wire Table license', 'price' => 6900, 'qty' => 1],
+            ['label' => 'Priority support', 'price' => 2400, 'qty' => 1],
+        ],
+    ])
+    ->schema([
+        Section::make('Product')
+            ->icon('squares-2x2')
+            ->description('The catalogue record as the shop sees it')
+            ->columns(2)
+            ->schema([
+                BadgeEntry::make('status') // [tl! focus:start]
+                    ->label('Status')
+                    ->color(fn ($state) => $state === 'published' ? Color::Success : Color::Warning),
+                ListEntry::make('tags')->label('Tags')->badge()->color(Color::Info),
+                BooleanEntry::make('is_featured')->label('Featured'),
+                BooleanEntry::make('is_archived')->label('Archived'),
+                ColorEntry::make('brand_color')->label('Brand colour')->copyable(),
+                KeyValueEntry::make('meta')->label('Metadata'),
+                RepeatableEntry::make('items')
+                    ->label('Line items')
+                    ->columnSpan('full')
+                    ->columns(3)
+                    ->schema([
+                        TextEntry::make('label')->weight('medium'),
+                        TextEntry::make('price')->money('Kč'),
+                        TextEntry::make('qty')->label('Qty')->numeric(),
+                    ]), // [tl! focus:end]
+            ]),
+    ]);
+```
+
+<!-- preview: infolists-entries -->
+
 ## TextEntry
 
 Výchozí entry. Sdílí kanonický concern `FormatsState` se sloupci tabulek, takže `money()`, `numeric()`, `date()`, `dateTime()` a `since()` formátují hodnotu přesně jako odpovídající `TextColumn`.
 
 ```php
-TextEntry::make('total')->money('Kč');                 // 1 234 Kč
-TextEntry::make('weight')->numeric(2);                  // 1 234,50
-TextEntry::make('created_at')->date();                  // 20.06.2026
-TextEntry::make('updated_at')->dateTime()->since();     // 3 hours ago
-
-TextEntry::make('status')->badge()->color(Color::Success);
-TextEntry::make('email')->icon('envelope')->copyable();
-TextEntry::make('bio')->limit(120);
-TextEntry::make('name')->weight('bold');                // normal|medium|semibold|bold|light
-TextEntry::make('notes')->prose();                      // dlouhý text, prose stylování
-TextEntry::make('tags')->bulleted();                    // array → odrážkový seznam
-TextEntry::make('aliases')->listWithLineBreaks();       // array → seznam oddělený řádky
+Infolist::make()
+    ->record([
+        'total' => 1234,
+        'weight' => 1234.5,
+        'created_at' => '2026-06-20 09:15:00',
+        'updated_at' => now()->subHours(3),
+        'status' => 'Published',
+        'email' => 'ada@analytical.co',
+        'bio' => 'Mathematician and writer, known for her work on the Analytical Engine and for the first algorithm meant to be carried out by a machine.',
+        'name' => 'Ada Lovelace',
+        'notes' => 'She saw that the engine could act on things other than numbers — music, for one — if their relations could be expressed in its notation.',
+        'tags' => ['Mathematics', 'Computing', 'Poetry'],
+        'aliases' => ['Augusta Ada King', 'Countess of Lovelace'],
+    ])
+    ->columns(3)
+    ->schema([
+        TextEntry::make('total')->money('Kč'),                  // 1 234 Kč [tl! focus:start]
+        TextEntry::make('weight')->numeric(2),                  // 1 234,50
+        TextEntry::make('created_at')->date(),                  // 20.06.2026
+        TextEntry::make('updated_at')->dateTime()->since(),     // 3 hours ago
+        TextEntry::make('status')->badge()->color(Color::Success),
+        TextEntry::make('email')->icon('envelope')->copyable(),
+        TextEntry::make('bio')->limit(120),
+        TextEntry::make('name')->weight('bold'),                // normal|medium|semibold|bold|light
+        TextEntry::make('notes')->prose(),                      // dlouhý text, prose stylování
+        TextEntry::make('tags')->bulleted(),                    // array → odrážkový seznam
+        TextEntry::make('aliases')->listWithLineBreaks(),       // array → seznam oddělený řádky [tl! focus:end]
+    ]);
 ```
+
+<!-- preview: infolists-text -->
 
 ### TextEntry API
 
@@ -64,17 +139,26 @@ BadgeEntry::make('status')
 Vykreslí ikonu odvozenou ze stavu. Použijte `boolean()` pro true/false nebo `icons()` pro mapu hodnota → ikona.
 
 ```php
-IconEntry::make('is_verified')->boolean();              // ✓ success / ✕ danger
-
-IconEntry::make('is_active')
-    ->boolean()
-    ->trueIcon('check-badge')->trueColor('success')
-    ->falseIcon('no-symbol')->falseColor('gray');
-
-IconEntry::make('status')
-    ->icons(['draft' => 'pencil', 'published' => 'check', 'archived' => 'archive-box'])
-    ->colors(['draft' => 'gray', 'published' => 'success', 'archived' => 'warning']);
+Infolist::make()
+    ->record([
+        'is_verified' => true,
+        'is_active' => false,
+        'status' => 'published',
+    ])
+    ->columns(3)
+    ->schema([
+        IconEntry::make('is_verified')->boolean(),              // ✓ success / ✕ danger [tl! focus:start]
+        IconEntry::make('is_active')
+            ->boolean()
+            ->trueIcon('check-badge')->trueColor('success')
+            ->falseIcon('no-symbol')->falseColor('gray'),
+        IconEntry::make('status')
+            ->icons(['draft' => 'pencil', 'published' => 'check', 'archived' => 'archive-box'])
+            ->colors(['draft' => 'gray', 'published' => 'success', 'archived' => 'warning']), // [tl! focus:end]
+    ]);
 ```
+
+<!-- preview: infolists-icon -->
 
 ### IconEntry API
 
@@ -198,7 +282,24 @@ všemi zmínkami v něm dohledanými při vykreslení.
 
 ```php
 use NyonCode\WireCore\Infolists\Components\HtmlEntry;
+use NyonCode\WireCore\Infolists\Infolist;
 
+Infolist::make()
+    ->record([
+        'body' => '<h3>Release notes</h3>'
+            .'<p>The invoice list now remembers your <strong>filters</strong> and <em>sort order</em> between visits.</p>'
+            .'<ul><li>Overdue invoices are flagged in red</li><li>Exports include the line items</li></ul>',
+    ])
+    ->schema([
+        HtmlEntry::make('body'), // [tl! focus]
+    ]);
+```
+
+<!-- preview: infolists-html -->
+
+Stránka, která zmínky dohledává po zónách, zónu předá dál:
+
+```php
 HtmlEntry::make('body')
     ->zone('business');     // kam vedou zmínky, když resource routuje po zónách
 ```
@@ -276,8 +377,21 @@ RepeatableEntry::make('lines')
 Vykreslí rozdíl před/po jako **jednu** tabulku — řádek na každé pole, které se pohnulo, stará a nová hodnota vedle sebe a barevně, s jednou sadou záhlaví pro celý rozdíl.
 
 ```php
-ChangesEntry::make('changes');
+Infolist::make()
+    ->record([
+        'changes' => [
+            'status' => ['old' => 'draft', 'new' => 'sent'],
+            'total' => ['old' => 12400, 'new' => 13900],
+            'is_paid' => ['old' => false, 'new' => true],
+            'notes' => ['old' => null, 'new' => 'Net 14 days'],
+        ],
+    ])
+    ->schema([
+        ChangesEntry::make('changes'), // [tl! focus]
+    ]);
 ```
+
+<!-- preview: infolists-changes -->
 
 Sáhněte po něm všude, kde se zaznamenává, co se změnilo: záznam auditu, revize, výsledek synchronizace. Právě tohle kreslí stránka záznamu v modulu auditu a totéž kreslí slide-over s auditní stopou nad záznamem — stejná tabulka, takže rozdíl se čte v obou místech stejně.
 

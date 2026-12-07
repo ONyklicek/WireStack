@@ -67,6 +67,8 @@ If you want built-in toast rendering, include the container in your layout:
 <x-wire-notifications::toast-container />
 ```
 
+<!-- preview: core-toasts -->
+
 Without it, notifications can still be dispatched through a custom driver, but the default visual container will not render.
 
 ## Drivers

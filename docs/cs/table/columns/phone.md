@@ -37,8 +37,13 @@ ne `+1 212 555 123 4`.
 ## Základní použití
 
 ```php
-PhoneColumn::make('phone')
+->columns([
+    TextColumn::make('name')->label('Name'),
+    PhoneColumn::make('phone')->label('Phone'),
+])
 ```
+
+<!-- preview: table-phone-column -->
 
 `+420123456789` ve sloupci se vykreslí jako `+420 123 456 789` s odkazem
 `tel:+420123456789`.

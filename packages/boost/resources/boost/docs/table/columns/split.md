@@ -50,14 +50,18 @@ SplitColumn::make('name_status')
 ## Vertical Layout
 
 ```php
-SplitColumn::make('address')
+SplitColumn::make('identity')
+    ->label('Identity')
     ->columns([
-        TextColumn::make('street'),
-        TextColumn::make('city'),
-        TextColumn::make('country'),
+        TextColumn::make('name')->label('Name')->sortable(),
+        TextColumn::make('email')->label('Email')->textSize('sm')->textColor('muted'),
     ])
     ->vertical()
+    ->gap('sm')
+    ->alignStart()
 ```
+
+<!-- preview: table-split-columns -->
 
 ## Two Values, One Under the Other
 

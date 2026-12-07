@@ -14,10 +14,17 @@ use NyonCode\WireForms\Components\Slider;
 
 ```php
 Slider::make('volume')
+    ->label('Master volume')
+    ->helperText('Drag to adjust the level.')
     ->min(0)
     ->max(100)
-    ->default(50)
+    ->step(1)
+    ->suffix('%')
+    ->showValue()
+    ->default(65)
 ```
+
+<!-- preview: field-slider -->
 
 ## With Units
 
@@ -57,6 +64,8 @@ Slider::make('threshold')
     ->showValue(false)
 ```
 
+<!-- preview: field-slider-no-value -->
+
 ## Custom Color
 
 The track is filled up to the current value and the thumb is colored to match.
@@ -69,6 +78,8 @@ Slider::make('volume')
 Slider::make('health')
     ->color('rgb(16 185 129)')  // rgb
 ```
+
+<!-- preview: field-slider-color -->
 
 ## Methods
 

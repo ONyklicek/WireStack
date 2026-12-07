@@ -72,6 +72,8 @@ $payload->items['docs'] = NavigationItem::make('Docs')->url('https://docs.exampl
 OrderResource::url('edit', $order);
 ```
 
+<!-- preview: workspace -->
+
 ## Declaring An Entry
 
 A resource that should appear in a menu implements `ProvidesNavigation`:

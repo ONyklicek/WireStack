@@ -72,6 +72,8 @@ EmptyState::make()
     ])
 ```
 
+<!-- preview: core-empty-state -->
+
 The action is passed as it is — no `->toHtml()` needed, though calling it draws
 the same button. Buttons wrap onto more rows if you pass several, and the row is
 centred under the description. For the click to run anything, the host has to

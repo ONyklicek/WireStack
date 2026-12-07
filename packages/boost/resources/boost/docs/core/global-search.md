@@ -64,13 +64,13 @@ use NyonCode\WireCore\Core\Resources\Contracts\DescribesResource;
 use NyonCode\WireCore\GlobalSearch\Contracts\GloballySearchable;
 use NyonCode\WireCore\GlobalSearch\GlobalSearchResult;
 
-final class OrderResource implements DescribesResource, GloballySearchable
+final class InvoiceResource implements DescribesResource, GloballySearchable
 {
     use DescribesRecords;
 
     public static function modelClass(): ?string
     {
-        return Order::class;
+        return Invoice::class;
     }
 
     public static function globallySearchableAttributes(): array   // [tl! focus:start]
@@ -92,6 +92,8 @@ final class OrderResource implements DescribesResource, GloballySearchable
     }                                                              // [tl! focus:end]
 }
 ```
+
+<!-- preview: global-search -->
 
 `GlobalSearchResult` is deliberately flat and already resolved — the palette
 renders many rows at once and must never call back into a resource per row:

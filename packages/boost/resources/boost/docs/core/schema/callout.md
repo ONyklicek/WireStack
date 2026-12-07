@@ -63,11 +63,13 @@ Callout::make()
 ## Colours
 
 ```php
-Callout::make()->info();      // the default — same as ->color('info')
-Callout::make()->success();
-Callout::make()->warning();
-Callout::make()->danger();
+Callout::make()->info()->icon('outline:information-circle')->heading('A new version is available')->content('Version 2.4 brings faster exports.');
+Callout::make()->success()->icon('outline:check-circle')->heading('Changes saved')->content('Your profile is up to date.');
+Callout::make()->warning()->icon('outline:exclamation-triangle')->heading('Your trial ends in three days')->content('Add a card to keep your projects.');
+Callout::make()->danger()->icon('outline:x-circle')->heading('This cannot be undone')->content('Deleting the project removes every file in it.');
 ```
+
+<!-- preview: core-callout-colors -->
 
 The four shortcuts are the whole practical vocabulary. `->color()` also takes
 `emerald`, `green`, `yellow`, `red`, `amber`, `black` and `white`; every other
@@ -99,6 +101,8 @@ Callout::make()
     ->heading('Payment failed')
     ->content('We could not charge your card.')
 ```
+
+<!-- preview: core-callout-dismissible -->
 
 ## Extended Example
 

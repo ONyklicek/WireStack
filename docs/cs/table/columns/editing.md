@@ -53,6 +53,39 @@ TextColumn::make('age')
     ->filterOperator('>=')
 ```
 
+Čtyři z nich na jedné tabulce uživatelů — textový filtr na dvou sloupcích, multi-select na roli a boolean na příznaku aktivity, každý ve vlastní buňce záhlaví:
+
+```php
+return $table
+    ->model(User::class)
+    ->columns([
+        TextColumn::make('name')->label('Name')->sortable()
+            ->filterable(),                                   // [tl! focus:start]
+        TextColumn::make('email')->label('Email')
+            ->filterable(),
+        BadgeColumn::make('role')
+            ->label('Role')
+            ->colors([
+                'admin' => 'primary',
+                'manager' => 'info',
+                'editor' => 'warning',
+                'viewer' => 'gray',
+            ])
+            ->filterAsMultiSelect([
+                'admin' => 'Administrator',
+                'manager' => 'Manager',
+                'editor' => 'Editor',
+                'viewer' => 'Viewer',
+            ], 'Any role'),
+        BooleanColumn::make('is_active')->label('Active')
+            ->filterAsBoolean('Active', 'Inactive'),          // [tl! focus:end]
+    ])
+    ->searchable(false)
+    ->paginated(false);
+```
+
+<!-- preview: table-column-filters -->
+
 ### API filtru na úrovni sloupce
 
 Filtr hlavičky sloupce je umístění kanonického `Filter` — pomocné metody
@@ -105,6 +138,27 @@ Pojmenování typu editoru — `editable(true, 'select', […])` — vyhodí vý
 Argument `options` u `filterable()` / `filterAsSelect()` přijímá i PHP enum —
 rozbalí se na `value => label` stejně jako u `SelectColumn`/`SelectFilter`.
 Viz [Možnosti z enumu](select.md#moznosti-z-enumu).
+
+Tři editory na jedné tabulce uživatelů — textové pole, výběr a přepínač, se zapnutým fill handlem, ze kterého je sloupec s e-mailem vyjmutý:
+
+```php
+return $table
+    ->model(User::class)
+    ->gestures()
+    ->fillHandle()
+    ->columns([
+        TextColumn::make('name')->label('Name'),
+        TextInputColumn::make('email')->label('Email (not fillable)')->fillable(false), // [tl! focus:start]
+        SelectColumn::make('role')
+            ->label('Role')
+            ->options(['admin' => 'Administrator', 'editor' => 'Editor', 'viewer' => 'Viewer']),
+        ToggleColumn::make('is_active')->label('Active'),                              // [tl! focus:end]
+    ])
+    ->searchable(false)
+    ->paginated(false);
+```
+
+<!-- preview: table-editable-fill -->
 
 ### API inline editace
 

@@ -64,12 +64,14 @@ use NyonCode\WireCore\Actions\Action;
 
 EmptyState::make()
     ->icon('outline:users')
-    ->heading('Žádní členové týmu')
-    ->description('Pozvi někoho ke spolupráci na tomhle projektu.')
+    ->heading('No team members')
+    ->description('Invite someone to collaborate on this project.')
     ->actions([
         Action::make('invite')->label('Pozvat kolegu'),   // [tl! focus]
     ])
 ```
+
+<!-- preview: core-empty-state -->
 
 Akce se předává tak, jak je — `->toHtml()` není potřeba, i když jeho zavolání
 nakreslí totéž tlačítko. Když předáte víc tlačítek, zalomí se na další řádky

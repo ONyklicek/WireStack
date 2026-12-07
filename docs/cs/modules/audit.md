@@ -135,6 +135,8 @@ oprávnění vyplatí nejvíc.
 | Audit log | Událost, záznam, kdo, změněná pole, kdy — filtr podle události, typu záznamu, člověka a rozsahu dat; od nejnovějšího |
 | Jeden záznam | Před a po u každého pole, které se pohnulo, a požadavek, ve kterém to přišlo |
 
+<!-- preview: landing-audit -->
+
 ## Nastavení
 
 | Klíč | Výchozí | Popis |

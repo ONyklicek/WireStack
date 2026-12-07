@@ -135,9 +135,14 @@ period the end is never allowed before the start.
 ## One-Click Periods
 
 ```php
-DateRangePicker::make('period')
+DateRangePicker::make('validity')
+    ->label('Validity')
+    ->from('valid_from')
+    ->until('valid_to')
     ->presets()                // today, this week, this month, last 30 days, this year
 ```
+
+<!-- preview: field-date-range-picker -->
 
 ```php
 DateRangePicker::make('period')

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use NyonCode\WireCore\Foundation\Icons\IconManager;
 use NyonCode\WireTable\Export\ExportAction;
 use NyonCode\WireTable\Export\ExportFormat;
 use NyonCode\WireTable\Export\TableExport;
@@ -14,7 +15,9 @@ it('can be created via makeExport()', function () {
     expect($action)->toBeInstanceOf(ExportAction::class)
         ->and($action->getName())->toBe('export')
         ->and($action->getLabel())->toBe('Export')
-        ->and($action->getIcon())->toBe('heroicon-o-arrow-down-tray');
+        ->and($action->getIcon())->toBe('outline:arrow-down-tray')
+        // A name the icon set does not know renders the "?" fallback.
+        ->and(app(IconManager::class)->resolve($action->getIcon()))->not->toBeNull();
 });
 
 // ─── Formats ─────────────────────────────────────────────────────────────────
