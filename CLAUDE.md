@@ -380,7 +380,11 @@ the two is wrong.
 1. **Read it.** `gh run view <run> --log-failed` gives each `FAIL` line with the
    check's name and what it measured. A failed shard keeps an artifact
    (`gh run download <run>`): the driver's whole run (`wire-driver-<name>.log`),
-   the preview server's log and the screenshots.
+   the preview server's log and the screenshots. CI gives a red driver a second
+   run (`DRIVER_RETRY_FAILED=1`): one that passes it does not fail the shard but
+   leaves a "Flaky driver" warning on the run and its failed first run in the
+   `browser-drivers-flaky-<n>` artifact. A flaky driver is still a red one to
+   look into; the retry only stops it blocking unrelated PRs.
 2. **Reproduce it.** `npm run verify:drivers -- <name>`. Green on the Mac means
    CI's conditions are missing locally: run Chrome through a wrapper adding
    `--blink-settings=primaryHoverType=1,availableHoverTypes=1,primaryPointerType=1,availablePointerTypes=1`
