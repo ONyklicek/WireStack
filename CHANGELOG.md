@@ -4,6 +4,8 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+## [2.11.0]
+
 ### Security
 
 - **A public method that only PHP should call can say so.** Livewire answers every public method a component
