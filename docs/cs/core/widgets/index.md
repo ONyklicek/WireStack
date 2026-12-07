@@ -27,6 +27,76 @@ Každý widget sdílí stejný fluent builder, takže nadpis, viditelnost, autor
 
 > Míchejte typy widgetů volně uvnitř jednoho `WithWidgets` dashboardu — každý widget řídí svůj vlastní column span, viditelnost a interval obnovení. Viz [Dashboard layout](dashboards.md#dashboard-layout-withwidgets).
 
+Přehled statistik nad spojnicovým grafem — každý widget je `Htmlable`, takže ho pohled může rovnou vypsat:
+
+```php
+use NyonCode\WireCore\Widgets\ChartWidget;
+use NyonCode\WireCore\Widgets\Stat;
+use NyonCode\WireCore\Widgets\StatsOverviewWidget;
+
+$stats = StatsOverviewWidget::make() // [tl! focus]
+    ->columns(4)
+    ->stats([
+        Stat::make('Monthly revenue', '$48,320')
+            ->description('12.4% vs last month')
+            ->color('success')
+            ->icon('banknotes')
+            ->chart([18, 22, 19, 27, 24, 31, 29, 38]),
+        Stat::make('Active users', '8,294')
+            ->description('6.1% growth')
+            ->color('primary')
+            ->icon('users')
+            ->chart([30, 34, 33, 40, 44, 42, 49, 55]),
+        Stat::make('Open tickets', '47')
+            ->description('9 awaiting reply')
+            ->descriptionIcon('clock')
+            ->color('warning')
+            ->icon('inbox-arrow-down')
+            ->chart([12, 9, 14, 11, 16, 13, 10, 8]),
+        Stat::make('Churn rate', '1.8%')
+            ->description('0.3% lower than last month')
+            ->color('danger')
+            ->icon('heart')
+            ->chart([5, 4, 6, 5, 4, 3, 4, 3]),
+    ]);
+
+$revenue = ChartWidget::make() // [tl! focus]
+    ->heading('Revenue over time')
+    ->description('Booked vs. target, last six months')
+    ->type('line')
+    ->labels(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'])
+    ->datasets([
+        [
+            'label' => 'Revenue',
+            'data' => [21000, 28500, 26200, 35400, 41800, 48320],
+            'borderColor' => '#3b82f6',
+            'backgroundColor' => 'rgba(59, 130, 246, 0.12)',
+            'fill' => true,
+            'tension' => 0.4,
+            'borderWidth' => 3,
+            'pointRadius' => 4,
+            'pointBackgroundColor' => '#3b82f6',
+        ],
+        [
+            'label' => 'Target',
+            'data' => [25000, 27000, 29000, 33000, 38000, 44000],
+            'borderColor' => '#cbd5e1',
+            'borderDash' => [6, 6],
+            'borderWidth' => 2,
+            'pointRadius' => 0,
+            'tension' => 0.4,
+            'fill' => false,
+        ],
+    ]);
+```
+
+```blade
+{{ $stats }}
+{{ $revenue }}
+```
+
+<!-- preview: widgets-overview -->
+
 ## Widget Base
 
 Všechny widgety rozšiřují `NyonCode\WireCore\Widgets\Widget` — abstraktní třídu implementující `Htmlable`.

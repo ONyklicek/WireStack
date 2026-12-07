@@ -77,6 +77,8 @@ ExportAction::makeExport()
     ->requiresConfirmation(false), // jeden formát, není na co se ptát
 ```
 
+<!-- preview: table-export-defaults -->
+
 První `ExportAction` na tabulce poskytuje výchozí nastavení exportu pro každou
 cestu ke stažení, včetně vašich vlastních tlačítek. Patří do `headerActions()`
 tabulky: kliknutá na komponentě bez tabulky — třeba v hlavičce stránky — vyhodí

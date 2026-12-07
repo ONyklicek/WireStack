@@ -61,21 +61,34 @@ straight into a view name.
 use NyonCode\WireForms\Components\Block;
 use NyonCode\WireForms\Components\Builder;
 
-Builder::make('content')
-    ->blocks([
-        Block::make('heading')->icon('star')->schema([
-            TextInput::make('text')->rules(['required']),
-        ]),
-        Block::make('paragraph')->schema([
-            Textarea::make('body'),
-        ]),
-        Block::make('image')->schema([
-            FileUpload::make('file'),
-            TextInput::make('alt'),
-        ]),
+Section::make('Page content')
+    ->description('Heterogeneous items — each one carries its own block type.')
+    ->schema([
+        Builder::make('content')
+            ->reorderable()
+            ->collapsible()
+            ->addButtonLabel('Add block')
+            ->blocks([                                                   // [tl! focus:start]
+                Block::make('heading')
+                    ->label('Heading')
+                    ->icon('bars-3-bottom-left')
+                    ->schema([TextInput::make('text')->label('Text')]),
+                Block::make('paragraph')
+                    ->label('Paragraph')
+                    ->icon('bars-3')
+                    ->schema([Textarea::make('body')->label('Body')->rows(3)]),
+                Block::make('callout')
+                    ->label('Callout')
+                    ->icon('information-circle')
+                    ->schema([
+                        TextInput::make('title')->label('Title'),
+                        Textarea::make('body')->label('Body')->rows(2),
+                    ]),
+            ]),                                                          // [tl! focus:end]
     ])
-    ->reorderable()
 ```
+
+<!-- preview: forms-builder -->
 
 The "add" trigger opens a picker listing every declared block; choosing one
 appends an item of that type. Cast the attribute to `array` (or `json`) on the

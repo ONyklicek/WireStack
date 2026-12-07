@@ -78,6 +78,8 @@ ExportAction::makeExport()
     ->requiresConfirmation(false), // one format, nothing to ask
 ```
 
+<!-- preview: table-export-defaults -->
+
 The first `ExportAction` on the table provides the default export settings for
 every route to a download, your own buttons included. It belongs in a table's
 `headerActions()`: clicked on a component with no table — a page header, say —

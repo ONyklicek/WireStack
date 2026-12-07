@@ -51,6 +51,19 @@ The desktop panel follows Fiori's time picker:
   skipping what is greyed, and <kbd>Enter</kbd> moves on to the minutes, then
   confirms. A time can always be typed into the box as well.
 
+A field bounded to office hours, opened on its hours face:
+
+```php
+TimePicker::make('opens_at')
+    ->label('Opening time')
+    ->helperText('Between 08:00 and 17:00, in 15-minute steps.')
+    ->minDate('08:00')
+    ->maxDate('17:00')
+    ->minutesStep(15)
+```
+
+<!-- preview: field-time-picker -->
+
 ## TimePicker vs. DateTimePicker::asTime()
 
 Both store the same value in the same format. They differ only in the panel:

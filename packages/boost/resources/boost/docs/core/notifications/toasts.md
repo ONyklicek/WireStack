@@ -14,6 +14,37 @@ for code that never touched PHP.
 
 Everything below is rendered by `<x-wire-notifications::toast-container />` — the drivers only dispatch payloads; the container decides how a toast looks and behaves.
 
+Three containers — the default one top-right, a collapsing stack bottom-right and a pile capped at three bottom-left — and the toasts fired into them:
+
+```blade
+<x-wire-notifications::toast-container /> {{-- top-right, the default --}}
+<x-wire-notifications::toast-container position="bottom-right" event-name="demo-stack" stack :duration="6000" />
+<x-wire-notifications::toast-container position="bottom-left" event-name="demo-max" :max="3" :duration="6000" />
+```
+
+```js
+wireToast.success('Item deleted', {
+    title: 'Deleted',
+    actions: [{ label: 'Undo', event: 'demo-undo', color: 'primary', close: true }],
+});
+wireToast.warning('Payment needs review before it can settle.', {
+    title: 'Action required',
+    duration: 0, // persistent: no countdown bar
+    actions: [{ label: 'Review now', event: 'demo-undo', close: true }],
+});
+
+const fire = (event, detail) => window.dispatchEvent(new CustomEvent(event, { detail }));
+['success', 'error', 'warning', 'info', 'info'].forEach((type, i) => fire('demo-stack', { type, message: 'Stacked ' + (i + 1) }));
+for (let i = 1; i <= 8; i++) fire('demo-max', { type: ['success', 'error', 'warning', 'info'][i % 4], message: 'Queued ' + i });
+```
+
+<!-- preview: core-toasts-only -->
+
+`wireToast` belongs to the **first container that starts** on the page, and
+sends to that container's `event-name`. Keep the default container first in the
+document: a `demo-stack` container rendered above it would take `wireToast` for
+itself, and `wireToast.success()` would land in the stack.
+
 ### Countdown bar
 
 Each auto-dismissing toast shows a thin **countdown bar** along its bottom edge that depletes as the toast ages, so users can see how long until it closes. **Hovering any toast pauses the bar and the auto-dismiss** (and resumes on leave). The bar is on by default and colored by the notification type.

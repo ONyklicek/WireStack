@@ -61,19 +61,24 @@ Když nesedí nic, ikona není a badge se vykreslí jako holá pilulka.
 Mapa je klíčovaná **stavem**, hodnota je barva, kterou pro něj badge dostane:
 
 ```php
-BadgeColumn::make('status')
-    ->colors([
-        'active' => 'success',      // zelený badge pro 'active'
-        'banned' => 'danger',       // červený badge pro 'banned'
-        'pending' => 'warning',     // žlutý badge pro 'pending'
-        'draft' => 'gray',          // šedý badge pro 'draft'
-        'featured' => 'primary',    // modrý badge pro 'featured'
-        'processing' => 'info',     // azurový badge pro 'processing'
-    ])
+->columns([
+    TextColumn::make('title')->label('Task'),
+    BadgeColumn::make('status')
+        ->label('Status')
+        ->colors([                        // [tl! focus:start]
+            'todo' => 'gray',             // šedý badge pro 'todo'
+            'in_progress' => 'info',      // azurový badge pro 'in_progress'
+            'review' => 'primary',        // modrý badge pro 'review'
+            'blocked' => 'danger',        // červený badge pro 'blocked'
+            'done' => 'success',          // zelený badge pro 'done'
+        ]),                               // [tl! focus:end]
+])
 ```
 
+<!-- preview: table-badge-colors -->
+
 Stav, který mapa neuvádí, propadne žebříčkem výš. Hodnoty jde zapsat i enumem
-`Color` (`'active' => Color::Success`) a k dispozici je celá paleta Tailwindu —
+`Color` (`'done' => Color::Success`) a k dispozici je celá paleta Tailwindu —
 viz [Theming](../../start/theming.md).
 
 ## S ikonami
@@ -84,20 +89,24 @@ nezobrazí. Enum stav implementující kontrakt `HasIcon` si ikonu vybere sám i
 mapy.
 
 ```php
-BadgeColumn::make('priority')
-    ->colors([
-        'critical' => 'danger',
-        'high' => 'warning',
-        'medium' => 'info',
-        'low' => 'gray',
-    ])
-    ->icons([
-        'critical' => 'exclamation',
-        'high' => 'arrow-up',
-        'medium' => 'minus',
-        'low' => 'arrow-down',
-    ])
+->columns([
+    TextColumn::make('title')->label('Task'),
+    BadgeColumn::make('priority')
+        ->label('Priority')
+        ->colors([
+            'high' => 'danger',
+            'medium' => 'warning',
+            'low' => 'gray',
+        ])
+        ->icons([                         // [tl! focus:start]
+            'high' => 'arrow-up',
+            'medium' => 'minus',
+            'low' => 'arrow-down',
+        ]),                               // [tl! focus:end]
+])
 ```
+
+<!-- preview: table-badge-icons -->
 
 ## Dynamické barvy
 
@@ -187,9 +196,14 @@ BadgeColumn::make('role')
 ## Velikost
 
 ```php
-BadgeColumn::make('tag')
-    ->size('xs')     // xs, sm, md, lg — výchozí md
+->columns([
+    TextColumn::make('title')->label('Task'),
+    BadgeColumn::make('status')->label('Status')->size('xs'),   // xs, sm, md, lg — výchozí md
+    BadgeColumn::make('priority')->label('Priority')->size('lg'),
+])
 ```
+
+<!-- preview: table-badge-size -->
 
 `->xl()` na sdíleném size API existuje, ale badge povrch ho vykreslí s paddingem
 `md`; největší pilulka je `lg`.

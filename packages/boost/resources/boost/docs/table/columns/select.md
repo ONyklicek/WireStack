@@ -159,27 +159,34 @@ public function table(Table $table): Table
     return $table
         ->model(Task::class)
         ->columns([
-            TextColumn::make('title'),
+            TextColumn::make('title')->label('Task'),
             SelectColumn::make('status')
-                ->options(TaskStatus::class)
+                ->label('Status')
+                ->options(['todo' => 'To do', 'in_progress' => 'In progress', 'review' => 'Review', 'done' => 'Done', 'blocked' => 'Blocked'])
                 ->searchableOptions() // [tl! focus]
                 ->touchOnMobile(), // [tl! focus]
-            SelectColumn::make('owner_id')
-                ->relationship('owner', 'name')
+            SelectColumn::make('priority')
+                ->label('Priority (native)')
+                ->options(['low' => 'Low', 'medium' => 'Medium', 'high' => 'High'])
+                ->native(), // [tl! focus]
+            SelectColumn::make('owner_name')
+                ->label('Owner')
+                ->options(fn () => Task::query()->distinct()->orderBy('owner_name')->pluck('owner_name', 'owner_name')->all())
                 ->searchableOptions()
-                ->createOptionForm([TextInput::make('name')->required()]) // [tl! focus]
-                ->createOptionUsing(fn (array $data) => Owner::create($data)), // [tl! focus]
+                ->createOptionForm([TextInput::make('name')->label('Name')->required()->maxLength(60)]) // [tl! focus]
+                ->createOptionUsing(fn (array $data): string => trim($data['name'])), // [tl! focus]
             SelectColumn::make('labels')
+                ->label('Labels')
                 ->multiple() // [tl! focus]
                 ->selectablePlaceholder()
-                ->options(['bug' => 'Bug', 'feature' => 'Feature', 'docs' => 'Docs']),
-            SelectColumn::make('priority')
-                ->options(['low' => 'Low', 'high' => 'High'])
-                ->native() // [tl! focus]
-                ->disabled(fn (Task $record): bool => $record->completed),
-        ]);
+                ->options(['bug' => 'Bug', 'feature' => 'Feature', 'docs' => 'Docs', 'ops' => 'Ops']),
+        ])
+        ->searchable(false)
+        ->paginated(false);
 }
 ```
+
+<!-- preview: table-select-cells -->
 
 ## SelectColumn API
 

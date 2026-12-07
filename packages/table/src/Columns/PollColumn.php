@@ -34,7 +34,7 @@ class PollColumn extends Column
     protected bool $pollForever = false;
 
     /** @var int|null Maximum number of poll cycles (null = unlimited) */
-    /** @var array<string, Closure> State-based display callbacks */
+    /** @var array<string, Closure|string> State-based labels, or callbacks that build one */
     protected array $stateDisplays = [];
 
     /** @var Closure|null Callback to determine current state name */
@@ -144,9 +144,10 @@ class PollColumn extends Column
     }
 
     /**
-     * Define multiple state displays at once.
+     * Define multiple state displays at once: a label, or a closure that
+     * receives the record and the column.
      *
-     * @param  array<string, Closure>  $displays
+     * @param  array<string, Closure|string>  $displays
      */
     public function stateDisplays(array $displays): static
     {
@@ -341,6 +342,11 @@ class PollColumn extends Column
      */
     public function forProgress(string $progressColumn = 'progress', int $completeValue = 100): static
     {
+        // The bar is the display of the 'progress' state, and the cell's own
+        // state is the number — so the preset names the state, unless a
+        // resolver of the column's already does.
+        $this->stateResolver ??= fn (): string => 'progress';
+
         return $this->pollWhile(fn (Model $record) => ($record->{$progressColumn} ?? 0) < $completeValue)
             ->displayForState('progress', function (Model $record) use ($progressColumn, $completeValue) {
                 $progress = $record->{$progressColumn} ?? 0;
@@ -356,7 +362,7 @@ class PollColumn extends Column
     /**
      * Define display for a specific state.
      */
-    public function displayForState(string $state, Closure $display): static
+    public function displayForState(string $state, Closure|string $display): static
     {
         $this->stateDisplays[$state] = $display;
 
@@ -370,7 +376,8 @@ class PollColumn extends Column
     {
         // Check for state-specific display
         if ($state !== null && isset($this->stateDisplays[$state])) {
-            $content = $this->stateDisplays[$state]($record, $this);
+            $display = $this->stateDisplays[$state];
+            $content = $display instanceof Closure ? $display($record, $this) : $display;
 
             return $this->html ? (string) $content : e((string) $content);
         }

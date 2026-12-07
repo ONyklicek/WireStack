@@ -85,6 +85,8 @@ panel entry in `wire-core.routes.groups` and warns when `auth` is not in it. Rou
 write yourself get the same reminder, because nothing here can read which group
 they are in.
 
+<!-- preview: auth-login -->
+
 ## Configuration
 
 ```php
@@ -156,6 +158,10 @@ Plus **Sign out**, in the user menu.
 The last five are [one-time codes](#one-time-codes), and every one of them is off
 until it is switched on: an installation that says nothing has no extra lines in
 `route:list`.
+
+<!-- preview: auth-register -->
+
+<!-- preview: auth-verify-email -->
 
 ## Turning The Features On
 
@@ -484,6 +490,8 @@ class AppServiceProvider extends ServiceProvider
 }
 ```
 
+<!-- preview: auth-code-challenge -->
+
 ### Confirming An Address By Code
 
 Beside the signed link, never instead of it — for the mail client that rewrote
@@ -508,6 +516,8 @@ happens, which is a middleware rather than a setting here:
     'admin' => ['uses' => 'panel', 'prefix' => 'admin', 'middleware' => ['web', 'auth', 'verified']],   // [tl! focus]
 ]],
 ```
+
+<!-- preview: auth-verify-email-code -->
 
 ### A New Password From A Code
 
@@ -568,6 +578,8 @@ class FortifyServiceProvider extends ServiceProvider
     }
 }
 ```
+
+<!-- preview: auth-reset-code -->
 
 ### When No Code Arrives
 
@@ -1021,6 +1033,8 @@ Managing them, on the profile page:
 The card is `wire-module-users`', beside the two-factor card, because it is the
 signed-in person's own account: see [Teams and
 Two-Factor](teams-and-two-factor.md#passkeys-on-the-profile-page).
+
+<!-- preview: auth-passkeys -->
 
 ### When A Passkey Does Not Work
 

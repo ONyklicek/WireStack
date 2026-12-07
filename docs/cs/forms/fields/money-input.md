@@ -54,7 +54,12 @@ textovém vstupu by to byly HTML atributy, které prohlížeč ignoruje.
 
 ```php
 MoneyInput::make('price')
+    ->label('Unit price')
+    ->helperText('Grouped as it is typed; the column keeps a number.')
+    ->currency('CZK')
 ```
+
+<!-- preview: field-money-input -->
 
 České koruny s haléři a měnou za částkou: `1 234,50 CZK`.
 

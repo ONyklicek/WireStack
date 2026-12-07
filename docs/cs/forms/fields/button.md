@@ -18,11 +18,19 @@ Closura `action()` běží s reaktivními accessory `$get` / `$set` / `$state` f
 tlačítko může číst a zapisovat jiná pole:
 
 ```php
+TextInput::make('title')->label('Title'),
 Button::make('generate_slug')
     ->label('Generate slug')
-    ->icon('heroicon-o-sparkles')
-    ->action(fn ($get, $set) => $set('slug', Str::slug((string) $get('title'))))
+    ->icon('outline:sparkles')
+    ->action(fn ($get, $set) => $set('slug', Str::slug((string) $get('title')))),
+Button::make('verify')
+    ->label('Verify now')
+    ->icon('outline:check', 'after')
+    ->color('success')
+    ->action(fn () => $this->verify()),
 ```
+
+<!-- preview: field-button -->
 
 ## Vzhled
 
@@ -32,7 +40,7 @@ barev jako akce tabulky a modalu:
 ```php
 Button::make('verify')
     ->label('Verify now')
-    ->icon('heroicon-o-check', 'after')  // pozice ikony: 'before' (výchozí) nebo 'after'
+    ->icon('outline:check', 'after')  // pozice ikony: 'before' (výchozí) nebo 'after'
     ->color('success')                   // libovolná barva palety
     ->size('lg')                         // 'xs' | 'sm' | 'md' | 'lg'
     ->outlined()

@@ -43,7 +43,12 @@ which `required()` refuses — but a *cleared* rating stores `0`, and Laravel's
 
 ```php
 Rating::make('score')
+    ->label('Satisfaction')
+    ->helperText('How happy are you with the result?')
+    ->max(5)
 ```
+
+<!-- preview: field-rating -->
 
 Five whole stars, amber, clearable.
 
@@ -54,6 +59,8 @@ Rating::make('rating')
     ->allowHalf()      // 0.5 increments: 1, 1.5, 2, 2.5 …
 ```
 
+<!-- preview: field-rating-half -->
+
 The state becomes a float; a column holding it has to accept one.
 
 ## A Different Scale
@@ -63,12 +70,16 @@ Rating::make('priority')
     ->max(3)           // a three-star scale
 ```
 
+<!-- preview: field-rating-scale -->
+
 ## Colour
 
 ```php
 Rating::make('satisfaction')
     ->color('success')   // 'primary' | 'success' | 'danger' | anything else → amber
 ```
+
+<!-- preview: field-rating-colour -->
 
 ## Not Clearable
 

@@ -38,6 +38,19 @@ DateTimePicker::make('x')->mode('date')      // 'date', 'month', 'time', 'dateti
 > **slots** — opening hours, appointments — [`TimePicker`](time-picker.md) stores
 > the same value but picks it from a list at a fixed interval instead.
 
+A `datetime` picker with its own display format:
+
+```php
+DateTimePicker::make('event_at')
+    ->label('Event start')
+    ->helperText('Pick a date and time.')
+    ->displayFormat('j. n. Y H:i')
+    ->closeOnDateSelection()
+    ->mode('datetime')
+```
+
+<!-- preview: field-date-time-picker -->
+
 ## Date Constraints
 
 ```php

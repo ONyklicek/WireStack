@@ -28,6 +28,8 @@ Add `WithSortable` beside `WithTable`, then enable row or column reordering on t
 
 ```php
 use NyonCode\WireSortable\Concerns\WithSortable;
+use NyonCode\WireTable\Columns\BadgeColumn;
+use NyonCode\WireTable\Columns\TextColumn;
 use NyonCode\WireTable\Concerns\WithTable;
 use NyonCode\WireTable\Table;
 
@@ -39,14 +41,36 @@ class TaskTable extends Component
     {
         return $table
             ->model(Task::class)
-            ->reorderable('sort_order')
-            ->columnReorderable()
+            ->alwaysReorderable('sort_order')        // [tl! focus]
+            ->selectable()
+            ->defaultSort('sort_order')
             ->columns([
-                // ...
-            ]);
+                TextColumn::make('title')->label('Task')->searchable(),
+                BadgeColumn::make('status')
+                    ->label('Status')
+                    ->colors([
+                        'todo' => 'gray',
+                        'in_progress' => 'info',
+                        'review' => 'warning',
+                        'blocked' => 'danger',
+                        'done' => 'success',
+                    ]),
+                BadgeColumn::make('priority')
+                    ->label('Priority')
+                    ->colors([
+                        'high' => 'danger',
+                        'medium' => 'warning',
+                        'low' => 'success',
+                    ]),
+                TextColumn::make('owner_name')->label('Owner'),
+                TextColumn::make('due_at')->label('Due')->date('M j'),
+            ])
+            ->paginated(false);
     }
 }
 ```
+
+<!-- preview: sortable-overview -->
 
 ## Requirements
 

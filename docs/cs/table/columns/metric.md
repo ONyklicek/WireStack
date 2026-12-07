@@ -13,10 +13,11 @@ use NyonCode\WireTable\Columns\MetricColumn;
 
 ## Jak to funguje
 
-Nic neagreguje. Tečková notace už převádí cestu přes relaci na `withCount` /
-`withSum` poddotaz, takže `MetricColumn::make('orders.count')` je pořád ten jeden
-dotaz, co byl vždycky — viz [Cesty přes relace](relations.md#agregaty). Co ten typ
-přidává, je prezentace:
+Sám nic neagreguje. Rollup se deklaruje na sloupci — `->counts('orders')`,
+`->sums('items', 'line_total')` — a stane se z něj `withCount` / `withSum`
+poddotaz v jednom dotazu tabulky, stejně jako u každého jiného sloupce; viz
+[Cesty přes relace](relations.md#agregaty). Tečkový název jako `orders.count` se
+čte jako atribut relace, nepočítá se. Co ten typ přidává, je prezentace:
 
 - výchozí hodnoty pro čísla, sdílené s [MoneyColumn](money.md) — zarovnání
   doprava, tabulární číslice, nezalamování — takže čísla lícují po sloupci dolů
@@ -26,18 +27,31 @@ přidává, je prezentace:
 ## Základní použití
 
 ```php
-MetricColumn::make('orders.count')->label('Objednávky')  // withCount, doprava
-MetricColumn::make('items.sum.amount')->label('Objem')   // withSum
-MetricColumn::make('open_tickets')                       // obyčejný sloupec taky funguje
+MetricColumn::make('items_count')->counts('items')->label('Lines')             // withCount, doprava
+MetricColumn::make('items_total')->sums('items', 'line_total')->label('Volume') // withSum
+MetricColumn::make('open_tickets')                                               // obyčejný sloupec taky funguje
 ```
+
+<!-- preview: table-display-columns -->
 
 ## Přidání trendu
 
 ```php
-MetricColumn::make('orders.count')
-    ->label('Objednávky')
-    ->trend(fn (Customer $record): array => $record->orders_per_month)
+->columns([
+    TextColumn::make('number')->label('Invoice')->sortable(),
+    TextColumn::make('customer')->label('Customer'),
+    MetricColumn::make('items_total')
+        ->sums('items', 'line_total')
+        ->numeric(0)
+        ->label('Invoiced')
+        ->trend(fn (Invoice $record): array => $record->monthly_totals),
+])
 ```
+
+<!-- preview: table-metric-trend -->
+
+`monthly_totals` je accessor na modelu: kolik bylo zákazníkovi faktury
+vyfakturováno v každém z posledních dvanácti měsíců, měsíc bez faktury jako `0`.
 
 Řada je obyčejné pole čísel v pořadí čtení, od nejstaršího. Kreslí ji stejná
 geometrie, jakou používá stats widget, takže buňka tabulky a dlaždice na
@@ -89,13 +103,14 @@ Tah se řídí barvou sloupce, nebo tou, která je řečená jen pro trend:
 
 ```php
 MetricColumn::make('churn')->color('danger')                   // číslo i čára
-MetricColumn::make('orders.count')->trend($series, 'success')  // jen čára
+MetricColumn::make('orders_count')->counts('orders')->trend($series, 'success')  // jen čára
 ```
 
 ## Přepsání výchozích hodnot
 
 ```php
-MetricColumn::make('orders.count')
+MetricColumn::make('orders_count')
+    ->counts('orders')
     ->alignment('left')     // …a přestává být metrikou stacked karty
     ->textSize('lg')
 ```

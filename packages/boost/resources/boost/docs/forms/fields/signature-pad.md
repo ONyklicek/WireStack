@@ -56,7 +56,12 @@ not a colour renders no colour at all rather than reaching the canvas config.
 
 ```php
 SignaturePad::make('signature')
+    ->label('Signature')
+    ->helperText('Draw with a pointer; the canvas answers with a PNG data URI.')
+    ->height(200)
 ```
+
+<!-- preview: field-signature-pad -->
 
 A transparent PNG in the column, drawn in the ink colour of body text.
 
@@ -69,12 +74,16 @@ SignaturePad::make('signature')
     ->penWidth(3)
 ```
 
+<!-- preview: field-signature-ink -->
+
 ## A Painted Canvas
 
 ```php
 SignaturePad::make('signature')
     ->backgroundColor('#fffbeb')
 ```
+
+<!-- preview: field-signature-canvas -->
 
 Left unset the PNG is transparent, which is what a signature printed onto a
 document wants. A colour is for one that will be shown on an unknown background.

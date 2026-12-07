@@ -110,32 +110,79 @@ Počty sloupců (`Grid`, `CheckboxList`, `Section`, …) přijímají int **nebo
 Stejné layouty jsou také vystaveny jako slot-based `wire::` tagy pro prosté Blade pohledy (bez schema pole):
 
 ```blade
-<x-wire::callout color="warning" heading="Storage almost full" icon="exclamation-triangle" dismissible>
-    You have used 95% of your quota.
+<x-wire::callout color="warning" heading="Storage almost full" icon="exclamation-triangle" dismissible> {{-- [tl! focus] --}}
+    You have used 95% of your quota. Upgrade to keep uploading.
 </x-wire::callout>
 
-<x-wire::grid :columns="['default' => 1, 'md' => 2, 'lg' => 3]" gap="gap-3">…</x-wire::grid>
+<x-wire::section heading="Team" description="People with access to this workspace."> {{-- [tl! focus] --}}
+    <x-wire::grid :columns="['default' => 1, 'md' => 2, 'lg' => 3]" gap="gap-3"> {{-- [tl! focus] --}}
+        <div class="rounded-lg border border-gray-200 bg-white p-3 text-sm">Amelia — Admin</div>
+        <div class="rounded-lg border border-gray-200 bg-white p-3 text-sm">Ben — Editor</div>
+        <div class="rounded-lg border border-gray-200 bg-white p-3 text-sm">Cara — Viewer</div>
+        <div class="rounded-lg border border-gray-200 bg-white p-3 text-sm">Dan — Viewer</div>
+        <div class="rounded-lg border border-gray-200 bg-white p-3 text-sm">Eve — Editor</div>
+        <div class="rounded-lg border border-gray-200 bg-white p-3 text-sm">Finn — Admin</div>
+    </x-wire::grid>
+</x-wire::section>
 
-<x-wire::flex from="md" justify="between" align="center" :gap="4">…</x-wire::flex>
+<x-wire::flex from="md" justify="between" align="center" :gap="4"> {{-- [tl! focus] --}}
+    <div class="rounded-lg bg-white p-4 text-sm shadow-sm">Left panel</div>
+    <div class="rounded-lg bg-white p-4 text-sm shadow-sm">Middle panel</div>
+    <div class="rounded-lg bg-white p-4 text-sm shadow-sm">Right panel</div>
+</x-wire::flex>
 
-<x-wire::section heading="Profile" description="Basic info">…</x-wire::section>
-<x-wire::fieldset legend="Billing address">…</x-wire::fieldset>
+<x-wire::fieldset legend="Billing address"> {{-- [tl! focus] --}}
+    <div class="text-sm text-gray-600">Fields go here…</div>
+</x-wire::fieldset>
 
-<x-wire::empty-state icon="outline:inbox" heading="No invoices yet" description="They will show up here.">
-    <button>New invoice</button> {{-- slot se stane řádkem akcí --}}
-</x-wire::empty-state>
+<x-wire::section>
+    <x-wire::empty-state icon="outline:inbox" heading="No invoices yet" description="Invoices you create will show up here."> {{-- [tl! focus] --}}
+        <button class="rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white">New invoice</button> {{-- slot se stane řádkem akcí --}}
+    </x-wire::empty-state>
+</x-wire::section>
+```
 
-{{-- Alpine-driven; jen client-side stav (bez validace jednotlivých kroků) --}}
+<!-- preview: layout-tags -->
+
+Jako tagy existují i záložky a wizard. Obojí řídí Alpine: aktivní záložka nebo
+krok je jen client-side stav, bez validace jednotlivých kroků. Každý
+`<x-wire::tab>` pojmenuje svou záložku přes `label` a tag z těch popisků
+vykreslí lištu záložek:
+
+```blade
 <x-wire::tabs>
-    <x-wire::tab label="Profile">…</x-wire::tab>
-    <x-wire::tab label="Security">…</x-wire::tab>
+    <x-wire::tab label="Profile">
+        <p class="text-sm text-gray-600 dark:text-gray-300">Your name, your photo and the e-mail address other people see.</p>
+    </x-wire::tab>
+    <x-wire::tab label="Security">
+        <p class="text-sm text-gray-600 dark:text-gray-300">Your password, two-factor authentication and active sessions.</p>
+    </x-wire::tab>
+    <x-wire::tab label="Billing">
+        <p class="text-sm text-gray-600 dark:text-gray-300">Your plan, payment method and past invoices.</p>
+    </x-wire::tab>
 </x-wire::tabs>
+```
 
+<!-- preview: core-blade-tabs -->
+
+Wizard čísluje kroky podle `label` každého `<x-wire::step>` a pod aktuálním
+krokem přidá tlačítka Zpět a Další:
+
+```blade
 <x-wire::wizard>
-    <x-wire::step label="Account">…</x-wire::step>
-    <x-wire::step label="Confirm">…</x-wire::step>
+    <x-wire::step label="Account">
+        <p class="text-sm text-gray-600 dark:text-gray-300">Choose a name and an e-mail address for the new account.</p>
+    </x-wire::step>
+    <x-wire::step label="Team">
+        <p class="text-sm text-gray-600 dark:text-gray-300">Invite the people who will work with you.</p>
+    </x-wire::step>
+    <x-wire::step label="Confirm">
+        <p class="text-sm text-gray-600 dark:text-gray-300">Check the details and create the account.</p>
+    </x-wire::step>
 </x-wire::wizard>
 ```
+
+<!-- preview: core-blade-wizard -->
 
 Pro validované vícekrokové toky použijte action-modal wizardy (`HasModal::steps()`) nebo form schema `Wizard`
 místo toho — samostatné `<x-wire::tabs>` / `<x-wire::wizard>` jen přepínají panely client-side.

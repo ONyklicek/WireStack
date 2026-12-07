@@ -97,9 +97,14 @@ One hook name can be on many elements at once. Every entry in the sidebar is an
 `admin-nav-item`. `where()` adds a second attribute that picks one of them out:
 
 ```php
-TourStep::make('admin-nav-item')->where('resource', 'orders');
-// [data-wire="admin-nav-item"][data-resource="orders"]
+TourStep::make('admin-nav-item')
+    ->where('resource', 'overview')  // [data-wire="admin-nav-item"][data-resource="overview"]
+    ->heading('Your overview')
+    ->text('A dashboard is a page in the menu like any other. This one is the admin\'s landing page, so it sits first.')
+    ->placement('right-start');
 ```
+
+<!-- preview: core-tour-step -->
 
 The attribute name is written without its `data-` prefix and must be a
 well-formed hook-style name, or `where()` throws. Its value is escaped, so a key

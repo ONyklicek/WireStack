@@ -87,6 +87,8 @@ Radio::make('plan')
     ])
 ```
 
+<!-- preview: field-radio-descriptions -->
+
 Dynamické popisy:
 
 ```php
@@ -102,6 +104,8 @@ Radio::make('size')
     ->options(['s' => 'S', 'm' => 'M', 'l' => 'L'])
     ->inline()
 ```
+
+<!-- preview: field-radio-inline -->
 
 ## Kartová varianta
 
@@ -126,10 +130,19 @@ Poskytněte mapu `value => icon` (nebo nechte `HasIcon` enum je dodat automatick
 
 ```php
 Radio::make('plan')
+    ->label('Billing plan')
+    ->helperText('Switch plans at any time.')
     ->options(['free' => 'Free', 'pro' => 'Pro', 'team' => 'Team'])
-    ->icons(['free' => 'gift', 'pro' => 'star', 'team' => 'user-group'])
+    ->descriptions([
+        'free' => 'For personal projects and quick trials.',
+        'pro' => 'For growing teams that need more room.',
+        'team' => 'Advanced controls, SSO, and audit logs.',
+    ])
+    ->icons(['free' => 'gift', 'pro' => 'star', 'team' => 'user-group'])   // [tl! focus]
     ->cards()
 ```
+
+<!-- preview: field-radio -->
 
 ### Karty bez indikátorů
 
@@ -137,10 +150,12 @@ Skrýt radio tečku na každé kartě — výběr je ukázán jen zvýrazněným
 
 ```php
 Radio::make('plan')
-    ->options([...])
+    ->options(['free' => 'Free', 'pro' => 'Pro', 'team' => 'Team'])
     ->cards()
     ->hideIndicator()
 ```
+
+<!-- preview: field-radio-no-indicator -->
 
 ## Segmentovaná varianta
 
@@ -153,9 +168,14 @@ sdílené dráze. Ikony jsou podporovány i zde.
 
 ```php
 Radio::make('range')
+    ->label('Date range')
+    ->helperText('Pick the reporting window.')
     ->options(['day' => 'Day', 'week' => 'Week', 'month' => 'Month'])
+    ->icons(['day' => 'sun', 'week' => 'calendar-days', 'month' => 'calendar'])
     ->segmented()
 ```
+
+<!-- preview: field-radio-segmented -->
 
 ## Tlačítková varianta
 
@@ -164,11 +184,15 @@ primary barvou. Tlačítka se skládají svisle ve výchozím stavu — přidejt
 
 ```php
 Radio::make('alignment')
+    ->label('Text alignment')
+    ->helperText('Choose how the block is aligned.')
     ->options(['left' => 'Left', 'center' => 'Center', 'right' => 'Right'])
     ->icons(['left' => 'bars-3-bottom-left', 'center' => 'bars-3', 'right' => 'bars-3-bottom-right'])
     ->buttons()
     ->inline()   // vedle sebe; vynechejte pro svislý stack
 ```
+
+<!-- preview: field-radio-buttons -->
 
 > Ikony fungují v **každé** variantě — výchozí seznam, `cards`, `segmented` a `buttons` —
 > ať nastavené přes `->icons([...])` nebo odvozené z `HasIcon` enumu.
@@ -180,16 +204,18 @@ API: `->size('xs'|'sm'|'md'|'lg')` nebo zkratky `->sm()`, `->md()`, `->lg()` (v�
 Padding, velikost písma a ikony možností se škálují společně.
 
 ```php
-Radio::make('range')
-    ->options(['day' => 'Day', 'week' => 'Week', 'month' => 'Month'])
-    ->segmented()
-    ->sm()
-
-Radio::make('alignment')
-    ->options(['left' => 'Left', 'center' => 'Center', 'right' => 'Right'])
-    ->buttons()
-    ->lg()
+Radio::make('size_sm')->label('Small')->options(['a' => 'Left', 'b' => 'Center', 'c' => 'Right'])
+    ->icons(['a' => 'bars-3-bottom-left', 'b' => 'bars-3', 'c' => 'bars-3-bottom-right'])
+    ->buttons()->inline()->sm(),
+Radio::make('size_md')->label('Medium')->options(['a' => 'Left', 'b' => 'Center', 'c' => 'Right'])
+    ->icons(['a' => 'bars-3-bottom-left', 'b' => 'bars-3', 'c' => 'bars-3-bottom-right'])
+    ->buttons()->inline()->md(),
+Radio::make('size_lg')->label('Large')->options(['a' => 'Left', 'b' => 'Center', 'c' => 'Right'])
+    ->icons(['a' => 'bars-3-bottom-left', 'b' => 'bars-3', 'c' => 'bars-3-bottom-right'])
+    ->buttons()->inline()->lg(),
 ```
+
+<!-- preview: field-radio-sizes -->
 
 ## Barva
 
@@ -198,9 +224,23 @@ variantu — nativní radio akcent, segmentovaný popisek, výplň tlačítek a
 ohraničení/prstenec/ikonu/indikátor karty. Výchozí je `primary`.
 
 ```php
+Radio::make('priority')
+    ->label('Priority')
+    ->helperText('Sets the order on the support queue.')
+    ->options(['low' => 'Low', 'normal' => 'Normal', 'high' => 'High'])
+    ->icons(['low' => 'arrow-down', 'normal' => 'minus', 'high' => 'arrow-up'])
+    ->cards()
+    ->inline()
+    ->color('danger')
+```
+
+<!-- preview: field-radio-color -->
+
+Enum se zapisuje stejně:
+
+```php
 use NyonCode\WireCore\Foundation\Colors\Color;
 
-Radio::make('plan')->options([...])->cards()->color('success');
 Radio::make('align')->options([...])->buttons()->color(Color::Danger);
 ```
 
@@ -219,6 +259,8 @@ Radio::make('priority')
     ->cards()
 ```
 
+<!-- preview: field-radio-option-colors -->
+
 ## Boolean
 
 ```php
@@ -228,6 +270,8 @@ Radio::make('newsletter')
 Radio::make('consent')
     ->boolean(trueLabel: 'Souhlasím', falseLabel: 'Nesouhlasím')
 ```
+
+<!-- preview: field-radio-boolean -->
 
 Možnosti jsou `1` a `0` a validací projdou jen ony. Signatura —
 `boolean(bool $condition = true, ?string $trueLabel = null, ?string $falseLabel = null)` —

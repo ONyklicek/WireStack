@@ -94,6 +94,39 @@ can see* instead of throwing the rest of the selection away.
 To drop individual rows out of a selection, arrow to each one and press `Space`,
 or `mod`+click them.
 
+In the table below, row 2 was clicked and `Shift`+`↓` pressed four times: rows
+2–6 are one range, and the bulk bar counts them like any other selection.
+
+```php
+->gestures()                                                // [tl! focus]
+->model(GestureRow::class)
+->columns([
+    TextColumn::make('name')->label('Name')->searchable()->sortable(),
+    BadgeColumn::make('status')
+        ->label('Status')
+        ->colors([
+            'new' => 'info',
+            'active' => 'success',
+            'paused' => 'warning',
+            'archived' => 'gray',
+        ]),
+    TextColumn::make('amount')->label('Amount')->sortable(),
+])
+->searchable()
+->selectable()                                              // [tl! focus]
+->stackedOnMobile()
+->bulkActions([
+    BulkAction::make('activate')->label('Activate')->icon('check')->color('success'),
+    BulkAction::make('archive')->label('Archive')->icon('outline:archive-box')->color('warning'),
+    BulkAction::make('export')->label('Export selected')->icon('outline:arrow-down-tray')->color('gray'),
+    DeleteBulkAction::make(),
+])
+->defaultSort('name')
+->paginated(false)
+```
+
+<!-- preview: table-selection-range -->
+
 ## Selecting beyond the page
 
 The bulk bar offers **Select all N** once a page is selected, which switches the

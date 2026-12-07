@@ -110,32 +110,79 @@ Column counts (`Grid`, `CheckboxList`, `Section`, …) accept an int **or** a pe
 The same layouts are also exposed as slot-based `wire::` tags for plain Blade views (no schema array):
 
 ```blade
-<x-wire::callout color="warning" heading="Storage almost full" icon="exclamation-triangle" dismissible>
-    You have used 95% of your quota.
+<x-wire::callout color="warning" heading="Storage almost full" icon="exclamation-triangle" dismissible> {{-- [tl! focus] --}}
+    You have used 95% of your quota. Upgrade to keep uploading.
 </x-wire::callout>
 
-<x-wire::grid :columns="['default' => 1, 'md' => 2, 'lg' => 3]" gap="gap-3">…</x-wire::grid>
+<x-wire::section heading="Team" description="People with access to this workspace."> {{-- [tl! focus] --}}
+    <x-wire::grid :columns="['default' => 1, 'md' => 2, 'lg' => 3]" gap="gap-3"> {{-- [tl! focus] --}}
+        <div class="rounded-lg border border-gray-200 bg-white p-3 text-sm">Amelia — Admin</div>
+        <div class="rounded-lg border border-gray-200 bg-white p-3 text-sm">Ben — Editor</div>
+        <div class="rounded-lg border border-gray-200 bg-white p-3 text-sm">Cara — Viewer</div>
+        <div class="rounded-lg border border-gray-200 bg-white p-3 text-sm">Dan — Viewer</div>
+        <div class="rounded-lg border border-gray-200 bg-white p-3 text-sm">Eve — Editor</div>
+        <div class="rounded-lg border border-gray-200 bg-white p-3 text-sm">Finn — Admin</div>
+    </x-wire::grid>
+</x-wire::section>
 
-<x-wire::flex from="md" justify="between" align="center" :gap="4">…</x-wire::flex>
+<x-wire::flex from="md" justify="between" align="center" :gap="4"> {{-- [tl! focus] --}}
+    <div class="rounded-lg bg-white p-4 text-sm shadow-sm">Left panel</div>
+    <div class="rounded-lg bg-white p-4 text-sm shadow-sm">Middle panel</div>
+    <div class="rounded-lg bg-white p-4 text-sm shadow-sm">Right panel</div>
+</x-wire::flex>
 
-<x-wire::section heading="Profile" description="Basic info">…</x-wire::section>
-<x-wire::fieldset legend="Billing address">…</x-wire::fieldset>
+<x-wire::fieldset legend="Billing address"> {{-- [tl! focus] --}}
+    <div class="text-sm text-gray-600">Fields go here…</div>
+</x-wire::fieldset>
 
-<x-wire::empty-state icon="outline:inbox" heading="No invoices yet" description="They will show up here.">
-    <button>New invoice</button> {{-- slot becomes the action row --}}
-</x-wire::empty-state>
+<x-wire::section>
+    <x-wire::empty-state icon="outline:inbox" heading="No invoices yet" description="Invoices you create will show up here."> {{-- [tl! focus] --}}
+        <button class="rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white">New invoice</button> {{-- the slot becomes the action row --}}
+    </x-wire::empty-state>
+</x-wire::section>
+```
 
-{{-- Alpine-driven; client-side state only (no per-step validation) --}}
+<!-- preview: layout-tags -->
+
+Tabs and a wizard come as tags too. Both are Alpine-driven: the active tab or
+step is client-side state only, with no per-step validation. Each
+`<x-wire::tab>` names its tab with `label`, and the tag draws the tab bar from
+those labels:
+
+```blade
 <x-wire::tabs>
-    <x-wire::tab label="Profile">…</x-wire::tab>
-    <x-wire::tab label="Security">…</x-wire::tab>
+    <x-wire::tab label="Profile">
+        <p class="text-sm text-gray-600 dark:text-gray-300">Your name, your photo and the e-mail address other people see.</p>
+    </x-wire::tab>
+    <x-wire::tab label="Security">
+        <p class="text-sm text-gray-600 dark:text-gray-300">Your password, two-factor authentication and active sessions.</p>
+    </x-wire::tab>
+    <x-wire::tab label="Billing">
+        <p class="text-sm text-gray-600 dark:text-gray-300">Your plan, payment method and past invoices.</p>
+    </x-wire::tab>
 </x-wire::tabs>
+```
 
+<!-- preview: core-blade-tabs -->
+
+A wizard numbers its steps from the `label` of each `<x-wire::step>`, and adds
+Back and Next below the current one:
+
+```blade
 <x-wire::wizard>
-    <x-wire::step label="Account">…</x-wire::step>
-    <x-wire::step label="Confirm">…</x-wire::step>
+    <x-wire::step label="Account">
+        <p class="text-sm text-gray-600 dark:text-gray-300">Choose a name and an e-mail address for the new account.</p>
+    </x-wire::step>
+    <x-wire::step label="Team">
+        <p class="text-sm text-gray-600 dark:text-gray-300">Invite the people who will work with you.</p>
+    </x-wire::step>
+    <x-wire::step label="Confirm">
+        <p class="text-sm text-gray-600 dark:text-gray-300">Check the details and create the account.</p>
+    </x-wire::step>
 </x-wire::wizard>
 ```
+
+<!-- preview: core-blade-wizard -->
 
 For validated multi-step flows use action-modal wizards (`HasModal::steps()`) or the form schema `Wizard`
 instead — the standalone `<x-wire::tabs>` / `<x-wire::wizard>` only switch panels client-side.

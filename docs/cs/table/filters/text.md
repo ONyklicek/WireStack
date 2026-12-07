@@ -63,9 +63,11 @@ místo toho `->defaultOperator()` s jedním z vyjmenovaných.
 ## Základní použití
 
 ```php
-TextFilter::make('name')
-// WHERE name LIKE '%value%'
+TextFilter::make('customer')
+// WHERE customer LIKE '%value%'
 ```
+
+<!-- preview: table-filter-text -->
 
 ## Pevné porovnání
 

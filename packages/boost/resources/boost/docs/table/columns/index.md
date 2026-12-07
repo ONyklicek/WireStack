@@ -373,15 +373,23 @@ now, so a column that was renamed or is no longer resizable is ignored.
 
 ```php
 $table
-    ->rememberColumns('orders-index')
+    ->model(User::class)
+    ->selectable()
+    ->rememberColumns('users-index')
     ->resizableColumns() // [tl! focus:start]
     ->pinnableColumns()  // [tl! focus:end]
     ->columns([
-        TextColumn::make('number')->pinned(), // [tl! focus]
-        TextColumn::make('customer'),
-        TextColumn::make('total'),
-    ]);
+        TextColumn::make('name')->label('Name')->pinned(), // [tl! focus]
+        TextColumn::make('email')->label('Email')->width('320px'),
+        TextColumn::make('role')->label('Role')->width('260px'),
+        TextColumn::make('bio')->label('Bio')->width('480px'),
+        TextColumn::make('created_at')->label('Joined')->width('260px'),
+    ])
+    ->searchable(false)
+    ->paginated(false);
 ```
+
+<!-- preview: table-column-layout -->
 
 The three width values are optional and independent. `width()` sets the preferred
 width; `minWidth()` and `maxWidth()` bound it when the browser lays out the table.

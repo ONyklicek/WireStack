@@ -43,7 +43,12 @@ nulu přijme. Pole, které musí opravdu držet hvězdu, chce vedle toho
 
 ```php
 Rating::make('score')
+    ->label('Satisfaction')
+    ->helperText('How happy are you with the result?')
+    ->max(5)
 ```
+
+<!-- preview: field-rating -->
 
 Pět celých hvězd, jantarové, zrušitelné.
 
@@ -54,6 +59,8 @@ Rating::make('rating')
     ->allowHalf()      // 0.5 kroky: 1, 1.5, 2, 2.5 …
 ```
 
+<!-- preview: field-rating-half -->
+
 Stav se stane floatem; sloupec, který ho drží, ho musí přijmout.
 
 ## Jiná škála
@@ -63,12 +70,16 @@ Rating::make('priority')
     ->max(3)           // tříhvězdičková škála
 ```
 
+<!-- preview: field-rating-scale -->
+
 ## Barva
 
 ```php
 Rating::make('satisfaction')
     ->color('success')   // 'primary' | 'success' | 'danger' | cokoli jiného → jantarová
 ```
+
+<!-- preview: field-rating-colour -->
 
 ## Bez rušení
 

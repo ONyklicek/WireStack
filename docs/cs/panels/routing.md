@@ -283,6 +283,8 @@ vypadala bezvadně. Přečtěte to jednou, uložte do public property a nechte t
 přenášet. Command paleta to přesně tak dělá, takže paleta v zónovaném layoutu
 nepotřebuje žádnou konfiguraci.
 
+<!-- preview: zones -->
+
 ## Popis skupin v configu
 
 Stránky panelu jsou jedna skupina rout, `panel`, a routy každého balíčku se
