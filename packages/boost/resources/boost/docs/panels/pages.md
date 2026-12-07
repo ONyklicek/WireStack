@@ -303,7 +303,9 @@ or an expired session does not lose it. While the form differs from what was
 last saved, its state is written to `localStorage` every few seconds and as the
 page goes away. A page that loads to find a draft different from what it loaded
 shows *You have changes from an earlier visit that were never saved* with
-*Restore them* and *Discard*. A successful save throws the draft away.
+*Restore them* and *Discard*. Restoring takes one roundtrip to the server, and the
+form is inert until it is back, so nothing typed in that moment is lost. A
+successful save throws the draft away.
 
 The key is the page class, the record's key (`new` on a create page) and the
 signed-in user's id, so two people on one computer never get each other's
