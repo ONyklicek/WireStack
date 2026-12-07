@@ -10,10 +10,11 @@ namespace NyonCode\WireCore\Foundation\Colors;
  *
  * These two share a rule nothing else has, which is why they are one class:
  * **a colour named directly, that is not a role, is drawn informational rather
- * than decorated.** An alert asked for `purple` comes back the neutral blue on
- * purpose. A role comes back as whatever `wire-core.colors` points it at, in the
- * whole palette, because the other half of the same contract says the roles get
- * their own look.
+ * than decorated.** An alert asked for `purple` comes back as the `info` role —
+ * whatever hue `wire-core.colors.info` names, cyan unless an application says
+ * otherwise. A role comes back as whatever `wire-core.colors` points it at, in
+ * the whole palette, because the other half of the same contract says the roles
+ * get their own look.
  */
 final class NoticePalette
 {
@@ -24,10 +25,12 @@ final class NoticePalette
      * block with a matching border and readable foreground. Distinct from the
      * badge pill and the solid button surfaces, so it owns its own resolver.
      * Semantic names map to the hues `wire-core.colors` gives them (success →
-     * emerald, warning → amber, danger → red, info → cyan by default);
-     * `primary`/`blue` and an unset colour resolve to the neutral informational
-     * blue, which is what an unowned colour still falls to. Class strings are kept literal so Tailwind's
-     * JIT scanner can see them, which also keeps the mapping a safe allow-list.
+     * emerald, warning → amber, danger → red, info → cyan by default).
+     * Anything this surface does not own — `primary`, `blue`, `purple`, a typo
+     * — is drawn as the `info` role, so "informational" is one configurable
+     * hue rather than a second, hard-coded one. Class strings are kept literal
+     * so Tailwind's JIT scanner can see them, which also keeps the mapping a
+     * safe allow-list.
      */
     public static function alert(string $color): string
     {
@@ -38,8 +41,8 @@ final class NoticePalette
         //   honoured whatever hue `wire-core.colors` points it at, including one
         //   this surface would never have curated on its own;
         //
-        //   "everything else falls to the informational blue" — so an alert asked
-        //   for `purple` is still drawn informational, because an alert carries
+        //   "everything else is drawn informational" — so an alert asked for
+        //   `purple` comes back as the `info` role, because an alert carries
         //   meaning rather than decoration.
         //
         // The two are only compatible if the resolver knows *which* was asked
@@ -48,16 +51,24 @@ final class NoticePalette
         $color = SemanticPalette::hue($color);
 
         if (! $wasRole && ! in_array($color, self::curatedAlertHues(), true)) {
-            return self::neutralAlert();
+            $color = SemanticPalette::hue('info');
         }
 
+        return self::tinted($color);
+    }
+
+    /**
+     * The soft banner classes for one hue. Every hue a role can be pointed at
+     * has an arm; cyan, the shipped `info` hue, is the default one.
+     */
+    private static function tinted(string $color): string
+    {
         return match ($color) {
             'emerald' => 'bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-900/20 dark:border-emerald-800 dark:text-emerald-300',
             'green' => 'bg-green-50 border-green-200 text-green-800 dark:bg-green-900/20 dark:border-green-800 dark:text-green-300',
             'amber' => 'bg-amber-50 border-amber-200 text-amber-800 dark:bg-amber-900/20 dark:border-amber-800 dark:text-amber-300',
             'yellow' => 'bg-yellow-50 border-yellow-200 text-yellow-800 dark:bg-yellow-900/20 dark:border-yellow-800 dark:text-yellow-300',
             'red' => 'bg-red-50 border-red-200 text-red-800 dark:bg-red-900/20 dark:border-red-800 dark:text-red-300',
-            'cyan' => 'bg-cyan-50 border-cyan-200 text-cyan-800 dark:bg-cyan-900/20 dark:border-cyan-800 dark:text-cyan-300',
             'blue' => 'bg-blue-50 border-blue-200 text-blue-800 dark:bg-blue-900/20 dark:border-blue-800 dark:text-blue-300',
             'primary' => 'bg-primary-50 border-primary-200 text-primary-800 dark:bg-primary-900/20 dark:border-primary-800 dark:text-primary-300',
             'orange' => 'bg-orange-50 border-orange-200 text-orange-800 dark:bg-orange-900/20 dark:border-orange-800 dark:text-orange-300',
@@ -74,10 +85,13 @@ final class NoticePalette
             'zinc' => 'bg-zinc-50 border-zinc-200 text-zinc-800 dark:bg-zinc-900/20 dark:border-zinc-800 dark:text-zinc-300',
             'neutral' => 'bg-neutral-50 border-neutral-200 text-neutral-800 dark:bg-neutral-900/20 dark:border-neutral-800 dark:text-neutral-300',
             'stone' => 'bg-stone-50 border-stone-200 text-stone-800 dark:bg-stone-900/20 dark:border-stone-800 dark:text-stone-300',
-            'gray' => 'bg-gray-50 border-gray-200 text-gray-800 dark:bg-gray-900/20 dark:border-gray-800 dark:text-gray-300',
+            'gray', 'secondary' => 'bg-gray-50 border-gray-200 text-gray-800 dark:bg-gray-900/20 dark:border-gray-800 dark:text-gray-300',
             'black' => 'bg-gray-900 border-gray-700 text-white dark:bg-white dark:border-gray-300 dark:text-gray-900',
             'white' => 'bg-white border-gray-200 text-gray-900 dark:bg-gray-900 dark:border-gray-700 dark:text-white',
-            default => self::neutralAlert(),
+            // `cyan`, the shipped `info` hue. Every other hue a role can be
+            // pointed at has its own arm above, so cyan is the only thing that
+            // lands here — a floor, not a second meaning of "informational".
+            default => 'bg-cyan-50 border-cyan-200 text-cyan-800 dark:bg-cyan-900/20 dark:border-cyan-800 dark:text-cyan-300',
         };
     }
 
@@ -165,32 +179,18 @@ final class NoticePalette
     }
 
     /**
-     * What an alert draws when it is refusing to decorate.
-     *
-     * A method rather than a constant, and not by preference: several callers
-     * reach the resolvers as `HasColor::…`, which makes `self::` inside them
-     * resolve to the *trait* — and a trait constant cannot be read that way
-     * ("Cannot access trait constant … directly"). A private static method has
-     * no such rule, and the failure it avoids only shows up on the call sites
-     * that happen to use that spelling.
-     */
-    private static function neutralAlert(): string
-    {
-        return 'bg-blue-50 border-blue-200 text-blue-800 dark:bg-blue-900/20 dark:border-blue-800 dark:text-blue-300';
-    }
-
-    /**
      * The hues an alert draws for a caller who named one directly.
      *
      * Deliberately short: these are the shipped role hues plus their obvious
-     * cousins, so `->color('green')` on an alert still reads as an alert. Every
-     * other hue is decoration and gets {@see self::neutralAlert()} — unless it
-     * arrived as a role, which the resolver honours whatever it points at.
+     * cousins, so `->color('green')` on an alert still reads as an alert, and the
+     * neutral `gray`, which is a note rather than a decoration. Every other hue
+     * is drawn as the `info` role — unless it arrived as a role, which the
+     * resolver honours whatever it points at.
      *
      * @return array<int, string>
      */
     private static function curatedAlertHues(): array
     {
-        return ['emerald', 'green', 'amber', 'yellow', 'red', 'cyan', 'black', 'white'];
+        return ['emerald', 'green', 'amber', 'yellow', 'red', 'cyan', 'gray', 'secondary', 'black', 'white'];
     }
 }

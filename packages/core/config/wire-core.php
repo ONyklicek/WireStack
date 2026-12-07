@@ -210,6 +210,8 @@ return [
     | works on Tailwind 3 and 4 alike.
     |
     | An unrecognised hue keeps the shipped default rather than rendering grey.
+    | `info` is also what an alert or callout draws for a hue it does not own,
+    | so the informational colour is set here once.
     |
     | `primary` is not here: re-point `--color-primary-*` in your own `@theme`
     | block, which is a different and older mechanism.
