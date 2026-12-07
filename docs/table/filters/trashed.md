@@ -18,11 +18,14 @@ where clause.
 ## Basic Usage
 
 ```php
-Table::make()
+$table
+    ->model(Document::class)   // a model using SoftDeletes
     ->filters([
-        TrashedFilter::make('trashed'),
+        TrashedFilter::make('trashed')->label('Records'),
     ])
 ```
+
+<!-- preview: table-trashed-filter -->
 
 Three states, of which only two are options — "without deleted" is the
 placeholder, i.e. clearing the filter:

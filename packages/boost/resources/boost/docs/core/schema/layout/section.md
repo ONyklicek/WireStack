@@ -71,6 +71,8 @@ Section::make('personal')
     ])
 ```
 
+<!-- preview: core-section -->
+
 ## Folding
 
 ```php
@@ -194,6 +196,8 @@ class AccountSettings extends Component
     }
 }
 ```
+
+<!-- preview: core-section-settings -->
 
 ## Section API
 

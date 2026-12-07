@@ -173,6 +173,8 @@ application they can no longer reach, and if they were the only one, nobody can.
 Closing your own account is [the profile page's](#your-own-account) business,
 where it asks twice and takes a password.
 
+<!-- preview: landing-users -->
+
 ## Who May Reach These Screens
 
 **These screens require an ability, and that is new in 2.0.** The user edit form
@@ -650,6 +652,10 @@ It routes with everything else — `Route::wireResources()` gives it
 `view` in `pages()` on purpose: an unknown page key routes at `{prefix}/{name}`,
 so `users/profile` and `users/{record}` are the same URL shape, and declared
 after it "profile" would be looked up as a user's key and 404.
+
+<!-- preview: landing-profile -->
+
+<!-- preview: profile-browser-sessions -->
 
 ### Mounting a card on its own
 

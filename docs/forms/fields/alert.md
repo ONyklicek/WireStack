@@ -58,12 +58,27 @@ Alert::make('irreversible')
 
 ## Colours
 
+The four shortcuts, each with an icon and a title:
+
 ```php
-Alert::make('a')->info();      // the default
-Alert::make('a')->success();
-Alert::make('a')->warning();
-Alert::make('a')->danger();
+Alert::make('alert_info')->info()->icon('outline:information-circle')            // [tl! focus]
+    ->title('Changes apply to every user')
+    ->message('The new role takes effect at the next sign-in.'),
+Alert::make('alert_success')->success()->icon('outline:check-circle')            // [tl! focus]
+    ->title('Domain verified')
+    ->message('Mail from this domain is now delivered.'),
+Alert::make('alert_warning')->warning()->icon('outline:exclamation-triangle')    // [tl! focus]
+    ->title('This cannot be undone')
+    ->message('Deleting the project removes every task in it.')
+    ->dismissible(),
+Alert::make('alert_danger')->danger()->icon('outline:x-circle')                  // [tl! focus]
+    ->title('Account suspended')
+    ->message('Billing failed three times. Update the card to restore access.'),
 ```
+
+<!-- preview: field-alert -->
+
+`->info()` is the default.
 
 `->color()` also takes `emerald`, `green`, `yellow`, `red`, `amber`, `black` and
 `white`. Anything outside that list is info blue.

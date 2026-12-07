@@ -27,18 +27,27 @@ use NyonCode\WireTable\Widgets\TableWidget;
 ### Basic Usage
 
 ```php
+use App\Models\Invoice;
+use NyonCode\WireTable\Columns\BadgeColumn;
+use NyonCode\WireTable\Columns\TextColumn;
+use NyonCode\WireTable\Table;
+use NyonCode\WireTable\Widgets\TableWidget;
+
 TableWidget::make()
-    ->heading('Recent orders')
+    ->heading('Recent invoices')
     ->limit(5)
-    ->table(fn (Table $table) => $table
-        ->model(Order::class)
+    ->table(fn (Table $table) => $table // [tl! focus:start]
+        ->query(Invoice::query()->latest('issued_at'))
         ->columns([
-            TextColumn::make('reference'),
-            TextColumn::make('customer.name'),
-            TextColumn::make('total')->money('CZK'),
-            BadgeColumn::make('status')->colors(['paid' => 'success']),
-        ]))
+            TextColumn::make('number')->label('Number'),
+            TextColumn::make('customer')->label('Customer'),
+            BadgeColumn::make('status')->label('Status')
+                ->colors(['paid' => 'success', 'pending' => 'warning', 'overdue' => 'danger']),
+            TextColumn::make('issued_at')->label('Issued')->date(),
+        ])); // [tl! focus:end]
 ```
+
+<!-- preview: widgets-table -->
 
 ### What it draws, and what it does not
 
@@ -94,10 +103,38 @@ use NyonCode\WireCore\Widgets\CustomWidget;
 
 ```php
 CustomWidget::make()
-    ->heading('Quick Links')
+    ->heading('Quick links')
     ->view('dashboard.quick-links')
-    ->viewData(['links' => $this->getLinks()])
+    ->viewData(['links' => [ // [tl! focus:start]
+        ['label' => 'New invoice', 'icon' => 'outline:document-plus', 'url' => route('invoices.create')],
+        ['label' => 'Overdue invoices', 'icon' => 'outline:exclamation-triangle', 'url' => route('invoices.index', ['status' => 'overdue'])],
+        ['label' => 'Customers', 'icon' => 'outline:users', 'url' => route('customers.index')],
+        ['label' => 'Billing settings', 'icon' => 'outline:cog-6-tooth', 'url' => route('settings.billing')],
+    ]]); // [tl! focus:end]
 ```
+
+The view *is* the widget: it receives `$widget` and every key of
+`viewData()`, and draws the card itself — heading included.
+
+```blade
+{{-- resources/views/dashboard/quick-links.blade.php --}}
+<div class="rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+    <h3 class="text-base font-semibold text-gray-900 dark:text-white">{{ $widget->getHeading() }}</h3>
+
+    <ul class="mt-3 divide-y divide-gray-100 dark:divide-gray-700"> {{-- [tl! focus:start] --}}
+        @foreach ($links as $link)
+            <li>
+                <a href="{{ $link['url'] }}" class="flex items-center gap-3 py-2.5 text-sm font-medium text-gray-700 hover:text-gray-950 dark:text-gray-200 dark:hover:text-white">
+                    <x-wire::icon :name="$link['icon']" size="h-5 w-5" class="text-gray-500 dark:text-gray-400" />
+                    {{ $link['label'] }}
+                </a>
+            </li>
+        @endforeach
+    </ul> {{-- [tl! focus:end] --}}
+</div>
+```
+
+<!-- preview: widgets-custom -->
 
 ### CustomWidget API
 

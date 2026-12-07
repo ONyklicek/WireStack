@@ -125,17 +125,19 @@ class OrderFilters extends Component
                     ->align('end')
                     ->gap(3)
                     ->schema([
-                        TextInput::make('search')->label('Hledat objednávky'),
+                        TextInput::make('search')->label('Search orders'),
                         Select::make('status')->options([
-                            'open' => 'Otevřené',
-                            'shipped' => 'Odeslané',
+                            'open' => 'Open',
+                            'shipped' => 'Shipped',
                         ]),
-                        DateTimePicker::make('placed_after')->asDate()->label('Vytvořeno po'),
+                        DateTimePicker::make('placed_after')->asDate()->label('Placed after'),
                     ]),                                         // [tl! focus:end]
             ]);
     }
 }
 ```
+
+<!-- preview: core-flex -->
 
 Tři prvky stejné šířky od `md` nahoru, na telefonu pod sebou, se spodními hranami
 zarovnanými, protože jeden z nich nese delší popisek než ostatní.

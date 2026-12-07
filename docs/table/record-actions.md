@@ -71,6 +71,28 @@ right-click on the cell text opens the row's menu rather than the browser's link
 menu, while a click still follows it (⌘-click and the middle button still open a
 new tab).
 
+All three triggers on one table — a double-click opens, the Delete key archives the active row, and a right-click opens a menu holding *Duplicate*:
+
+```php
+->recordActions([
+    RecordAction::make(
+        Action::make('open')->label('Open')->icon('outline:eye')
+            ->url(fn (GestureRow $record) => route('rows.show', $record))
+    )->onDoubleClick(),                                           // [tl! focus]
+    RecordAction::make(
+        Action::make('archive-one')->label('Archive')->icon('outline:archive-box')->color('danger')
+            ->requiresConfirmation()
+            ->action(fn (GestureRow $record) => $record->update(['status' => 'archived']))
+    )->onKey('Delete'),                                           // [tl! focus]
+    RecordAction::make(
+        Action::make('duplicate')->label('Duplicate')->icon('outline:document-duplicate')
+            ->action(fn (GestureRow $record) => $record->replicate()->save())
+    )->onContextMenu(),                                           // [tl! focus]
+])
+```
+
+<!-- preview: landing-gestures -->
+
 ## Behaviour-only vs. also a button
 
 A record action renders **no button** by default — it is pure row behaviour. This

@@ -23,6 +23,7 @@
 #   DRIVER_TIMEOUT=300 bash scripts/verify-drivers.sh
 #   DRIVER_RESET_DB=0 bash scripts/verify-drivers.sh   # let one driver's writes reach the next
 #   DRIVER_SHARD=2/4 bash scripts/verify-drivers.sh     # the second of four equal parts
+#   DRIVER_RETRY_FAILED=1 bash scripts/verify-drivers.sh  # a red driver gets a second run (CI)
 #
 # Exit 0 = every driver passed; 1 = at least one failed.
 
@@ -155,6 +156,7 @@ fi
 echo
 pass=0
 failed=()
+flaky=()
 
 # Whatever is listening on a TCP port, or nothing.
 listeners_on() {
@@ -258,6 +260,34 @@ for f in "${drivers[@]}"; do
         fi
     fi
 
+    # DRIVER_RETRY_FAILED=1 (CI sets it): a driver that ran and FAILED gets one
+    # more run as well. 176 drivers on a shared runner make one timing-sensitive
+    # red somewhere in most sweeps, each time a different one and each time
+    # green on a rerun, and a gate that is red for that is a gate people learn to
+    # rerun without reading. A driver that passes the second time is reported as
+    # flaky, kept in the summary and its failed run kept on disk, so the flake is
+    # still in front of whoever reads the sweep; one that fails twice fails.
+    if [[ $code -ne 0 && "${DRIVER_RETRY_FAILED:-0}" == "1" && -z "${retried:-}" ]] && ensure_server; then
+        first_out="$out"
+        port=$((port_base + 200 + index))
+        if free_port "$port"; then
+            restore_database
+            run_driver "$f" "$port"
+            checks_ran="$(echo "$out" | grep -acE "^(PASS|FAIL)" || true)"
+            if [[ $code -eq 0 ]]; then
+                retried=" (flaky: failed once, passed on a second run)"
+                flaky+=("$name")
+                printf '%s\n' "$first_out" > "/tmp/wire-driver-${name}.flaky.log"
+                if [[ -n "${GITHUB_ACTIONS:-}" ]]; then
+                    first_fail="$(echo "$first_out" | grep -aE "^FAIL|DRIVER ERROR" | head -1)"
+                    echo "::warning title=Flaky driver ${name}::Failed once, passed on a second run. ${first_fail}"
+                fi
+            else
+                retried=" (failed twice)"
+            fi
+        fi
+    fi
+
     # Report what the run actually did. The old version grepped out the LAST
     # summary-looking line regardless of exit code, so a driver that printed
     # "15/15 checks passed" and then threw was reported as
@@ -295,6 +325,10 @@ echo
 # that keeps dying is worth knowing about even when every driver ends up green.
 if [[ $server_restarts -gt 0 ]]; then
     echo "note: the preview server was restarted ${server_restarts}× mid-sweep (see /tmp/wire-verify-drivers.log)"
+fi
+
+if [[ ${#flaky[@]} -gt 0 ]]; then
+    echo "flaky: ${flaky[*]} (failed once, passed on a second run; first runs in /tmp/wire-driver-<name>.flaky.log)"
 fi
 
 if [[ ${#failed[@]} -eq 0 ]]; then

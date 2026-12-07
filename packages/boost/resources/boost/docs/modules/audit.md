@@ -138,6 +138,8 @@ for.
 | Audit log | Event, record, actor, the fields that changed, when — filter by event, record type, actor and date range; newest first |
 | One entry | The before and after of every field that moved, and the request it arrived in |
 
+<!-- preview: landing-audit -->
+
 ## Configuration
 
 | Key | Default | Description |

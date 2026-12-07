@@ -68,6 +68,8 @@ Fieldset::make('address')
     ])
 ```
 
+<!-- preview: core-fieldset -->
+
 Street takes the whole row; city and zip share the next one. For anything past
 four columns, or a different reflow point, use the map form:
 

@@ -170,6 +170,8 @@ aplikace, kam už se nedostane — a pokud byl jediný, nedostane se tam nikdo.
 Zavření vlastního účtu je věc [stránky profilu](#vlastni-ucet), kde se ptá
 dvakrát a chce heslo.
 
+<!-- preview: landing-users -->
+
 ## Kdo Se K Těmto Obrazovkám Dostane
 
 **Tyto obrazovky vyžadují oprávnění, a to je ve 2.0 nové.** Formulář pro úpravu
@@ -636,6 +638,10 @@ deklarovaná **před** `view` schválně: neznámý klíč stránky routuje na
 `{prefix}/{name}`, takže `users/profile` a `users/{record}` mají stejný tvar URL
 a deklarovaná až za ním by se „profile“ hledalo jako klíč uživatele a skončilo
 404.
+
+<!-- preview: landing-profile -->
+
+<!-- preview: profile-browser-sessions -->
 
 ### Karta na vlastní stránce
 

@@ -9,17 +9,21 @@ summary: "A polymorphic relationship as two selects: the type first, then the re
 ## Basic Usage
 
 ```php
-use App\Models\Post;
-use App\Models\Video;
+use App\Models\Document;
+use App\Models\Task;
 use NyonCode\WireForms\Components\MorphToSelect;
 use NyonCode\WireForms\Components\MorphToSelect\Type;
 
-MorphToSelect::make('commentable')
-    ->types([
-        Type::make(Post::class)->titleAttribute('title'),
-        Type::make(Video::class)->titleAttribute('name'),
-    ])
+MorphToSelect::make('subject')
+    ->label('Related record')
+    ->helperText('The record list follows the type.')
+    ->types([                                                            // [tl! focus:start]
+        Type::make(Task::class)->titleAttribute('title')->label('Tasks'),
+        Type::make(Document::class)->titleAttribute('title')->label('Documents'),
+    ])                                                                   // [tl! focus:end]
 ```
+
+<!-- preview: field-morph-to-select -->
 
 This is useful when a form field may point to more than one model type.
 
@@ -27,8 +31,8 @@ This is useful when a form field may point to more than one model type.
 
 By default the component writes two values:
 
-- `commentable_type`
-- `commentable_id`
+- `subject_type`
+- `subject_id`
 
 You can customize the suffixes if your schema uses different column names.
 

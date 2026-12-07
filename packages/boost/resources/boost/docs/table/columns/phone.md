@@ -37,8 +37,13 @@ because an unknown prefix is not an invalid number.
 ## Basic Usage
 
 ```php
-PhoneColumn::make('phone')
+->columns([
+    TextColumn::make('name')->label('Name'),
+    PhoneColumn::make('phone')->label('Phone'),
+])
 ```
+
+<!-- preview: table-phone-column -->
 
 `+420123456789` in the column renders as `+420 123 456 789`, linked as
 `tel:+420123456789`.

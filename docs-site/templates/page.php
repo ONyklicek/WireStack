@@ -139,7 +139,7 @@ $nextPage = ($activeIndex !== null && isset($flatNav[$activeIndex + 1])) ? $flat
                                 <span><?= htmlspecialchars($t("This page hasn't been translated yet — showing the English version."), ENT_QUOTES) ?></span>
                             </div>
                         <?php } ?>
-                        <div class="page-hero<?= $page['previewUrl'] ? ' has-preview' : '' ?>">
+                        <div class="page-hero">
                             <nav class="breadcrumb" aria-label="<?= htmlspecialchars($t('Breadcrumb'), ENT_QUOTES) ?>">
                                 <a href="<?= htmlspecialchars($homeUrl, ENT_QUOTES) ?>"><?= htmlspecialchars($t('Docs'), ENT_QUOTES) ?></a>
                                 <span class="sep">/</span>
@@ -151,28 +151,6 @@ $nextPage = ($activeIndex !== null && isset($flatNav[$activeIndex + 1])) ? $flat
                                 <p class="lead"><?= htmlspecialchars($page['excerpt'], ENT_QUOTES) ?></p>
                             <?php } ?>
 
-                            <?php if ($page['previewUrl']) { ?>
-                                <figure class="hero-preview">
-                                    <img src="<?= htmlspecialchars($page['previewUrl'], ENT_QUOTES) ?>" alt="<?= htmlspecialchars($page['title'].' preview', ENT_QUOTES) ?>" loading="lazy">
-                                </figure>
-                            <?php } ?>
-
-                            <?php $galleryItems = array_slice($page['previewItems'] ?? [], 1); ?>
-                            <?php if ($galleryItems !== []) { ?>
-                                <div class="preview-gallery">
-                                    <?php foreach ($galleryItems as $preview) { ?>
-                                        <article class="preview-card">
-                                            <figure class="preview-card-image">
-                                                <img src="<?= htmlspecialchars($preview['image'], ENT_QUOTES) ?>" alt="<?= htmlspecialchars($preview['title'], ENT_QUOTES) ?>" loading="lazy">
-                                            </figure>
-                                            <div class="preview-card-copy">
-                                                <strong><?= htmlspecialchars($preview['title'], ENT_QUOTES) ?></strong>
-                                                <p><?= htmlspecialchars($preview['caption'], ENT_QUOTES) ?></p>
-                                            </div>
-                                        </article>
-                                    <?php } ?>
-                                </div>
-                            <?php } ?>
                         </div>
 
                         <?php if ($page['headings'] !== []) { ?>

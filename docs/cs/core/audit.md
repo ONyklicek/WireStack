@@ -154,6 +154,8 @@ ponechaným klíčem, když účet už neexistuje — nebo když
 model není `App\Models\User`, nastavte ten klíč na něj; trail se na vztah s
 uživatelem nad neexistující třídou nikdy nesahá.
 
+<!-- preview: landing-audit -->
+
 ## Manuální audit události
 
 Audit události můžete odesílat ručně pro operace, které neprocházejí auditovanou událostí modelu.

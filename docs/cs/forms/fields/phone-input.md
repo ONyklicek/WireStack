@@ -55,7 +55,11 @@ a `default_country` jsou to, na co pole spadne; nastavovat je u pole je pro výj
 
 ```php
 PhoneInput::make('phone')
+    ->label('Phone')
+    ->helperText('The prefix and the number are one value.')
 ```
+
+<!-- preview: field-phone-input -->
 
 Všechny země z tabulky, otevřené na Česku.
 

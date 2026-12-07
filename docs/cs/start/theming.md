@@ -123,6 +123,25 @@ badge, alerty, ikony modalů, toasty, tinty řádků tabulky i audit timeline:
 ],
 ```
 
+S tímhle configem se každá role, kterou komponenta pojmenuje, vykreslí v novém
+odstínu — tady jedno tlačítko a jeden badge na roli, vedle nich beze změny
+`primary` a `gray`:
+
+```blade
+<div class="flex flex-wrap gap-2">
+    @foreach (['primary', 'success', 'danger', 'warning', 'info', 'gray'] as $role)
+        <x-wire::button :color="$role">{{ ucfirst($role) }}</x-wire::button>
+    @endforeach
+</div>
+<div class="flex flex-wrap gap-2">
+    @foreach (['primary', 'success', 'danger', 'warning', 'info', 'gray'] as $role)
+        <x-wire::badge :color="$role">{{ ucfirst($role) }}</x-wire::badge>
+    @endforeach
+</div>
+```
+
+<!-- preview: core-semantic-roles -->
+
 Hodnota je **odstín, na který tenhle framework už třídy dodává**, nikdy název
 třídy a nikdy CSS proměnná. Třída pojmenovaná v config souboru není soubor, který
 Tailwind skenuje, takže by se tiše nikdy nezkompilovala; proměnná by vyžadovala
@@ -139,6 +158,7 @@ takže překlep vás stojí tu změnu, ne barvu.
 ---
 
 <a id="shape"></a>
+
 ## Tvar
 
 Jak jsou seříznuté rohy. Dvě nastavení, `rounded` a `sharp`:

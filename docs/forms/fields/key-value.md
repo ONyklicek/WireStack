@@ -14,9 +14,13 @@ use NyonCode\WireForms\Components\KeyValue;
 
 ```php
 KeyValue::make('metadata')
+    ->label('Metadata')
+    ->helperText('Arbitrary key / value pairs stored as JSON.')
     ->keyLabel('Key')
     ->valueLabel('Value')
 ```
+
+<!-- preview: field-key-value -->
 
 ## State Format
 

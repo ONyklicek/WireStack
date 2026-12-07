@@ -67,6 +67,37 @@ určuje, jsou v [Modaly → Na telefonu](../modals.md#na-telefonu).
 Když je nainstalováno `wire-forms`, akce mohou zobrazit modaly s formulářem:
 
 ```php
+use NyonCode\WireCore\Actions\HeaderAction;
+use NyonCode\WireForms\Components\Select;
+use NyonCode\WireForms\Components\Textarea;
+use NyonCode\WireForms\Components\TextInput;
+use NyonCode\WireForms\Components\Toggle;
+
+HeaderAction::make('invite')
+    ->label('Invite user')
+    ->icon('plus')
+    ->color('primary')
+    ->modalHeading('Invite user')
+    ->modalDescription('Send an invitation with a role and a personal note.')
+    ->form([ // [tl! focus:start]
+        TextInput::make('name')->label('Name')->required(),
+        TextInput::make('email')->label('Email')->required(),
+        Select::make('role')->label('Role')->options([
+            'admin' => 'Administrator',
+            'manager' => 'Manager',
+            'editor' => 'Editor',
+            'viewer' => 'Viewer',
+        ]),
+        Textarea::make('note')->label('Personal note')->rows(4),
+        Toggle::make('send_copy')->label('Send me a copy'),
+    ]); // [tl! focus:end]
+```
+
+<!-- preview: table-modal-form -->
+
+U řádkové akce naplní `fillFormUsing()` formulář ze záznamu:
+
+```php
 use NyonCode\WireForms\Components\TextInput;
 use NyonCode\WireForms\Components\Select;
 
@@ -108,12 +139,15 @@ use NyonCode\WireCore\Infolists\Components\TextEntry;
 
 ViewAction::make()
     ->slideOver()
-    ->infolist([
+    ->modalHeading('Customer details')
+    ->infolist([ // [tl! focus:start]
         TextEntry::make('name')->weight('bold'),
         TextEntry::make('email')->copyable(),
         TextEntry::make('created_at')->dateTime()->since(),
-    ]);
+    ]); // [tl! focus:end]
 ```
+
+<!-- preview: core-modal-infolist -->
 
 ## Modal s vlastním obsahem
 
@@ -148,28 +182,34 @@ otevře a modal bez obsahu se před spuštěním zeptá. Právě tak se kdysi
 ```php
 use NyonCode\WireCore\Actions\ModalStep;
 
-Action::make('create')
-    ->steps([
-        ModalStep::make('Basic Info')
-            ->description('Enter user details')
-            ->icon('user')
-            ->schema([
-                TextInput::make('name')->required(),
-                TextInput::make('email')->email()->required(),
-            ]),
+HeaderAction::make('invite')
+    ->label('Invite user')
+    ->icon('plus')
+    ->modalHeading('Invite user')
+    ->modalDescription('Send an invitation with a role and a personal note.')
+    ->steps([ // [tl! focus:start]
+        ModalStep::make('Account')->schema([
+            TextInput::make('name')->label('Name')->required(),
+            TextInput::make('email')->label('Email')->required(),
+        ]),
+        ModalStep::make('Role')->schema([
+            Select::make('role')->label('Role')->options(['admin' => 'Administrator', 'viewer' => 'Viewer']),
+        ]),
+        ModalStep::make('Note')->schema([
+            Textarea::make('note')->label('Personal note')->rows(3),
+        ]),
+    ]); // [tl! focus:end]
+```
 
-        ModalStep::make('Settings')
-            ->schema([
-                Select::make('role')->options([...]),
-                Toggle::make('active'),
-            ]),
+<!-- preview: table-modal-wizard -->
 
-        ModalStep::make('Review')
-            ->schema([
-                Placeholder::make('summary'),
-            ]),
-    ])
-    ->action(fn ($record, $data) => $record->update($data));
+Každý krok bere i popis a ikonu, které se vykreslí v ukazateli kroků:
+
+```php
+ModalStep::make('Account')
+    ->description('Koho zveme')
+    ->icon('user')
+    ->schema([...]);
 ```
 
 `->schema()` kroku přijímá Closure pro sestavení polí z dat zadaných v
@@ -183,8 +223,15 @@ form-data bag i pro `HeaderAction` (která nemá záznam). Rozpracovaný příkl
 use NyonCode\WireCore\Actions\ModalFooterAction;
 
 Action::make('edit')
-    ->form([...])
-    ->modalFooterActions([
+    ->label('Edit product')
+    ->icon('pencil')
+    ->modalHeading('Edit product')
+    ->form([
+        TextInput::make('name')->label('Name')->default('Aurora desk lamp'),
+        TextInput::make('sku')->label('SKU')->default('LMP-2041'),
+        Textarea::make('description')->label('Description')->rows(3)->default('Warm, dimmable light for a long evening of reading.'),
+    ])
+    ->modalFooterActions([ // [tl! focus:start]
         ModalFooterAction::make('save')
             ->label('Save')
             ->color('primary')
@@ -192,8 +239,12 @@ Action::make('edit')
         ModalFooterAction::make('save-and-close')
             ->label('Save & Close')
             ->action(fn () => $this->saveAndClose()),
-    ]);
+    ]); // [tl! focus:end]
 ```
+
+<!-- preview: core-modal-footer-actions -->
+
+Akce v patičce stojí před vlastními tlačítky modalu Cancel a odeslat (`->position()` jednu přesune za ně).
 
 Akce v patičce mluví stejným slovníkem viditelnosti jako akce, ve které sedí —
 `visible()`, `hidden()`, `disabled()`, `authorize()`, `permission()` a
@@ -254,8 +305,39 @@ Action::make('createCustomer')
     ->action(fn (array $data) => Customer::create($data));
 ```
 
-V tabulce otevřete vnořený modal z akce úplně stejně — hostitel se předává jako
-`$component`:
+V tabulce otevře patička akce v hlavičce další akci v hlavičce přes
+`openHeaderActionModal()`:
+
+```php
+$table->headerActions([
+    HeaderAction::make('invite')
+        ->label('Invite user')
+        ->icon('plus')
+        ->modalHeading('Invite user')
+        ->form([...])                       // formulář pozvánky z části Modal s formulářem výše
+        ->modalFooterActions([
+            ModalFooterAction::make('quickRole')
+                ->label('Add a role first')
+                ->icon('plus')
+                ->color('gray')
+                ->action(fn ($component) => $component->openHeaderActionModal('quickRole')), // [tl! focus]
+        ]),
+
+    HeaderAction::make('quickRole')
+        ->label('Quick role')
+        ->modalHeading('New role')
+        ->modalDescription('This modal is stacked on top of "Invite user".')
+        ->form([
+            TextInput::make('role_name')->label('Role name')->required(),
+            Textarea::make('role_desc')->label('Description')->rows(3),
+        ]),
+]);
+```
+
+<!-- preview: table-modal-nested -->
+
+Řádková akce ho otevře stejně — hostitel se předává jako `$component` a
+`openActionModal()` dostane klíč záznamu:
 
 ```php
 Action::make('review')

@@ -154,6 +154,8 @@ with the key kept beside it when the account is gone — or when
 user model if it is not `App\Models\User`; the trail never touches the user
 relation over a class that does not exist.
 
+<!-- preview: landing-audit -->
+
 ## Manual Audit Events
 
 You can dispatch audit events manually for operations that do not go through an audited model event.
