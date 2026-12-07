@@ -239,6 +239,11 @@ removed in 3.0.
 
 ### Fixed
 
+- **Footer totals over a paginated table count every filtered row.** Once the page's rows were fetched, the
+  `query`-scope totals ran over that one page: a sub-row column's grand total added up only the children of the
+  parents on screen, and a parent column's total read zero past the first page. An expanded parent's
+  panel also showed the sub-row grand total, counted over that parent alone; it now shows only its `subRows`
+  summaries.
 - **Restoring a form draft no longer loses what is typed straight after.** The draft reached the server a
   roundtrip after it appeared in the form, and the answer was written over anything typed in between; a save sent
   in that moment wrote the draft instead of what was on screen. The form is inert until the restore is answered.
