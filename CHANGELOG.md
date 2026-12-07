@@ -239,8 +239,9 @@ removed in 3.0.
 
 ### Fixed
 
-- **Picking or clearing a form `Select` no longer throws in the browser.** A combobox `Select` bound to a
-  Livewire property called a hand-off that only an editable table cell has, so every pick and every clear logged
+- **Picking or clearing a form `Select` or a table filter no longer throws in the browser.** Since 2.10.0 every
+  combobox that holds its own value (a `Select` bound to a Livewire property, a select or ternary filter, a column
+  filter) called a hand-off that only an editable table cell has. Every single pick and every clear logged
   `commit is not a function`. The value was saved all the same; the console is now clean.
 - **Inline edits, row drags and board moves work on PostgreSQL over a joined table.** A table sorted or filtered
   by a relation reads through an outer join, and PostgreSQL refuses `FOR UPDATE` over one, so the write failed on
