@@ -138,7 +138,9 @@ leaves it looking like itself.
 
 - `/` from anywhere on the page puts the caret in it, unless the caret is already
   in a field.
-- Escape clears it and puts focus on the first row.
+- Escape clears it and puts focus on the first row. Over an empty field there is
+  nothing to clear, and Escape closes the mobile drawer as it does from any other
+  row.
 - A page change clears it — a filter that followed you would be a menu with half
   its rows missing and nothing on the screen saying why.
 - It is hidden in the rail, where 64 pixels have no room for a field and ⌘K is

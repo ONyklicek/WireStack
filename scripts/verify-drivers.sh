@@ -21,6 +21,7 @@
 #   PREVIEW_PORT=8086 bash scripts/verify-drivers.sh
 #   CHROME_PORT_BASE=9700 bash scripts/verify-drivers.sh   # if 9600+ is busy
 #   DRIVER_TIMEOUT=300 bash scripts/verify-drivers.sh
+#   DRIVER_RESET_DB=0 bash scripts/verify-drivers.sh   # let one driver's writes reach the next
 #
 # Exit 0 = every driver passed; 1 = at least one failed.
 
@@ -56,11 +57,36 @@ if [[ ${#drivers[@]} -eq 0 ]]; then
     exit 1
 fi
 
+# Every driver starts from the database the sweep found, and the sweep leaves it
+# that way. Drivers write: one reactivates the one deactivated user its fixture
+# is, one renames a user, one re-addresses another. Each was right on its own and
+# wrong after the others, so a sweep's verdict depended on the order the files
+# sorted in, and a driver run twice failed the second time. The preview database
+# is one SQLite file, so the reset is a copy. DRIVER_RESET_DB=0 keeps the writes,
+# for following one driver's effect into the next. For the database exactly as
+# seeded, `composer workbench:clean` first.
+DATABASE="vendor/orchestra/testbench-core/laravel/database/database.sqlite"
+SNAPSHOT=""
+if [[ "${DRIVER_RESET_DB:-1}" == "1" && -f "$DATABASE" ]]; then
+    SNAPSHOT="$(mktemp)"
+    cp "$DATABASE" "$SNAPSHOT"
+fi
+
+restore_database() {
+    [[ -n "$SNAPSHOT" ]] || return 0
+    cp "$SNAPSHOT" "$DATABASE"
+    rm -f "$DATABASE-wal" "$DATABASE-shm" "$DATABASE-journal"
+}
+
 SERVER_PID=""
 cleanup() {
     if [[ -n "$SERVER_PID" ]] && kill -0 "$SERVER_PID" 2>/dev/null; then
         kill "$SERVER_PID" 2>/dev/null || true
         wait "$SERVER_PID" 2>/dev/null || true
+    fi
+    if [[ -n "$SNAPSHOT" ]]; then
+        restore_database
+        rm -f "$SNAPSHOT"
     fi
 }
 trap cleanup EXIT
@@ -195,6 +221,7 @@ for f in "${drivers[@]}"; do
         continue
     fi
 
+    restore_database
     run_driver "$f" "$port"
 
     # Retry once, on a fresh port, when the run says nothing about the code under
@@ -208,6 +235,7 @@ for f in "${drivers[@]}"; do
             port=$((port_base + 100 + index))
             if free_port "$port"; then
                 retried=" (retried)"
+                restore_database
                 run_driver "$f" "$port"
                 checks_ran="$(echo "$out" | grep -acE "^(PASS|FAIL)" || true)"
             fi
