@@ -179,6 +179,64 @@ const captures = [
       })()
     `,
   },
+
+  // The landing page: whole screens of the admin as an application ships it —
+  // sidebar, top bar and all — rather than one component on a preview canvas.
+  // A visitor deciding whether to use this needs to see what they will get.
+  ...[
+    ['landing-dashboard', 'zoned/admin'],
+    ['landing-invoices', 'routed/invoices'],
+    ['landing-invoice-form', 'routed/invoices/create'],
+    ['landing-invoice-view', 'routed/invoices/1'],
+    ['landing-users', 'routed/users'],
+    ['landing-roles', 'routed/roles'],
+    ['landing-profile', 'routed/users/profile'],
+    ['landing-audit', 'routed/audit-log/1'],
+    ['landing-notifications', 'routed/notifications'],
+    ['landing-settings', 'routed/settings'],
+    ['landing-media', 'routed/media'],
+    ['landing-tenants', 'tenants/acme/members'],
+  ].map(([slug, path]) => ({ slug, path, fullPage: true, viewport: { width: 1440, height: 900 } })),
+  // The same dashboard in the dark scheme — the theme follows the system unless
+  // the person picks one, so this is what a dark-mode visitor gets unasked.
+  {
+    slug: 'landing-dashboard-dark',
+    path: 'zoned/admin',
+    fullPage: true,
+    viewport: { width: 1440, height: 900 },
+    colorScheme: 'dark',
+  },
+  {
+    slug: 'landing-gestures',
+    path: 'table-selection-gestures',
+    fullPage: true,
+    viewport: { width: 1440, height: 900 },
+    // A range picked with the keyboard (Shift+ArrowDown from row 2), then the
+    // row menu opened on it: the two gestures a mouse-only table cannot offer.
+    action: `
+      (async () => {
+        const rows = () => [...document.querySelectorAll('tbody tr')];
+        const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+        rows()[1].querySelector('td').click();
+        await pause(400);
+        for (let i = 1; i < 5; i++) {
+          rows()[i].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', shiftKey: true, bubbles: true, cancelable: true }));
+          await pause(250);
+        }
+        await pause(600);
+        const cell = rows()[4].querySelectorAll('td')[2];
+        const box = cell.getBoundingClientRect();
+        cell.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: box.x + 24, clientY: box.y + box.height / 2, button: 2 }));
+      })()
+    `,
+    wait: 900,
+  },
+  {
+    slug: 'landing-inline-edit',
+    path: 'table-inactive-rows',
+    fullPage: true,
+    viewport: { width: 1440, height: 760 },
+  },
 ];
 
 // Optionally capture only a subset, e.g. ONLY=table-subrows,table-summary
@@ -238,6 +296,12 @@ try {
 
     // Per-capture viewport (fixed-corner content needs a tighter frame).
     const viewport = capture.viewport ?? { width: 1600, height: 1600 };
+
+    // Light unless the capture asks otherwise; set every time, so a dark capture
+    // does not leave the next one dark.
+    await page('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-color-scheme', value: capture.colorScheme ?? 'light' }],
+    });
     await page('Emulation.setDeviceMetricsOverride', {
       width: viewport.width, height: viewport.height, deviceScaleFactor: 2, mobile: false,
     });

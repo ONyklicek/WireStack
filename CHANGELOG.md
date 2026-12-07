@@ -296,7 +296,16 @@ removed in 3.0.
 - A `color()` Closure on a badge, icon, tags or poll column answers per row; the state-colour fallback used to
   ask it without the record.
 
+## [2.10.13]
 
+### Fixed
+
+- **A large table re-renders without stalling the browser.** `wire-table-columns.js` measured the pinned
+  column offsets after every morph, but `morph.updated` fires once per element the morph touched. Each call
+  queued its own pass over the whole document, so a re-render was quadratic in the size of the page, even on
+  a table with nothing pinned. On an editable grid of 50–100 rows × 20 columns, changing the page size took
+  2.5–9 s in the browser. The passes are now coalesced into one per frame, which brings that down to 1.2–2.8 s.
+  The offsets come out the same.
 
 ## [2.10.12]
 
