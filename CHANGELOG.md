@@ -239,6 +239,9 @@ removed in 3.0.
 
 ### Fixed
 
+- **Restoring a form draft no longer loses what is typed straight after.** The draft reached the server a
+  roundtrip after it appeared in the form, and the answer was written over anything typed in between; a save sent
+  in that moment wrote the draft instead of what was on screen. The form is inert until the restore is answered.
 - **Picking or clearing a form `Select` or a table filter no longer throws in the browser.** Since 2.10.0 every
   combobox that holds its own value (a `Select` bound to a Livewire property, a select or ternary filter, a column
   filter) called a hand-off that only an editable table cell has. Every single pick and every clear logged
