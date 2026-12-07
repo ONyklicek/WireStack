@@ -68,7 +68,7 @@
                 </div>
             </div>
 
-            <div class="rounded-2xl bg-slate-100 p-4 text-sm leading-6 text-slate-700">
+            <div data-preview-chrome class="rounded-2xl bg-slate-100 p-4 text-sm leading-6 text-slate-700">
                 This modal is rendered by the real core Blade component. The preview only fixes it open so it can be captured as a static screenshot.
             </div>
         </div>

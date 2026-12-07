@@ -69,7 +69,7 @@ use NyonCode\WireCore\Actions\Action;
 
 TextInput::make('title')->suffixAction(
     Action::make('to_upper')
-        ->icon('heroicon-o-arrow-up')
+        ->icon('outline:arrow-up')
         ->action(fn ($get, $set) => $set('title', strtoupper((string) $get('title')))),
 );
 ```
@@ -83,7 +83,7 @@ use NyonCode\WireForms\Components\Button;
 
 Button::make('generate_slug')
     ->label('Generate slug')
-    ->icon('heroicon-o-sparkles')
+    ->icon('outline:sparkles')
     ->action(fn ($get, $set) => $set('slug', Str::slug((string) $get('title')))),
 ```
 

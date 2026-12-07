@@ -71,6 +71,8 @@ $payload->items['docs'] = NavigationItem::make('Dokumentace')->url('https://docs
 OrderResource::url('edit', $order);
 ```
 
+<!-- preview: workspace -->
+
 ## Deklarace položky
 
 Resource, který se má objevit v menu, implementuje `ProvidesNavigation`:

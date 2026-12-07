@@ -42,10 +42,12 @@ field today.
 ## Basic Usage
 
 ```php
-Checkbox::make('agree_terms')
-    ->label('I agree to the terms')
-    ->required()
+Checkbox::make('agree')
+    ->label('I agree to the terms of service')
+    ->helperText('Required before the workspace can be created.')
 ```
+
+<!-- preview: field-checkbox -->
 
 ## A Second Line Of Explanation
 

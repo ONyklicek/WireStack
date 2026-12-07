@@ -50,8 +50,12 @@ view relies on (Alpine ships with Livewire).
 ## Basic Usage
 
 ```php
-TiptapEditor::make('content')
+TiptapEditor::make('bio')
+    ->label('Description')
+    ->helperText('Saved as HTML. Tables and images are opt-in extensions.')
 ```
+
+<!-- preview: field-tiptap-editor -->
 
 ## Default Content
 
@@ -60,9 +64,13 @@ component has, no editor-specific method. It is **markup, not plain text**, so a
 template arrives pre-formatted:
 
 ```php
-TiptapEditor::make('minutes')
-    ->default('<h2>Meeting notes</h2><p>Some <strong>text</strong>.</p><ul><li>First point</li></ul>')
+TiptapEditor::make('intro')
+    ->label('Meeting notes')
+    ->default('<h2>Weekly sync</h2><p>Release <strong>2.11</strong> moves to Thursday.</p><ul><li>Docs review on Tuesday</li></ul>')
+    ->helperText('Opens on the default document while the field is empty.')
 ```
+
+<!-- preview: field-tiptap-default -->
 
 How it resolves, in order:
 
@@ -96,6 +104,8 @@ TiptapEditor::make('content')
     ])
 ```
 
+<!-- preview: field-tiptap-toolbar -->
+
 Use `'|'` as a visual separator between groups.
 
 ## Disable Specific Buttons
@@ -112,6 +122,8 @@ TiptapEditor::make('content')
     ->disableAllToolbarButtons()
 ```
 
+<!-- preview: field-tiptap-no-toolbar -->
+
 ## Extensions
 
 Enable optional extensions individually:
@@ -125,6 +137,18 @@ TiptapEditor::make('content')
 ```
 
 When an extension is enabled, its toolbar button is appended automatically.
+
+Tables and images switched on:
+
+```php
+TiptapEditor::make('bio')
+    ->label('Article')
+    ->withTables()
+    ->withImages()
+    ->helperText('Tables and images switched on: two more buttons at the end of the toolbar.')
+```
+
+<!-- preview: field-tiptap-tables -->
 
 ## Mentions
 
@@ -140,6 +164,28 @@ record up again, so renaming an article renames it in every document that ever
 mentioned it, and a link can never outlive the permission that granted it. The
 price is that stored content is no longer displayed by echoing it — see
 [Displaying content with mentions](#displaying-content-with-mentions) below.
+
+People under `@`, tasks and invoices under `#`:
+
+```php
+use NyonCode\WireForms\Components\Mention;
+use NyonCode\WireForms\Components\Mention\Source;
+
+TiptapEditor::make('bio')
+    ->label('Comment')
+    ->mentions(                                                          // [tl! focus:start]
+        Mention::make('@')->source(
+            Source::make(User::class)->titleAttribute('name')->label('People'),
+        ),
+        Mention::make('#')->sources([
+            Source::make(Task::class)->titleAttribute('title')->label('Tasks'),
+            Source::make(Invoice::class)->titleAttribute('number')->label('Invoices'),
+        ]),
+    )                                                                    // [tl! focus:end]
+    ->helperText('Type @ for people, # for tasks and invoices.')
+```
+
+<!-- preview: field-tiptap-mentions -->
 
 ### One trigger, several models
 

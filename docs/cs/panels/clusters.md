@@ -154,6 +154,8 @@ záložky v každé poloze. Sloupec rozkládá pár řádků obyčejného CSS na
 atribut stránky `data-cluster-frame`, ne utility třídy, takže nezávisí na tom,
 co zrovna obsahuje Tailwind build aplikace.
 
+<!-- preview: cluster-setup -->
+
 ## Odkazy do clusteru
 
 Na odkazování se nic nemění. Člen si nechá svůj klíč i jméno routy, takže:

@@ -13,9 +13,12 @@ use NyonCode\WireForms\Components\MarkdownEditor;
 ## Basic Usage
 
 ```php
-MarkdownEditor::make('description')
-    ->minHeight(300)
+MarkdownEditor::make('bio')
+    ->label('Release notes')
+    ->helperText('Saved as Markdown; Preview renders it.')
 ```
+
+<!-- preview: field-markdown-editor -->
 
 ## With Preview Tab
 
@@ -30,6 +33,8 @@ MarkdownEditor::make('content')
 MarkdownEditor::make('article')
     ->livePreview()    // editor and preview rendered side by side
 ```
+
+<!-- preview: field-markdown-live -->
 
 ## Without Preview
 

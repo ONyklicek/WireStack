@@ -61,6 +61,8 @@ which is the one piece of chrome a phone always has and, unlike the user menu, i
 there whether or not the application passed its own. Nothing is configured to get
 this, and both switches keep working from either place.
 
+<!-- preview: landing-dashboard-dark -->
+
 ## Changing How It Looks
 
 ```bash

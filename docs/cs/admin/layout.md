@@ -65,6 +65,8 @@ Z klávesnice se po pruhu chodí ← a →, ↓ na skupině otevře její panel 
 na prvním odkazu, ↑ a ↓ se v něm pohybují a Escape nebo Tab ho zavře — Escape
 přitom vrátí fokus tlačítku.
 
+<!-- preview: menu-bar -->
+
 ## Přihlašování
 
 Shell má rám pro přihlášení a **žádnou autentizaci**: `<x-wire-admin::auth-layout>` je vycentrovaná karta se stejnou hlavou — rozhodnutí o motivu, assety, interakční vrstva — a bez menu, palety i zvonku, protože nic z toho před existencí uživatele nic neznamená.

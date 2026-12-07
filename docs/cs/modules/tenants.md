@@ -143,6 +143,8 @@ Akce jsou obyčejné invokovatelné třídy — `RegisterTenant`, `InviteMember`
 `AcceptInvitation`, `ChangeMemberRole`, `RemoveMember`, `DeleteTenant` — pro
 aplikaci, která chce stejná pravidla za vlastní obrazovkou.
 
+<!-- preview: landing-tenants -->
+
 ## Projekty uvnitř firmy
 
 Modul týmy nespravuje. S nainstalovaným [modulem uživatelů](users.md) a jeho

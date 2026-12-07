@@ -47,11 +47,13 @@ formuláře, místo aby to tiše spadlo až při validaci.
 ## Základní použití
 
 ```php
-Textarea::make('description')
-    ->label('Popis')
-    ->rows(5)
-    ->maxLength(1000)
+Textarea::make('bio')
+    ->label('Internal note')
+    ->helperText('Free-form notes shown to teammates.')
+    ->rows(4)
 ```
+
+<!-- preview: field-textarea -->
 
 ## Růst s textem
 

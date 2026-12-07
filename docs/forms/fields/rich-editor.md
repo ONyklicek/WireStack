@@ -42,6 +42,16 @@ When no `toolbarButtons()` call is made (and no config override), the default to
 | `undo` | Undo |
 | `redo` | Redo |
 
+A field that leaves the toolbar alone:
+
+```php
+RichEditor::make('bio')
+    ->label('Description')
+    ->helperText('Saved as HTML.')
+```
+
+<!-- preview: field-rich-editor -->
+
 The default can be overridden globally via `config('wire-forms.rich_editor.toolbar')`.
 
 ## Disable Specific Buttons

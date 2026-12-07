@@ -62,6 +62,8 @@ rozdíl od uživatelského menu — je bez ohledu na to, jestli si aplikace pře
 vlastní. Nic se kvůli tomu nenastavuje a oba přepínače fungují z obou míst
 stejně.
 
+<!-- preview: landing-dashboard-dark -->
+
 ## Změna vzhledu
 
 ```bash

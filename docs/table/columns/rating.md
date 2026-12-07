@@ -25,10 +25,13 @@ star row.
 
 ```php
 RatingColumn::make('score')
-    ->max(10)                          // default: 5
+    ->label('Score')
+    ->max(5)                           // the default; ->max(10) for a ten-star row
     ->allowHalf()                      // 2.5 draws a half-filled star
     ->showValue()                      // print the number beside the stars
 ```
+
+<!-- preview: table-column-surfaces -->
 
 Without `allowHalf()` a fractional value simply fills the stars it has passed.
 

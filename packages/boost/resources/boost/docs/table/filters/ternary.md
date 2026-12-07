@@ -19,11 +19,14 @@ use NyonCode\WireTable\Filters\TernaryFilter;
 ## Basic Boolean
 
 ```php
-TernaryFilter::make('is_active')
+TernaryFilter::make('is_published')
+    ->label('Published')
 // Shows: All | Yes | No
-// Yes: WHERE is_active = 1
-// No: WHERE is_active = 0
+// Yes: WHERE is_published = 1
+// No: WHERE is_published = 0
 ```
+
+<!-- preview: table-ternary-range-filters -->
 
 ## Nullable Column
 

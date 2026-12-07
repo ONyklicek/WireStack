@@ -135,6 +135,8 @@ return $table
 
 Akce otevře slide-over s historií záznamu.
 
+<!-- preview: landing-audit -->
+
 ## Manuální audit události
 
 Audit události můžete odesílat ručně pro operace, které neprocházejí auditovanou událostí modelu.
