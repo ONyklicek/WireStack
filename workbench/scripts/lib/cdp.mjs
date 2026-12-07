@@ -162,10 +162,11 @@ export async function openPage({ url, shotPrefix, width = 1200, height = 1200, m
 
   cdp.on((msg) => {
     if (msg.method === 'Runtime.exceptionThrown') {
-      consoleErrors.push(msg.params?.exceptionDetails?.exception?.description ?? 'exception');
+      const details = msg.params?.exceptionDetails;
+      consoleErrors.push(describeRemote(details?.exception, details?.text ?? 'exception'));
     }
     if (msg.method === 'Runtime.consoleAPICalled' && msg.params?.type === 'error') {
-      consoleErrors.push((msg.params.args ?? []).map((a) => a.value ?? a.description ?? '').join(' '));
+      consoleErrors.push((msg.params.args ?? []).map((a) => describeRemote(a, '')).join(' '));
     }
     if (msg.method === 'Network.responseReceived') {
       const status = msg.params?.response?.status;
@@ -276,6 +277,23 @@ async function launchChrome(chromeBin, chromeArgs, port, shotPrefix, attempts = 
   }
 
   throw last;
+}
+
+/*
+ * A thrown or logged value, as text. An Error has a description worth reading;
+ * a plain object (a promise rejected with `{ status: null, … }`, which is what
+ * Livewire rejects a cancelled request's action with) describes itself only as
+ * "Object", which told nobody anything when time-picker went red in CI. Its
+ * preview carries the properties.
+ */
+function describeRemote(remote, fallback) {
+  if (! remote) return fallback;
+  if (remote.value !== undefined) return typeof remote.value === 'string' ? remote.value : JSON.stringify(remote.value);
+  if (remote.subtype !== 'error' && remote.preview?.properties) {
+    const props = remote.preview.properties.map((p) => `${p.name}: ${p.value}`).join(', ');
+    return `${remote.description ?? remote.className ?? 'Object'} { ${props}${remote.preview.overflow ? ', …' : ''} }`;
+  }
+  return remote.description ?? fallback;
 }
 
 async function waitForDevtools(port, exited = () => null) {
