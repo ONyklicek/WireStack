@@ -157,6 +157,13 @@ hues stay first-class: `green` is literal green, distinct from a re-pointable
 | `getDestructiveTintClasses()` / `getDestructiveMenuItemClasses()` | a quiet delete that takes a tint under the pointer; a delete menu item |
 | `getBannerClasses()` / `getBannerActionClasses()` / `getBannerLinkClasses()` | a page banner (`warning` by default; `strong: true` for the louder one), its button and its second choice |
 
+The five field-state methods return important utilities (`!border-red-500`,
+`dark:!bg-red-900/30`). They are laid over the control's own gray border and
+primary focus ring, and two utilities of one property otherwise fall to
+whichever Tailwind writes later — by name, so `amber` would lose to `gray`, and
+the border would vanish in dark mode. Put them on a control of your own the same
+way, beside its ordinary classes.
+
 When adding a color or surface, extend the palette that owns it once —
 downstream columns, badges, actions, and toggles pick it up automatically. Keep utility
 names compatible with the lowest supported Tailwind version; use only

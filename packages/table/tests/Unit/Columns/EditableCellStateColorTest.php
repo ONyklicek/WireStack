@@ -69,11 +69,11 @@ afterEach(fn () => Schema::dropIfExists('ecsc_rows'));
 it('draws a rejected cell in red and a saved one in emerald by default', function () {
     $html = Livewire::test(EcscComponent::class)->html();
 
-    expect($html)->toContain('border-red-500 focus:border-red-500 focus:ring-red-500')
+    expect($html)->toContain('!border-red-500 focus:!border-red-500 focus:!ring-red-500')
         ->toContain('text-red-600 dark:text-red-400')
-        ->toContain('ring-2 ring-red-500')
-        ->toContain('bg-red-100 dark:bg-red-900/30 ring-red-500')
-        ->toContain('border-emerald-500 focus:border-emerald-500 focus:ring-emerald-500');
+        ->toContain('ring-2 !ring-red-500')
+        ->toContain('!bg-red-100 dark:!bg-red-900/30 !ring-red-500')
+        ->toContain('!border-emerald-500 focus:!border-emerald-500 focus:!ring-emerald-500');
 });
 
 it('re-colours every editable cell when the roles are re-pointed', function () {
@@ -81,10 +81,10 @@ it('re-colours every editable cell when the roles are re-pointed', function () {
 
     $html = Livewire::test(EcscComponent::class)->html();
 
-    expect($html)->toContain('border-rose-500 focus:border-rose-500 focus:ring-rose-500')
+    expect($html)->toContain('!border-rose-500 focus:!border-rose-500 focus:!ring-rose-500')
         ->toContain('text-rose-600 dark:text-rose-400')
-        ->toContain('ring-2 ring-rose-500')
-        ->toContain('bg-rose-100 dark:bg-rose-900/30 ring-rose-500')
-        ->toContain('border-teal-500 focus:border-teal-500 focus:ring-teal-500')
+        ->toContain('ring-2 !ring-rose-500')
+        ->toContain('!bg-rose-100 dark:!bg-rose-900/30 !ring-rose-500')
+        ->toContain('!border-teal-500 focus:!border-teal-500 focus:!ring-teal-500')
         ->not->toMatch('/(?<![\w-])(?:[\w-]+:)*(?:border|ring|text|bg)-(?:red|green|emerald)-\d/');
 });

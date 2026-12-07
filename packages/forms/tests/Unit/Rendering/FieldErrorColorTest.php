@@ -36,7 +36,7 @@ function renderRejectedField(Field $field): string
 it('draws a rejected field in red by default', function () {
     $html = renderRejectedField(TextInput::make('email')->required());
 
-    expect($html)->toContain('border-red-500 focus:border-red-500 focus:ring-red-500')
+    expect($html)->toContain('!border-red-500 focus:!border-red-500 focus:!ring-red-500')
         ->toContain('text-red-600 dark:text-red-400');
 });
 
@@ -50,8 +50,8 @@ it('re-colours a rejected field when danger is re-pointed', function (Field $fie
         ->toContain('text-rose-600 dark:text-rose-400')
         ->not->toMatch('/(?<![\w-])(?:[\w-]+:)*(?:border|ring|text)-red-\d/');
 })->with([
-    'text input' => [fn () => TextInput::make('email')->required(), 'border-rose-500 focus:border-rose-500 focus:ring-rose-500'],
-    'textarea' => [fn () => Textarea::make('notes')->required(), 'border-rose-500 focus:border-rose-500 focus:ring-rose-500'],
-    'date picker' => [fn () => DateTimePicker::make('starts_at')->required(), 'border-rose-500 focus:border-rose-500 focus:ring-rose-500'],
-    'native select' => [fn () => Select::make('plan')->options(['a' => 'A'])->native()->required(), 'border-rose-500'],
+    'text input' => [fn () => TextInput::make('email')->required(), '!border-rose-500 focus:!border-rose-500 focus:!ring-rose-500'],
+    'textarea' => [fn () => Textarea::make('notes')->required(), '!border-rose-500 focus:!border-rose-500 focus:!ring-rose-500'],
+    'date picker' => [fn () => DateTimePicker::make('starts_at')->required(), '!border-rose-500 focus:!border-rose-500 focus:!ring-rose-500'],
+    'native select' => [fn () => Select::make('plan')->options(['a' => 'A'])->native()->required(), '!border-rose-500'],
 ]);

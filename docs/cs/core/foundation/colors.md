@@ -160,6 +160,13 @@ samy na sebe.
 | `getDestructiveTintClasses()` / `getDestructiveMenuItemClasses()` | tiché smazání, které pod kurzorem dostane tint; položka menu pro smazání |
 | `getBannerClasses()` / `getBannerActionClasses()` / `getBannerLinkClasses()` | banner stránky (výchozí `warning`; `strong: true` pro ten hlasitější), jeho tlačítko a jeho druhá volba |
 
+Pět metod pro stav pole vrací utility s `!important` (`!border-red-500`,
+`dark:!bg-red-900/30`). Kladou se přes vlastní šedý rámeček ovládacího prvku a
+primární focus ring, a ze dvou utilit téže vlastnosti jinak vyhraje ta, kterou
+Tailwind zapíše později — podle jména, takže `amber` by prohrál se `gray` a
+rámeček by v tmavém režimu zmizel. Na vlastní ovládací prvek je dejte stejně,
+vedle jeho běžných tříd.
+
 Při přidávání barvy nebo povrchu rozšiřte jednou paletu, která ji vlastní — navazující
 sloupce, badge, akce a toggly ho vyzvednou automaticky. Udržujte utility
 názvy kompatibilní s nejnižší podporovanou verzí Tailwindu; používejte jen

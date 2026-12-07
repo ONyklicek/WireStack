@@ -258,6 +258,11 @@ removed in 3.0.
   `Primitives::successCheck()` are drawn in `success` (emerald) instead of a literal green; the remove buttons of
   `KeyValue` and `FileUpload` take the same `-600` hover as every other remove; and the media manager's error strip
   uses the alert shades.
+- **A rejected field shows its border in dark mode, and in any role.** The error border sat on top of the control's
+  own `dark:border-gray-600`, which won in dark mode, so a field with an error had no coloured border there at all.
+  In light mode it won only by luck of Tailwind's ordering: `red` and `rose` sort after `gray`, but a role pointed at
+  `amber`, `cyan` or `emerald` lost to it as well. A field's error border, ring and switch track are now marked
+  important, so they win in both modes whatever the role.
 - **No deprecation notice per coloured render.** About thirty call sites asked a colour resolver as
   `HasColor::getX()`, a static call on the trait itself, which PHP 8.1 deprecated. They ask
   `Foundation\View\Palette`, as Blade views are meant to.

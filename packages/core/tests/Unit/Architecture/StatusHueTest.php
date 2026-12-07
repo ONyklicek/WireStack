@@ -108,6 +108,7 @@ it('finds a literal status hue when one is written', function () {
         'class="bg-amber-50 ring-amber-200"',
         'focus-within:ring-rose-500',
         'class="text-green-700"',
+        "'!border-red-500 dark:!bg-red-900/30' => \$hasError,",
     ] as $markup) {
         expect(preg_match(STATUS_HUE_PATTERN, $markup))->toBe(1);
     }

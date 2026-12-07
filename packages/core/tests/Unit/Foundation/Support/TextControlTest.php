@@ -27,7 +27,7 @@ test('the base carries every always-on group, in the established order', functio
 });
 
 test('a rejected value gets red border and red ring, and nothing else', function () {
-    expect(TextControl::rejected())->toBe('border-red-500 focus:border-red-500 focus:ring-red-500');
+    expect(TextControl::rejected())->toBe('!border-red-500 focus:!border-red-500 focus:!ring-red-500');
 });
 
 test('the rejected group is not already in the base', function () {
