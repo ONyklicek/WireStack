@@ -14,6 +14,16 @@ use ReflectionClass;
 final class CastResolver
 {
     /**
+     * Cast maps already resolved by this instance, keyed by model class.
+     *
+     * A save resolves one attribute at a time; without this every attribute
+     * instantiated the model and reflected on it again.
+     *
+     * @var array<class-string<Model>, array<string, string>>
+     */
+    private array $resolved = [];
+
+    /**
      * Get the cast type for a specific attribute on a model.
      *
      * @param  class-string<Model>  $modelClass
@@ -33,10 +43,14 @@ final class CastResolver
      */
     public function resolveAll(string $modelClass): array
     {
+        if (isset($this->resolved[$modelClass])) {
+            return $this->resolved[$modelClass];
+        }
+
         /** @var Model $model */
         $model = new $modelClass;
 
-        return array_merge($model->getCasts(), $this->resolveMethodCasts($model));
+        return $this->resolved[$modelClass] = array_merge($model->getCasts(), $this->resolveMethodCasts($model));
     }
 
     /**
@@ -54,16 +68,16 @@ final class CastResolver
             return [];
         }
 
+        // Normalise through Eloquent's own reader so the array form
+        // (`[AsCollection::class, Collection::class]`) and Stringable cast
+        // objects come back as the same strings getCasts() would give.
         $resolver = Closure::bind(
-            static fn (Model $model): array => $model->casts(),
+            static fn (Model $model): array => $model->ensureCastsAreStringValues($model->casts()),
             null,
             $model::class,
         );
 
-        return array_map(
-            static fn (mixed $cast): string => (string) $cast,
-            $resolver($model),
-        );
+        return $resolver($model);
     }
 
     /**

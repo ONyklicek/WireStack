@@ -86,7 +86,7 @@ it('supports column span', function () {
 });
 
 it('supports polling', function () {
-    $widget = StatsOverviewWidget::make()->pollingInterval('30s');
+    $widget = StatsOverviewWidget::make()->poll('30s');
 
     expect($widget->isPolling())->toBeTrue()
         ->and($widget->getPollingInterval())->toBe('30s')

@@ -19,7 +19,7 @@
     $icon = $action->getIcon($record);
     $color = $action->getColor($record);
     $shortcutLabel = $action->getKeyboardShortcutLabel();
-    $shortcutAlpine = $action->getAlpineKeydownExpression();
+    $shortcutKeys = $action->getShortcutKeyExpression();
     // text-left: the button variant would otherwise center the label (UA default
     // for <button>), while <a> items align left — menu rows must match.
     $baseClasses = 'group flex w-full items-center px-4 py-2 text-sm text-left';
@@ -63,8 +63,8 @@
             {{-- The host's close(), never the window's: in a host without one the
                  name resolves to window.close(), and Safari closes the tab. --}}
             @click="close !== window.close && close()"
-            @if($shortcutAlpine)
-                x-on:keydown.{{ $shortcutAlpine }}.window.prevent="$el.click()"
+            @if($shortcutKeys)
+                x-on:keydown.{{ $shortcutKeys }}.window="{{ $action->getShortcutHandler($record !== null) }}"
             @endif
             class="{{ $classes }}"
             role="menuitem"

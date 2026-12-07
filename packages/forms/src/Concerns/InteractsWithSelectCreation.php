@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace NyonCode\WireForms\Concerns;
 
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use NyonCode\WireCore\Core\State\StateContainer;
 use NyonCode\WireCore\Foundation\Components\Component as FieldComponent;
@@ -40,6 +41,17 @@ trait InteractsWithSelectCreation
     public array $editOptionFormData = [];
 
     /**
+     * The values each Select's create-option modal made on this host, keyed by
+     * state path. A created option is valid on submit even when the option
+     * list does not carry it — and only the server says which ones those are,
+     * so the browser may read this and never write it.
+     *
+     * @var array<string, array<int, string|int>>
+     */
+    #[Locked]
+    public array $createdSelectOptions = [];
+
+    /**
      * Open the create-option modal for the Select bound to the given state path.
      */
     public function mountCreateOption(string $statePath): void
@@ -48,7 +60,7 @@ trait InteractsWithSelectCreation
             return;
         }
 
-        $field = $this->resolveFieldForAction($statePath);
+        $field = $this->resolveEditableFieldForAction($statePath);
 
         if (! $field instanceof Select || ! $field->hasCreateOptionForm()) {
             return;
@@ -72,7 +84,7 @@ trait InteractsWithSelectCreation
             return;
         }
 
-        $field = $this->resolveFieldForAction($statePath);
+        $field = $this->resolveEditableFieldForAction($statePath);
 
         if (! $field instanceof Select || ! $field->hasCreateOptionForm()) {
             $this->unmountCreateOption();
@@ -91,10 +103,18 @@ trait InteractsWithSelectCreation
         // Throws ValidationException on failure, leaving the modal open with errors.
         $form->validate();
 
-        $value = Select::normalizeOptionValue($field->createOption($form->getState()));
+        // Only what the option form declares and the user could edit: its state
+        // is the browser's, and a key it never asked for would otherwise be
+        // mass-assigned into the new record.
+        $value = Select::normalizeOptionValue($field->createOption($form->writableData($form->getState(), creating: true)));
 
         if ($value !== null) {
             $old = data_get($this, $statePath);
+
+            $this->createdSelectOptions[$statePath] = array_values(array_unique([
+                ...($this->createdSelectOptions[$statePath] ?? []),
+                $value,
+            ]));
 
             $this->selectCreatedOption($field, $statePath, $value);
 
@@ -160,7 +180,7 @@ trait InteractsWithSelectCreation
             return;
         }
 
-        $field = $this->resolveFieldForAction($statePath);
+        $field = $this->resolveEditableFieldForAction($statePath);
 
         if (! $field instanceof Select || ! $field->hasEditOptionForm() || $field->isMultiple()) {
             return;
@@ -168,7 +188,10 @@ trait InteractsWithSelectCreation
 
         $value = data_get($this, $statePath);
 
-        if ($value === null || $value === '' || is_array($value)) {
+        // The selected value is the browser's: open the modal only on an
+        // option this select offers, so neither the fill callback nor the
+        // form ever sees a record the field would not let the user pick.
+        if (! is_string($value) && ! is_int($value) || $value === '' || ! $field->offersOption($value)) {
             return;
         }
 
@@ -187,7 +210,7 @@ trait InteractsWithSelectCreation
             return;
         }
 
-        $field = $this->resolveFieldForAction($statePath);
+        $field = $this->resolveEditableFieldForAction($statePath);
 
         if (! $field instanceof Select || ! $field->hasEditOptionForm()) {
             $this->unmountEditOption();
@@ -199,7 +222,7 @@ trait InteractsWithSelectCreation
 
         $value = data_get($this, $statePath);
 
-        if ($form === null || $value === null || $value === '' || is_array($value)) {
+        if ($form === null || ! is_string($value) && ! is_int($value) || $value === '' || ! $field->offersOption($value)) {
             $this->unmountEditOption();
 
             return;
@@ -208,7 +231,9 @@ trait InteractsWithSelectCreation
         // Throws ValidationException on failure, leaving the modal open with errors.
         $form->validate();
 
-        $field->updateOption($value, $form->getState());
+        // Like the create path: only the fields the edit form declares and the
+        // user could change, never a key the modal's state gained on the way.
+        $field->updateOption($value, $form->editableData($form->getState()));
 
         // Push the (possibly renamed) label into the combobox's client-side
         // option map — same rationale as the created-option event.
@@ -292,9 +317,11 @@ trait InteractsWithSelectCreation
 
     /**
      * Provided by {@see InteractsWithFieldActions}, which every forms host also
-     * composes. Declared abstract so this trait resolves in isolation.
+     * composes. Declared abstract so this trait resolves in isolation. A select
+     * the user cannot see or edit opens no option modal: what that modal saves
+     * ends up as the field's value.
      */
-    abstract protected function resolveFieldForAction(string $statePath): ?FieldComponent;
+    abstract protected function resolveEditableFieldForAction(string $statePath): ?FieldComponent;
 
     /**
      * Provided by {@see InteractsWithFieldActions}. Resolves against the host's

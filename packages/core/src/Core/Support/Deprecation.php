@@ -22,9 +22,9 @@ final class Deprecation
      *
      * @param  string  $old  Old method name (e.g. 'polling')
      * @param  string  $new  New method name (e.g. 'poll')
-     * @param  string  $version  Version when it will be removed (e.g. '2.0')
+     * @param  string  $version  Version when it will be removed (e.g. '3.0')
      */
-    public static function method(string $old, string $new, string $version = '2.0'): void
+    public static function method(string $old, string $new, string $version = '3.0'): void
     {
         self::warn(
             "Method {$old}() is deprecated, use {$new}() instead. It will be removed in v{$version}.",
@@ -39,7 +39,7 @@ final class Deprecation
      * @param  string  $new  New class name
      * @param  string  $version  Version when it will be removed
      */
-    public static function classRenamed(string $old, string $new, string $version = '2.0'): void
+    public static function classRenamed(string $old, string $new, string $version = '3.0'): void
     {
         self::warn(
             "Class {$old} is deprecated, use {$new} instead. It will be removed in v{$version}.",
@@ -55,7 +55,7 @@ final class Deprecation
      * @param  string  $alternative  What to use instead
      * @param  string  $version  Version when it will be removed
      */
-    public static function property(string $class, string $property, string $alternative, string $version = '2.0'): void
+    public static function property(string $class, string $property, string $alternative, string $version = '3.0'): void
     {
         self::warn(
             "Property {$class}::\${$property} is deprecated, use {$alternative} instead. It will be removed in v{$version}.",

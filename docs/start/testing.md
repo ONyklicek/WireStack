@@ -225,12 +225,22 @@ it('finds the unpaid invoices', function () {
 ->filterTable(string $filter, mixed $value)                    // tableState.filters.<filter>
 ->resetTableFilters()
 ->selectTableRecords(iterable $records)                        // toggles each one
-->callTableAction(string $action, mixed $record, array $data = [])      // confirmed; with a form when $data is given
+->callTableAction(string $action, mixed $record, array $data = [])      // the click; with $data, through the modal
 ->callTableBulkAction(string $action, iterable $records, array $data = [])
 ->assertCanSeeTableRecords(iterable $records, bool $inOrder = false)
 ->assertCanNotSeeTableRecords(iterable $records)
 ->assertCountTableRecords(int $count)                           // every match, not only the page
 ```
+
+`callTableAction()` and `callTableBulkAction()` take the browser's path, so a test
+sees what a user would. Without `$data`, a row action runs the way its button
+does, `before()` hooks and halts included — it no longer passes a confirmed flag
+that skipped them, because the endpoint now ignores one. With `$data`, the macro
+opens the action's modal, writes each value into the modal's form and submits
+it: the form's validation and the action's hooks run, and a value that fails
+validation is a validation error in the test rather than a write. A bulk action
+always goes through its modal. An action without a modal has already run on the
+open call; its `$data` is ignored.
 
 ---
 

@@ -129,6 +129,17 @@ Action::make('export')
     ->action(fn () => $this->exportTable());
 ```
 
+Tatáž pravidla rozhodují dvakrát: jednou při vykreslení tlačítka a znovu, když se
+vrátí kliknutí, které akci jmenuje. Akce, kterou uživatel na záznamu spustit
+nesmí, se pro něj nevykreslí, a request, který ji přesto jmenuje, je odmítnut —
+prohlížeč umí poslat jakékoli jméno, takže skryté tlačítko nikdy není jedinou
+ochranou. Platí to na každém povrchu, kde se akce objevuje: řádkové, hromadné a
+hlavičkové akce, hlavičkové akce stránky, entry nebo hlavička sekce infolistu,
+widget i tlačítka v patičce modalu. Akce s `disabled()` se vykreslí neaktivní a
+při volání je odmítnuta. Vnořená akce — ve skupině akcí, nebo otevřená z modalu
+jiné akce — je dosažitelná jen tam, kde je dosažitelný její rodič: připojit ji
+podle jména neobejde autorizaci, viditelnost ani zakázaný stav rodiče.
+
 ## Formuláře
 
 Formuláře mohou používat policies modelu pro create a update.
@@ -167,6 +178,28 @@ return $form
     ]);
 ```
 
+### Pole, která uživatel nemohl upravit
+
+Uložení vezme hodnotu pole z prohlížeče jen tehdy, když ji uživatel mohl upravit.
+**Skryté** pole — skryté samo, přes `visibleWhen()`, nebo uvnitř skryté sekce — se
+nevaliduje ani nezapíše. **Zakázané** nebo **read-only** pole si ponechá hodnotu
+záznamu, u nového záznamu svůj `default()`. Vykreslit pole jako zakázané je slib
+v markupu; tady ho drží server, takže podvržený request nenastaví sloupec, který
+formulář jen zobrazuje.
+
+Hodnotu, kterou na zamčené pole nastaví váš vlastní kód — třeba přes `$set` —,
+uloží jen pole, které to řekne přes `->dehydrated()`. Tím se pole vrací do hry
+i s hodnotou z prohlížeče, takže po něm sáhněte jen tam, kde by změna hodnoty
+v prohlížeči nevadila:
+
+```php
+TextInput::make('total')
+    ->readOnly()
+    ->dehydrated();   // při uložení se zapíše, i když do něj uživatel psát nemůže
+```
+
+Celé pravidlo viz [Životní cyklus ukládání](../forms/save-lifecycle.md).
+
 ## Sortable
 
 Sortable operace by měly být chráněné v hoocích vaší Livewire komponenty.
@@ -179,6 +212,128 @@ public function beforeRowsReordered(array $orderedIds): void
 ```
 
 Hooky životního cyklu viz [Sortable řazení řádků](../sortable/row-sorting.md).
+
+## Stránky záznamů
+
+Stránky záznamů panelu se při vstupu ptají policy modelu. Routa říká, kdo smí
+otevřít *tento druh* stránky; jen policy říká, zda smí vidět nebo změnit *tento*
+záznam, a seznam, který nabízí *Upravit* jen tam, kde to `update` dovolí,
+nechrání nic, protože URL není seznam.
+
+| Stránka | Policy ability | Kdy |
+|------|----------------|-------|
+| Stránka zobrazení | `view` | při mountu stránky |
+| Stránka úprav | `update` | při mountu stránky a znovu při každém uložení |
+| Stránka vytvoření | `create` | při mountu stránky a znovu při uložení |
+
+Odmítnutí je 403. Model bez policy — nebo s policy, která danou ability
+nedeklaruje — chrání jen jeho routa, jako dosud: policy napsaná pro *Smazat*
+neříká nic o tom, kdo smí záznam otevřít.
+
+```php
+class InvoicePolicy
+{
+    public function view(User $user, Invoice $invoice): bool   // [tl! focus:start]
+    {
+        return $user->team_id === $invoice->team_id;
+    }
+
+    public function update(User $user, Invoice $invoice): bool
+    {
+        return $this->view($user, $invoice) && $invoice->paid_at === null;
+    }                                                          // [tl! focus:end]
+
+    // Žádné create(): stránku vytvoření dál chrání jen její routa.
+}
+```
+
+Stránky vnořeného resource najdou svého rodiče přes stránku zobrazení (nebo
+úprav) rodičovského resource — včetně jejího scope — a zeptají se rodičovské
+policy `view`, takže `orders/17/lines` odmítne přesně tehdy, kdy `orders/17`.
+Klíče záznamu a rodiče, pro které byla stránka otevřena, jsou zamčené: request
+nemůže otevřenou stránku nasměrovat na jiný záznam.
+
+Vlastní stránka přepíše dva hooky, které stránky záznamů používají —
+`authorizeRecordAccess()`, volaný jakmile je jisté, že záznam existuje, a
+`authorizeSave()`, volaný před uložením formuláře:
+
+```php
+class EditInvoice extends EditPage
+{
+    protected static ?string $resource = InvoiceResource::class;
+
+    protected function authorizeSave(): void
+    {
+        parent::authorizeSave();                    // update z policy
+        abort_if(Period::current()->isClosed(), 403); // a vlastní pravidlo
+    }
+}
+```
+
+Zbytek stránky záznamu viz [Panely: stránky](../panels/pages.md).
+
+## Práce na frontě
+
+Akce, export nebo import na frontě běží za uživatele, který je spustil. Job si
+nese klíč a guard uživatele, přihlásí ho na dobu svého běhu bez session a znovu
+ho odhlásí, ať skončí jakkoli — takže `authorize()`, policy i query scope, který
+čte `auth()`, na workeru odpovídají za tohoto uživatele přesně jako v requestu.
+Když uživatele už přihlásit nejde (účet zmizel), job je odmítnut, místo aby
+běžel za nikoho. Viz [Běh na frontě](../core/actions/lifecycle.md#beh-na-fronte).
+
+## Co smí volat prohlížeč
+
+Livewire nechá prohlížeč zavolat **každou veřejnou metodu**, kterou komponenta
+definuje, i každou veřejnou metodu traitů, které používá, a zapsat **každou
+veřejnou vlastnost**, která není zamčená. Vše, na co stránka z prohlížeče
+odpovídá, se proto kontroluje na serveru, a co je veřejné z jiného důvodu, je
+zavřené:
+
+- **`#[ServerOnly]`** označí veřejnou metodu, kterou smí volat PHP a prohlížeč ne.
+  Wire volání na ni selže přesně jako volání neznámé metody. Označení drží i přes
+  přepsání: podtřída nebo metoda třídy, která nahradí označenou metodu traitu,
+  zůstane odmítnutá, přestože se PHP atributy nedědí.
+- Vstupní body tabulky na straně PHP jsou označené: metody
+  `execute*ActionWithData()`, kterým modaly předávají validovaná data,
+  `queueTableExport()`, `queueTableImport()`, `importTable()`,
+  `buildTableExport()`, ladicí pomocníci (`dumpTableQuery()`, `getTableSql()` …)
+  a gettery dat (záznamy podle klíče, výběr, stránka, podřádky, souhrny).
+  Označená je i `recordForKey()` stránky resource.
+- Argument `$confirmed` metod `executeTableAction()`, `executeBulkAction()` a
+  `executeHeaderAction()` se ignoruje: potvrzený průchod spouští jen vlastní
+  odeslání modalu. PHP kód, který ho potřebuje, volá metody `*WithData()`.
+- Co rozhodl server a prohlížeč jen nese — kterou akci modal spustí, na kterém
+  záznamu, podle jakých pravidel — je zapečetěné a přepsaná kopie je odmítnuta.
+  Klíče, pro které byla stránka otevřena (záznam, rodič, skupina nastavení,
+  velikost stránky), jsou `#[Locked]`.
+
+Vaše vlastní komponenta se řídí stejným pravidlem. Veřejná metoda, která existuje
+kvůli jobu, testu nebo jiné třídě, je metoda, kterou prohlížeč může zavolat, takže
+ji označte:
+
+```php
+use Livewire\Component;
+use NyonCode\WireCore\Foundation\Attributes\ServerOnly;
+use NyonCode\WireTable\Concerns\WithTable;
+
+class ListInvoices extends Component
+{
+    use WithTable;
+
+    public function markPaid(int $id): void       // wire:click="markPaid(5)"
+    {
+        $invoice = Invoice::findOrFail($id);
+        $this->authorize('update', $invoice);
+        $this->settle($invoice);
+    }
+
+    #[ServerOnly]                                  // [tl! focus:start]
+    public function settle(Invoice $invoice): void // veřejná kvůli jobu a testu
+    {
+        $invoice->update(['paid_at' => now()]);
+    }                                              // [tl! focus:end]
+}
+```
 
 ## Související dokumentace
 

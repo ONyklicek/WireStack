@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace NyonCode\WireCore\Foundation\Concerns;
 
 use Closure;
-use ReflectionFunction;
+use NyonCode\WireCore\Foundation\Support\ContextualCallback;
 
 /**
  * Shown or hidden by a bool, or by a Closure asked about a context — the row an
@@ -67,7 +67,7 @@ trait HasContextualVisibility
     {
         $callback = $this->hiddenCallback;
 
-        if ($callback !== null && ($context !== null || (new ReflectionFunction($callback))->getNumberOfRequiredParameters() === 0)) {
+        if (ContextualCallback::applies($callback, $context)) {
             $result = (bool) $callback($context);
 
             return $this->hiddenCallbackInverts ? ! $result : $result;

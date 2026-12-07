@@ -60,6 +60,11 @@ That has three consequences worth knowing:
 - **A forged request is refused.** The `disabled` attribute a browser sees is
   cosmetic; the refusal happens again when the cell edit commits, under the row
   lock, in `CellEditPipeline::commit()`.
+- **Every editable column answers, not only the dedicated editors.** A column
+  made writable with a bare `->editable()` has no editor to push the rule into,
+  so the write pipeline asks the table directly
+  (`Table::isRecordEditLocked()`), on the commit and on the live validation
+  before it.
 - **The fill handle is covered for free.** A drag that writes one value down a
   hundred rows runs the same per-record gate for each of them, so the cancelled
   rows in the middle of the sweep are skipped and reported, not written.

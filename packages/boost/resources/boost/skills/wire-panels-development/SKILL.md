@@ -100,6 +100,11 @@ class User extends Authenticatable implements HasTenants
   a model to its owner *before anything is instantiated*, so metadata must answer without an instance.
 - **One `form()` serves create and edit.** Persistence stays the form's; the page binds the model and calls
   `save()`. The page owns host wiring (`public ?array $data`, `statePath('data')`), the resource does not.
+- **Who may open or change a record is the model policy's.** View asks `view`, edit `update` (on mount and
+  on save), create `create` — when the policy declares that method; without one the route guards alone. Write
+  the policy method rather than hiding the list's *Edit*. On a page of your own override
+  `authorizeRecordAccess()` / `authorizeSave()`; keep `$record`/`$parent` `#[Locked]`; find another page's record
+  through its `recordForKey()` (server-only), never a bare `find()`.
 - **A half-declared page throws rather than rendering empty** — no resource *and* no `table()`, or a
   resource with no `ProvidesResourceTable`. Empty reads as "no records" instead of as a mistake.
 - **`group()` takes a key, not a heading.** Register `NavigationGroup::make('sales')->label(…)->sort(10)`

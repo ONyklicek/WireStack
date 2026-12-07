@@ -6,8 +6,8 @@ namespace NyonCode\WireCore\Widgets;
 
 use NyonCode\WireCore\Foundation\Concerns\HasColor;
 use NyonCode\WireCore\Foundation\Concerns\HasExtraAttributes;
+use NyonCode\WireCore\Foundation\Concerns\HasIcon;
 use NyonCode\WireCore\Foundation\Concerns\InteractsWithColor;
-use NyonCode\WireCore\Foundation\Icons\Icon;
 use NyonCode\WireCore\Foundation\Support\EvaluatesClosures;
 use NyonCode\WireCore\Foundation\View\Sparkline;
 
@@ -42,6 +42,7 @@ class ProgressItem
 {
     use EvaluatesClosures;
     use HasExtraAttributes;
+    use HasIcon;
 
     // $color + color() + getColor() come from the canonical colour-state owner;
     // HasColor stays for the class-map resolvers (getSolidBgClass, …).
@@ -54,8 +55,6 @@ class ProgressItem
     protected ?string $description = null;
 
     protected ?string $formattedValue = null;
-
-    protected ?string $icon = null;
 
     public function __construct(protected string $label) {}
 
@@ -96,14 +95,6 @@ class ProgressItem
         return $this;
     }
 
-    /** Set the icon shown beside the label. */
-    public function icon(string|Icon|null $icon): static
-    {
-        $this->icon = $icon instanceof Icon ? $icon->value() : $icon;
-
-        return $this;
-    }
-
     public function getLabel(): string
     {
         return $this->label;
@@ -122,11 +113,6 @@ class ProgressItem
     public function getDescription(): ?string
     {
         return $this->description;
-    }
-
-    public function getIcon(): ?string
-    {
-        return $this->icon;
     }
 
     /** How far along the row is, as a number between 0 and 100. */
@@ -156,14 +142,14 @@ class ProgressItem
      */
     public function getBarColorClass(): string
     {
-        return HasColor::getSolidBgClass($this->color ?? 'primary');
+        return HasColor::getSolidBgClass($this->getColor() ?? 'primary');
     }
 
     /** Accent text class for the printed value, matching the bar's hue. */
     public function getValueColorClass(): string
     {
-        return $this->color !== null
-            ? HasColor::getTextColorClasses($this->color)
+        return $this->getColor() !== null
+            ? HasColor::getTextColorClasses($this->getColor())
             : 'text-gray-900 dark:text-white';
     }
 }

@@ -148,8 +148,14 @@ folder of resources is allowed to hold what they are built from. A class that
 does not autoload is not found: discovery goes through the autoloader, so it
 sees what the application can load.
 
-It is one directory listing and one `class_exists()` per file on every boot,
-which is why it is off until a directory is named.
+It is one directory listing and one `class_exists()` per file, which is why it
+is off until a directory is named — and why it is walked on every boot only
+while the configuration is not cached. Once `php artisan config:cache` (or
+`optimize`) has run, the list found is kept in `bootstrap/cache/wire-discovery.php`,
+stamped with the cached configuration's time, and read from there; caching the
+configuration again is what rescans. So while developing, a class added a
+second ago is found on the next request, and in production a class added by a
+deploy is found by the deploy's own `optimize` — there is no separate command.
 
 ## Reading The Registry
 
@@ -174,7 +180,7 @@ create and edit share, and the read-only view:
 use App\Models\Order;
 use NyonCode\WireCore\Infolists\Infolist;
 use NyonCode\WireCore\Infolists\Components\TextEntry;
-use NyonCode\WireForms\Components\Select;
+use NyonCode\WireForms\Components\BelongsToSelect;
 use NyonCode\WireForms\Components\TextInput;
 use NyonCode\WireForms\Forms\Form;
 use NyonCode\WireTable\Columns\MoneyColumn;
@@ -214,7 +220,7 @@ final class OrderResource implements
     {
         return $form->schema([
             TextInput::make('number')->required(),
-            Select::make('customer_id')
+            BelongsToSelect::make('customer_id')
                 ->relationship('customer', 'name')
                 ->required(),
         ]);
@@ -279,6 +285,16 @@ line is a 404, not somebody else's line; and a create page binds its form to
 `$order->lines()->make()`, so the new line is filed under the order with its key
 already set. The pages' URLs carry the parent, so *New*, the redirect after a
 save and the record's tabs all stay inside it.
+
+**The parent is found the way its own page finds it.** A child's URL is a way
+into its parent as well, so `orders/17/lines` must not list the lines of an order
+`orders/17` refuses. The parent record is therefore looked up through the parent
+resource's view page — or its edit page, when it has no view page — with
+`recordForKey()`, which runs that page's own `resolveRecord()`, scope and all;
+then the parent's `view` policy is asked, when it declares one, and a refusal is
+a 403. A parent resource with no record page of either kind is looked up by key,
+as before. The `$parent` key itself is `#[Locked]`, like a record page's
+`$record` (see [Who May Open A Record](pages.md#who-may-open-a-record)).
 
 **The trail and the tabs follow.** A line's page leads *Orders › ORD-17 › Order
 lines › Edit Order line*, the parent record named by its `name`, `title`,

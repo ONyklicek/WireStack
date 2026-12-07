@@ -148,8 +148,15 @@ resource smí obsahovat to, z čeho se skládají. Třída, která se nenačte
 autoloaderem, se nenajde: discovery jde přes autoloader, takže vidí to, co
 aplikace umí načíst.
 
-Při každém bootu je to jeden výpis adresáře a jedno `class_exists()` na soubor,
-a proto je to vypnuté, dokud se nějaký adresář nepojmenuje.
+Je to jeden výpis adresáře a jedno `class_exists()` na soubor, a proto je to
+vypnuté, dokud se nějaký adresář nepojmenuje — a proto se adresář prochází při
+každém bootu jen tehdy, když konfigurace není nacachovaná. Jakmile proběhne
+`php artisan config:cache` (nebo `optimize`), nalezený seznam se uloží do
+`bootstrap/cache/wire-discovery.php` s časovým razítkem nacachované konfigurace a
+čte se odtud; znovu nacachovaná konfigurace je to, co adresář projde znovu. Při
+vývoji se tedy třída přidaná před vteřinou najde při dalším requestu a
+v produkci třídu přidanou deployem najde jeho vlastní `optimize` — žádný zvláštní
+příkaz neexistuje.
 
 ## Čtení registru
 
@@ -174,7 +181,7 @@ formulář sdílený zakládáním i editací, a read-only pohled:
 use App\Models\Order;
 use NyonCode\WireCore\Infolists\Infolist;
 use NyonCode\WireCore\Infolists\Components\TextEntry;
-use NyonCode\WireForms\Components\Select;
+use NyonCode\WireForms\Components\BelongsToSelect;
 use NyonCode\WireForms\Components\TextInput;
 use NyonCode\WireForms\Forms\Form;
 use NyonCode\WireTable\Columns\MoneyColumn;
@@ -214,7 +221,7 @@ final class OrderResource implements
     {
         return $form->schema([
             TextInput::make('number')->required(),
-            Select::make('customer_id')
+            BelongsToSelect::make('customer_id')
                 ->relationship('customer', 'name')
                 ->required(),
         ]);
@@ -278,6 +285,16 @@ final class OrderLineResource implements DescribesResource, NestedResource, Prov
 řádek; a stránka založení váže formulář na `$order->lines()->make()`, takže nový
 řádek se založí pod objednávkou s už nastaveným klíčem. URL stránek nesou
 rodiče, takže *Nový*, přesměrování po uložení i záložky záznamu zůstanou uvnitř.
+
+**Rodič se hledá tak, jak ho hledá jeho vlastní stránka.** URL potomka je
+zároveň cesta k rodiči, takže `orders/17/lines` nesmí vypsat řádky objednávky,
+kterou `orders/17` odmítne. Rodičovský záznam se proto hledá přes stránku detailu
+rodičovského resource — nebo přes jeho editaci, když detail nemá — metodou
+`recordForKey()`, která spustí vlastní `resolveRecord()` té stránky i se scope;
+pak se zeptá policy rodiče na `view`, pokud ji deklaruje, a odmítnutí je 403.
+Rodičovský resource bez stránky záznamu kteréhokoli druhu se hledá podle klíče
+jako dřív. Samotný klíč `$parent` je `#[Locked]`, stejně jako `$record` stránky
+záznamu (viz [Kdo smí otevřít záznam](pages.md#kdo-smi-otevrit-zaznam)).
 
 **Drobečková navigace a záložky následují.** Stránka řádku vede *Orders ›
 ORD-17 › Order lines › Edit Order line*, rodičovský záznam pojmenovaný podle

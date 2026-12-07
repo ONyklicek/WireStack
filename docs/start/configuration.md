@@ -204,6 +204,20 @@ WIRE_NOTIFICATIONS_DRIVER=livewire
 
 See [Core Notifications](../core/notifications/index.md) for usage examples.
 
+### Search
+
+```php
+'search' => [
+    'max_terms' => 16,
+],
+```
+
+How many words of a search term are searched. Every word becomes a clause per
+searchable column, each with its own binding, so an unbounded term is an
+unbounded statement — a pasted page of text runs past what a database accepts in
+one query. The words past this many are ignored. A search box can set its own
+with `SearchConfig::maxTerms()`; neither goes below one.
+
 ### Icons
 
 | Key | Purpose |
@@ -520,6 +534,7 @@ return [
     'order_column' => 'sort_order',
     'sortablejs_cdn' => null,
     'animation' => 150,
+    'reorder_limit' => 1000, // rows reorder mode loads at most; 0 or null loads all
     'user_model' => 'App\\Models\\User',
     'user_key_type' => 'id', // 'uuid' / 'ulid' for non-integer user keys
 ];
@@ -530,6 +545,8 @@ own bundle — reordering needs no CDN request, so it works offline and under a 
 CSP. Set it only if your **own** code needs a global `window.Sortable`: the tag is then
 loaded *in addition to* the bundle, never instead of it, and the drag controller uses
 the bundled copy either way.
+
+Reorder mode drops pagination unless the table asks for `paginatedWhileReordering()`, so `reorder_limit` bounds what it loads: the first 1,000 rows in order-column order by default. A drop only exchanges the positions of the rows it moved, so the rows past the limit are never disturbed, and search and filters stay applied to reach them.
 
 Set `user_key_type` to `uuid` or `ulid` (before running the column-order migration) when your user model uses a non-integer primary key.
 
@@ -589,6 +606,7 @@ return [
     'tools' => [
         'database_query' => env('WIRE_BOOST_DATABASE_QUERY', false),
         'tinker' => env('WIRE_BOOST_TINKER', false),
+        'tinker_outside_local' => env('WIRE_BOOST_TINKER_OUTSIDE_LOCAL', false), // [tl! focus]
         'browser_logs' => env('WIRE_BOOST_BROWSER_LOGS', true),
     ],
     'scan' => [
@@ -604,7 +622,7 @@ return [
 ];
 ```
 
-Enable `database-query` and `tinker` only when you trust the agent connecting to the server. See
+Enable `database-query` and `tinker` only when you trust the agent connecting to the server. `database-query` runs read-only at the database driver, whatever the statement says. `tinker` runs only on a local application (`APP_ENV=local`) even when it is switched on; `tinker_outside_local` lets it run anywhere else too. See
 [MCP Server & Tools](../boost/mcp-tools.md).
 
 ## Audit

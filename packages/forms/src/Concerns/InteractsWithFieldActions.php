@@ -5,12 +5,17 @@ declare(strict_types=1);
 namespace NyonCode\WireForms\Concerns;
 
 use Livewire\Component;
+use NyonCode\WireCore\Actions\BaseAction;
 use NyonCode\WireCore\Foundation\Components\Component as FieldComponent;
+use NyonCode\WireCore\Foundation\Contracts\ActionContract;
 use NyonCode\WireCore\Foundation\Contracts\HasFieldActions;
 use NyonCode\WireCore\Foundation\Contracts\HasStateAccessors;
+use NyonCode\WireForms\Components\Button;
+use NyonCode\WireForms\Components\Field;
 use NyonCode\WireForms\Components\Select;
 use NyonCode\WireForms\Components\TiptapEditor;
 use NyonCode\WireForms\Forms\Form;
+use NyonCode\WireForms\Support\StateAccess;
 
 /**
  * Livewire action endpoint backing field-level actions: affix actions
@@ -41,7 +46,7 @@ trait InteractsWithFieldActions
 
         $action = $field->getFieldAction($actionName);
 
-        if ($action === null) {
+        if ($action === null || ! $this->canRunFieldAction($field, $action)) {
             return;
         }
 
@@ -74,9 +79,12 @@ trait InteractsWithFieldActions
      */
     public function searchSelectOptions(string $statePath, string $search): array
     {
-        $field = $this->resolveFieldForAction($statePath);
+        $field = $this->resolveEditableFieldForAction($statePath);
 
-        if (! $field instanceof Select || ! $field->hasSearchResultsCallback()) {
+        // Only a select that searches the server answers here: one that ships
+        // its list (preloaded, native) has nothing to search remotely, and a
+        // callback it holds is not this endpoint's to run.
+        if (! $field instanceof Select || ! $field->isRemoteSearch()) {
             return [];
         }
 
@@ -96,7 +104,7 @@ trait InteractsWithFieldActions
      */
     public function searchEditorMentions(string $statePath, string $trigger, string $search): array
     {
-        $field = $this->resolveFieldForAction($statePath);
+        $field = $this->resolveEditableFieldForAction($statePath);
 
         if (! $field instanceof TiptapEditor) {
             return [];
@@ -106,12 +114,50 @@ trait InteractsWithFieldActions
     }
 
     /**
+     * Whether a field action may run: the user was offered it.
+     *
+     * The click names its field and action by string, so the request can name
+     * any of them. An action that is hidden, disabled or not authorised for the
+     * form's record does not run, and neither does a `Button` the form renders
+     * disabled. An affix or hint action on a disabled *input* still runs —
+     * that button renders enabled (a "copy" beside a read-only value), and the
+     * field's own value is not written from the browser either way.
+     */
+    private function canRunFieldAction(FieldComponent $field, ActionContract $action): bool
+    {
+        if ($field instanceof Button && $field->isDisabled()) {
+            return false;
+        }
+
+        if (! $action instanceof BaseAction) {
+            return ! $action->isHidden();
+        }
+
+        $record = $field instanceof Field ? $field->getRecord() : null;
+
+        return $action->canExecute($record) && ! $action->isDisabled($record);
+    }
+
+    /**
      * Locate the field bound to the given state path across every form the host
-     * exposes.
+     * exposes — one the user can see, since every caller is an endpoint the
+     * browser reaches with whatever path it likes.
      */
     protected function resolveFieldForAction(string $statePath): ?FieldComponent
     {
         return $this->resolveFieldIn($this->fieldActionForms(), $statePath);
+    }
+
+    /**
+     * {@see resolveFieldForAction()}, limited to a field the user can also
+     * edit — what a search box or a create/edit-option modal needs, since
+     * each of them ends in a value written to the field.
+     */
+    protected function resolveEditableFieldForAction(string $statePath): ?FieldComponent
+    {
+        $field = $this->resolveFieldForAction($statePath);
+
+        return $field instanceof Field && StateAccess::isEditable($field) ? $field : null;
     }
 
     /**
@@ -132,8 +178,8 @@ trait InteractsWithFieldActions
     {
         foreach ($forms as $form) {
             // Canonical lookup: resolves flat fields and fields inside repeater
-            // items (per-item schema) alike.
-            $component = $form->findComponentByStatePath($statePath);
+            // items (per-item schema) alike — shown ones only.
+            $component = $form->findShownComponentByStatePath($statePath);
 
             if ($component !== null) {
                 return $component;

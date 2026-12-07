@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace NyonCode\WireCore\Widgets\Concerns;
 
+use NyonCode\WireCore\Core\Support\Deprecation;
 use NyonCode\WireCore\Foundation\ValueObjects\PollDirective;
 
 /**
@@ -19,16 +20,30 @@ use NyonCode\WireCore\Foundation\ValueObjects\PollDirective;
  */
 trait HasPolling
 {
+    // poll() / pollOnlyVisible(): the vocabulary a table uses too
+    // ({@see \NyonCode\WireCore\Foundation\Contracts\Polls}).
     protected ?string $pollingInterval = null;
 
     protected bool $pollingOnlyVisible = true;
 
     /** Refresh the widget on an interval (e.g. "10s", "1m"); null disables polling. */
-    public function pollingInterval(?string $interval): static
+    public function poll(?string $interval = '5s'): static
     {
         $this->pollingInterval = $interval;
 
         return $this;
+    }
+
+    /**
+     * Refresh the widget on an interval.
+     *
+     * @deprecated since 2.11, use poll() instead; removed in 3.0.
+     */
+    public function pollingInterval(?string $interval): static
+    {
+        Deprecation::method('Widget::pollingInterval', 'Widget::poll', '3.0');
+
+        return $this->poll($interval);
     }
 
     public function getPollingInterval(): ?string
@@ -42,11 +57,23 @@ trait HasPolling
     }
 
     /** Poll only while the widget is scrolled into view (default true). */
-    public function pollingOnlyVisible(bool $onlyVisible = true): static
+    public function pollOnlyVisible(bool $onlyVisible = true): static
     {
         $this->pollingOnlyVisible = $onlyVisible;
 
         return $this;
+    }
+
+    /**
+     * Poll only while the widget is scrolled into view.
+     *
+     * @deprecated since 2.11, use pollOnlyVisible() instead; removed in 3.0.
+     */
+    public function pollingOnlyVisible(bool $onlyVisible = true): static
+    {
+        Deprecation::method('Widget::pollingOnlyVisible', 'Widget::pollOnlyVisible', '3.0');
+
+        return $this->pollOnlyVisible($onlyVisible);
     }
 
     public function isPollingOnlyVisible(): bool
@@ -73,7 +100,7 @@ trait HasPolling
             // and the tick keeps working exactly as it did.
             expression: $this->getKey() === null
                 ? null
-                : "refreshWidget('".$this->getKey()."')",
+                : "refreshWidget('".addslashes($this->getKey())."')",
         );
     }
 }

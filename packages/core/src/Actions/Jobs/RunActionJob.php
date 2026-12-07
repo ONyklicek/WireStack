@@ -15,6 +15,7 @@ use NyonCode\WireCore\Core\Actions\ActionContext;
 use NyonCode\WireCore\Core\Actions\ActionPipeline;
 use NyonCode\WireCore\Core\Actions\ActionResult;
 use NyonCode\WireCore\Exceptions\QueuedActionException;
+use NyonCode\WireCore\Foundation\Support\QueuedInitiator;
 
 /**
  * Runs one action on a worker.
@@ -51,6 +52,7 @@ class RunActionJob implements ShouldQueue
      * @param  array<int, mixed>  $recordKeys  Keys, not models — resolved fresh in the job.
      * @param  array<string, mixed>  $formData  Whatever the modal submitted.
      * @param  string|null  $completionMessage  Sent when the action finishes, if set.
+     * @param  QueuedInitiator  $initiator  Who started it — signed in for the job's duration.
      */
     public function __construct(
         public readonly string $host,
@@ -58,9 +60,26 @@ class RunActionJob implements ShouldQueue
         public readonly array $recordKeys = [],
         public readonly array $formData = [],
         public readonly ?string $completionMessage = null,
+        public readonly QueuedInitiator $initiator = new QueuedInitiator,
     ) {}
 
+    /**
+     * Run the action as the user who started it.
+     *
+     * A worker has nobody signed in, so without this an action that authorizes
+     * against the user refused, and the completion notice — which the database
+     * driver addresses to the signed-in user — went to nobody. They are signed
+     * out again however the job ends: the worker's next job is somebody else's.
+     */
     public function handle(): void
+    {
+        QueuedInitiator::carriedBy($this)->runAs(
+            fn () => $this->run(),
+            fn () => throw QueuedActionException::initiatorUnavailable($this->actionName, $this->host),
+        );
+    }
+
+    private function run(): void
     {
         $host = $this->resolveHost();
         $action = $this->resolveAction($host);

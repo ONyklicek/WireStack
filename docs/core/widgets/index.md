@@ -38,8 +38,8 @@ use NyonCode\WireCore\Widgets\Widget;
 Every widget supports:
 
 ```php
-->heading(?string $heading)          // widget title
-->description(?string $description)  // subtitle text
+->heading(string|Closure|null $heading)          // widget title
+->description(string|Closure|null $description)  // subtitle text
 ->columnSpan(int|string $span)       // grid column span (1-12, 'full')
 ->extraAttributes(array $attrs)      // custom HTML attributes
 ->hidden(bool|Closure $hidden)       // visibility control
@@ -68,26 +68,29 @@ use NyonCode\WireCore\Widgets\Concerns\HasPolling;
 
 ```php
 StatsOverviewWidget::make()
-    ->pollingInterval('30s')
+    ->poll('30s')
     ->stats([...])
 
 ChartWidget::make()
-    ->pollingInterval('60s')
-    ->pollingOnlyVisible()            // pause polling when widget is off-screen
+    ->poll('60s')
+    ->pollOnlyVisible()            // pause polling when widget is off-screen
 ```
 
 ### Polling API
 
 ```php
-->pollingInterval(?string $interval)       // '5s', '10s', '30s', '60s', etc.
+->poll(?string $interval = '5s')           // '5s', '10s', '30s', '60s', etc.
 ->getPollingInterval(): ?string
 ->isPolling(): bool
-->pollingOnlyVisible(bool $only = true)    // only poll when visible in viewport
+->pollOnlyVisible(bool $only = true)       // only poll when visible in viewport
 ->isPollingOnlyVisible(): bool
 ->getPollingDirective(): ?string           // returns wire:poll directive string
 ```
 
-> **Polling is visibility-aware by default.** `pollingOnlyVisible` defaults to `true`, so widgets use `wire:poll.visible` and pause requests while scrolled out of view. Call `->pollingOnlyVisible(false)` to keep refreshing off-screen.
+`poll()` and `pollOnlyVisible()` are the names a table uses too. The older `pollingInterval()` and
+`pollingOnlyVisible()` still work, raise a deprecation notice and are removed in 3.0.
+
+> **Polling is visibility-aware by default.** `pollOnlyVisible` defaults to `true`, so widgets use `wire:poll.visible` and pause requests while scrolled out of view. Call `->pollOnlyVisible(false)` to keep refreshing off-screen.
 
 ### A tick refreshes the widget, not the dashboard
 
@@ -115,7 +118,7 @@ name the key yourself:
 ```php
 StatsOverviewWidget::make()
     ->key('revenue')               // [tl! focus]
-    ->pollingInterval('30s')
+    ->poll('30s')
     ->stats([...])
 ```
 
@@ -799,9 +802,9 @@ Unauthorized widgets are automatically excluded from `getVisibleWidgets()`.
 
 ```php
 Widget::make(): static                              // static factory
-->heading(?string $heading): static
+->heading(string|Closure|null $heading): static
 ->getHeading(): ?string
-->description(?string $description): static
+->description(string|Closure|null $description): static
 ->getDescription(): ?string
 ->key(string $key): static
 ->getKey(): ?string
@@ -834,8 +837,8 @@ Inherited from traits:
 ->extraAttributes(array $attrs): static      // HasExtraAttributes
 ->getExtraAttributes(): array
 
-->pollingInterval(?string $interval): static // HasPolling
-->pollingOnlyVisible(bool $only = true): static
+->poll(?string $interval = '5s'): static // HasPolling
+->pollOnlyVisible(bool $only = true): static
 
 ->lazy(bool $condition = true): static       // CanBeLazy
 ->isLazy(): bool

@@ -10,6 +10,7 @@ use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Facades\DB;
 use NyonCode\WireCore\Core\Tenancy\CurrentTenant;
 use NyonCode\WireModuleTenants\Enums\MemberRole;
+use NyonCode\WireModuleTenants\Exceptions\TenantMembershipException;
 use NyonCode\WireModuleTenants\Models\Tenant;
 
 /**
@@ -73,6 +74,8 @@ final class Membership
     /** Put somebody in a company, in a role. */
     public static function add(Model $tenant, Model $user, MemberRole $role): void
     {
+        app(MembershipRoles::class)->forget();
+
         DB::table(self::table())->insert([
             self::tenantKey() => $tenant->getKey(),
             self::userKey() => $user->getKey(),
@@ -82,13 +85,65 @@ final class Membership
         ]);
     }
 
+    /**
+     * Put somebody in a company unless they are in it already — whose role is
+     * then kept. One statement, so two requests arriving at once cannot both
+     * find the person missing and both insert.
+     */
+    public static function join(Model $tenant, Model $user, MemberRole $role): void
+    {
+        app(MembershipRoles::class)->forget();
+
+        DB::table(self::table())->insertOrIgnore([
+            self::tenantKey() => $tenant->getKey(),
+            self::userKey() => $user->getKey(),
+            'role' => $role->value,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    /**
+     * Make a change that must leave the company an owner, refusing it when it
+     * would take away the last one.
+     *
+     * The count and the change are one transaction, with the owners' rows
+     * locked while it runs: checked first and written after, two owners
+     * stepping down at once each counted two owners, and both went.
+     *
+     * @param  callable(): void  $change
+     *
+     * @throws TenantMembershipException
+     */
+    public static function keepingAnOwner(Model $tenant, Model $member, callable $change): void
+    {
+        DB::transaction(static function () use ($tenant, $member, $change): void {
+            // Plucked rather than counted: Postgres refuses FOR UPDATE on an aggregate.
+            $owners = array_map('strval', self::of($tenant)
+                ->where('role', MemberRole::Owner->value)
+                ->lockForUpdate()
+                ->pluck(self::userKey())
+                ->all());
+
+            if (count($owners) <= 1 && in_array((string) $member->getKey(), $owners, true)) {
+                throw TenantMembershipException::lastOwner();
+            }
+
+            $change();
+        });
+    }
+
     public static function changeRole(Model $tenant, Model $user, MemberRole $role): void
     {
+        app(MembershipRoles::class)->forget();
+
         self::of($tenant)->where(self::userKey(), $user->getKey())->update(['role' => $role->value, 'updated_at' => now()]);
     }
 
     public static function remove(Model $tenant, Model $user): void
     {
+        app(MembershipRoles::class)->forget();
+
         self::of($tenant)->where(self::userKey(), $user->getKey())->delete();
     }
 
@@ -114,15 +169,28 @@ final class Membership
 
     public static function roleOf(Model $tenant, mixed $user): ?MemberRole
     {
-        if (! $user instanceof Model) {
-            return null;
-        }
+        return $user instanceof Model ? (self::roles($tenant)[(string) $user->getKey()] ?? null) : null;
+    }
 
-        $role = self::of($tenant)
-            ->where(self::userKey(), $user->getKey())
-            ->value('role');
+    /**
+     * Every member's role, by member key — read once a request
+     * ({@see MembershipRoles}).
+     *
+     * @return array<string, MemberRole>
+     */
+    public static function roles(Model $tenant): array
+    {
+        return app(MembershipRoles::class)->of((string) $tenant->getKey(), static function () use ($tenant): array {
+            $roles = [];
 
-        return is_string($role) ? MemberRole::tryFrom($role) : null;
+            foreach (self::of($tenant)->pluck('role', self::userKey()) as $member => $role) {
+                if (($role = MemberRole::tryFrom((string) $role)) !== null) {
+                    $roles[(string) $member] = $role;
+                }
+            }
+
+            return $roles;
+        });
     }
 
     public static function isOwner(Model $tenant, mixed $user): bool
@@ -132,9 +200,7 @@ final class Membership
 
     public static function owners(Model $tenant): int
     {
-        return self::of($tenant)
-            ->where('role', MemberRole::Owner->value)
-            ->count();
+        return count(array_filter(self::roles($tenant), static fn (MemberRole $role): bool => $role === MemberRole::Owner));
     }
 
     /** Whether this person is the company's only owner — the one who cannot go. */

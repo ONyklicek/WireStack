@@ -986,3 +986,19 @@ it('keeps a guest from writing a user-less row, which is the shared view', funct
         ->and($guest->getTableViews())->toBe([])
         ->and($guest->tableState->get('search'))->toBe('mine');
 });
+
+it('drops an all-matching selection when a view is applied', function () {
+    TablePreferenceManager::swap(new ArrayPreferenceDriver);
+
+    $component = savedViewComponent();
+    $component->tableState->set('search', 'ada');
+    $component->saveTableView('Ada');
+
+    $component->tableState->set('search', null);
+    $component->tableState->set('selection.mode', 'all');
+
+    $component->applyTableView('Ada');
+
+    expect($component->tableState->get('selection.mode'))->toBe('keys')
+        ->and($component->tableState->get('selection.records'))->toBe([]);
+});

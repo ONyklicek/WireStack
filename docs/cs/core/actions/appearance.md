@@ -21,13 +21,13 @@ Action::make('edit')
 // Nebo skrýt jen label
 Action::make('edit')
     ->icon('pencil')
-    ->hideLabel();          // onlyIcon() je totéž volání pod jménem, které se tu čte líp
+    ->hiddenLabel();        // label tlačítko dál pojmenuje pro asistenční technologie
 ```
 
-`iconButton()` a `hideLabel()` nejsou totéž: první dá tlačítku i čtvercový tvar
-icon buttonu a vlastní resolver barev, druhé jen odebere slova. `onlyIcon()` je
-alias pro `hideLabel(true)` — zůstal, protože přesně tohle to volání na místě
-řádkové akce znamená.
+`iconButton()` a `hiddenLabel()` nejsou totéž: první dá tlačítku i čtvercový tvar
+icon buttonu a vlastní resolver barev, druhé jen odebere slova. `hiddenLabel()` je
+jméno, které používá každá komponenta s labelem; starší `hideLabel()` a
+`onlyIcon()` dál fungují, vyvolají upozornění na zastarání a ve 3.0 zmizí.
 
 ## URL akce
 
@@ -63,7 +63,20 @@ Action::make('save')->keyboardShortcut('mod+s');
 Action::make('delete')->keyboardShortcut('Delete');
 ```
 
-Používá pod kapotou Alpine.js `@keydown`.
+Každé tlačítko se zkratkou ji poslouchá na celém okně, přes Alpine vazbu
+`@keydown`. Kdo na stisk klávesy odpoví:
+
+- **`mod` je Ctrl nebo Cmd.** `mod+s` se spustí na Ctrl+S ve Windows a Linuxu a
+  na Cmd+S na Macu; stačí kterákoli z nich. Výslovné `ctrl` dál znamená jen Ctrl.
+- **Jeden stisk spustí jednu akci.** Když stejnou zkratku nese víc tlačítek
+  (hlavičková akce a akce stránky, nebo řádková akce vykreslená na každém
+  řádku), stisk si vezme první tlačítko, které odpoví, a ostatní ustoupí.
+  Zakázané tlačítko neodpoví nikdy a stisk, na který nic neodpovědělo, si
+  ponechá výchozí chování prohlížeče.
+- **Řádková akce odpovídá jen na vlastním řádku** — na řádku pod ukazatelem nebo
+  na řádku, který drží fokus — takže `Delete` nesmaže všechny záznamy na stránce.
+  Nikdy se nespustí z klávesy napsané do inputu, textarey, selectu nebo
+  editovatelné oblasti: psaní do filtru nebo do inline buňky není zkratka.
 
 ## Outlined a velikost
 

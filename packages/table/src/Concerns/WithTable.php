@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Livewire\Component;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\WithPagination;
 use NyonCode\WireCore\Actions\Action;
 use NyonCode\WireCore\Actions\Concerns\InteractsWithActions;
@@ -31,10 +32,12 @@ use NyonCode\WireCore\Core\Plugin\HookTarget;
 use NyonCode\WireCore\Core\Query\QueryPlan;
 use NyonCode\WireCore\Core\State\StateContainer;
 use NyonCode\WireCore\Core\Support\Trans;
+use NyonCode\WireCore\Foundation\Attributes\ServerOnly;
 use NyonCode\WireCore\Foundation\Concerns\InteractsWithPartials;
 use NyonCode\WireCore\Foundation\Enums\Hook;
 use NyonCode\WireCore\Foundation\Preferences\Contracts\PreferenceDriver;
 use NyonCode\WireCore\Foundation\Preferences\Contracts\SharesViews;
+use NyonCode\WireCore\Foundation\Support\QueuedInitiator;
 use NyonCode\WireCore\Notifications\Notification;
 use NyonCode\WireForms\Concerns\DispatchesStateUpdates;
 use NyonCode\WireForms\Concerns\InteractsWithActionForms;
@@ -49,6 +52,8 @@ use NyonCode\WireTable\Data\CollectionRow;
 use NyonCode\WireTable\Data\EloquentDataSource;
 use NyonCode\WireTable\Events\TableRecordsChanged;
 use NyonCode\WireTable\Exceptions\CustomDataSourceException;
+use NyonCode\WireTable\Exceptions\ExportException;
+use NyonCode\WireTable\Exceptions\ImportException;
 use NyonCode\WireTable\Export\ExportAction;
 use NyonCode\WireTable\Export\ExportFormat;
 use NyonCode\WireTable\Export\Jobs\RunExportJob;
@@ -65,6 +70,7 @@ use NyonCode\WireTable\Import\TableImport;
 use NyonCode\WireTable\Preferences\TablePreferenceManager;
 use NyonCode\WireTable\Preferences\TableViewPayload;
 use NyonCode\WireTable\Services\CellEditPipeline;
+use NyonCode\WireTable\Services\EditableRecords;
 use NyonCode\WireTable\Services\FilterFacets;
 use NyonCode\WireTable\Services\SubRowQuery;
 use NyonCode\WireTable\Services\SummaryBatch;
@@ -75,7 +81,9 @@ use NyonCode\WireTable\Services\TableQueryService;
 use NyonCode\WireTable\Services\WriteGeneration;
 use NyonCode\WireTable\Support\CellEditOutcome;
 use NyonCode\WireTable\Support\ColumnLayout;
+use NyonCode\WireTable\Support\ModalStateWrites;
 use NyonCode\WireTable\Support\PollCommit;
+use NyonCode\WireTable\Support\QueuedTableHost;
 use NyonCode\WireTable\Support\RowRenderer;
 use NyonCode\WireTable\Support\RowStamps;
 use NyonCode\WireTable\Support\StateInvalidation;
@@ -240,6 +248,13 @@ trait WithTable
      */
     public function updatingTableState(mixed $value, string $path): void
     {
+        // The modal's own decisions (which action, which record, the halt's
+        // rules and redirect) are the server's; only the fields and the close
+        // flags are the browser's to write.
+        if (! ModalStateWrites::allows($path)) {
+            throw new CannotUpdateLockedPropertyException('tableState.'.$path);
+        }
+
         $this->rememberSelectionBeforeUpdate($path);
 
         $this->rememberActionFormStateBeforeUpdate('tableState.'.$path);
@@ -305,6 +320,7 @@ trait WithTable
     /**
      * Get the configured table instance
      */
+    #[ServerOnly]
     public function getTable(): Table
     {
         if ($this->tableInstance === null) {
@@ -721,6 +737,7 @@ trait WithTable
     /**
      * Check if polling should be active.
      */
+    #[ServerOnly]
     public function shouldPoll(): bool
     {
         if (! $this->tableState->get('polling.active')) {
@@ -769,6 +786,7 @@ trait WithTable
     /**
      * Get polling configuration for view.
      */
+    #[ServerOnly]
     public function getTablePollingConfig(): array
     {
         $table = $this->getTable();
@@ -783,6 +801,7 @@ trait WithTable
     /**
      * Get wire:poll attribute for table container.
      */
+    #[ServerOnly]
     public function getTablePollingAttribute(): ?string
     {
         $table = $this->getTable();
@@ -848,6 +867,7 @@ trait WithTable
      * asks for it, sees that order; a plan built here in `getTableProperty()` saw
      * the order the component declared and silently undid the reorder.
      */
+    #[ServerOnly]
     public function tableRenderPlan(): TableRenderPlan
     {
         // The records are sourced here rather than required as an argument so an
@@ -970,6 +990,7 @@ trait WithTable
     /**
      * Render the table view.
      */
+    #[ServerOnly]
     public function getTableProperty(): View
     {
         $table = $this->getTable();
@@ -1005,6 +1026,7 @@ trait WithTable
      * duplicate queries when areAllVisibleSelected() or selectAllRecords()
      * call this method after the initial render.
      */
+    #[ServerOnly]
     public function getTableRecords(): LengthAwarePaginator|Paginator|CursorPaginator|Collection
     {
         if ($this->cachedRecords !== null) {
@@ -1159,6 +1181,7 @@ trait WithTable
      * that went out of range for any other reason — a shared ?page=5 URL, a
      * filter that shrank the set, a concurrent delete — is caught too.
      */
+    #[ServerOnly]
     public function clampPageToBounds(): void
     {
         $this->getTableRecords();
@@ -1320,13 +1343,14 @@ trait WithTable
     /**
      * Current page for the query cache key suffix.
      *
-     * Cursor pagination encodes its position in the cursor parameter rather
-     * than a page number, so the raw request value is used there.
+     * Cursor pagination encodes its position in a cursor rather than a page
+     * number — the one the table holds in its state, which is what the query
+     * pages by. The request carries no cursor parameter to read.
      */
     protected function getQueryCachePage(): string
     {
         if ($this->getTable()->getPaginationMode() === 'cursor') {
-            return (string) request()->query('cursor', '');
+            return (string) $this->tableState->get('pagination.cursor', '');
         }
 
         return (string) $this->getPage();
@@ -1458,6 +1482,7 @@ trait WithTable
      * whether to subscribe at all, so a table without the opt-in ships no
      * listener and needs no channel authorization.
      */
+    #[ServerOnly]
     public function getTableLiveChannel(): ?string
     {
         $table = $this->getTable();
@@ -1533,6 +1558,7 @@ trait WithTable
     /**
      * Check if table is ready to display data
      */
+    #[ServerOnly]
     public function isTableReady(): bool
     {
         return (bool) $this->tableState->get('ready', false);
@@ -1569,7 +1595,11 @@ trait WithTable
         $this->tableState->set('filters', $this->emptyPanelFilterSlots());
         $this->tableState->set('columnFilters', $this->emptyColumnFilterSlots());
         $this->tableState->set('search', null);
-        $this->resetPage();
+
+        // The same consequences a control's own write has — the selection scope
+        // first among them: "all matching" must not quietly widen to the rows
+        // the cleared filters now let in.
+        $this->invalidateTableStateFor('filters');
     }
 
     /**
@@ -1647,6 +1677,7 @@ trait WithTable
      *
      * @return array<string, mixed>
      */
+    #[ServerOnly]
     public function getTableFilterPanelValues(): array
     {
         $values = $this->tableState->get($this->tableFilterPanelStateKey(), []);
@@ -1687,7 +1718,7 @@ trait WithTable
     public function resetColumnFilters(): void
     {
         $this->tableState->set('columnFilters', $this->emptyColumnFilterSlots());
-        $this->resetPage();
+        $this->invalidateTableStateFor('columnFilters');
     }
 
     /**
@@ -1716,7 +1747,7 @@ trait WithTable
         }
 
         $this->tableState->set('filters', $filters);
-        $this->resetPage();
+        $this->invalidateTableStateFor('filters');
     }
 
     /**
@@ -1768,6 +1799,7 @@ trait WithTable
      *
      * @return array<string, string>
      */
+    #[ServerOnly]
     public function getActiveFilterIndicators(): array
     {
         $filters = $this->tableState->get('filters', []);
@@ -1798,6 +1830,7 @@ trait WithTable
      *
      * @return array<string, string>
      */
+    #[ServerOnly]
     public function getActiveColumnFilterIndicators(): array
     {
         $values = $this->tableState->get('columnFilters', []);
@@ -1853,7 +1886,7 @@ trait WithTable
         $columnFilters = $this->tableState->get('columnFilters', []);
         $columnFilters[$column] = $state;
         $this->tableState->set('columnFilters', $columnFilters);
-        $this->resetPage();
+        $this->invalidateTableStateFor('columnFilters');
     }
 
     /**
@@ -1878,7 +1911,7 @@ trait WithTable
         }
 
         $this->tableState->set('columnFilters', $columnFilters);
-        $this->resetPage();
+        $this->invalidateTableStateFor('columnFilters');
     }
 
     /**
@@ -1902,6 +1935,7 @@ trait WithTable
      *                                                   second query when the caller already has them)
      * @return array [columnName => [['label' => ..., 'value' => ...], ...], ...]
      */
+    #[ServerOnly]
     public function computeTableSummaries(string $scope = 'query', mixed $parentRecord = null, ?Collection $subRecords = null): array
     {
         // The desktop `<tfoot>` and the mobile card footer are two renderings of
@@ -1968,6 +2002,7 @@ trait WithTable
     /**
      * Check if any column has a summary defined.
      */
+    #[ServerOnly]
     public function tableHasSummaries(): bool
     {
         $table = $this->getTable();
@@ -1985,6 +2020,7 @@ trait WithTable
      * Whether any sub-row column declares a 'query'-scoped summary — a grand
      * total of children across all parents, rendered in the main footer.
      */
+    #[ServerOnly]
     public function tableHasSubRowGrandTotals(): bool
     {
         $table = $this->getTable();
@@ -2014,6 +2050,7 @@ trait WithTable
      *
      * @return array<string, array<int, array<string, mixed>>> [columnName => [['label' => …, 'value' => …], …]]
      */
+    #[ServerOnly]
     public function computeSubRowGrandTotals(string $scope = 'query'): array
     {
         // Asked once for the desktop footer and once for the mobile one, same as
@@ -2107,6 +2144,7 @@ trait WithTable
      * Falls back to 'query' when 'selection' is active but nothing is selected,
      * so the footer never shows an empty selection total.
      */
+    #[ServerOnly]
     public function getSummaryScope(): string
     {
         $scope = $this->tableState->get('summary.scope', 'query');
@@ -2134,6 +2172,7 @@ trait WithTable
      *
      * @return array<int, string>
      */
+    #[ServerOnly]
     public function getSummaryScopeOptions(): array
     {
         $options = ['query', 'page'];
@@ -2152,6 +2191,15 @@ trait WithTable
      */
     public function toggleColumn(string $column): void
     {
+        // Only a column the picker offers may be shown or hidden: one that is
+        // not toggleable, not permitted, or taken out by hidden() stays as the
+        // table declared it, whatever name the browser sends.
+        $target = $this->getTable()->findColumn($column);
+
+        if ($target === null || ! $target->isToggleable() || ! $target->canView()) {
+            return;
+        }
+
         $hidden = $this->tableState->get('columns.hidden', []);
         $isHidden = in_array($column, $hidden, true);
 
@@ -2187,6 +2235,7 @@ trait WithTable
     /**
      * Check if column is visible
      */
+    #[ServerOnly]
     public function isColumnVisible(string $column): bool
     {
         $hidden = $this->tableState->get('columns.hidden', []);
@@ -2204,7 +2253,7 @@ trait WithTable
 
         $hidden = [];
         foreach ($table->getColumns() as $column) {
-            if ($column->isToggleable() && ! $column->isVisible()) {
+            if ($column->isToggledHiddenByDefault()) {
                 $hidden[] = $column->getName();
             }
         }
@@ -2250,6 +2299,7 @@ trait WithTable
      * hence the plain in_array over a list that is at most the number of groups
      * a user has clicked.
      */
+    #[ServerOnly]
     public function isGroupCollapsed(string $group): bool
     {
         return in_array($group, (array) $this->tableState->get('rows.collapsedGroups', []), true);
@@ -2310,6 +2360,7 @@ trait WithTable
      * Whether this user may publish and delete views everyone sees
      * ({@see Table::shareViews()}) — through a store that has an "everyone".
      */
+    #[ServerOnly]
     public function canShareTableViews(): bool
     {
         $table = $this->getTable();
@@ -2323,6 +2374,7 @@ trait WithTable
      *
      * @return array<int, string>
      */
+    #[ServerOnly]
     public function getSharedTableViews(): array
     {
         $table = $this->getTable();
@@ -2369,9 +2421,9 @@ trait WithTable
         $this->normalizePerPage();
 
         // A restored view changes which records are on screen, so the page it
-        // was saved on is not this view's page any more.
-        $this->resetPage();
-        $this->markTableViewChanged();
+        // was saved on is not this view's page any more — and "all matching"
+        // no longer names the rows the user chose.
+        $this->invalidateTableStateFor('filters');
     }
 
     /**
@@ -2397,6 +2449,7 @@ trait WithTable
      *
      * @return array<int, string>
      */
+    #[ServerOnly]
     public function getTableViews(): array
     {
         $key = $this->getTable()->getSavedViewsKey();
@@ -2510,6 +2563,7 @@ trait WithTable
     /**
      * Get halt modal configuration for view.
      */
+    #[ServerOnly]
     public function getHaltModalData(): array
     {
         return $this->tableState->get('modal.halt.config', []);
@@ -2521,6 +2575,7 @@ trait WithTable
      * The seam the shared bridge restores the halt form through — one owner for
      * "is a halt open", one for "get its form back".
      */
+    #[ServerOnly]
     public function isHaltModalVisible(): bool
     {
         return (bool) $this->tableState->get('modal.halt.show');
@@ -2646,8 +2701,9 @@ trait WithTable
             return;
         }
 
-        // A disabled action opens nothing: its form would only end in a refusal.
-        if ($action->isDisabled()) {
+        // A disabled, hidden or unauthorized action opens nothing: its form
+        // would only end in a refusal.
+        if ($action->isDisabled() || ! $action->canExecute()) {
             return;
         }
 
@@ -2673,10 +2729,17 @@ trait WithTable
 
     /**
      * Execute header action
+     *
+     * `$confirmed` is not honoured here: this is what a button calls, and the
+     * confirmed pass skips the action's before() hooks — where a halt, and
+     * often a guard, lives. Only {@see submitHaltModal()} starts that pass,
+     * after the halt's own form validated; code that must run it directly
+     * calls the `*WithData()` method with `confirmed: true`. The parameter
+     * stays for the signature.
      */
     public function executeHeaderAction(string $actionName, bool $confirmed = false): void
     {
-        $this->executeHeaderActionWithData($actionName, [], $confirmed);
+        $this->executeHeaderActionWithData($actionName, []);
     }
 
     // ==========================================
@@ -2762,17 +2825,14 @@ trait WithTable
         // ── Atomic update with optimistic locking ───────────────
         try {
             $outcome = DB::transaction(function () use ($table, $pipeline, $column, $columnName, $recordKey, $state, $recordVersion): CellEditOutcome {
-                // Lock the row
-                $record = $table->getQuery()
-                    ->where($table->getPrimaryKey(), $recordKey)
-                    ->lockForUpdate()
-                    ->first();
+                // Lock the row — found as the table lists it (see EditableRecords).
+                $record = app(EditableRecords::class)->lock($table, [(string) $recordKey])[(string) $recordKey] ?? null;
 
                 if (! $record) {
                     return CellEditOutcome::rejected(__('wire-table::messages.record_not_found'));
                 }
 
-                return $pipeline->commit($column, $columnName, $record, $state, $recordVersion);
+                return $pipeline->commit($column, $columnName, $record, $state, $recordVersion, $table);
             });
 
             // ── Post-transaction callbacks (outside lock) ──
@@ -2794,7 +2854,12 @@ trait WithTable
             return $outcome->toArray();
 
         } catch (Exception $e) {
-            return ['success' => false, 'message' => __('wire-table::messages.save_error', ['error' => $e->getMessage()])];
+            // Reported, not repeated: the exception's own words are the
+            // database's (a table, a column, a constraint), and they are for
+            // the log, not for the browser.
+            report($e);
+
+            return ['success' => false, 'message' => __('wire-table::messages.save_failed')];
         }
     }
 
@@ -2901,15 +2966,28 @@ trait WithTable
             return ['valid' => false, 'errors' => [__('wire-table::messages.column_not_found')]];
         }
 
+        $pipeline = app(CellEditPipeline::class);
+
+        // The same refusals the write makes, before anything else: a live check
+        // on a cell the write would refuse runs a column's rules and its
+        // beforeSave() for nobody, and tells a prober what they say.
+        if ($failure = $pipeline->guard($column)) {
+            return ['valid' => false, 'errors' => [$failure->message]];
+        }
+
         $record = $table->findRecord($recordKey);
 
         if (! $record) {
             return ['valid' => false, 'errors' => [__('wire-table::messages.record_not_found')]];
         }
 
+        if ($failure = $pipeline->guardRecord($column, $record, $table)) {
+            return ['valid' => false, 'errors' => [$failure->message]];
+        }
+
         // Dehydration and the rules live with the commit path, so this check and
         // the save it predicts cannot drift apart.
-        return app(CellEditPipeline::class)->validateAgainstRecord($column, $columnName, $value, $record);
+        return $pipeline->validateAgainstRecord($column, $columnName, $value, $record);
     }
 
     // ==========================================
@@ -2921,6 +2999,7 @@ trait WithTable
      *
      * @return array{sql: string, bindings: array}
      */
+    #[ServerOnly]
     public function getTableRawSql(): array
     {
         $query = $this->buildTableQuery();
@@ -2936,6 +3015,7 @@ trait WithTable
      *
      * @return string The complete SQL query
      */
+    #[ServerOnly]
     public function getTableSql(): string
     {
         return static::builderToSql($this->buildTableQuery());
@@ -2944,6 +3024,7 @@ trait WithTable
     /**
      * Dump the complete table query and continue.
      */
+    #[ServerOnly]
     public function dumpTableQuery(): void
     {
         dump([
@@ -2961,6 +3042,7 @@ trait WithTable
     /**
      * Dump the complete table query and stop execution.
      */
+    #[ServerOnly]
     public function ddTableQuery(): never
     {
         dd([
@@ -2978,6 +3060,7 @@ trait WithTable
     /**
      * Get all defined table columns with their names.
      */
+    #[ServerOnly]
     public function getTableColumnNames(): array
     {
         return $this->getTable()->getColumnNames();
@@ -2986,6 +3069,7 @@ trait WithTable
     /**
      * Dump columns info and continue.
      */
+    #[ServerOnly]
     public function dumpTableColumns(): void
     {
         $allColumnNames = $this->getTable()->getColumnNames();
@@ -3002,6 +3086,7 @@ trait WithTable
     /**
      * Get all defined table columns with full info.
      */
+    #[ServerOnly]
     public function getTableColumnsInfo(): array
     {
         return $this->getTable()->getColumnsInfo();
@@ -3010,6 +3095,7 @@ trait WithTable
     /**
      * Get database columns for the model.
      */
+    #[ServerOnly]
     public function getTableDatabaseColumns(): array
     {
         return $this->getTable()->getDatabaseColumns();
@@ -3018,6 +3104,7 @@ trait WithTable
     /**
      * Dump columns info and stop.
      */
+    #[ServerOnly]
     public function ddTableColumns(): never
     {
         $allColumnNames = $this->getTable()->getColumnNames();
@@ -3035,6 +3122,7 @@ trait WithTable
     /**
      * Get detailed database column info.
      */
+    #[ServerOnly]
     public function getTableDatabaseColumnsInfo(): array
     {
         return $this->getTable()->getDatabaseColumnsInfo();
@@ -3065,9 +3153,50 @@ trait WithTable
      */
     public function exportTable(string $format = 'csv'): StreamedResponse
     {
-        [$export, $query, $columns] = $this->buildTableExport(ExportFormat::from($format));
+        // A browser endpoint: the format is whatever the request says, so an
+        // unknown one is a bad request rather than a ValueError, and a known one
+        // still has to be one the table's ExportAction offers to this user.
+        $resolved = ExportFormat::tryFrom($format);
+
+        abort_if($resolved === null, 400);
+        abort_unless($this->allowsTableExport($resolved), 403);
+
+        [$export, $query, $columns] = $this->buildTableExport($resolved);
 
         return $export->download($query, $columns);
+    }
+
+    /**
+     * Whether the table's {@see ExportAction} lets the current user export in
+     * this format: shown, authorized, enabled, and offering it. A table that
+     * declares no ExportAction leaves exports to the host that wires them.
+     */
+    protected function allowsTableExport(ExportFormat $format): bool
+    {
+        $action = $this->firstTableHeaderAction(ExportAction::class);
+
+        return $action === null
+            || ($action->canExecute() && ! $action->isDisabled() && in_array($format, $action->getFormats(), true));
+    }
+
+    /**
+     * The first header action of a kind — how the export and import seams find
+     * the action that configures and guards them.
+     *
+     * @template T of object
+     *
+     * @param  class-string<T>  $class
+     * @return T|null
+     */
+    protected function firstTableHeaderAction(string $class): ?object
+    {
+        foreach ($this->getTable()->getHeaderActions() as $action) {
+            if ($action instanceof $class) {
+                return $action;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -3082,20 +3211,12 @@ trait WithTable
      *
      * @return array{0: TableExport, 1: Builder<Model>, 2: array<int, Column>}
      */
+    #[ServerOnly]
     public function buildTableExport(ExportFormat $format): array
     {
         $table = $this->getTable();
 
-        // Find ExportAction config if defined
-        $exportConfig = null;
-        foreach ($table->getHeaderActions() as $action) {
-            if ($action instanceof ExportAction) {
-                $exportConfig = $action->getExportConfig();
-                break;
-            }
-        }
-
-        $export = ($exportConfig ?? TableExport::make())->format($format);
+        $export = ($this->firstTableHeaderAction(ExportAction::class)?->getExportConfig() ?? TableExport::make())->format($format);
 
         // Use current filtered query
         $query = $this->getFilteredTableQuery();
@@ -3139,11 +3260,23 @@ trait WithTable
      * which needs a notification that survives the request, hence the database
      * driver.
      */
+    #[ServerOnly]
     public function queueTableExport(string $format = 'csv', ?string $disk = null, string $directory = 'exports'): void
     {
+        $resolved = ExportFormat::tryFrom($format);
+
+        if ($resolved === null || ! $this->allowsTableExport($resolved)) {
+            return;
+        }
+
+        if (! QueuedTableHost::canBeRebuilt(static::class)) {
+            throw ExportException::hostCannotBeRebuilt(static::class);
+        }
+
         // The state travels with it: without that the worker mounts fresh and a
-        // user who filtered to twenty rows would receive all ten thousand.
-        RunExportJob::dispatch(static::class, $format, $disk, $directory, $this->tableState->all());
+        // user who filtered to twenty rows would receive all ten thousand. The
+        // user travels too, for every scope and gate that asks auth().
+        RunExportJob::dispatch(static::class, $format, $disk, $directory, $this->tableState->all(), QueuedInitiator::current());
 
         $this->sendNotification(Notification::info(
             Trans::get('wire-table::messages.export_queued')
@@ -3162,9 +3295,22 @@ trait WithTable
      * {@see RunImportJob} for why this needed
      * no second copy of anything, unlike the export.
      */
+    #[ServerOnly]
     public function queueTableImport(string $path, ?string $disk = null): void
     {
-        RunImportJob::dispatch(static::class, $path, $disk);
+        // The same gate importTable() applies, here as well as on the worker: a
+        // refused import should not cost a job, nor arrive as a silent zero.
+        $importAction = $this->firstTableHeaderAction(ImportAction::class);
+
+        if ($importAction !== null && ! $importAction->canExecute()) {
+            return;
+        }
+
+        if (! QueuedTableHost::canBeRebuilt(static::class)) {
+            throw ImportException::hostCannotBeRebuilt(static::class);
+        }
+
+        RunImportJob::dispatch(static::class, $path, $disk, QueuedInitiator::current());
 
         $this->sendNotification(Notification::info(
             Trans::get('wire-table::messages.import_queued')
@@ -3179,17 +3325,11 @@ trait WithTable
      * (typically an uploaded temp file's real path), invalidates cached records so
      * the new rows render, and returns the per-row {@see ImportResult}.
      */
+    #[ServerOnly]
     public function importTable(string $filePath): ImportResult
     {
         $table = $this->getTable();
-
-        $importAction = null;
-        foreach ($table->getHeaderActions() as $action) {
-            if ($action instanceof ImportAction) {
-                $importAction = $action;
-                break;
-            }
-        }
+        $importAction = $this->firstTableHeaderAction(ImportAction::class);
 
         // Enforce the ImportAction's authorization server-side. importTable is a
         // public Livewire endpoint, so a client can invoke it directly — without

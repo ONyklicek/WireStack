@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace NyonCode\WireModuleMedia\Support;
 
+use Closure;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -11,7 +13,7 @@ use NyonCode\WireForms\Validation\Rules\AcceptedFileTypes;
 use NyonCode\WireModuleMedia\Actions\StoreUpload;
 
 /**
- * What the library takes: `wire-module-media.accepts` and `max_size`, as rules.
+ * What the library takes: `wire-module-media.accepts`, `refuses` and `max_size`, as rules.
  *
  * One owner, because a file reaches the library four ways — the drop zone, the
  * picker, the image editor and the resource's create page — and the two keys
@@ -44,6 +46,61 @@ final class UploadLimits
     }
 
     /**
+     * What is refused whatever `accepts` says — the types a browser runs.
+     *
+     * @return list<string> Lower case, extensions without their dot.
+     */
+    public static function refuses(): array
+    {
+        return array_values(array_filter(
+            array_map(static fn (mixed $entry): string => ltrim(strtolower(trim((string) $entry)), '.'), (array) config('wire-module-media.refuses', [])),
+            static fn (string $entry): bool => $entry !== '',
+        ));
+    }
+
+    /**
+     * Whether any of these extensions or MIME types is one the library refuses.
+     *
+     * Several of each, because a file has more than one answer to "what is
+     * this": the name it arrived with, the type the browser claimed, and the
+     * type its bytes are — and a page named `photo.png` is stored as `.html`.
+     *
+     * @param  array<int, string|null>  $types
+     */
+    public static function isRefused(array $types): bool
+    {
+        $refused = self::refuses();
+
+        foreach ($types as $type) {
+            $type = strtolower(trim(explode(';', (string) $type)[0]));
+
+            if ($type !== '' && in_array($type, $refused, true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Refuse a file already stored — the create page's, which its field wrote
+     * before the library saw it — and remove it, so nothing is left to serve.
+     *
+     * @throws ValidationException
+     */
+    public static function checkStored(Filesystem $storage, string $path, string $attribute = 'file'): void
+    {
+        $exists = $path !== '' && $storage->exists($path);
+        $type = $exists ? $storage->mimeType($path) : null;
+
+        if (self::isRefused([pathinfo($path, PATHINFO_EXTENSION), is_string($type) ? $type : null])) {
+            $storage->delete($path);
+
+            throw ValidationException::withMessages([$attribute => __('wire-module-media::messages.refused_type')]);
+        }
+    }
+
+    /**
      * The `accept` attribute for a file input, or null when anything goes.
      *
      * The browser's picker is a convenience and nothing more — a person can
@@ -70,6 +127,14 @@ final class UploadLimits
         if (! $accepted->isEmpty()) {
             $rules[] = $accepted;
         }
+
+        $rules[] = static function (string $attribute, mixed $value, Closure $fail): void {
+            if ($value instanceof UploadedFile && self::isRefused([
+                $value->getClientOriginalExtension(), $value->guessExtension(), $value->getMimeType(), $value->getClientMimeType(),
+            ])) {
+                $fail(__('wire-module-media::messages.refused_type'));
+            }
+        };
 
         return $rules;
     }

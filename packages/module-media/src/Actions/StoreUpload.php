@@ -11,9 +11,11 @@ use Illuminate\Validation\ValidationException;
 use League\Flysystem\FilesystemException;
 use NyonCode\WireModuleMedia\Models\Media;
 use NyonCode\WireModuleMedia\Models\MediaFolder;
+use NyonCode\WireModuleMedia\Support\MediaAccess;
 use NyonCode\WireModuleMedia\Support\StoredFileFacts;
 use NyonCode\WireModuleMedia\Support\Thumbnails;
 use NyonCode\WireModuleMedia\Support\UploadLimits;
+use Throwable;
 
 /**
  * An upload becomes a row — the one place that decides what that means.
@@ -85,10 +87,12 @@ final readonly class StoreUpload
         $duplicate = false;
         $storage = Storage::disk($disk);
 
+        UploadLimits::checkStored($storage, $path);
+
         $checksum = StoredFileFacts::checksum($storage->path($path));
 
         if ($checksum !== null) {
-            $existing = Media::query()->where('checksum', $checksum)->first();
+            $existing = $this->existingCopy($checksum);
 
             if ($existing !== null) {
                 // The copy just written is redundant the moment the row it would
@@ -108,18 +112,26 @@ final readonly class StoreUpload
         // field dehydrated to, and a disk that lost the file must not throw here.
         $exists = $path !== '' && $storage->exists($path);
 
-        $media = Media::create([
-            'folder_id' => $folder?->id,
-            'disk' => $disk,
-            'path' => $path,
-            'name' => $name !== '' ? $name : basename($path),
-            'mime_type' => $exists ? ($storage->mimeType($path) ?: null) : null,
-            'size' => $exists ? $storage->size($path) : 0,
-            'width' => $width,
-            'height' => $height,
-            'checksum' => $checksum,
-            'uploaded_by' => Auth::id() === null ? null : (string) Auth::id(),
-        ]);
+        try {
+            $media = Media::create([
+                'folder_id' => $folder?->id,
+                'disk' => $disk,
+                'path' => $path,
+                'name' => $name !== '' ? $name : basename($path),
+                'mime_type' => $exists ? ($storage->mimeType($path) ?: null) : null,
+                'size' => $exists ? $storage->size($path) : 0,
+                'width' => $width,
+                'height' => $height,
+                'checksum' => $checksum,
+                'uploaded_by' => Auth::id() === null ? null : (string) Auth::id(),
+            ]);
+        } catch (Throwable $e) {
+            // The bytes are on the disk and no row will ever point at them: on a
+            // public disk, a file anybody with the URL can still fetch.
+            $storage->delete($path);
+
+            throw $e;
+        }
 
         // After the row exists. On a queue where one is being worked, because
         // resizing a large photograph is seconds the person who dropped it spends
@@ -128,5 +140,21 @@ final readonly class StoreUpload
         Thumbnails::make($media);
 
         return $media;
+    }
+
+    /**
+     * The row this library already has for these bytes — one the user may see.
+     *
+     * Library-wide on purpose (the same photo from three screens is one row),
+     * but not past the policy: a row the user may not view was handed back in
+     * answer to an upload of the same bytes — its key, its name and its URL. A
+     * copy they cannot see is a new row of their own.
+     */
+    private function existingCopy(string $checksum): ?Media
+    {
+        return Media::query()
+            ->where('checksum', $checksum)
+            ->get()
+            ->first(static fn (Media $media): bool => MediaAccess::allows('view', $media));
     }
 }

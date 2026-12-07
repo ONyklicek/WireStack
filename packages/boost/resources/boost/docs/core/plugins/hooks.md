@@ -183,6 +183,14 @@ Several of those have an ordering worth knowing, because it is what makes them u
 
 The plugin manager does not enforce hook names. For application hooks, use names that describe your boundary, such as `orders.exporting`, `orders.exported`, `billing.invoice.saving`, or `crm.customer.synced`.
 
+**Register hooks at boot.** The plugin manager is a singleton, so under Octane it
+lives as long as the worker. A hook a service provider registers while the
+application boots stays for the worker's life, as it should. A hook registered
+later — from a component's `mount()`, a middleware, anything that runs while a
+request is served — belongs to that request: Octane's request-terminated event
+drops it, so it is not added again and run once more on every request the
+worker serves.
+
 ### Example: Add A Row To A Module's Detail Page
 
 The shape every module package needs: a resource ships a list, a form and a detail page, and the application adds to one of them without owning the class.

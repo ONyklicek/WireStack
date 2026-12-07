@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Casts\AsArrayObject;
+use Illuminate\Database\Eloquent\Casts\AsCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use NyonCode\WireCore\Core\Hydration\CastResolver;
@@ -205,6 +207,32 @@ it('reverse transforms array to Collection with collection cast', function () {
         ->and($result->all())->toBe([1, 2, 3]);
 });
 
+it('reverse transforms an empty form input to null for numeric and date casts', function (string $cast) {
+    expect((new ValueTransformer)->reverseTransform('', $cast))->toBeNull();
+})->with(['int', 'integer', 'float', 'decimal:2', 'datetime', 'date', 'immutable_datetime', 'timestamp']);
+
+it('reverse transforms an unparseable date to null instead of throwing', function () {
+    expect((new ValueTransformer)->reverseTransform('not a date', 'datetime'))->toBeNull();
+});
+
+it('reverse transforms a DateTimeInterface for a datetime cast without stringifying it', function () {
+    $result = (new ValueTransformer)->reverseTransform(new DateTimeImmutable('2024-06-15 10:30:00'), 'datetime');
+
+    expect($result)->toBeInstanceOf(Carbon::class)
+        ->and($result->toDateTimeString())->toBe('2024-06-15 10:30:00');
+});
+
+it('keeps a Collection passed to a collection cast', function () {
+    $result = (new ValueTransformer)->reverseTransform(collect([1, 2]), 'collection');
+
+    expect($result)->toBeInstanceOf(Collection::class)
+        ->and($result->all())->toBe([1, 2]);
+});
+
+it('keeps a numeric zero for an int cast', function () {
+    expect((new ValueTransformer)->reverseTransform('0', 'int'))->toBe(0);
+});
+
 // =============================================================================
 // CastResolver
 // =============================================================================
@@ -280,6 +308,72 @@ it('checks if a model has a cast for an attribute', function () {
     expect($resolver->hasCast(get_class($model), 'is_active'))->toBeTrue()
         ->and($resolver->hasCast(get_class($model), 'metadata'))->toBeTrue()
         ->and($resolver->hasCast(get_class($model), 'unknown'))->toBeFalse();
+});
+
+it('resolves array-form casts from the casts method as Eloquent does', function () {
+    $model = new class extends Model
+    {
+        /**
+         * @return array<string, mixed>
+         */
+        protected function casts(): array
+        {
+            return [
+                'tags' => [AsCollection::class, Collection::class],
+                'flags' => [AsArrayObject::class],
+                'is_active' => 'boolean',
+            ];
+        }
+    };
+
+    $resolver = new CastResolver;
+
+    expect($resolver->resolve(get_class($model), 'tags'))
+        ->toBe(AsCollection::class.':'.Collection::class)
+        ->and($resolver->resolve(get_class($model), 'flags'))->toBe(AsArrayObject::class)
+        ->and($resolver->resolve(get_class($model), 'is_active'))->toBe('boolean');
+});
+
+it('dehydrates a model whose casts method uses the array form', function () {
+    $model = new class extends Model
+    {
+        /**
+         * @return array<string, mixed>
+         */
+        protected function casts(): array
+        {
+            return ['tags' => [AsCollection::class, Collection::class]];
+        }
+    };
+
+    (new Dehydrator(new ValueTransformer, new CastResolver))->dehydrate(['name' => 'Amelia', 'tags' => ['a']], $model);
+
+    expect($model->getAttributes()['name'])->toBe('Amelia');
+});
+
+it('instantiates a model once per class however many attributes it resolves', function () {
+    $model = new class extends Model
+    {
+        public static int $built = 0;
+
+        protected $casts = ['is_active' => 'boolean'];
+
+        public function __construct(array $attributes = [])
+        {
+            self::$built++;
+            parent::__construct($attributes);
+        }
+    };
+
+    $class = get_class($model);
+    $class::$built = 0;
+    $resolver = new CastResolver;
+
+    $resolver->resolve($class, 'is_active');
+    $resolver->resolve($class, 'name');
+    $resolver->hasCast($class, 'other');
+
+    expect($class::$built)->toBe(1);
 });
 
 // =============================================================================

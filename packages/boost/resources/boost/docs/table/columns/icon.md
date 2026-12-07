@@ -77,8 +77,8 @@ IconColumn::make('rating')
 ->iconSize(string $size)             // 'xs', 'sm', 'md', 'lg', 'xl'
 ->boolean(string|Icon $trueIcon = 'check-circle', string|Icon $falseIcon = 'x-circle')  // enable boolean mode
 ->trueIcon(string|Icon|null $icon)
-->falseIcon(string|Icon $icon)
-->trueColor(string|Color $color)
-->falseColor(string|Color $color)
+->falseIcon(string|Icon|null $icon)
+->trueColor(string|Color|null $color)
+->falseColor(string|Color|null $color)
 ->booleanColors(string|Color $true = 'success', string|Color $false = 'danger')
 ```

@@ -21,8 +21,10 @@ use Throwable;
  * half of the decision is a default.
  *
  * Even then, the account rules hold ({@see AccountGuard}): a super-admin is
- * only a super-admin's to sign in as, nobody signs in as themselves, and an
- * impersonation does not start another — the way back is always one step.
+ * only a super-admin's to sign in as, nobody signs in as themselves, nobody
+ * signs in as an account holding a permission they lack, and an impersonation
+ * does not start another — the way back is always one step. An account model
+ * with a `canBeImpersonated($by)` method has the last word on itself.
  *
  * The person who started it is kept in the session, not in a cookie or the
  * URL, and the guard's own `login()` does the switching both ways, so the
@@ -62,7 +64,13 @@ final class Impersonation
             return false;
         }
 
-        if (! AccountGuard::mayEdit($target, $actor)) {
+        if (! AccountGuard::mayEdit($target, $actor) || ! self::holdsNoMoreThan($target, $actor)) {
+            return false;
+        }
+
+        // The account's own say, for a rule only the application knows — a
+        // service account, a customer who has not agreed to it.
+        if (method_exists($target, 'canBeImpersonated') && ! $target->canBeImpersonated($actor)) {
             return false;
         }
 
@@ -81,6 +89,32 @@ final class Impersonation
         } catch (Throwable) {
             return false;
         }
+    }
+
+    /**
+     * Whether the person already holds every permission the account does.
+     *
+     * Signing in as somebody is holding everything they hold, so an account
+     * with a permission the person at the keyboard lacks is a way up rather
+     * than a way to look. Each is asked of the gate, not compared by name, so
+     * a wildcard the person holds (`billing.*`) covers what it covers. Nothing
+     * to compare without the permission layer on both models.
+     */
+    private static function holdsNoMoreThan(Model $target, Model $actor): bool
+    {
+        if (! method_exists($target, 'getAllPermissions')) {
+            return true;
+        }
+
+        $gate = Gate::forUser($actor);
+
+        foreach ($target->getAllPermissions() as $permission) {
+            if (! $gate->allows((string) $permission->getAttribute('name'))) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /** Whether the current session is somebody acting as somebody else. */

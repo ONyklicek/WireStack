@@ -148,7 +148,7 @@ it('carries header actions like every other widget', function () {
 });
 
 it('answers a poll tick and a filter like every other widget', function () {
-    expect(twWidget()->pollingInterval('30s')->usesPartialAnchor())->toBeTrue()
+    expect(twWidget()->poll('30s')->usesPartialAnchor())->toBeTrue()
         ->and(twWidget()->key('o')->filter(['week' => 'Week'])->getFilterExpression())
         ->toBe("filterWidget('o', \$event.target.value)");
 });

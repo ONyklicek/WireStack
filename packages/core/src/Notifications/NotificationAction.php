@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace NyonCode\WireCore\Notifications;
 
+use NyonCode\WireCore\Foundation\Colors\Color;
+
 /**
  * Immutable value object for a toast action button.
  *
@@ -92,8 +94,16 @@ final class NotificationAction
         return new self($this->label, $this->event, $this->payload, ! $keepOpen, $this->color, $this->url);
     }
 
-    public function color(?string $color): self
+    /**
+     * Set the button colour (a hue string or a `Color` enum).
+     *
+     * No Closure: the action is an immutable value that is stored with the
+     * notification, so the colour must already be a value.
+     */
+    public function color(string|Color|null $color): self
     {
+        $color = $color instanceof Color ? $color->value : $color;
+
         return new self($this->label, $this->event, $this->payload, $this->closes, $color, $this->url);
     }
 

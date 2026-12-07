@@ -59,6 +59,12 @@ abstract class Entry extends ViewComponent implements HasFieldActions
         return $this->record;
     }
 
+    /** An entry's actions act on the record it shows. */
+    protected function actionRecord(): mixed
+    {
+        return $this->record;
+    }
+
     /**
      * Resolve the raw state with a custom callback instead of reading the
      * record by name. Receives the bound record.

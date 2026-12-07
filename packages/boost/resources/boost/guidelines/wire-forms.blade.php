@@ -54,7 +54,7 @@ are addressed by name (`Wizard::make('signup')`).
 - `DateTimePicker`/`TimePicker` **display** in `config('wire-forms.date_format' | 'time_format' | 'datetime_format')` for their mode unless `->displayFormat()` says otherwise; the **stored** value keeps the state shape (`Y-m-d`, `H:i`, `Y-m-d\TH:i`), which is what `getFormat()` answers. A field that keeps seconds shows its raw state when the configured format has no `s`. `wire-forms.first_day_of_week` drives the calendar and `DateRangePicker`'s "this week".
 - Picker bounds: `minDate()`/`maxDate()` bound the days (a time they carry binds on that one day only); `minTime('06:00')->maxTime('18:00')` is a daily window that binds on **every** day of a time or datetime picker (and on both ends of `DateRangePicker::withTime()`), the stricter of the two winning on a bound day. Both are greyed out in the panel and repeated server-side by `DateWithinBounds`; `DateBoundary::timeOfDay()` reads the window and throws on anything but `H:i`/`H:i:s`.
 - From the mobile breakpoint up the picker panel is the desktop one (month/year grids behind the header, the clock dial, arrow/PageUp/Home keys, Today/Now); below it the phone's sheet, steppers or `touchOnMobile()` wheel are unchanged. `DateRangePicker` draws one `from – to` box over a two-month panel with the presets beside it on desktop (`wireDateRangePicker`, entangled to both ends' state paths) and its two pickers on a phone — which is why those two are `belowBreakpointOnly()` and say `aria-required` rather than `required`.
-- `FileUpload` is **store-on-submit** (orphan-free): `InteractsWithFileUploads` composes Livewire `WithFileUploads`; an upload stays a pending `TemporaryUploadedFile` (Livewire 4 appends new uploads onto a `multiple()` field's existing entries itself — do NOT add an `updated()`/`updating()` hook that merges them again, it double-counts what is already there; a single field keeps the newest) and is moved to the `disk()`/`directory()` only on **save** by a `SaveHandler` step (`FileUpload::storeUploadedFile`). The view lists stored paths + pending uploads with index-based `removeUploadedFile`, which writes through `StateContainer::writeInto()` so it works in an action modal too; `->deletable(false)` is read-only.
+- `FileUpload` is **store-on-submit** (orphan-free): `InteractsWithFileUploads` composes Livewire `WithFileUploads`; an upload stays a pending `TemporaryUploadedFile` (Livewire 4 appends new uploads onto a `multiple()` field's existing entries itself — do NOT add an `updated()`/`updating()` hook that merges them again, it double-counts what is already there; a single field keeps the newest) and is moved to the `disk()`/`directory()` only on **save** by a `SaveHandler` step (`FileUpload::storeUploadedFile`). The view lists stored paths + pending uploads with index-based `removeUploadedFile`, which writes through `StateContainer::writeInto()` so it works in an action modal too; `->deletable(false)` is read-only. On save the state may hold only fresh uploads, Livewire's signed temporary-upload references (resolved through Livewire, forged ones dropped) and stored references (disk-relative paths or URLs); **an absolute filesystem path is dropped unread** — store a server-side file yourself with `Storage::putFileAs()` and put the returned path in the state. `removeUploadedFile` needs a shown, editable, deletable field and, with `deletesFromDisk()`, deletes only a path the field's saved record holds. Files stored by a save that then fails are deleted again.
 - `Radio` has display variants: `->cards()` (selectable cards, `->inline()` for a row,
   `->hideIndicator()` to drop the dot), `->segmented()` (pill over a track), and `->buttons()`
   (separate buttons, selected filled; `->inline()` for a row). `->icons([value => name])` and
@@ -63,6 +63,56 @@ are addressed by name (`Wizard::make('signup')`).
   variants take a size via the shared `HasSize` API (`->sm()`/`->md()`/`->lg()`), and `->color(...)`
   sets one group accent (shared `HasColor`). On mobile the segmented track stretches its segments
   to the full width; from `sm` up it keeps intrinsic width.
+
+### What a save takes from the browser
+
+Every value a save reads came back from the browser, so the server decides what it may write — not the markup:
+
+- **Hidden fields are neither validated nor written** — `hidden()`, `visible(false)`, a `visibleWhen()` that does
+  not hold, or any field inside a hidden `Section`/`Fieldset`/tab. The record keeps its value. `Hidden` is the
+  exception: it is validated and written as always.
+- **Disabled and `readOnly()` fields are validated but not taken from the browser.** On update the record keeps its
+  value; on create the field's own `->default()` is written. A layout's `disabled()` cascades to every field in it,
+  and a disabled `Repeater` disables every row.
+- **A value you set on the server (`$set` from a sibling, a field action) into a disabled or read-only field needs
+  `->dehydrated()`**, or it is dropped on save. That opt-in also lets the browser change it — validate it, or
+  recompute it in `mutateDataBeforeSave()` instead:
+
+      TextInput::make('total')->disabled()->dehydrated(),
+
+- A hidden or disabled relationship `Repeater` leaves its child rows untouched (an empty array no longer deletes them).
+- Writing form data yourself (an action modal, `Model::create($data)`) goes through
+  `$form->writableData($data)` — declared, writable keys only — and **`writableData($data, creating: true)` for a new
+  record**, so a locked field gets its default instead of being left out (and saved as `null`).
+- Persist, the relationship rows, self-saving fields (`Tags::relationship()`) and `afterSave()` run in **one DB
+  transaction** on the record's connection; a throw anywhere rolls the record back and deletes the files the save
+  stored. Do slow side effects (mail, HTTP) after `save()` returns or in a queued job, not in `afterSave()`.
+  `optimisticLock()` re-reads the row under `lockForUpdate()` inside that transaction — no `DB::transaction()` wrapper
+  is needed around `save()`.
+- **Choice fields hold to what they offer.** A `Select`/`Radio`/`CheckboxList` accepts only an offered value, on every
+  item for a multiple select or checkbox list (`tags.*`): literal or enum options become `in:`, closure options are
+  evaluated again on submit. A remote-search or create-option `Select` accepts a value its `getOptionLabelUsing()` /
+  `getOptionLabelsUsing()` resolves (or its create modal made) — without a label callback it refuses unlisted values,
+  so add one. `BelongsToSelect` always checks its `modifyOptionsQueryUsing()` scope, whatever its options or search.
+  `disabledOptions()` are refused unless the record already holds the value. Opt out with `->allowAnyValue()`; an
+  own `in:`/`Rule::in()`/`Rule::enum()` replaces the implicit rule. Edit-option opens/saves only an offered value and
+  `updateOptionUsing()` gets `editableData()`; `createOptionUsing()` gets `writableData()`.
+- A multiple `Select` and `Tags` enforce `minItems()`/`maxItems()` server-side. `Tags` items: string ≤ 255, distinct
+  unless `allowDuplicates()`, and with `allowNew(false)` a suggestion or a scoped related row.
+- `MorphToSelect` validates its `{name}_type`/`{name}_id` pair as form rules: a declared type, an id the type's scoped
+  query returns, both or neither.
+- Shared choice vocabulary: `disabledOptions()`/`allowAnyValue()` (Select, Radio, CheckboxList), `descriptions()`
+  (Radio, CheckboxList), `modifyOptionsQueryUsing()` + `titleAttribute()` (BelongsToSelect, Tags, MorphToSelect\Type),
+  `boolean(bool $condition = true, ?string $trueLabel = null, ?string $falseLabel = null)` (Radio, Select). For a
+  relationship use `BelongsToSelect` — `Select::relationship()` is deprecated (ignored); `isPreload()` → `isPreloaded()`.
+- `requiredIf()`/`requiredUnless()`/`visibleWhen()`/`hiddenWhen()`/`disabledWhen()` match across browser shapes: `5`
+  matches `"5"`, an enum case matches its value. Still strict: `0` ≠ `false`, `"05"` ≠ `5`. Write the expected value
+  in its natural type.
+- Browser-called endpoints act only on what the user can see and use: field actions refuse a hidden field or a
+  hidden/disabled/unauthorized action (a disabled `Button` runs nothing); remote search and option modals need a
+  shown, editable select; repeater add/clone/remove/move obey `addable()`/`maxItems()`/`deletable()`/
+  `reorderable()`/`cloneable()` and a Builder adds only declared block types.
+- A nested `Repeater` validates at its own depth (`contacts.*.phones.*.number`) and dehydrates its rows, uploads included.
 
 ### Browser-testing hooks
 
@@ -195,7 +245,13 @@ use the `Button` field. Presentation (`label`, `icon`, `color`, `size`, `outline
         ->action(fn ($get, $set) => $set('slug', Str::slug((string) $get('title')))),
 
 Both work in standalone `WithForms` hosts and table action modals; the host's `callFieldAction()`
-endpoint re-resolves the field and runs the closure.
+endpoint re-resolves the field and runs the closure — only for a shown field and an action that is
+visible, authorized and not disabled on the form's record (an affix action of a disabled field still runs).
+
+`Tags::make('tags')->relationship('tags', 'name')` is a many-to-many: an edit form loads the chips from the
+related rows, and after the record is saved the relation is synced to the chips, creating a related row
+(`['name' => $title]`) for a new title unless `->allowNew(false)` closes the list (then a new title fails
+validation). `->modifyOptionsQueryUsing()` scopes which rows can be attached.
 
 ### Prefill a form from an action
 

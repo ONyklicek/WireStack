@@ -36,8 +36,14 @@ final class PluginManager
     /** @var array<string, class-string> */
     private array $filterTypes = [];
 
-    /** @var array<string, array<int, array{callback: callable, priority: int, expectsArray: bool, for: string|null}>> */
+    /** @var array<string, array<int, array{callback: callable, priority: int, expectsArray: bool, for: string|null, requestScoped: bool}>> */
     private array $hooks = [];
+
+    /**
+     * Whether a hook registered now belongs to the request being served
+     * rather than to the application — see {@see beginRequestScope()}.
+     */
+    private bool $requestScoped = false;
 
     /**
      * Whether the mis-hint warning should be produced at all, resolved once.
@@ -275,6 +281,7 @@ final class PluginManager
             'priority' => $priority,
             'expectsArray' => $this->callbackExpectsArray($callback),
             'for' => $for,
+            'requestScoped' => $this->requestScoped,
         ];
 
         // Keep the list sorted by priority so runHook/runTypedHook never need to sort.
@@ -282,6 +289,37 @@ final class PluginManager
             $this->hooks[$name],
             static fn (array $a, array $b): int => $a['priority'] <=> $b['priority'],
         );
+    }
+
+    /**
+     * Mark the end of boot: hooks registered from here on belong to the request.
+     *
+     * The manager is a singleton, and under Octane it lives as long as the
+     * worker. A hook a provider registers at boot is meant to; one registered
+     * while serving a request (a component's mount, a middleware) was added
+     * again on every request and ran once more each time. Those are the ones
+     * {@see flushRequestHooks()} drops.
+     */
+    public function beginRequestScope(): void
+    {
+        $this->requestScoped = true;
+    }
+
+    /**
+     * Drop every hook registered after {@see beginRequestScope()}, keeping the
+     * ones registered at boot. Wired to Octane's request-terminated event.
+     */
+    public function flushRequestHooks(): void
+    {
+        foreach ($this->hooks as $name => $hooks) {
+            $kept = array_values(array_filter($hooks, static fn (array $hook): bool => ! $hook['requestScoped']));
+
+            if ($kept === []) {
+                unset($this->hooks[$name]);
+            } else {
+                $this->hooks[$name] = $kept;
+            }
+        }
     }
 
     /**

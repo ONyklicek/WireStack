@@ -7,6 +7,7 @@ namespace NyonCode\WireModuleNotifications\Pages;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -63,7 +64,11 @@ class ListNotifications extends Component implements IdentifiesHookTarget, Provi
     #[Url(as: 'q', except: '')]
     public string $search = '';
 
-    /** How many rows a page holds. Not a control — a reader of an inbox scrolls. */
+    /**
+     * How many rows a page holds. Not a control — a reader of an inbox scrolls
+     * — so locked: a page of a million rows is not the browser's to ask for.
+     */
+    #[Locked]
     public int $perPage = 25;
 
     /**

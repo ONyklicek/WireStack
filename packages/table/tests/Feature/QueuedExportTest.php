@@ -22,6 +22,9 @@ use NyonCode\WireTable\Export\ExportFormat;
 use NyonCode\WireTable\Export\Jobs\RunExportJob;
 use NyonCode\WireTable\Export\TableExport;
 use NyonCode\WireTable\Table;
+use NyonCode\WireTable\Tests\Support\ServerSideCall;
+
+ServerSideCall::register();
 
 /*
  * An export that finishes after the request that asked for it.
@@ -149,7 +152,7 @@ it('dispatches instead of streaming, and says it is coming', function () {
     Queue::fake();
 
     Livewire::test(QeHost::class)
-        ->call('queueTableExport', 'csv')
+        ->callServerSide('queueTableExport', 'csv')
         ->assertDispatched('table-notification');
 
     Queue::assertPushed(RunExportJob::class, function (RunExportJob $job): bool {
@@ -175,7 +178,7 @@ it('exports the data as it is when the job runs', function () {
 
     $job->handle();
 
-    $files = Storage::disk('local')->files('exports');
+    $files = Storage::disk('local')->allFiles('exports');
 
     expect($files)->toHaveCount(1)
         ->and(Storage::disk('local')->get($files[0]))->toContain('Alan');
@@ -208,7 +211,7 @@ it('does nothing for a host that cannot build an export', function () {
     // Not every component is a table host; the job answers rather than fataling.
     (new RunExportJob(QeRow::class, 'csv', 'local'))->handle();
 
-    expect(Storage::disk('local')->files('exports'))->toBe([]);
+    expect(Storage::disk('local')->allFiles('exports'))->toBe([]);
 });
 
 it('exports what the user filtered, not the whole table', function () {
@@ -219,7 +222,7 @@ it('exports what the user filtered, not the whole table', function () {
 
     $test = Livewire::test(QeHost::class)
         ->set('tableState.search', 'Ada')
-        ->call('queueTableExport', 'csv', 'local');
+        ->callServerSide('queueTableExport', 'csv', 'local');
 
     $job = null;
     Queue::assertPushed(RunExportJob::class, function (RunExportJob $pushed) use (&$job): bool {
@@ -230,7 +233,7 @@ it('exports what the user filtered, not the whole table', function () {
 
     $job->handle();
 
-    $csv = Storage::disk('local')->get(Storage::disk('local')->files('exports')[0]);
+    $csv = Storage::disk('local')->get(Storage::disk('local')->allFiles('exports')[0]);
 
     expect($csv)->toContain('Ada')
         ->not->toContain('Grace');

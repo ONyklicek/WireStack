@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace NyonCode\WireModuleTenants\Actions;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use NyonCode\WireModuleTenants\Models\TenantInvitation;
 use NyonCode\WireModuleTenants\Support\Membership;
 
@@ -13,7 +14,8 @@ use NyonCode\WireModuleTenants\Support\Membership;
  *
  * Only while it is open, and only for the address it was sent to: a link
  * forwarded to somebody else is a link somebody else cannot use. Someone
- * already a member keeps the role they have.
+ * already a member keeps the role they have. Spent once, however many
+ * requests carry it at the same moment.
  */
 final class AcceptInvitation
 {
@@ -32,12 +34,25 @@ final class AcceptInvitation
             return null;
         }
 
-        if (Membership::roleOf($tenant, $user) === null) {
-            Membership::add($tenant, $user, $invitation->role);
-        }
+        return DB::transaction(static function () use ($invitation, $tenant, $user): ?Model {
+            // Spent by whichever request gets here first: the update names the
+            // invitation *and* that it is still open, so a second request that
+            // read it open as well changes nothing and gets nothing.
+            $now = now();
+            $claimed = TenantInvitation::query()
+                ->whereKey($invitation->getKey())
+                ->whereNull('accepted_at')
+                ->update(['accepted_at' => $now]);
 
-        $invitation->forceFill(['accepted_at' => now()])->save();
+            if ($claimed === 0) {
+                return null;
+            }
 
-        return $tenant;
+            $invitation->forceFill(['accepted_at' => $now])->syncOriginalAttribute('accepted_at');
+
+            Membership::join($tenant, $user, $invitation->role);
+
+            return $tenant;
+        });
     }
 }

@@ -762,7 +762,9 @@ stavu** říká, o který její pohled. Namespace je ve výchozím stavu SQL dot
 s bindingy, nebo to, co předáte jako `key:`. Otisk pokrývá hledání, filtry,
 sloupcové filtry, řazení, počet na stránku a číslo stránky — a připojuje se ke
 *každému* namespace. Vlastní `key:` tedy entries scopuje, nenahrazuje jejich
-identitu.
+identitu. Pod `cursorPagination()` je číslem stránky kurzor, který tabulka drží
+ve svém stavu; dřív se četl z parametru requestu, který nikdo nenastavuje, takže
+každá kurzorová stránka cachované tabulky se servírovala jako první.
 
 Je to podstatné, protože cachovaná tabulka servíruje stránkovaný *výřez*, ne
 dotaz: `perPage` a stránka se aplikují uvnitř cachovaného callbacku, takže se do
@@ -1242,13 +1244,16 @@ Uživatelé mohou zobrazit/skrýt přepínatelné sloupce přes rozbalovací nab
 ```php
 // Označit konkrétní sloupce jako přepínatelné
 TextColumn::make('phone')
-    ->toggleable()                  // uživatel může skrýt/zobrazit
-    ->hidden()                      // začít skryté (uživatel může zapnout)
+    ->toggleable(isToggledHiddenByDefault: true) // uživatel ho může zobrazit; začíná skrytý
 
 TextColumn::make('notes')
     ->toggleable()
     ->visibleFrom('lg')             // výchozí viditelné od lg, ale uživatel může přepsat
 ```
+
+`toggleable()->hidden()` znamená pořád totéž a vyvolá upozornění na zastarání; ve 3.0 zmizí. Samotné
+`hidden()` bez `toggleable()` sloupec z tabulky vyjme úplně — viz
+[viditelnost](columns/index.md#viditelnost-a-prepinatelnost).
 
 Ve výchozím stavu množina zobrazených/skrytých sloupců žije jen po dobu života
 komponenty (po úplném reloadu stránky se resetuje).
@@ -1265,7 +1270,7 @@ $table
     ->columns([
         TextColumn::make('name'),
         TextColumn::make('email')->toggleable(),
-        TextColumn::make('phone')->toggleable()->hidden(),
+        TextColumn::make('phone')->toggleable(isToggledHiddenByDefault: true),
     ])
     ->rememberColumns('users-index'); // stabilní, unikátní pro tabulku
 ```

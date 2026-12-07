@@ -44,7 +44,17 @@ If sorting features are missing entirely, start with provider boot/registration 
 
 ### `SortablePlugin.php`
 
-Plugin-level integration with the shared plugin system.
+Plugin-level integration with the shared plugin system. Two hooks:
+
+- `table.composing` puts the columns into the order the user saved
+  (`WithSortable::applyReorderableColumnOrder()`), on **every** build of the
+  table. The order used to be applied by the wrapper view alone, and the data
+  region is an island that renders on its own after a sort, a page change or a
+  cell save — so the body went back to the declared order on the first click.
+  `tests/Feature/ReorderColumnIntegrityTest.php`.
+- `table.querying` forces the order-column sort in reorder mode. Whether a table
+  is being reordered, and by what, is `Support\ReorderSort::column()` — the one
+  answer both this hook and `interceptTableRecords()` ask.
 
 ### `WithSortable.php`
 
@@ -59,13 +69,25 @@ reads right without the other:
   `WithTable::buildTableQuery()`, so **search and filters stay applied**. They
   used to be dropped too, which left `alwaysReorderable()` tables rendering a
   search box that could never do anything, since those never leave reorder mode.
+  The fetch is bounded by `wire-sortable.reorder_limit` (1000 by default, 0 for
+  all): a drop only exchanges the slots of the rows it moved, so the first N rows
+  are as safe to drag as the whole table.
 - `reorderRows()` is why that is safe. The client reports each row's new position
   as `1..n`, and writing those positions renumbers the visible subset over the
   top of every row it cannot see — a filtered drag, or any drag under
   `paginatedWhileReordering()`, would move rows on other pages. Instead
-  `resolveReorderSlots()` collects the order values the dragged rows already
+  `Actions\ReorderRows` collects the order values the dragged rows already
   hold, sorts them ascending, and redistributes them in the new visual order.
   Rows outside the drag keep their slots; gaps in the column survive.
+  **Unless the values are not slots** — a null, a value repeated inside the
+  slice, or one a row outside it also holds. Then the whole scoped set is
+  renumbered `1..n` in display order (order column, then key) with the dragged
+  rows put into the positions they held. Never the slice's own `1..n`: for a
+  slice mid-table that stamped the top positions over rows that are not at the
+  top (`tests/Feature/ReorderSlotIntegrityTest.php`). The slots are read inside
+  the write transaction under `lockForUpdate()`, the payload is validated before
+  any hook runs (a non-array item or a non-scalar key refuses the whole drop),
+  and the write is one `CASE` update (`Support\OrderWriter`).
 
 The lookup runs through `$table->getQuery()`, which is also what keeps a
 client-supplied key outside the scoped set out of the write (see
@@ -76,7 +98,8 @@ client-supplied key outside the scoped set out of the write (see
 rows only ever exchange slots among *themselves*, the algorithm is correct for
 any contiguous subset — so the client sends the rows between the first and last
 position that changed, not the whole tbody. It used to send everything, and the
-write cost one UPDATE per row on the page however far anything moved; measured,
+write cost one UPDATE per row on the page however far anything moved (it is one
+statement now, whatever the payload); measured,
 the query count rose 1:1 with the row count, and `alwaysReorderable()` drops
 pagination, so "the page" can be the entire table. `onStart` records the key
 order, `onEnd` diffs it, and `reorderPayload()` slices. `order` stays the row's
@@ -145,7 +168,30 @@ The drag guard is the one case that legitimately skips everything: mid-drag the
 DOM holds rows the server render knows nothing about.
 
 `morph.updated` fires once per patched element, so the re-init it schedules is
-coalesced (`scheduleSetup()`) — one `setup()` per morph, not one per node.
+coalesced (`scheduleSetup()`) — one `setup()` per morph, not one per node. And
+`setup()` keeps the row Sortable when the morph kept the `<tbody>` (it is bound
+to the `<tbody>`, not the rows): it only puts back the handles the morph took.
+Rebuilding it, handles and all, on every morph is what it used to do.
+
+**What a row is.** A record row is a direct `tr[data-row-key]` of the table's own
+`<tbody>` (`recordBody()` / `recordRows()`), and its key is `data-row-key`. The
+body also holds sub-row panels (`tr[wire:key="sub-rows-5"]`), group headers,
+subtotals and the empty state, and a sub-row panel holds a whole nested
+`<table>`; the controller used to take every `tr` below the body for a row and
+every `tr[wire:key]` for a key — a handle in every nested row, and `sub-rows-5`
+sent to the server as a record. Non-record body rows get an empty spacer cell, so
+the columns stay aligned under the extra header cell, and Sortable's `draggable`
+is `>tr[data-row-key]`. `workbench/scripts/verify-sortable-subrows.mjs` drives it,
+together with the keyboard move (ArrowUp/ArrowDown on a focused handle sends the
+same payload a drop does), `pausePolling()` (matched by prefix — `[wire:poll]`
+never matched `wire:poll.10s`) and the resize grip, which the column Sortable
+`filter`s out so a pointerdown on it resizes instead of dragging.
+
+**Still client-side, and why.** The handle cell is created in the browser, so a
+morph that touches a row has to reconcile one cell more than the server sent. A
+server-rendered handle would remove that, but the row is compiled by wire-table's
+`RowRenderer`, which has no seam for a leading cell contributed by another
+package; adding one is a table-side change, not this package's.
 
 **Livewire's morph is not the only thing that patches the rows.** A row partial
 is morphed by `packages/core/resources/js/support/partials.js`, which drives

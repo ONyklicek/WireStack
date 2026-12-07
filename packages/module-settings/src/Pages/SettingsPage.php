@@ -68,7 +68,11 @@ class SettingsPage extends Component implements IdentifiesHookTarget, ProvidesBr
 {
     use WithForms;
 
-    /** Which group is being edited. Public so it survives the round trip. */
+    /**
+     * Which group is being edited. Public so it survives the round trip, and
+     * locked: the form was built and authorized for this group at mount.
+     */
+    #[Locked]
     public string $group = '';
 
     /** @var array<string, mixed> */
@@ -82,6 +86,7 @@ class SettingsPage extends Component implements IdentifiesHookTarget, ProvidesBr
      * that re-derived the zone would link out of it correctly on the first paint
      * and wrongly on every one after.
      */
+    #[Locked]
     public ?string $breadcrumbZone = null;
 
     /**

@@ -331,6 +331,14 @@ function wireRecordSelection(config = {}) {
             clearTimeout(this.commitTimer);
             this.commitTimer = setTimeout(() => this.$wire.$commit(), commitDelay);
         },
+
+        /* A queued commit outlives the table otherwise: a wire:navigate
+           away, or a lazy region re-initialised, left the timer to fire
+           $commit() on a component that is no longer on the page. */
+        destroy() {
+            clearTimeout(this.commitTimer);
+            this.commitTimer = null;
+        },
     };
 }
 

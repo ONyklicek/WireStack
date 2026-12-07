@@ -150,12 +150,18 @@ rollback and the sync node — and leaves the subclass its control's markup and 
 value it reads back. That split is the reason a custom entry gets optimistic
 locking for free rather than a second implementation of it.
 
+The value a request sends is shaped by `dehydrateState(mixed $state, ?Model $record = null)` — the
+same seam a table column uses. Override `castStateForSave()` for the control's own cast; the older
+`formatForSave()` still works when a subclass overrides it, raises a deprecation notice and is
+removed in 3.0.
+
 ## Validation
 
 Rules run on the server **before** the write; a failing value is rejected and the control shows the error inline without persisting.
 
 ```php
 TextInputEntry::make('email')->rules(['required', 'email']);
+TextInputEntry::make('code')->rules(fn () => ['required', 'size:'.config('app.code_length')]);
 ```
 
 ## Guarding edits
@@ -176,6 +182,14 @@ SelectEntry::make('role')
 ```
 
 Only entries you declare as editable in the schema can ever be written — a read-only `TextEntry` name, or any attribute not in the schema, is refused by the host. This is the write whitelist.
+
+**Visibility is part of it.** An entry the panel does not draw for the record —
+its own `visible()` / `hidden()`, or a layout around it that is hidden — refuses
+a write exactly as a disabled one does. And when a write fails for any other
+reason (a database error, an exception in `saveUsing()`), the control shows a
+generic "could not be saved" message; the exception itself is reported to your
+log, never echoed to the browser, because a database error names tables,
+columns and the statement that failed.
 
 ## Custom persistence & side effects
 

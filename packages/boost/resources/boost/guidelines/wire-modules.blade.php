@@ -35,6 +35,15 @@ palette find the area without being told.
   or `'routes' => ['register' => ['can' => …]]` in config). Never put these in a `Route::name()` group — mails
   link to their names and it throws. A screen that 404s: check that something places its group. A module
   writing its own: implement `ProvidesRoutes`, register it with `RouteGroups::instance()->register(...)`.
+- **Media files on a private disk go through the `media` group**: `Route::wire('media')` inside a group carrying
+  `wire-module-media.route.middleware` and `.prefix` (the installer's *Media routes* step writes it), or a `media`
+  entry of `wire-core.routes.groups`. `wire-module-media.route.automatic` (`WIRE_MEDIA_ROUTE_AUTOMATIC`, default
+  true) places it for an app that has not; placing it yourself turns that off. Route names `wire-media.show` /
+  `wire-media.download` are fixed.
+- **The media library refuses script-capable files**: `wire-module-media.refuses` (html, svg, xml, js, php and their
+  MIME types) is checked against the name, the claimed type and the sniffed bytes, whatever `accepts` says, with the
+  `refused_type` message. Never empty it unless the files are served from another origin. Dedup only reuses a row
+  the uploader may `view`; the detail panel, rename and picker ask `view` per file.
 - **Fortify owns the security, `wire-module-auth` owns the screens.** Anything Fortify has an answer for
   stays Fortify's. One-time codes are the only authentication this stack owns: four switches under
   `wire-module-auth.codes`, all off by default, each routed by the `auth-codes` group only while on.
@@ -100,12 +109,18 @@ palette find the area without being told.
   which refuses the last super-admin without `--force`.
 - **Signing in as somebody else: `Support\Impersonation`** (`wire-module-users.impersonation`, off by
   default, ability `users.impersonate`). `mayImpersonate()` refuses yourself, a super-admin unless you are
-  one, a member outside a team manager's team, and any chain; `start()` re-checks and answers 403;
+  one, a member outside a team manager's team, an account holding a permission the impersonator lacks (asked of
+  the gate, so wildcards count), and any chain; a user model's `canBeImpersonated($actor): bool` has the last word
+  (service accounts, consent). `start()` re-checks and answers 403;
   `stop()` returns. Events `ImpersonationStarted` / `ImpersonationStopped`. The way back is a topbar view
   (`PageChrome::TOPBAR`), registered only when on.
 - **Notifications `scope => 'all'`** needs `wire-module-notifications.permission`; without it, or for a
   viewer who lacks it, `NotificationResource::seesEveryone()` is false and the screen is their own inbox.
 - **Nobody hands out more than they hold: `Support\RoleGrants`.** Any screen or action that writes a
   role's permissions or an account's roles offers `RoleGrants::mayGrantPermission()` /
-  `mayGrantRole()` and writes `clampPermissions()` / `clampRoles()` — narrowing, not refusing, so
-  what the actor may not change stays as it was. Never a local "is this allowed" beside it.
+  `mayGrantRole()` and writes `clampPermissions()` / `clampRoles()`, so what the actor may not change stays
+  as it was. A pick the form never offered fails validation (the choice fields check every item), so a forged
+  request writes nothing. Never a local "is this allowed" beside it.
+- **State the server decided is `#[Locked]`** on module screens — the settings `$group`, the notifications
+  `$perPage`, the team switcher's `$current`, the media detail/rename keys. A screen of your own over the same
+  data keeps a key the browser carries locked too, and moves it only from a method that asked first.

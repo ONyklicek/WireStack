@@ -188,13 +188,14 @@ it('will not save someone else s details, even with the detail panel forced open
         ->call('showDetail', $this->janes->id)
         ->set('detailAlt', 'Defaced')
         ->call('saveDetail')
-        ->assertOk()
-        // And the one path a crafted request would take: skip showDetail and
-        // set the id straight onto the public property.
+        ->assertOk();
+
+    // And the one path a crafted request would take: skip showDetail and set
+    // the id straight onto the public property — which the browser may not.
+    expect(fn () => Livewire::test(MediaManager::class)
         ->set('detailId', $this->janes->id)
         ->set('detailAlt', 'Defaced again')
-        ->call('saveDetail')
-        ->assertOk();
+        ->call('saveDetail'))->toThrow(CannotUpdateLockedPropertyException::class);
 
     expect($this->janes->fresh()->alt)->toBeNull();
 });

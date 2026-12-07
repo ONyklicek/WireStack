@@ -5,7 +5,9 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use NyonCode\LaravelPackageToolkit\Support\PackageAssets;
+use NyonCode\WireCore\Core\Plugin\PluginManager;
 use NyonCode\WireCore\Foundation\Assets\Bundle;
+use NyonCode\WireCore\Foundation\Colors\ButtonPalette;
 
 /**
  * The Octane hook. Two memos that are per-request everywhere else — the manager's
@@ -72,4 +74,37 @@ it('re-mirrors and re-stamps a bundle the deploy replaced under a live worker', 
 
     expect($manager->scripts('wire-fixture')->toHtml())->not->toBe($booted)
         ->and(file_get_contents($this->published))->toBe('/* next release */');
+});
+
+it('empties the button palette memo when a request ends', function () {
+    // The memo is keyed by colour, and a colour can come from record data, so
+    // under a long-lived worker it only ever grew.
+    ButtonPalette::outlined('octane-hue-'.bin2hex(random_bytes(3)));
+    $cache = new ReflectionProperty(ButtonPalette::class, 'cache');
+
+    expect($cache->getValue())->not->toBe([]);
+
+    Event::dispatch('Laravel\\Octane\\Events\\RequestTerminated');
+
+    expect($cache->getValue())->toBe([]);
+});
+
+it('drops hooks registered during a request when it ends, keeping the boot-time ones', function () {
+    // The manager is a worker-lifetime singleton. A hook registered while
+    // serving a request (a component's mount, a middleware) was added again
+    // on every request and ran once more each time.
+    $manager = app(PluginManager::class);
+    $calls = 0;
+
+    $manager->hook('octane.probe', function (array $payload) use (&$calls): array {
+        $calls++;
+
+        return $payload;
+    });
+
+    expect($manager->hasHook('octane.probe'))->toBeTrue();
+
+    Event::dispatch('Laravel\\Octane\\Events\\RequestTerminated');
+
+    expect($manager->hasHook('octane.probe'))->toBeFalse();
 });

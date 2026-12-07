@@ -26,6 +26,7 @@ use NyonCode\WireForms\Concerns\DispatchesStateUpdates;
 use NyonCode\WireForms\Concerns\HasFormValidation;
 use NyonCode\WireForms\Concerns\InteractsWithFormState;
 use NyonCode\WireForms\Contracts\HasValidation;
+use NyonCode\WireForms\Support\StateAccess;
 
 /**
  * Base class for all wire-forms input field components.
@@ -39,7 +40,9 @@ abstract class Field extends Component implements CanBeDehydratedContract, HasFi
 {
     use BelongsToRecord;
     use CanBeAutofocused;
-    use CanBeDehydrated;
+    use CanBeDehydrated {
+        dehydrated as private declareDehydrated;
+    }
     use CanBeLive;
     use CanBeReadOnly;
     use FormatsStateUsing;
@@ -66,6 +69,29 @@ abstract class Field extends Component implements CanBeDehydratedContract, HasFi
      * mid-keystroke.
      */
     protected int $defaultLiveDebounce = 250;
+
+    /** Whether the owner called {@see dehydrated()} rather than leaving the default. */
+    protected bool $dehydratedExplicitly = false;
+
+    /**
+     * Whether this field's value is written to the record on save.
+     *
+     * Saying so explicitly is also what lets a disabled or read-only field be
+     * written at all: without it, the value of a field the user could not edit
+     * is never taken from the browser (see {@see StateAccess}).
+     */
+    public function dehydrated(bool|\Closure $condition = true): static
+    {
+        $this->dehydratedExplicitly = true;
+
+        return $this->declareDehydrated($condition);
+    }
+
+    /** Whether {@see dehydrated()} was called on this field. */
+    public function isDehydratedExplicitly(): bool
+    {
+        return $this->dehydratedExplicitly;
+    }
 
     /**
      * Register a reactive callback that runs after this field's value changes.

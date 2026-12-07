@@ -79,7 +79,7 @@ class TagsColumn extends Column
         foreach ($tags as $tag) {
             $chips[] = [
                 'label' => (string) $tag,
-                'colorClasses' => $this->getColorClasses($this->getColorForState($tag)),
+                'colorClasses' => $this->getColorClasses($this->withColorRecord($record, fn () => $this->getColorForState($tag))),
             ];
         }
 

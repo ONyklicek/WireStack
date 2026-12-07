@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 use NyonCode\WireCore\Foundation\Schema\Section;
 use NyonCode\WireForms\Components\TextInput;
@@ -231,3 +232,16 @@ it('answers with the key a plugin hook addresses this screen by', function () {
     // screen — `hook(Hook::FormConfiguring, $cb, for: 'settings')`.
     expect((new SettingsPage)->hookKey())->toBe('settings');
 });
+
+it('refuses a group or a zone the browser rewrites after mount', function (string $property, string $value) {
+    // The form on the page was built and authorized for the group it was opened
+    // for; one swapped in the snapshot would take that form's values into
+    // another group's save.
+    config()->set('wire-module-settings.groups', [SsPlain::class, SsDescribed::class]);
+
+    expect(fn () => Livewire::test(SettingsPage::class, ['record' => 'plain'])->set($property, $value))
+        ->toThrow(CannotUpdateLockedPropertyException::class);
+})->with([
+    'group' => ['group', 'described'],
+    'zone' => ['breadcrumbZone', 'elsewhere'],
+]);

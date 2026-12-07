@@ -182,8 +182,8 @@ it('offers the filter reset in the stacked card empty state', function () {
 it('binds an empty state shortcut once across both layouts', function () {
     $html = Livewire::test(EsaStackedComponent::class)->html();
 
-    // The shortcut binding is `x-on:keydown.<keys>.window.prevent="$el.click()"`.
-    expect(substr_count($html, 'window.prevent="$el.click()"'))->toBe(1);
+    // The shortcut binding is `x-on:keydown.<keys>.window="… $el.click()"`.
+    expect(substr_count($html, '$el.click()"'))->toBe(1);
 });
 
 // The empty state sits inside the data-region island, and Livewire targets the

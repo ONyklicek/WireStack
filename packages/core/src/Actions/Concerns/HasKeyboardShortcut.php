@@ -135,6 +135,58 @@ trait HasKeyboardShortcut
     }
 
     /**
+     * The key part of the listener a button binds — `keydown.<this>.window`.
+     *
+     * Unlike {@see getAlpineKeydownExpression()}, `mod` is left out of the
+     * modifiers: Alpine can only require one of Ctrl or Cmd, and `mod` means
+     * either, so {@see getShortcutHandler()} checks it on the event instead.
+     */
+    public function getShortcutKeyExpression(): ?string
+    {
+        $expression = $this->getAlpineKeydownExpression();
+
+        if ($expression === null || ! $this->shortcutUsesMod()) {
+            return $expression;
+        }
+
+        $parts = explode('.', $expression);
+
+        // `mod` was written as the first `ctrl`; an explicit ctrl stays.
+        $index = array_search('ctrl', $parts, true);
+        unset($parts[$index]);
+
+        return implode('.', $parts);
+    }
+
+    /**
+     * The Alpine handler for {@see getShortcutKeyExpression()}.
+     *
+     * One key press runs one action: every button carrying the shortcut
+     * listens on the window, so the first one to answer claims the event by
+     * preventing its default, and the rest stand down — the default is left
+     * alone when nothing ran. A record action (`$recordScoped`) also ignores
+     * keys typed into a field, and answers only on the row under the pointer
+     * or holding focus; a menu teleported out of its row finds the row through
+     * the component it was declared in.
+     */
+    public function getShortcutHandler(bool $recordScoped): string
+    {
+        $guards = ['if ($event.defaultPrevented || $el.disabled) return;'];
+
+        if ($this->shortcutUsesMod()) {
+            $guards[] = 'if (! ($event.ctrlKey || $event.metaKey)) return;';
+        }
+
+        if ($recordScoped) {
+            $guards[] = "if (\$event.target.closest?.('input, textarea, select') || \$event.target.isContentEditable) return;";
+            $guards[] = "const row = \$el.closest('[data-row-key]') || \$root?.closest?.('[data-row-key]');";
+            $guards[] = "if (row && ! (row.matches(':hover') || row.contains(document.activeElement))) return;";
+        }
+
+        return implode(' ', [...$guards, '$event.preventDefault(); $el.click()']);
+    }
+
+    /**
      * Check if 'mod' is used (for Mac/Win detection in JS).
      */
     public function shortcutUsesMod(): bool

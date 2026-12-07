@@ -10,7 +10,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Validator;
 use NyonCode\WireCore\Core\Capabilities\Capability;
+use NyonCode\WireCore\Core\Support\Deprecation;
 use NyonCode\WireCore\Foundation\Concerns\CanBeNullable;
+use NyonCode\WireCore\Foundation\Concerns\HasHelperText;
 use NyonCode\WireCore\Foundation\Contracts\DehydratesState;
 use NyonCode\WireCore\Foundation\Contracts\HydratesState;
 use NyonCode\WireCore\Foundation\Support\EnumResolver;
@@ -25,6 +27,7 @@ use NyonCode\WireTable\Contracts\InheritsRecordState;
 class TextInputColumn extends Column implements DehydratesState, HydratesState, InheritsRecordState
 {
     use CanBeNullable;
+    use HasHelperText;
     use HasRecordVersion;
     use HasView;
     use InteractsWithRecordDisabledState;
@@ -81,7 +84,10 @@ class TextInputColumn extends Column implements DehydratesState, HydratesState, 
 
     protected ?string $inputSuffix = null;
 
-    protected ?string $helperText = null;
+    // $helperText comes from Foundation\Concerns\HasHelperText.
+
+    /** A `required()` Closure, asked per record when the rules are read. */
+    protected ?Closure $requiredCallback = null;
 
     protected ?string $autocomplete = null;
 
@@ -210,12 +216,17 @@ class TextInputColumn extends Column implements DehydratesState, HydratesState, 
         return $this;
     }
 
-    /** Use a URL input. */
+    /**
+     * Use a URL input.
+     *
+     * @deprecated since 2.11, use type('url') instead; removed in 3.0. In 3.0 a
+     *             column's `url()` makes its cell a link, as it does everywhere else.
+     */
     public function url(): static
     {
-        $this->inputType = 'url';
+        Deprecation::method('TextInputColumn::url', 'TextInputColumn::type', '3.0');
 
-        return $this;
+        return $this->type('url');
     }
 
     /** Use a password (masked) input. */
@@ -290,9 +301,15 @@ class TextInputColumn extends Column implements DehydratesState, HydratesState, 
         return $this;
     }
 
-    /** Add the "required" validation rule. */
-    public function required(bool $required = true): static
+    /** Add the "required" validation rule (a bool, or a Closure given the row's `$record`). */
+    public function required(bool|Closure $required = true): static
     {
+        if ($required instanceof Closure) {
+            $this->requiredCallback = $required;
+
+            return $this;
+        }
+
         if ($required) {
             return $this->rule('required');
         }
@@ -374,11 +391,15 @@ class TextInputColumn extends Column implements DehydratesState, HydratesState, 
      */
     public function getRules(Model $record): array
     {
-        if ($this->rules instanceof Closure) {
-            return ($this->rules)($record);
+        $rules = $this->rules instanceof Closure
+            ? ($this->rules)($record)
+            : ($this->rules ?? []);
+
+        if ($this->requiredCallback !== null && ($this->requiredCallback)($record) && ! in_array('required', $rules, true)) {
+            array_unshift($rules, 'required');
         }
 
-        return $this->rules ?? [];
+        return $rules;
     }
 
     // ==========================================
@@ -564,14 +585,6 @@ class TextInputColumn extends Column implements DehydratesState, HydratesState, 
     public function inputSuffix(?string $suffix): static
     {
         $this->inputSuffix = $suffix;
-
-        return $this;
-    }
-
-    /** Set helper text shown beneath the input. */
-    public function helperText(?string $text): static
-    {
-        $this->helperText = $text;
 
         return $this;
     }
@@ -783,24 +796,52 @@ class TextInputColumn extends Column implements DehydratesState, HydratesState, 
         return $this->inputSuffix;
     }
 
-    public function getHelperText(): ?string
-    {
-        return $this->helperText;
-    }
+    // helperText() / getHelperText() come from Foundation\Concerns\HasHelperText;
+    // a Closure is asked once for the column, without a record.
 
-    public function getSaveOnBlur(): bool
+    public function shouldSaveOnBlur(): bool
     {
         return $this->saveOnBlur ?? (bool) config('wire-table.text_input.save_on_blur', true);
     }
 
-    public function getSaveOnEnter(): bool
+    public function shouldSaveOnEnter(): bool
     {
         return $this->saveOnEnter ?? (bool) config('wire-table.text_input.save_on_enter', true);
     }
 
-    public function getLiveValidation(): bool
+    public function hasLiveValidation(): bool
     {
         return $this->liveValidation ?? (bool) config('wire-table.text_input.live_validation', false);
+    }
+
+    /**
+     * @deprecated since 2.11, use shouldSaveOnBlur() instead; removed in 3.0.
+     */
+    public function getSaveOnBlur(): bool
+    {
+        Deprecation::method('TextInputColumn::getSaveOnBlur', 'TextInputColumn::shouldSaveOnBlur', '3.0');
+
+        return $this->shouldSaveOnBlur();
+    }
+
+    /**
+     * @deprecated since 2.11, use shouldSaveOnEnter() instead; removed in 3.0.
+     */
+    public function getSaveOnEnter(): bool
+    {
+        Deprecation::method('TextInputColumn::getSaveOnEnter', 'TextInputColumn::shouldSaveOnEnter', '3.0');
+
+        return $this->shouldSaveOnEnter();
+    }
+
+    /**
+     * @deprecated since 2.11, use hasLiveValidation() instead; removed in 3.0.
+     */
+    public function getLiveValidation(): bool
+    {
+        Deprecation::method('TextInputColumn::getLiveValidation', 'TextInputColumn::hasLiveValidation', '3.0');
+
+        return $this->hasLiveValidation();
     }
 
     public function getLiveDebounce(): int
@@ -932,12 +973,12 @@ class TextInputColumn extends Column implements DehydratesState, HydratesState, 
             'min' => $this->min,
             'max' => $this->max,
             'placeholder' => $this->getPlaceholder(),
-            'saveOnBlur' => $this->getSaveOnBlur(),
-            'saveOnEnter' => $this->getSaveOnEnter(),
-            'liveValidation' => $this->getLiveValidation(),
+            'saveOnBlur' => $this->shouldSaveOnBlur(),
+            'saveOnEnter' => $this->shouldSaveOnEnter(),
+            'liveValidation' => $this->hasLiveValidation(),
             'prefix' => $this->inputPrefix,
             'suffix' => $this->inputSuffix,
-            'helperText' => $this->helperText,
+            'helperText' => $this->getHelperText(),
             'hasRules' => ! empty($this->rules),
             'decimals' => $this->decimals,
             'decimalSeparator' => $this->decimalSeparator,

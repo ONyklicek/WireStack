@@ -13,6 +13,7 @@ use NyonCode\WireCore\Foundation\Colors\Color;
 use NyonCode\WireCore\Foundation\Concerns\HasModalProperties;
 use NyonCode\WireCore\Foundation\Concerns\InteractsWithColor;
 use NyonCode\WireCore\Foundation\Icons\Icon;
+use NyonCode\WireCore\Foundation\Support\EvaluatesClosures;
 
 /**
  * ActionHalt – stops execution pipeline and shows a dynamic modal.
@@ -56,6 +57,7 @@ use NyonCode\WireCore\Foundation\Icons\Icon;
  */
 final class ActionHalt
 {
+    use EvaluatesClosures;
     use HasIcons;
 
     /*
@@ -459,7 +461,7 @@ final class ActionHalt
                 'closeOnEscape' => $this->shouldCloseOnEscape(),
                 'maxHeight' => $this->getMaxHeight(),
                 'id' => $this->getId(),
-                'color' => $this->color,
+                'color' => $this->getColor(),
                 'danger' => $this->isDanger,
                 'informative' => $this->isInformative,
                 'hasSubmit' => ! $this->isInformative,

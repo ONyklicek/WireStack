@@ -17,10 +17,11 @@ This page describes what happens when a form is saved.
 Form::save()
 │
 ├── 1. VALIDATE
-│   ├── Collect rules from all fields
+│   ├── Collect rules from the fields the user is shown (hidden ones are skipped)
 │   ├── Merge form-level rules
 │   ├── Run through ValidationPipeline
-│   └── Throw ValidationException on failure ← STOP
+│   ├── Throw ValidationException on failure ← STOP
+│   └── Drop what the user could not edit: hidden, disabled, read-only
 │
 ├── 2. MUTATE
 │   ├── mutateDataBeforeSave(Closure $fn)
@@ -33,6 +34,8 @@ Form::save()
 ├── 4. BEFORE SAVE
 │   └── beforeSave(Closure $fn)
 │       Void hook — side effects, external calls
+│
+├── 5–7 run in ONE DATABASE TRANSACTION (stored files deleted if it fails)
 │
 ├── 5. PERSIST
 │   ├── Drop what is not a column: dehydrated(false), relations, morph pairs
@@ -203,11 +206,74 @@ Some fields answer this question for themselves, because their name is not a
 column to begin with: a `Repeater` or `Tags` bound with `->relationship()`, and
 a `MorphToSelect` (whose value becomes the `{name}_type` / `{name}_id` pair).
 They are dropped from the parent write and handled by their own path — nothing
-to configure.
+to configure. A `MorphToSelect` pair is checked on the way: a type the field does
+not declare, or a record that type's scoped query does not return, fails the
+save with a validation error instead of being written.
 
 Everything is dropped **only at the write**. `mutateDataBeforeSave()`, the
 `form.saving` hook and `beforeSave()` all still see the full data array, and so
-does the relationship cascade in Step 6.
+does the relationship cascade in Step 6. The one exception is a field the user
+could not edit, below: its browser value never gets that far.
+
+### Fields The User Could Not Edit
+
+Every value a save reads came back from the browser, and the browser can send a
+value for any key — a disabled input, a read-only one, a field it was never
+shown. Drawing a field disabled or leaving it off the page is a promise made in
+the markup; the save is where the server keeps it. Right after validation,
+before Step 2, the form sorts its fields by what the user could do with them:
+
+| The field is | Validated | Written |
+|--------------|-----------|---------|
+| Shown and editable | yes | the browser's value |
+| Hidden — `hidden()`, `visible(false)`, a `visibleWhen()` that does not hold, or a hidden layout around it | no | nothing; the record keeps its value |
+| Disabled or `readOnly()` — on its own, through a disabled layout, or a disabled form | yes | on update nothing, the record keeps its value; on create the field's own `->default()` |
+| Disabled or read-only, with an explicit `->dehydrated()` | yes | the browser's value |
+
+So a forged request can no longer set a column the form only displays — not even
+one in the model's `$guarded`, since the save sets attributes one by one.
+
+**A value you set on the server needs `->dehydrated()`.** A disabled field that a
+sibling fills through `$set` (a computed total, a slug, a looked-up price) is
+exactly what this rule drops. Say the value is yours to write:
+
+```php
+TextInput::make('total')
+    ->disabled()
+    ->dehydrated(); // written although disabled — and the browser can change it too
+```
+
+That is a deliberate trade: the field is still drawn disabled, but its value
+comes from the browser like any other. Validate it the way you would an editable
+field — or compute it again in `mutateDataBeforeSave()` and leave the field
+undehydrated. A `Repeater` has the same opt-in; without it a disabled repeater's
+rows are not taken from the browser.
+
+A few more consequences of the same rule:
+
+- **`Hidden` is the exception.** It is never shown by design, its value is
+  filled and written on purpose, and its rules are all that stands between the
+  record and what came back. It is validated and written as before.
+- **A layout's `disabled()` cascades.** `Section::make('Billing')->disabled()`
+  disables every field inside it (a section has no input of its own), and a
+  disabled `Repeater` disables the inputs of every row.
+- **A hidden or disabled relationship repeater leaves its rows alone.** It used
+  to sync to whatever came back, so an empty array deleted every child row. A
+  shown, editable repeater the user emptied still deletes them.
+- **A new record gets the defaults the form showed.** A locked field's
+  `->default()` is read from the schema, not from the state that carried it.
+
+`Form::writableData()` applies the same rule outside `save()`, for an action that
+writes a form's data itself. Pass `creating: true` when the data is for a new
+record, so a locked field gets its default rather than being left out:
+
+```php
+Action::make('create')
+    ->form(fn (): Form => $this->orderForm())
+    ->action(fn (array $data) => Order::query()->create(
+        $this->orderForm()->writableData($data, creating: true),
+    ));
+```
 
 ### The Same Transforms In An Action Modal
 
@@ -273,6 +339,25 @@ $form->using(fn (array $data) => User::create(['name' => $data['name']]));
 
 If `model(null)` is set and no `using()` callback is provided, `save()` throws an `InvalidArgumentException`.
 
+### One Transaction
+
+Steps 5 to 7 run as one unit. The record, its relationship rows, the fields that
+save themselves against it (a relationship-bound `Tags`, for one) and your
+`afterSave()` run inside a single database transaction on the record's own
+connection — the model's connection, or the default one when there is no model.
+A `using()` callback runs inside it too.
+
+If anything throws in there, nothing is committed: no updated parent with its
+children unsaved, no new record without the rows that belong to it. The files a
+`FileUpload` stored for this save in Step 2 are deleted again as well, since no
+record will ever point at them; a file kept from an earlier save is not touched.
+A path a `storeFileUsing()` callback chose is that callback's to clean up.
+
+So the work you put in `afterSave()` takes part in the save: throw there and the
+record is rolled back with it. Work that must not hold the transaction open — a
+mail, an HTTP call — belongs after `save()` returns, or in a queued job, or behind
+`DB::afterCommit()`.
+
 ### Optimistic Locking
 
 Concurrent edits can silently overwrite each other: two users open the same record, both save, and the second write clobbers the first. Enable a version check with `optimisticLock()`:
@@ -282,7 +367,7 @@ $form->model($order)->optimisticLock();          // defaults to the 'updated_at'
 $form->model($order)->optimisticLock('version'); // or any integer/version column
 ```
 
-When enabled, the lock column's value is captured as the form is filled from the record and carried through the Livewire round trip. On save the **current database value is re-read**; if it no longer matches the captured baseline — someone else saved, or deleted, the record in the meantime — the save is aborted with a `NyonCode\WireForms\Forms\Runtime\StaleModelException` and a conflict notification (`wire-forms::messages.stale`), leaving the newer data intact.
+When enabled, the lock column's value is captured as the form is filled from the record and carried through the Livewire round trip. On save the **current database value is re-read** — inside the save's transaction, under `lockForUpdate()`, so two saves of the same record cannot both pass the check; if it no longer matches the captured baseline — someone else saved, or deleted, the record in the meantime — the save is aborted with a `NyonCode\WireForms\Forms\Runtime\StaleModelException` and a conflict notification (`wire-forms::messages.stale`), leaving the newer data intact.
 
 - Opt-in and backwards compatible — without `optimisticLock()` nothing changes.
 - Runs only in **update** mode (an existing model).
@@ -415,14 +500,9 @@ class EditUser extends Component
 | Exception | When | Effect |
 |-----------|------|--------|
 | `ValidationException` | Step 1 fails | Steps 2-9 skipped, errors shown in UI |
-| Any `Throwable` | Steps 2-8 throw | Pipeline aborts, no notification sent |
+| Any `Throwable` | Steps 2-8 throw | Pipeline aborts, no notification sent; what Steps 5-7 wrote is rolled back and the files stored for this save are deleted |
 | `InvalidArgumentException` | No model + no `using()` | Step 5 fails |
 
-The save pipeline does **not** wrap in a database transaction by default. If you need atomicity, wrap in `DB::transaction()`:
-
-```php
-public function save(): void
-{
-    DB::transaction(fn () => $this->form->save());
-}
-```
+The write is already one transaction — see [One Transaction](#one-transaction). A
+transaction of your own around `save()` still works: Laravel nests it as a
+savepoint, and the outer one decides what is committed.

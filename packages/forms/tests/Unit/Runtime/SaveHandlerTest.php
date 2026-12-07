@@ -153,7 +153,7 @@ test('save drops a leaked absolute temp path whose file is gone instead of persi
     expect(Storage::disk('public')->allFiles())->toBeEmpty();
 });
 
-test('save rescues a leaked absolute path whose file still exists onto the disk', function () {
+test('save never reads an absolute path in state, even one whose file exists', function () {
     Storage::fake('public');
 
     $config = new FormConfig(
@@ -161,18 +161,17 @@ test('save rescues a leaked absolute path whose file still exists onto the disk'
         using: fn (array $data) => $data,
     );
 
-    // Simulate an absolute path that still points at a real file at save time.
+    // The state is the browser's: an absolute path in it names a file on the
+    // server, and copying that file onto the disk would publish it.
     $tmp = tempnam(sys_get_temp_dir(), 'up');
-    file_put_contents($tmp, 'binary');
+    file_put_contents($tmp, 'APP_KEY=secret');
 
     $runtime = createRuntimeWithState($config, ['avatar' => $tmp]);
 
     $result = (new SaveHandler($config, $runtime))->save();
 
-    expect($result['avatar'])->toBeString()
-        ->and($result['avatar'])->toStartWith('avatars/')
-        ->and($result['avatar'])->not->toStartWith('/');
-    Storage::disk('public')->assertExists($result['avatar']);
+    expect($result['avatar'])->toBeNull();
+    expect(Storage::disk('public')->allFiles())->toBeEmpty();
 
     @unlink($tmp);
 });

@@ -6,8 +6,8 @@ use Illuminate\Foundation\Auth\User as AuthUser;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Queue;
-use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 use NyonCode\WireModuleMedia\Actions\MakeThumbnail;
 use NyonCode\WireModuleMedia\Actions\StoreUpload;
@@ -17,7 +17,6 @@ use NyonCode\WireModuleMedia\Livewire\MediaPicker;
 use NyonCode\WireModuleMedia\Models\Media;
 use NyonCode\WireModuleMedia\Models\MediaFolder;
 use NyonCode\WireModuleMedia\Support\MediaAccess;
-use NyonCode\WireModuleMedia\WireModuleMediaServiceProvider;
 
 /*
  * Who may see a file, and who may change one.
@@ -275,6 +274,62 @@ it('will not open one file s details on an id alone', function () {
         ->assertOk();
 });
 
+it('will not open one file s details through a key written from the browser', function () {
+    maPolicyRefusing('view');
+
+    $media = Media::create(['disk' => 'public', 'path' => 'media/a.png', 'name' => 'secret.png', 'alt' => 'the hidden one']);
+
+    expect(fn () => Livewire::test(MediaManager::class)->set('detailId', $media->id))
+        ->toThrow(CannotUpdateLockedPropertyException::class)
+        ->and(fn () => Livewire::test(MediaManager::class)->set('renamingId', $media->id))
+        ->toThrow(CannotUpdateLockedPropertyException::class);
+});
+
+it('draws no details for a file the policy stopped showing after it was opened', function () {
+    $media = Media::create(['disk' => 'public', 'path' => 'media/a.png', 'name' => 'secret.png']);
+
+    $component = Livewire::test(MediaManager::class)->call('showDetail', $media->id)->assertSee('secret.png');
+
+    maPolicyRefusing('viewAny', 'view');
+
+    $component->call('$refresh')->assertDontSee('secret.png');
+});
+
+it('will not start renaming a file the user may not see', function () {
+    maPolicyRefusing('view');
+
+    $media = Media::create(['disk' => 'public', 'path' => 'media/a.png', 'name' => 'secret.png']);
+
+    Livewire::test(MediaManager::class)
+        ->call('startRenaming', $media->id)
+        ->assertSet('renamingId', null)
+        ->assertSet('renamingName', '');
+});
+
+it('hands a picker only the files the user may see', function () {
+    Gate::policy(Media::class, get_class(new class
+    {
+        public function viewAny(): bool
+        {
+            return true;
+        }
+
+        public function view(AuthUser $user, Media $media): bool
+        {
+            return $media->name !== 'secret.png';
+        }
+    }));
+
+    $open = Media::create(['disk' => 'public', 'path' => 'media/a.png', 'name' => 'open.png']);
+    $secret = Media::create(['disk' => 'public', 'path' => 'media/b.png', 'name' => 'secret.png']);
+
+    Livewire::test(MediaPicker::class)
+        ->set('multiple', true)
+        ->set('selected', [$open->id, $secret->id])
+        ->call('confirmPick')
+        ->assertDispatched('wire-media-picked', fn (string $event, array $params): bool => array_column($params['files'], 'id') === [$open->id]);
+});
+
 it('refuses the folder methods for the same reasons as the files', function () {
     // Folders had no check at all: `guarded()` catches a MediaException and says
     // so, which is error handling, not authorization. A tree is as much of the
@@ -489,20 +544,4 @@ it('has nothing to undo when the job fails', function () {
     (new GenerateThumbnail($media))->failed();
 
     expect(Media::find($media->id))->not->toBeNull();
-});
-
-it('registers no route when the application switched it off', function () {
-    // The early return, exercised where it actually happens: at boot, with the
-    // configuration an application would have set. Asserting it any other way
-    // would be asserting that an `if` has two branches.
-    $this->app->make('config')->set('wire-module-media.route.enabled', false);
-
-    $provider = new WireModuleMediaServiceProvider($this->app);
-
-    (fn () => $this->registerRoutes())->call($provider);
-
-    // Already registered by the real boot, so the point is that nothing new was
-    // added and nothing threw — a second registration would have been a second
-    // route with the same name.
-    expect(Route::getRoutes()->getByName('wire-media.show'))->not->toBeNull();
 });

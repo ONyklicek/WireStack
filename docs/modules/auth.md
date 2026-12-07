@@ -272,7 +272,12 @@ the row and the resend window are what make six digits acceptable at all.
 the whole reason it works: the route throttle is keyed per IP, so the row's own
 counter is the only bound left against guesses arriving from many addresses at
 once — and a counter read, added to and written back would let a burst of
-parallel guesses cost one attempt instead of one each. `codes.length` is free of
+parallel guesses cost one attempt instead of one each. **And the attempt is
+taken before the hash is asked**, in one conditional statement: the row's counter
+goes up only while it is below `codes.attempts`, so a request that cannot take an
+attempt never gets a guess, and the code it found exhausted is thrown away.
+Counting after the check bounded the counter and not the guesses — a burst that
+all read the row with attempts to spare all reached the comparison. `codes.length` is free of
 a ceiling too; the digits are drawn one at a time rather than as a single number
 padded to width, which has no integer to overflow.
 

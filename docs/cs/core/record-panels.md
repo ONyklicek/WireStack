@@ -150,12 +150,18 @@ a potomkovi nechává markup jeho ovládacího prvku a hodnotu, kterou čte zpě
 tohle dělení je důvod, proč vlastní entry dostane optimistický zámek zadarmo místo
 druhé implementace téhož.
 
+Hodnotu z požadavku upraví `dehydrateState(mixed $state, ?Model $record = null)` — stejný šev,
+jaký používá sloupec tabulky. Vlastní přetypování ovládacího prvku patří do `castStateForSave()`;
+starší `formatForSave()` dál funguje, když ho potomek přepíše, vyvolá upozornění na zastarání a ve
+3.0 zmizí.
+
 ## Validace
 
 Pravidla běží na serveru **před** zápisem; neplatná hodnota je odmítnuta a ovládací prvek zobrazí chybu inline bez uložení.
 
 ```php
 TextInputEntry::make('email')->rules(['required', 'email']);
+TextInputEntry::make('code')->rules(fn () => ['required', 'size:'.config('app.code_length')]);
 ```
 
 ## Hlídání editací
@@ -176,6 +182,13 @@ SelectEntry::make('role')
 ```
 
 Zapsat lze jedině entry, které ve schématu deklarujete jako editovatelné — název read-only `TextEntry`, ani žádný atribut mimo schéma, hostitel neuloží. To je zapisovací whitelist.
+
+**Viditelnost do něj patří.** Entry, kterou panel pro daný záznam nevykreslí —
+vlastní `visible()` / `hidden()`, nebo skrytý layout kolem ní — zápis odmítne
+stejně jako zakázaná. A když zápis selže z jiného důvodu (chyba databáze,
+výjimka v `saveUsing()`), ovládací prvek ukáže obecnou zprávu „nepodařilo se
+uložit“; samotná výjimka jde do vašeho logu a do prohlížeče se nikdy nevypíše,
+protože chyba databáze jmenuje tabulky, sloupce a příkaz, který selhal.
 
 ## Vlastní ukládání & vedlejší efekty
 

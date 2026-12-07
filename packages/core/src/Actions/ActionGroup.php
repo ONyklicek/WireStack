@@ -4,17 +4,20 @@ declare(strict_types=1);
 
 namespace NyonCode\WireCore\Actions;
 
+use Closure;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\HtmlString;
+use NyonCode\WireCore\Actions\Concerns\BelongsToActionGroup;
 use NyonCode\WireCore\Actions\Concerns\HasBadge;
-use NyonCode\WireCore\Actions\Concerns\HasColor;
 use NyonCode\WireCore\Actions\Concerns\HasIcons;
 use NyonCode\WireCore\Actions\Contracts\RendersAsMenuItem;
 use NyonCode\WireCore\Actions\Contracts\ResolvesActionClick;
 use NyonCode\WireCore\Actions\Support\MenuDividers;
 use NyonCode\WireCore\Actions\Support\MountActionClickResolver;
 use NyonCode\WireCore\Foundation\Colors\Color;
+use NyonCode\WireCore\Foundation\Concerns\HasColor;
+use NyonCode\WireCore\Foundation\Concerns\HasContextualVisibility;
 use NyonCode\WireCore\Foundation\Concerns\HasSheetOnMobile;
 use NyonCode\WireCore\Foundation\Concerns\HasSize;
 use NyonCode\WireCore\Foundation\Concerns\InteractsWithColor;
@@ -22,6 +25,8 @@ use NyonCode\WireCore\Foundation\Enums\Placement;
 use NyonCode\WireCore\Foundation\Enums\Size;
 use NyonCode\WireCore\Foundation\Icons\Icon;
 use NyonCode\WireCore\Foundation\Icons\IconSprite;
+use NyonCode\WireCore\Foundation\Support\EnumResolver;
+use NyonCode\WireCore\Foundation\Support\EvaluatesClosures;
 use NyonCode\WireCore\Foundation\Support\MobileSheet;
 
 /**
@@ -46,8 +51,16 @@ use NyonCode\WireCore\Foundation\Support\MobileSheet;
  */
 class ActionGroup implements Htmlable
 {
+    // A nested group is hidden with the group it sits in.
+    use BelongsToActionGroup;
+    use EvaluatesClosures;
     use HasBadge;
     use HasColor;
+
+    // visible() / hidden() / isHidden($record): the same rule a row action has.
+    use HasContextualVisibility {
+        isHidden as protected isHiddenByOwnRule;
+    }
     use HasIcons;
     use HasSheetOnMobile;
 
@@ -65,13 +78,16 @@ class ActionGroup implements Htmlable
      */
     public array $actions = [];
 
-    public ?string $label = null;
+    // Each of these may be a Closure, resolved per row: it is called with the
+    // `$record` the group sits on (null on a record-less surface like the
+    // toolbar) and the group as `$component`, as every Foundation Closure is.
+    public string|Closure|null $label = null;
 
-    public ?string $icon = 'dots-vertical';
+    public string|Closure|null $icon = 'dots-vertical';
 
-    protected ?string $size = 'sm';
+    protected string|Closure|null $size = 'sm';
 
-    public ?string $tooltip = null;
+    public string|Closure|null $tooltip = null;
 
     public bool $divided = false;
 
@@ -94,6 +110,18 @@ class ActionGroup implements Htmlable
     public function __construct(array $actions)
     {
         $this->actions = $actions;
+
+        // Hand the group to what it holds, so a hidden group's actions are
+        // refused at execution too, not only left undrawn.
+        foreach ($actions as $action) {
+            $action->setParentGroup($this);
+        }
+    }
+
+    /** Hidden by its own rule, or because a group it sits in is hidden for the context. */
+    public function isHidden(mixed $context = null): bool
+    {
+        return $this->isHiddenByOwnRule($context) || $this->isHiddenByParentGroup($context);
     }
 
     /**
@@ -106,28 +134,32 @@ class ActionGroup implements Htmlable
 
     // ─── Fluent setters ─────────────────────────────────────────
 
-    public function label(?string $label): static
+    /** Set the trigger label (a string, or a Closure given the row's `$record`). */
+    public function label(string|Closure|null $label): static
     {
         $this->label = $label;
 
         return $this;
     }
 
-    public function icon(string|Icon|null $icon): static
+    /** Set the trigger icon (an `Icon` enum, an icon name, or a Closure given the row's `$record`). */
+    public function icon(string|Icon|Closure|null $icon): static
     {
         $this->icon = $icon instanceof Icon ? $icon->value() : $icon;
 
         return $this;
     }
 
-    public function size(string|Size|null $size): static
+    /** Set the trigger size (a `Size` enum, a keyword, or a Closure given the row's `$record`). */
+    public function size(string|Size|Closure|null $size): static
     {
         $this->size = $size instanceof Size ? $size->value : $size;
 
         return $this;
     }
 
-    public function tooltip(?string $tooltip): static
+    /** Set the trigger tooltip (a string, or a Closure given the row's `$record`). */
+    public function tooltip(string|Closure|null $tooltip): static
     {
         $this->tooltip = $tooltip;
 
@@ -178,29 +210,40 @@ class ActionGroup implements Htmlable
 
     // ─── Getters ────────────────────────────────────────────────
 
-    public function getLabel(): ?string
+    public function getLabel(?Model $record = null): ?string
     {
-        return $this->label;
+        return $this->resolveForRecord($this->label, $record);
     }
 
-    public function getIcon(): ?string
+    public function getIcon(?Model $record = null): ?string
     {
-        return $this->icon;
+        $icon = $this->resolveForRecord($this->icon, $record);
+        $icon = EnumResolver::icon($icon) ?? $icon;
+
+        return $icon instanceof Icon ? $icon->value() : $icon;
     }
 
-    public function getColor(): string
+    public function getColor(?Model $record = null): string
     {
-        return $this->color ?? Color::Gray->value;
+        return $this->resolveColorState(['record' => $record]) ?? Color::Gray->value;
     }
 
-    public function getSize(): string
+    public function getSize(?Model $record = null): string
     {
-        return $this->size ?? 'sm';
+        $size = $this->resolveForRecord($this->size, $record);
+
+        return ($size instanceof Size ? $size->value : $size) ?? 'sm';
     }
 
-    public function getTooltip(): ?string
+    public function getTooltip(?Model $record = null): ?string
     {
-        return $this->tooltip;
+        return $this->resolveForRecord($this->tooltip, $record);
+    }
+
+    /** A trigger property with its Closure, if any, asked about the row. */
+    protected function resolveForRecord(mixed $value, ?Model $record): mixed
+    {
+        return $this->evaluate($value, ['record' => $record]);
     }
 
     public function isDivided(): bool
@@ -247,7 +290,7 @@ class ActionGroup implements Htmlable
                 if ($action->canExecute($record)) {
                     $visible[] = $action;
                 }
-            } else {
+            } elseif (! $action->isHidden($record)) {
                 $visible[] = $action;
             }
         }
@@ -302,23 +345,25 @@ class ActionGroup implements Htmlable
 
     // ─── Rendering helpers ──────────────────────────────────────
 
-    public function getTriggerClasses(): string
+    public function getTriggerClasses(?Model $record = null): string
     {
         $base = 'inline-flex items-center justify-center font-medium rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 dark:focus:ring-offset-gray-800';
-        $sizeClasses = HasSize::getButtonSizeClasses($this->getSize(), iconOnly: ! $this->label);
-        $colorClasses = $this->getIconButtonColorClasses();
+        $sizeClasses = HasSize::getButtonSizeClasses($this->getSize($record), iconOnly: ! $this->getLabel($record));
+        $colorClasses = $this->getIconButtonColorClasses($this->getColor($record));
 
         return "{$base} {$sizeClasses} {$colorClasses}";
     }
 
-    public function getTriggerIconHtml(): Htmlable
+    public function getTriggerIconHtml(?Model $record = null): Htmlable
     {
-        if (! $this->icon) {
+        $icon = $this->getIcon($record);
+
+        if (! $icon) {
             return new HtmlString('');
         }
-        $size = $this->label ? 'w-4 h-4' : 'w-5 h-5';
+        $size = $this->getLabel($record) ? 'w-4 h-4' : 'w-5 h-5';
 
-        return new HtmlString($this->renderIconSvg($this->icon, $size));
+        return new HtmlString($this->renderIconSvg($icon, $size));
     }
 
     public function getChevronSvg(): Htmlable
@@ -550,6 +595,10 @@ class ActionGroup implements Htmlable
 
     public function render(?Model $record = null, ?ResolvesActionClick $click = null): string
     {
+        if ($this->isHidden($record)) {
+            return '';
+        }
+
         $visible = $this->getVisibleActions($record);
         if (empty($visible)) {
             return '';

@@ -13,12 +13,15 @@ use NyonCode\WireCore\Audit\Contracts\AuditableEvent;
 final readonly class RecordCreated implements AuditableEvent
 {
     /**
-     * @param  array<string, mixed>  $newValues
+     * @param  array<string, mixed>|null  $newValues  What to record; null reads the
+     *                                                record's own attributes. An empty
+     *                                                array records nothing — it is what an
+     *                                                include/exclude filter leaves.
      * @param  array<string, mixed>  $metadata
      */
     public function __construct(
         public Model $record,
-        public array $newValues = [],
+        public ?array $newValues = null,
         public array $metadata = [],
     ) {}
 
@@ -44,7 +47,7 @@ final readonly class RecordCreated implements AuditableEvent
 
     public function getNewValues(): array
     {
-        return $this->newValues ?: $this->record->getAttributes();
+        return $this->newValues ?? $this->record->getAttributes();
     }
 
     public function getMetadata(): array

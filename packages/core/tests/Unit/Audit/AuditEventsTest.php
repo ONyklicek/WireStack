@@ -152,3 +152,20 @@ it('all events support custom metadata', function () {
         ->and((new BulkActionExecuted('x', 'Y', [], true, $meta))->getMetadata())->toBe($meta)
         ->and((new InlineCellUpdated('Y', 1, 'c', 'a', 'b', $meta))->getMetadata())->toBe($meta);
 });
+
+it('keeps an explicitly empty value set instead of falling back to every attribute', function () {
+    // HasAuditable passes what its include/exclude filter leaves. When that is
+    // nothing, the entry must say nothing — falling back to the full attribute
+    // set wrote exactly the columns the model asked to keep out of the trail.
+    $record = new class extends Model
+    {
+        protected $guarded = [];
+    };
+    $record->forceFill(['id' => 5, 'password_hint' => 'secret']);
+
+    expect((new RecordCreated($record, []))->getNewValues())->toBe([])
+        ->and((new RecordDeleted($record, []))->getOldValues())->toBe([])
+        // Omitting the values still falls back, as before.
+        ->and((new RecordCreated($record))->getNewValues())->toHaveKey('password_hint')
+        ->and((new RecordDeleted($record))->getOldValues())->toBeArray();
+});

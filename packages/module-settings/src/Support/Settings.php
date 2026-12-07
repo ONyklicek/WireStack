@@ -201,6 +201,7 @@ final class Settings
      */
     public static function forget(string $group = 'general'): void
     {
+        app(RequestSettings::class)->forget($group);
         self::cache()->forget(self::CACHE_PREFIX.$group);
     }
 
@@ -215,15 +216,24 @@ final class Settings
      */
     private static function stored(string $group): array
     {
+        // Turned off, every read is the table's — what the switch is for.
         if (! self::caching()) {
             return self::tableExists() ? self::read($group) : [];
+        }
+
+        // Otherwise once a request: a page reading six values of a group made
+        // six round trips to the cache store before.
+        $request = app(RequestSettings::class);
+
+        if (($values = $request->get($group)) !== null) {
+            return $values;
         }
 
         $cache = self::cache();
         $cached = $cache->get(self::CACHE_PREFIX.$group);
 
         if (is_array($cached)) {
-            return $cached;
+            return $request->put($group, $cached);
         }
 
         // Answered, and deliberately not written to the store: a read before
@@ -236,7 +246,7 @@ final class Settings
 
         $cache->forever(self::CACHE_PREFIX.$group, $values);
 
-        return $values;
+        return $request->put($group, $values);
     }
 
     /** @return array<string, mixed> */

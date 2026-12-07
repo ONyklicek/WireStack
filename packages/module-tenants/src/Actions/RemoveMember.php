@@ -17,10 +17,6 @@ final class RemoveMember
             throw TenantMembershipException::notAllowed();
         }
 
-        if (Membership::isLastOwner($tenant, $member)) {
-            throw TenantMembershipException::lastOwner();
-        }
-
-        Membership::remove($tenant, $member);
+        Membership::keepingAnOwner($tenant, $member, static fn () => Membership::remove($tenant, $member));
     }
 }

@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace NyonCode\WireForms\Components;
 
+use Illuminate\Validation\ValidationException;
+use NyonCode\WireForms\Contracts\ProvidesCompanionValidationRules;
+use NyonCode\WireForms\Validation\Rules\OfferedOption;
+
 /**
  * MorphTo relationship select — renders two selects: type selector + ID selector.
  *
@@ -16,7 +20,7 @@ namespace NyonCode\WireForms\Components;
  *               ->titleAttribute('name'),
  *       ])
  */
-class MorphToSelect extends Field
+class MorphToSelect extends Field implements ProvidesCompanionValidationRules
 {
     /** @var array<int, MorphToSelect\Type> */
     protected array $types = [];
@@ -61,6 +65,56 @@ class MorphToSelect extends Field
     public function isDehydrated(): bool
     {
         return false;
+    }
+
+    // ─── Validation ────────────────────────────────────────────────
+
+    /**
+     * The field's own key holds nothing — the pair beside it does — so a
+     * `required()` belongs to the pair ({@see companionValidationRules()}),
+     * where it can be met, and not to the key, where it never could.
+     *
+     * @return array<int, mixed>
+     */
+    public function getValidationRules(): array
+    {
+        return array_values(array_filter(parent::getValidationRules(), static fn (mixed $rule): bool => $rule !== 'required'));
+    }
+
+    /**
+     * The `{name}_type` / `{name}_id` pair, checked as rules like any other
+     * field's value: a type this field declares, a record that type's scoped
+     * query returns, and both or neither. The save still checks the pair
+     * itself ({@see columnsFromState()}); these put the error in front of the
+     * user before it gets that far.
+     *
+     * @return array<string, array<int, mixed>>
+     */
+    public function companionValidationRules(string $key): array
+    {
+        $typeKey = $key.$this->typeColumnSuffix;
+        $idKey = $key.$this->idColumnSuffix;
+        $presence = $this->isRequired() ? 'required' : 'nullable';
+        $get = $this->getStateAccessors()['get'];
+
+        return [
+            $typeKey => [
+                $presence,
+                "required_with:{$idKey}",
+                new OfferedOption(fn (mixed $type): bool => is_string($type) && $this->findType($type) !== null),
+            ],
+            $idKey => [
+                $presence,
+                "required_with:{$typeKey}",
+                new OfferedOption(function (mixed $id) use ($get): bool {
+                    $type = $get($this->getTypeColumn());
+                    $declared = is_string($type) ? $this->findType($type) : null;
+
+                    // An undeclared type is the type's error, not the id's.
+                    return $declared === null || $declared->hasOption($id);
+                }),
+            ],
+        ];
     }
 
     // ─── Getters ───────────────────────────────────────────────────
@@ -139,6 +193,49 @@ class MorphToSelect extends Field
         }
 
         return null;
+    }
+
+    /**
+     * The `{name}_type` / `{name}_id` pair to write, read from the state the
+     * browser sent back and checked against what this field offers: a declared
+     * type, and a record that type's query returns. An empty pair (both blank)
+     * clears the relation.
+     *
+     * @param  array<string, mixed>  $state  The form's raw state.
+     * @return array<string, mixed> Column => value, only for the keys the state carries.
+     *
+     * @throws ValidationException
+     */
+    public function columnsFromState(array $state): array
+    {
+        $typeColumn = $this->getTypeColumn();
+        $idColumn = $this->getIdColumn();
+
+        $columns = array_intersect_key($state, [$typeColumn => true, $idColumn => true]);
+
+        $type = $columns[$typeColumn] ?? null;
+        $id = $columns[$idColumn] ?? null;
+
+        if (($type === null || $type === '') && ($id === null || $id === '')) {
+            return $columns;
+        }
+
+        $label = $this->getLabel() ?? $this->getName();
+        $declared = is_string($type) ? $this->findType($type) : null;
+
+        if ($declared === null) {
+            throw ValidationException::withMessages([
+                $this->getTypeStatePath() => __('validation.in', ['attribute' => $label]),
+            ]);
+        }
+
+        if (! $declared->hasOption($id)) {
+            throw ValidationException::withMessages([
+                $this->getIdStatePath() => __('validation.in', ['attribute' => $label]),
+            ]);
+        }
+
+        return $columns;
     }
 
     protected function viewName(): string

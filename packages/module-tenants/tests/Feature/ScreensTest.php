@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Livewire\Livewire;
 use NyonCode\WireCore\Core\Tenancy\CurrentTenant;
@@ -77,6 +78,24 @@ it('lets an owner rename the company and move it to a new address', function () 
         ->assertRedirect(url('app/acme-rockets/company'));
 });
 
+it('refuses a new address that differs from a taken one only in case', function () {
+    $this->company('initech');
+    $this->actingAs($this->owner)->get('/app/acme/company');
+
+    Livewire::test(CompanyProfile::class)
+        ->set('data.slug', 'INITECH')
+        ->call('save')
+        ->assertHasErrors('data.slug');
+
+    // Its own address, in another case, is still its own.
+    Livewire::test(CompanyProfile::class)
+        ->set('data.slug', 'ACME')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($this->tenant->fresh()->slug)->toBe('acme');
+});
+
 it('shows a member the profile without a way to change it', function () {
     $this->actingAs($this->member)->get('/app/acme/company')->assertOk()->assertDontSee('Delete the company');
 
@@ -123,4 +142,27 @@ it('offers somebody in no company the registration, or tells them to ask', funct
     config()->set('wire-module-tenants.registration', false);
 
     $this->actingAs($nobody)->get('/app')->assertOk()->assertSee('Ask a colleague');
+});
+
+it('asks the database the same number of times for twenty-five members as for two', function () {
+    // Each row asked who the viewer was, what the row was and how many owners
+    // there were — three actions' worth, about ten queries a member.
+    $count = function (): int {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        app()->forgetScopedInstances();
+        $this->actingAs($this->owner)->get('/app/acme/members')->assertOk();
+        $queries = count(DB::getQueryLog());
+        DB::disableQueryLog();
+
+        return $queries;
+    };
+
+    $few = $count();
+
+    foreach (range(1, 25) as $i) {
+        $this->tenant->members()->attach($this->person('Person'.$i)->getKey(), ['role' => 'member']);
+    }
+
+    expect($count())->toBeLessThanOrEqual($few + 2);
 });

@@ -60,7 +60,7 @@ it('configures a confirmation action from a ConfirmationDialog config object', f
     $config = $action->getModalConfig();
 
     expect($action->hasModal())->toBeTrue()
-        ->and($action->doesRequireConfirmation())->toBeTrue()
+        ->and($action->isConfirmationRequired())->toBeTrue()
         ->and($config['isConfirmation'])->toBeTrue()
         ->and($config['icon'])->not->toBeNull();
 });
@@ -78,7 +78,7 @@ it('configures a wizard action from a Wizard config object', function () {
     expect($action->hasMultipleSteps())->toBeTrue()
         ->and($action->getStepCount())->toBe(2)
         ->and($action->hasFormModal())->toBeTrue()
-        ->and($action->doesRequireConfirmation())->toBeFalse()
+        ->and($action->isConfirmationRequired())->toBeFalse()
         ->and($action->getModalConfig()['heading'])->toBe('Create user');
 });
 

@@ -82,7 +82,7 @@
                     @if($hintAction->getIcon())
                         {!! icon($hintAction->getIcon(), 'w-3.5 h-3.5') !!}
                     @endif
-                    @unless($hintAction->isHideLabel())
+                    @unless($hintAction->isLabelHidden())
                         <span>{{ $hintAction->getLabel() }}</span>
                     @endunless
                 </button>

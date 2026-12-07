@@ -7,6 +7,7 @@ namespace NyonCode\WireTable\Concerns;
 use Illuminate\Database\Eloquent\Model;
 use NyonCode\WireCore\Actions\Action;
 use NyonCode\WireCore\Actions\BaseAction;
+use NyonCode\WireCore\Foundation\Attributes\ServerOnly;
 use NyonCode\WireCore\Foundation\Support\RecordVersion;
 use NyonCode\WireCore\Notifications\Notification;
 
@@ -26,6 +27,13 @@ trait InteractsWithTableModals
 {
     /**
      * Execute bulk action
+     *
+     * `$confirmed` is not honoured here: this is what a button calls, and the
+     * confirmed pass skips the action's before() hooks — where a halt, and
+     * often a guard, lives. Only {@see submitHaltModal()} starts that pass,
+     * after the halt's own form validated; code that must run it directly
+     * calls the `*WithData()` method with `confirmed: true`. The parameter
+     * stays for the signature.
      */
     public function executeBulkAction(string $actionName, bool $confirmed = false): void
     {
@@ -49,7 +57,7 @@ trait InteractsWithTableModals
         $this->executeActionPipeline($action, [
             'records' => $this->getSelectedRecords(),
             'data' => [],
-        ], '__bulk__', 'bulk', $confirmed);
+        ], '__bulk__', 'bulk');
     }
 
     /**
@@ -249,6 +257,7 @@ trait InteractsWithTableModals
     /**
      * Get a single record by its primary key
      */
+    #[ServerOnly]
     public function getRecord(mixed $key): ?object
     {
         if ($key === null) {
@@ -265,6 +274,7 @@ trait InteractsWithTableModals
     /**
      * Execute header action with form data
      */
+    #[ServerOnly]
     public function executeHeaderActionWithData(string $actionName, array $data = [], bool $confirmed = false): void
     {
         $action = $this->findHeaderAction($actionName);
@@ -281,6 +291,7 @@ trait InteractsWithTableModals
     /**
      * Execute bulk action with form data
      */
+    #[ServerOnly]
     public function executeBulkActionWithData(string $actionName, array $data = [], bool $confirmed = false): void
     {
         $action = $this->findBulkAction($actionName);
@@ -324,6 +335,7 @@ trait InteractsWithTableModals
     /**
      * Execute table action with form data
      */
+    #[ServerOnly]
     public function executeTableActionWithData(
         string $recordKey,
         string $actionName,

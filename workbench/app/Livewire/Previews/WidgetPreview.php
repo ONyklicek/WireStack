@@ -115,7 +115,7 @@ class WidgetPreview extends Component
                 ->heading('Widget '.$i)
                 ->stats([Stat::make('Rendered', $stamp.'-w'.$i)]);
 
-            return $i === 2 ? $widget->pollingInterval('2s') : $widget;
+            return $i === 2 ? $widget->poll('2s') : $widget;
         }, range(1, 4));
     }
 

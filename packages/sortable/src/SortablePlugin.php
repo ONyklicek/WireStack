@@ -6,14 +6,22 @@ namespace NyonCode\WireSortable;
 
 use NyonCode\WireCore\Core\Plugin\Contracts\HasDependencies;
 use NyonCode\WireCore\Core\Plugin\Contracts\Plugin;
+use NyonCode\WireCore\Core\Plugin\Hooks\TableComposingPayload;
 use NyonCode\WireCore\Core\Plugin\PluginManager;
+use NyonCode\WireCore\Foundation\Enums\Hook;
+use NyonCode\WireSortable\Support\ReorderSort;
 use NyonCode\WireTable\Table;
 
 /**
  * Plugin for reorderable tables.
  *
- * Registers a table.querying hook that forces ordering by the sort column
- * when the table is in reorder mode (isReordering on the component).
+ * Two hooks:
+ *
+ * - `table.composing` puts the columns into the order the user saved, on every
+ *   build of the table — including the data region's, which renders as an island
+ *   on its own and never passes through the wrapper view.
+ * - `table.querying` forces ordering by the order column while the table is in
+ *   reorder mode.
  */
 class SortablePlugin implements HasDependencies, Plugin
 {
@@ -32,6 +40,23 @@ class SortablePlugin implements HasDependencies, Plugin
 
     public function register(PluginManager $manager): void
     {
+        $manager->hook(Hook::TableComposing, function (TableComposingPayload $payload): void {
+            $host = $payload->target?->host;
+            $table = $payload->table;
+
+            if (
+                ! $table instanceof Table
+                || ! is_object($host)
+                || ! method_exists($host, 'applyReorderableColumnOrder')
+                || ! ($table instanceof SortableTable || Table::hasMacro('isColumnReorderable'))
+                || ! $table->isColumnReorderable()
+            ) {
+                return;
+            }
+
+            $payload->columns = $host->applyReorderableColumnOrder($payload->columns);
+        });
+
         $manager->hook('table.querying', function (array $payload) {
             $table = $payload['table'] ?? null;
 
@@ -39,17 +64,10 @@ class SortablePlugin implements HasDependencies, Plugin
                 return $payload;
             }
 
-            $hasMethod = $table instanceof SortableTable || Table::hasMacro('isReorderable');
+            $column = ReorderSort::column($table, $table->getLivewireComponent());
 
-            if (! $hasMethod || ! $table->isReorderable()) {
-                return $payload;
-            }
-
-            // Check if the component is in reorder mode
-            $component = $table->getLivewireComponent();
-
-            if ($component !== null && method_exists($component, 'isTableReordering') && $component->isTableReordering()) {
-                $payload['force_sort_column'] = $table->getOrderColumn();
+            if ($column !== null) {
+                $payload['force_sort_column'] = $column;
                 $payload['force_sort_direction'] = 'asc';
             }
 

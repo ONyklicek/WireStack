@@ -36,7 +36,14 @@ public function table(Table $table): Table
   `paginatedWhileReordering`) only exist when wire-sortable is installed.
 - The order column defaults to `wire-sortable.order_column` (`sort_order`); pass a column name to override.
 - The drag handle is rendered from `Table::getDragHandleHtml()` (a Blade partial) — do not hand-build the
-  handle markup in JS.
+  handle markup in JS. It is keyboard-operable (ArrowUp/ArrowDown on the focused handle).
+- Reorder mode loads at most `wire-sortable.reorder_limit` rows (default 1000, `0`/`null` = all). Raise it or
+  use `paginatedWhileReordering()` for a larger list; never lift the cap by overriding the fetch.
+- Authorize in `beforeReorder()`; a malformed drop payload never reaches it, and keys outside the table's
+  `query()` scope are never written — scope the query, do not re-check keys by hand.
+- Style the toolbar toggle through the `reorder-toggle` hook (`[data-wire="reorder-toggle"][aria-pressed="true"]`).
+- A board renumbers a lane's siblings in one statement unless the model is observed; an observer on
+  `saved`/`updated` still fires for each sibling.
 - **A board (kanban) is `Board` + `WithBoard`**, not a table: `Board::make()->model(Task::class)->groupBy('status')
   ->lanes(TaskStatus::class)->cardTitle('title')->orderColumn('position')`. Host it on a wire-panels `Page`
   (`use WithBoard;` + `protected static string $view = 'wire-sortable::board.content';`) or any Livewire

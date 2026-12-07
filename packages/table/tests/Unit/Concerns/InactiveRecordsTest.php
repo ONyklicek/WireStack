@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Component;
 use Livewire\Livewire;
@@ -502,4 +503,36 @@ it('reads a snake_cased config key the way the gesture config is read', function
     config()->set('wire-table.defaults.inactive_rows', ['strike-through' => true]);
 
     expect(Table::make()->rowInactive()->getInactiveRow()->isStrikethrough())->toBeTrue();
+});
+
+it('looks up a forged selection in one query, however many keys it names', function () {
+    $queriesFor = function (int $forged): int {
+        $component = Livewire::test(InvComponent::class, ['lockSelection' => true]);
+        $count = 0;
+        DB::listen(function () use (&$count): void {
+            $count++;
+        });
+
+        $component->set('tableState.selection.records', ['2', ...array_map('strval', range(1000, 999 + $forged))])
+            ->assertSet('tableState.selection.records', array_map('strval', range(1000, 999 + $forged)));
+
+        return $count;
+    };
+
+    expect($queriesFor(40))->toBe($queriesFor(1));
+});
+
+class InvPagedComponent extends InvComponent
+{
+    public function table(Table $table): Table
+    {
+        return parent::table($table)->paginated()->perPage(1);
+    }
+}
+
+it('takes a locked record off another page back out of an entangled write', function () {
+    // Record 2 is on page two: the page cannot answer for it, the source must.
+    Livewire::test(InvPagedComponent::class, ['lockSelection' => true])
+        ->set('tableState.selection.records', ['1', '2'])
+        ->assertSet('tableState.selection.records', ['1']);
 });

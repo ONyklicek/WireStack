@@ -67,8 +67,10 @@ additive: each surface still includes its own asset partial as a fallback, and t
 - To let users choose how a filter compares, call `->operators()` (or `->filterOperators()` on a column) — never write a second filter per comparison. AND/OR conditions are a `QueryBuilderFilter` over existing filters; header filters can live in a popover (`Table::columnFilterLayout(ColumnFilterLayout::Popover)`).
 - A custom filter class that overrides `apply()` must return `true` from `bypassesPlanner()` — otherwise a single scalar value is answered by the query planner as `column = value` and `apply()` never runs. `make:wire-filter` writes it that way; keep it.
 - A custom column overrides `renderCell()` and sets its view on `protected ?string $view`, so `->view('…')` still overrides it per table. Never edit the generated view's name to one under `tables.columns.*` that wire-table ships.
-- Badge/icon color & icon: use `->color('success')` for one fixed color, `->colors([state => color])` for a static map, `->colorUsing(fn ($state) => …)` for a per-row value, or nothing when the state enum implements `HasColor`. `->color()` takes `string|Color|null` — never a Closure (that is `->colorUsing()`). Icons mirror this: `->icon()` / `->icons([...])` / `->iconUsing()` / enum `HasIcon`.
+- Badge/icon color & icon: use `->color('success')` for one fixed color, `->colors([state => color])` for a static map, `->colorUsing(fn ($state) => …)` for a per-row value, or nothing when the state enum implements `HasColor`. `->color()` also takes a Closure given the row (`fn ($record) => …`); a state-based Closure is `->colorUsing()`. Icons mirror this: `->icon()` / `->icons([...])` / `->iconUsing()` / enum `HasIcon`.
 - Prefer SQL-computed summaries over PHP aggregation for footer totals.
+- A column's bare `->hidden()` removes it from the table entirely; to start it unticked in the picker write `->toggleable(isToggledHiddenByDefault: true)`. Who may see a column is `->permission()` / `->authorize()` / `->authorizeUsing()` only.
+- Canonical names (the old ones are deprecated until 3.0): `hiddenLabel()` on actions, `poll()` / `pollOnlyVisible()` on tables and widgets, `emptyStateHeading()` on tables, widgets and repeaters, `isConfirmationRequired()`, `shouldSaveOnBlur()` / `shouldSaveOnEnter()` / `hasLiveValidation()` on `TextInputColumn`, `type('url')` for a URL input column.
 - For inline editing use `TextInputColumn`, `ToggleColumn` or `SelectColumn`.
 - A record that has been cancelled, voided or archived stays in the list and stops being writable: `->rowInactive(fn ($record) => $record->status === 'cancelled')`. It dims the row and locks every editable column on it **server-side** (the same `canEdit()` gate, so a forged write and a fill drag are refused too). Shape it with the second argument — `fn (InactiveRow $row) => $row->strikethrough()->color('danger')` — and take the rest away with `->selectable(false)` / `->actions(false)`; row actions, the checkbox and a record click stay live by default, because the action that undoes the state lives there.
 - The selection checkbox's tick is an **icon, not markup in a view**. The box is a hand-drawn `role="checkbox"` button (Alpine owns the selection), so it draws `table:checkbox-check` / `table:checkbox-indeterminate` from wire-table's own icon set. To restyle it, re-register the prefix from a provider's `boot()` — `app(IconManager::class)->registerIconSet(new MyMarks, 'table')`, which replaces the bundled set — never publish the selection-cell view and never hardcode an `<svg>`. These two are **checkbox marks shaped for a 16px box**; for a tick in a button or a badge use Heroicons' `check`/`minus`. A replacement glyph must declare `stroke-dasharray` and **no** `stroke-dashoffset`: the tick draws itself in by animating the offset down to 0, and an undeclared offset computes to 0 — the drawn mark — so a Tailwind build missing the arbitrary utilities shows the tick instead of hiding it for ever.
@@ -77,3 +79,16 @@ additive: each surface still includes its own asset partial as a fallback, and t
 - A table carrying a `TrashedFilter` finds a trashed row **by its key** for row actions (with or without a modal)
   and keeps a ticked trashed row in a keyed selection — so a *Restore* action on a trashed row just works. A table
   without the filter keeps the soft-delete scope on every lookup; do not lift it by hand.
+- Never `wire:click` a `#[ServerOnly]` method (`execute*WithData()`, `queueTableExport()`, `queueTableImport()`,
+  `importTable()`, the data getters, the `dump*`/`dd*` helpers) — the browser gets an unknown method. Call it
+  from a method of your own, after your own checks; mark your own PHP-only public methods `#[ServerOnly]` too.
+- Guard exports with `authorize()`/`permission()` on the table's `ExportAction` — `exportTable()` refuses
+  (403) a format that action does not offer the user. Guard imports on the `ImportAction` the same way.
+- A queued export/import/action runs **as the user who started it**, so `auth()`-scoped queries and
+  `authorize()` work on the worker. A host whose `mount()` takes parameters cannot queue an export or import —
+  it throws; use `exportTable()` / `importTable()` there.
+- `->visibleForRecord()` blanks the cell in exports too — use it for per-record redaction, not a formatter.
+- A nested aggregate column or sort (`company.users->count()`) throws `InvalidRelationPathException`; aggregate
+  a relation of the model itself (a `hasManyThrough`). Filtering through a `MorphTo` path works.
+- In Pest, `callTableAction($name, $record, $data)` goes through the modal and runs `before()` hooks and
+  validation like a click; do not expect it to skip a confirmation or a halt.

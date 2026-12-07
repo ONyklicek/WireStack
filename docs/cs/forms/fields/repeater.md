@@ -29,6 +29,28 @@ jednom vlastníkovi pro každého hostitele, který vykresluje formulář — pr
 samostatnou komponentu i pro modal akce v tabulce. Každé je round trip a
 autoritou nad obsahem seznamu je serverový re-render.
 
+**Ta volání udělají jen to, co repeater nabízí.** Každé jmenuje svůj repeater
+cestou stavu, kterou posílá prohlížeč, takže server tu cestu přeloží na repeater,
+který uživatel vidí — není skrytý ani uvnitř skrytého layoutu — a než cokoli
+změní, zkontroluje odpovídající přepínač: repeater musí být zapnutý, přidání a
+duplikace potřebují `addable()` a místo pod `maxItems()`, odebrání `deletable()`
+(`minItems()` hlídá validace při uložení), přesun `reorderable()`, duplikace `cloneable()`.
+Builder přidá jen typ bloku, který deklaruje. Cesta, která nejmenuje žádný
+repeater formuláře, nezmění vůbec nic. Skryté tlačítko už není to jediné, co
+brání přidání řádku.
+
+**Skrytý nebo disabled repeater si ponechá své řádky.** Repeater, který uživatel
+nemohl vidět nebo upravit, při uložení z prohlížeče nic nepřevezme — u repeateru
+s relací to znamená, že jeho podřízené řádky zůstanou přesně tak, jak jsou,
+místo aby se synchronizovaly na cokoli, co přišlo zpátky. Disabled repeater
+navíc vypne inputy každého řádku. `->dehydrated()` disabled repeater zase zapojí,
+stejně jako pole; viz [Životní cyklus ukládání](../save-lifecycle.md#pole-ktera-uzivatel-nemohl-upravit).
+
+**Repeater uvnitř řádku je repeater, ne layout.** Jeho pravidla jsou klíčovaná
+v jeho vlastní hloubce (`contacts.*.phones.*.number`) a jeho řádky se
+dehydratují rekurzivně, takže upload ve vnořeném řádku se uloží stejně jako ten
+na nejvyšší úrovni.
+
 **Nový řádek začíná výchozími hodnotami svých polí.** `addRepeaterItem` řádek
 naplní každým `->default()`, který jeho pole deklarují — i skrz layouty, výchozí
 enum jako jeho hodnotou — a pole bez výchozí hodnoty vynechá. Jen výchozí
@@ -53,7 +75,8 @@ handler podle něj páruje — dva řádky se stejným klíčem by oba dělaly
 `fill()->save()` nad týmž záznamem, druhý by přepsal první a jeden ze dvou by po
 načtení zmizel. `cloneable()` proto z kopie odstraní
 [`itemKeyName()`](#duplikace-radku) (výchozí `id`), aby se uložila jako nový
-potomek.
+potomek. Název klíče je vlastní nastavení repeateru; název, který s sebou pošle
+request, se ignoruje.
 
 **Politika rozbalení rozhoduje o tom, jak se řádek vykreslí *poprvé*.**
 Nevynucuje se znovu při každém re-renderu: s `expandLast()` přidání řádku otevře
@@ -198,7 +221,7 @@ Repeater::make('contacts')
     ->minItems(1)                     // na spodní hranici zmizí tlačítko odebrání
     ->maxItems(10)                    // na horní hranici zmizí tlačítko přidání
     ->addButtonLabel('Přidat kontakt')
-    ->emptyLabel('Zatím žádné kontakty')   // zobrazí se místo řádků, když žádné nejsou
+    ->emptyStateHeading('Zatím žádné kontakty')   // zobrazí se místo řádků, když žádné nejsou
 ```
 
 ## Tabulkové rozvržení
@@ -265,7 +288,7 @@ class EditInvoice extends Component
                     ->itemLabel(fn (array $state) => $state['description'] ?? null)
                     ->minItems(1)
                     ->maxItems(50)
-                    ->emptyLabel('Tato faktura zatím nemá položky')
+                    ->emptyStateHeading('Tato faktura zatím nemá položky')
                     ->schema([
                         TextInput::make('description')->label('Popis')->required(),
                         TextInput::make('quantity')->label('Ks')->numeric(),
@@ -304,7 +327,7 @@ zbytek sdílené plochy polí je v [Pole formuláře](index.md).
 ->itemKeyName(string $name)                            // klíč odstraněný z duplikátu — výchozí 'id'
 ->itemLabel(string|Closure|null $label)                // string | fn(array $state, int $index): ?string
 ->addButtonLabel(?string $label)                       // výchozí __('Add item')
-->emptyLabel(?string $label)                           // výchozí __('No items yet')
+->emptyStateHeading(string|Closure|null $heading)      // výchozí __('No items yet')
 ->minItems(?int $count)
 ->maxItems(?int $count)
 ->disabled(bool|Closure $condition = true)             // vypne přidání, mazání, duplikaci i přeuspořádání
@@ -318,7 +341,7 @@ zbytek sdílené plochy polí je v [Pole formuláře](index.md).
 ->getItemKeyName(): string
 ->getItemLabel(array $itemState, int $index): ?string
 ->hasItemLabel(): bool
-->getEmptyLabel(): string
+->getEmptyStateHeading(): ?string
 ->getItemExpansion(): ItemExpansion                    // All|None|First|Last
 ->isItemCollapsedByDefault(int $index, int $count): bool
 ->isAddable(): bool
@@ -328,6 +351,8 @@ zbytek sdílené plochy polí je v [Pole formuláře](index.md).
 ->isTable(): bool
 ->getItemSchema(int $index): array
 ```
+
+`emptyLabel()` / `getEmptyLabel()` jsou starší jména pro `emptyStateHeading()` / `getEmptyStateHeading()`; dál fungují, vyvolají upozornění na zastarání a ve 3.0 zmizí.
 
 ## Kdy ho použít
 

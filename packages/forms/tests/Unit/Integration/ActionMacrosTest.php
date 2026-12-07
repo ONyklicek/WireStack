@@ -143,8 +143,8 @@ it('distinguishes confirmation modal from form modal', function () {
     $confirmation = Action::make('delete')->requiresConfirmation();
     $formAction = Action::make('edit')->form([TextInput::make('name')]);
 
-    expect($confirmation->doesRequireConfirmation())->toBeTrue()
+    expect($confirmation->isConfirmationRequired())->toBeTrue()
         ->and($confirmation->hasFormModal())->toBeFalse()
-        ->and($formAction->doesRequireConfirmation())->toBeFalse()
+        ->and($formAction->isConfirmationRequired())->toBeFalse()
         ->and($formAction->hasFormModal())->toBeTrue();
 });

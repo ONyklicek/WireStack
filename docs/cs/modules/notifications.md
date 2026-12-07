@@ -36,6 +36,11 @@ i tu položku.
 **Ukládá jen driver `database`.** Pod výchozím `session` není co vypisovat
 a instalátor to řekne.
 
+**Stránka drží 25 řádků a prohlížeč si o víc říct nemůže.** `$perPage` není
+ovládací prvek — čtenář schránky scrolluje — a proto je `#[Locked]`: požadavek
+o stránku s milionem řádků se odmítne, místo aby proběhl. Podtřída stránky ho
+změní tím, že deklaruje vlastní výchozí hodnotu.
+
 ## Konfigurace
 
 ```php

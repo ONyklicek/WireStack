@@ -6,6 +6,11 @@ namespace NyonCode\WireCore\Core\Components;
 
 /**
  * Shared behavior for components that work with relation data.
+ *
+ * Never adopted: no column or field extends it, and nothing in the stack
+ * reads it.
+ *
+ * @deprecated since 2.11, no replacement; removed in 3.0.
  */
 class RelationComponent extends DataComponent
 {

@@ -17,10 +17,11 @@ Tato stránka popisuje, co se stane při uložení formuláře.
 Form::save()
 │
 ├── 1. VALIDACE
-│   ├── Posbírat pravidla ze všech polí
+│   ├── Posbírat pravidla z polí, která uživatel vidí (skrytá se přeskočí)
 │   ├── Sloučit pravidla na úrovni formuláře
 │   ├── Projít přes ValidationPipeline
-│   └── Při selhání vyhodit ValidationException ← STOP
+│   ├── Při selhání vyhodit ValidationException ← STOP
+│   └── Zahodit, co uživatel nemohl upravit: skryté, disabled, read-only
 │
 ├── 2. MUTACE
 │   ├── mutateDataBeforeSave(Closure $fn)
@@ -33,6 +34,8 @@ Form::save()
 ├── 4. BEFORE SAVE
 │   └── beforeSave(Closure $fn)
 │       Void hook — side efekty, externí volání
+│
+├── 5–7 běží v JEDNÉ DATABÁZOVÉ TRANSAKCI (při selhání se uložené soubory smažou)
 │
 ├── 5. PERZISTENCE
 │   ├── Zahodit, co není sloupec: dehydrated(false), relace, morph dvojice
@@ -203,11 +206,79 @@ TextInput::make('nickname')->dehydrated(fn (callable $get) => (bool) $get('has_n
 Některá pole si na tuhle otázku odpovídají sama, protože jejich název od začátku
 není sloupec: `Repeater` nebo `Tags` navázané přes `->relationship()` a
 `MorphToSelect` (jehož hodnotou je dvojice `{name}_type` / `{name}_id`). Z
-rodičovského zápisu vypadnou a jdou vlastní cestou — není co nastavovat.
+rodičovského zápisu vypadnou a jdou vlastní cestou — není co nastavovat. Dvojice
+`MorphToSelect` se po cestě kontroluje: typ, který pole nedeklaruje, nebo záznam,
+který scoped dotaz daného typu nevrátí, uložení shodí validační chybou místo
+zápisu.
 
 Všechno vypadává **až u zápisu**. `mutateDataBeforeSave()`, hook `form.saving`
 i `beforeSave()` pořád vidí kompletní pole dat a stejně tak kaskáda relací
-v kroku 6.
+v kroku 6. Jedinou výjimkou je pole, které uživatel nemohl upravit, viz níže: jeho
+hodnota z prohlížeče se tak daleko vůbec nedostane.
+
+<a id="fields-the-user-could-not-edit"></a>
+### Pole, která uživatel nemohl upravit
+
+Každá hodnota, kterou uložení čte, přišla zpátky z prohlížeče, a prohlížeč umí
+poslat hodnotu pro jakýkoli klíč — disabled input, read-only input, pole, které
+mu nikdy nebylo ukázáno. Vykreslit pole jako disabled nebo ho na stránce
+vynechat je slib daný v markupu; uložení je místo, kde ho server dodrží. Hned po
+validaci, před krokem 2, formulář roztřídí pole podle toho, co s nimi uživatel
+mohl dělat:
+
+| Pole je | Validuje se | Zapíše se |
+|---------|-------------|-----------|
+| Zobrazené a upravitelné | ano | hodnota z prohlížeče |
+| Skryté — `hidden()`, `visible(false)`, `visibleWhen()`, které neplatí, nebo skrytý layout kolem něj | ne | nic; záznam si ponechá svou hodnotu |
+| Disabled nebo `readOnly()` — samo, přes disabled layout nebo disabled formulář | ano | při úpravě nic, záznam si ponechá svou hodnotu; při vytvoření vlastní `->default()` pole |
+| Disabled nebo read-only s explicitním `->dehydrated()` | ano | hodnota z prohlížeče |
+
+Podvržený request tak už nenastaví sloupec, který formulář jen zobrazuje — ani
+takový, který je v `$guarded` modelu, protože uložení nastavuje atributy jeden po
+druhém.
+
+**Hodnota nastavená na serveru potřebuje `->dehydrated()`.** Disabled pole, které
+sousední pole plní přes `$set` (spočtený součet, slug, dohledaná cena), je přesně
+to, co tohle pravidlo zahodí. Řekněte, že zapsat ji je vaše věc:
+
+```php
+TextInput::make('total')
+    ->disabled()
+    ->dehydrated(); // zapíše se, i když je disabled — a prohlížeč ji může změnit taky
+```
+
+Je to vědomý obchod: pole se pořád kreslí jako disabled, ale jeho hodnota přijde
+z prohlížeče jako u každého jiného. Validujte ji stejně jako u upravitelného
+pole — nebo ji spočtěte znovu v `mutateDataBeforeSave()` a pole nechte bez
+dehydratace. `Repeater` má stejnou volbu; bez ní se řádky disabled repeateru
+z prohlížeče nepřebírají.
+
+Několik dalších důsledků stejného pravidla:
+
+- **`Hidden` je výjimka.** Z principu se nikdy nezobrazuje, jeho hodnota se plní
+  a zapisuje záměrně a jeho pravidla jsou to jediné, co stojí mezi záznamem a
+  tím, co přišlo zpátky. Validuje se a zapisuje jako dřív.
+- **`disabled()` layoutu se propisuje dovnitř.** `Section::make('Billing')->disabled()`
+  vypne každé pole uvnitř (sekce vlastní input nemá) a disabled `Repeater` vypne
+  inputy každého řádku.
+- **Skrytý nebo disabled relační repeater nechá své řádky být.** Dřív se
+  synchronizoval na cokoli, co přišlo zpátky, takže prázdné pole smazalo všechny
+  podřízené řádky. Zobrazený upravitelný repeater, který uživatel vyprázdnil,
+  je smaže pořád.
+- **Nový záznam dostane výchozí hodnoty, které formulář ukázal.** `->default()`
+  zamčeného pole se čte ze schématu, ne ze stavu, který ho nesl.
+
+`Form::writableData()` uplatní stejné pravidlo mimo `save()`, pro akci, která data
+formuláře zapisuje sama. Jsou-li data pro nový záznam, předejte `creating: true`,
+aby zamčené pole dostalo svou výchozí hodnotu místo toho, aby vypadlo:
+
+```php
+Action::make('create')
+    ->form(fn (): Form => $this->orderForm())
+    ->action(fn (array $data) => Order::query()->create(
+        $this->orderForm()->writableData($data, creating: true),
+    ));
+```
 
 ### Stejné transformace v action modalu
 
@@ -271,6 +342,26 @@ $form->using(fn (array $data) => User::create(['name' => $data['name']]));
 
 Pokud je nastaveno `model(null)` a není poskytnut callback `using()`, `save()` vyhodí `InvalidArgumentException`.
 
+<a id="one-transaction"></a>
+### Jedna transakce
+
+Kroky 5 až 7 běží jako jeden celek. Záznam, jeho relační řádky, pole, která se
+ukládají sama proti němu (například `Tags` navázané na relaci), a váš
+`afterSave()` běží v jedné databázové transakci na vlastním spojení záznamu —
+spojení modelu, nebo výchozím, když model není. Callback `using()` běží uvnitř
+také.
+
+Když cokoli uvnitř vyhodí výjimku, nic se necommitne: žádný upravený rodič s
+neuloženými potomky, žádný nový záznam bez řádků, které k němu patří. Soubory,
+které `FileUpload` pro toto uložení v kroku 2 uložil, se znovu smažou, protože na
+ně žádný záznam nikdy nebude ukazovat; soubor ponechaný z dřívějšího uložení se
+nedotkne. Cestu, kterou zvolil callback `storeFileUsing()`, uklízí ten callback.
+
+Práce, kterou dáte do `afterSave()`, je tedy součástí uložení: vyhoďte tam výjimku
+a záznam se vrátí s ní. Práce, která nemá držet transakci otevřenou — e-mail,
+HTTP volání — patří až za návrat ze `save()`, do jobu ve frontě nebo za
+`DB::afterCommit()`.
+
 <a id="optimistic-locking"></a>
 ### Optimistic locking
 
@@ -281,7 +372,7 @@ $form->model($order)->optimisticLock();          // výchozí sloupec 'updated_a
 $form->model($order)->optimisticLock('version'); // nebo libovolný integer/version sloupec
 ```
 
-Když je zapnuto, hodnota lock sloupce se zachytí při naplnění formuláře ze záznamu a nese se přes Livewire round trip. Při uložení se **znovu načte aktuální databázová hodnota**; pokud už neodpovídá zachycené baseline — někdo jiný záznam mezitím uložil nebo smazal — uložení se přeruší s `NyonCode\WireForms\Forms\Runtime\StaleModelException` a konfliktní notifikací (`wire-forms::messages.stale`), přičemž novější data zůstanou nedotčená.
+Když je zapnuto, hodnota lock sloupce se zachytí při naplnění formuláře ze záznamu a nese se přes Livewire round trip. Při uložení se **znovu načte aktuální databázová hodnota** — uvnitř transakce uložení, pod `lockForUpdate()`, takže dvě uložení téhož záznamu nemohou kontrolou projít obě; pokud už neodpovídá zachycené baseline — někdo jiný záznam mezitím uložil nebo smazal — uložení se přeruší s `NyonCode\WireForms\Forms\Runtime\StaleModelException` a konfliktní notifikací (`wire-forms::messages.stale`), přičemž novější data zůstanou nedotčená.
 
 - Opt-in a zpětně kompatibilní — bez `optimisticLock()` se nic nemění.
 - Běží jen v režimu **update** (existující model).
@@ -414,14 +505,9 @@ class EditUser extends Component
 | Výjimka | Kdy | Efekt |
 |-----------|------|--------|
 | `ValidationException` | Krok 1 selže | Kroky 2-9 přeskočeny, chyby zobrazeny v UI |
-| Jakýkoli `Throwable` | Kroky 2-8 vyhodí | Pipeline se přeruší, žádná notifikace |
+| Jakýkoli `Throwable` | Kroky 2-8 vyhodí | Pipeline se přeruší, žádná notifikace; co zapsaly kroky 5-7, se vrátí a soubory uložené pro toto uložení se smažou |
 | `InvalidArgumentException` | Žádný model + žádný `using()` | Krok 5 selže |
 
-Save pipeline se ve výchozím stavu **neobaluje** do databázové transakce. Pokud potřebujete atomicitu, obalte do `DB::transaction()`:
-
-```php
-public function save(): void
-{
-    DB::transaction(fn () => $this->form->save());
-}
-```
+Zápis už jednou transakcí je — viz [Jedna transakce](#jedna-transakce). Vlastní
+transakce kolem `save()` funguje dál: Laravel ji vnoří jako savepoint a o tom, co
+se commitne, rozhoduje ta vnější.

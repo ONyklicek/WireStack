@@ -72,11 +72,17 @@ A cell no fluent method draws is a column class: `php artisan make:wire-column P
 The view is never overwritten; `--force` replaces the class. Stubs: `vendor:publish --tag=wire-table::stubs`.
 
 `BadgeColumn` (and `IconColumn`) color/icon resolution — pick by intent:
-- one fixed color for every row: `->color('success')` (takes `string|Color|null`, never a Closure);
+- one color for every row: `->color('success')`, or a Closure given the row: `->color(fn ($record) => …)`;
 - a static state → color map: `->colors(['active' => 'success', 'draft' => 'gray'])`;
 - a value computed per row: `->colorUsing(fn ($state) => …)` (the Closure receives the cell state);
 - nothing at all when the state is an enum implementing `HasColor` — the color resolves automatically.
 The same four-way choice applies to icons: `->icon()`, `->icons([...])`, `->iconUsing(fn ($state) => …)`, or an enum with `HasIcon`.
+
+Column visibility has three meanings, and only one of them is authorization:
+- `->hidden()` / `->visible(false)` alone — the column does not exist: no cell, no picker entry, no search, no sort.
+- `->toggleable(isToggledHiddenByDefault: true)` — hidden until the user ticks it in the column picker.
+- `->permission()` / `->authorize()` / `->authorizeUsing()` — who may see it at all; never express that with `hidden()`.
+`toggleable()->hidden()` is the deprecated spelling of the second; write the named argument.
 
 Dot-notation relation columns (`TextColumn::make('company.name')`) resolve by mechanism, not one JOIN for
 everything. **Display** always eager-loads the relation (`with()`) — every relation type, including nested chains
@@ -108,6 +114,13 @@ Filtering by a relation aggregate uses the `orders->count()` / `orders->exists()
 native `whereHas($relation, null, $operator, $count)` / `whereDoesntHave` — **never `HAVING`**, which
 PostgreSQL rejects without a `GROUP BY`. `sum`/`avg`/`min`/`max` aggregate filters have no native primitive
 and are not applied (skipped, not errored).
+
+A relation filter through a `MorphTo` segment is applied (`whereHasMorph(…, '*')` across every type the
+table points at), not skipped. A path segment that is not a resolvable relation — no such method, not a
+relation, a method that throws — **throws `InvalidRelationPathException`**; it used to be dropped and left
+the filter looking active over every row. A **nested aggregate** (`company.users->count()`) can be filtered
+on, but a column or a sort over it throws the same exception: `withCount()`/`withSum()` take one relation of
+the model itself, so aggregate a relation the model has (a `hasManyThrough`) instead.
 
 Per-column header filters are a **placement of the same canonical `Filter`** in the header cell (not a
 separate engine): `->filterable()` (text, with `->filterOperator()`), `->filterAsSelect()` (single),
@@ -331,6 +344,41 @@ comes from. `@@wireStackScripts('wire-table')` narrows it to one package.
 Registration rules live in the wire-core guidelines: register unconditionally, never only from
 `alpine:init`; lazy the heavy bodies, never the registrators.
 
+### What the browser can call
+
+Livewire answers every public method on a component. Those `WithTable` keeps public for PHP — the
+`execute*WithData()` entry points, `queueTableExport()`, `queueTableImport()`, `importTable()`, the
+`dump*`/`dd*` debugging helpers and the data getters (`getRecord()`, `getSelectedRecords()`,
+`getTableRecords()`, `getSubRows()`, the summaries…) — are marked `#[ServerOnly]`
+(`NyonCode\WireCore\Foundation\Attributes\ServerOnly`): a wire call to one fails as an unknown method.
+Never bind one to `wire:click` or `$wire`; call it from a method of your own that checks what it must.
+Mark your own PHP-only public methods the same way. The rest is enforced server-side whatever the
+browser sends:
+
+- The `$confirmed` argument of `executeTableAction()` / `executeBulkAction()` / `executeHeaderAction()` is
+  **ignored** — a click cannot skip `before()` hooks. PHP that needs the confirmed pass calls the
+  `*WithData()` method with `confirmed: true`.
+- A modal frame's action, record, kind, halt rules and lock baseline are sealed; the browser writes only the
+  form fields and visibility flags.
+- `exportTable($format)` answers only a format the table's `ExportAction` offers the current user (403;
+  400 for no format at all). Put `authorize()` / `permission()` on the `ExportAction`, not on a Blade button.
+- Search, sort and column filters ignore a column the user is not authorized to view; a sort the header does
+  not offer falls back to `defaultSort()`, and the direction is normalised to `asc`/`desc`. The search term
+  is cut to `wire-core.search.max_terms` words (16; `SearchConfig::maxTerms()` per table).
+- Changing the filters in any way (clear, remove, cell filter, saved view) drops an "all matching" selection
+  back to an explicit one.
+- Inline writes: a plain `->editable()` column honours `rowInactive()` too; `ToggleColumn`/`CheckboxColumn`
+  store booleans only; a failed write is reported and the browser sees a generic "Save failed".
+
+**Queued exports, imports and actions run as the user who started them** (`QueuedInitiator`): signed in on
+the worker for the job, signed out however it ends, so `auth()`, query scopes and `authorize()` answer for
+that user. A user who can no longer be signed in fails the job instead of running it as nobody. **A host
+whose `mount()` takes parameters cannot queue an export or import** (`ExportException`/`ImportException`
+when queued) — the worker rebuilds the class with nothing; use `exportTable()`/`importTable()` there. Each
+queued export writes into its own ULID folder under `directory`. Exports blank the cells a column hides by
+`visibleForRecord()`, read a sorted query in key-ordered chunks (no lost or repeated rows), and batch the
+summary totals into one query.
+
 ### More
 
 - Summaries: per-column `->summarize(...)` with footer scope toggles; grand totals computed in SQL. A column's `numeric()` / `money()` formats its totals too, so do not repeat it as `summaryDecimals()` — reach for that only when the total should read differently from the cells.
@@ -358,7 +406,7 @@ Registration rules live in the wire-core guidelines: register unconditionally, n
 - **Mobile (`Table::stackedOnMobile()`).** Below the breakpoint each row becomes a card whose hierarchy is five derived slots — title (first column), metric (last right-aligned, e.g. `money()`), meta (badge columns), subtitle, and a label/value grid for the rest — overridable per column (`->mobileMetric()`, `->mobileMeta()`, …) or per table (`->mobileCard(fn (MobileCardConfig $c) => $c->title('number')->metric('total'))`). The header row is hidden, so its controls move into the card view: an always-visible select-all strip, a sort control, sub-row children with their subtotal, the summary totals, and the **empty state** — which is the same canonical surface as the desktop one, so a custom icon/description, the filter-empty reset and `emptyStateActions()` all render on a phone. `->collapseActionsOnMobile()` folds row actions into one dropdown. **Record actions fall back to buttons here**: every record trigger is a desktop one, so a behaviour-only record action renders as an ordinary button on the card (and only there) — one declaration, a gesture on the desktop and a button on a phone. It never doubles an action already in `->actions()`, one referenced by name, or one promoted with `->alsoInRowActions()`, and the fallback buttons count towards `collapseActionsOnMobile()`; the card's copy drops the action's `keyboardShortcut()` (`HasKeyboardShortcut::withoutKeyboardShortcut()`), because a rendered button binds its shortcut as a *window* listener and the cards are in the document at every width. Opt out with `Table::recordActionButtonsOnMobile(false)`. **The toolbar folds too, separately**: `Table::collapseHeaderActionsOnMobile(bool $collapse = true, int $threshold = 2, string|false|null $label = null, string|Icon|null $icon = null)` collapses the *header* actions into one `ActionGroup` dropdown behind a **named** trigger ("Actions" in the brand colour by default — a bare "⋮" is where nobody looks for the page's way in; name what is behind it with `label:`/`icon:`, `label: false` keeps the icon-only "⋮") — no `stackedOnMobile()` needed (the toolbar is the same at every width), switched on the table's `mobileBreakpoint()` (`sm` by default) rather than the stacking breakpoint, counting only actions the viewer may run, and rendering the folded copy shortcut-less for the same window-listener reason.
 - `Table::queryString()` persists state to the URL.
 - **Project-wide defaults live in `config/wire-table.php`, and a table's own call wins.** `defaults.per_page` / `per_page_options` (positive integers — there is no "all" page size; anything else throws `TableConfigurationException`), `searchable`, `sortable`, `striped`, `hoverable`, `text_input.*` (every `TextInputColumn`) and `notification_driver` (a driver class; `null` = `wire-core.notifications.default`). They are read lazily, so read them through the getters (`getPerPage()`, `isSearchable()`, …) — the properties are `null` until set. `searchable(false)`/`sortable(false)` are enforced **server-side**, not only by hiding the controls: a stale `?sort=`, a saved view or a client writing `tableState` cannot search or re-order such a table (an unsortable table keeps its `defaultSort()`). A saved view's page size is clamped to the table's options like any other.
-- **Test helpers on `Livewire::test()`** (`Testing\TableTestingMacros`): `searchTable()`, `sortTable($col, $dir)`, `filterTable($name, $state)`, `resetTableFilters()`, `selectTableRecords([...])`, `callTableAction($name, $record, $data)`, `callTableBulkAction($name, [...], $data)`, `assertCanSeeTableRecords([...], inOrder: bool)`, `assertCanNotSeeTableRecords([...])`, `assertCountTableRecords(int)` — prefer them over raw `tableState.*` paths in Pest.
+- **Test helpers on `Livewire::test()`** (`Testing\TableTestingMacros`): `searchTable()`, `sortTable($col, $dir)`, `filterTable($name, $state)`, `resetTableFilters()`, `selectTableRecords([...])`, `callTableAction($name, $record, $data)`, `callTableBulkAction($name, [...], $data)`, `assertCanSeeTableRecords([...], inOrder: bool)`, `assertCanNotSeeTableRecords([...])`, `assertCountTableRecords(int)` — prefer them over raw `tableState.*` paths in Pest. They take the browser's path: `callTableAction()` without data runs the action as its button does (`before()` hooks and halts included — no confirmed flag), and with `$data` (and `callTableBulkAction()` always) it opens the modal, fills its form and submits it, so validation runs and a bad value is a validation error, not a write.
 - **`Table::shareViews(true|ability|Closure)`** lists user-less saved views for everyone (needs a `SharesViews` store — the database driver); publishing and deleting re-checked server-side; a guest over such a store keeps no views of their own.
 - Browser-testing hooks: every active part carries a stable `data-testid` — `table-search`, `table-filters-trigger`, `table-filter-reset`, `filter-chip-{name}`, `column-filter-chip-{name}`, `table-column-toggle`, `table-per-page`, `table-page-prev|next|{n}`, `table-sort-{col}`, `table-filter-{col}`, `table-cell-{col}`, `table-editable-{col}`, `table-row` (+ `data-row-key`; mobile `table-card`), `table-select-all` / `table-row-select`, `table-row-expand`, `table-bulk-bar` / `table-deselect`, and `action-{name}` / `header-action-{name}` / `bulk-action-{name}` / `menu-action-{name}` (all with `aria-label`) — so Pest v4 Browser Testing targets them at the user level. An **empty-state action reuses the testid of its kind**, and under `stackedOnMobile()` it matches twice (desktop table + card layout), so select the visible one. Actions and filter options are also reachable by visible text. Column-static render metadata is resolved once per column (`$columnMeta`) instead of per cell.
 

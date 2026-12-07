@@ -153,7 +153,21 @@ class UserResource implements DescribesResource, ProvidesNavigation, ProvidesPag
             // because a filter is a suggestion the browser can take away, and the
             // table resolves a row's record for its actions through this same
             // query, so a forged key from another team finds nothing to act on.
-            ->modifyQueryUsing(static fn (Builder $query): Builder => Teams::scopeMembers($query));
+            ->modifyQueryUsing(static fn (Builder $query): Builder => Teams::scopeMembers($query)->with(self::listRelations($query->getModel())));
+    }
+
+    /**
+     * What the list reads of every row, loaded with the page rather than once
+     * a row: the roles its column shows, and the teams its actions ask about.
+     *
+     * @return list<string>
+     */
+    protected static function listRelations(Model $model): array
+    {
+        return array_values(array_filter(
+            [Roles::enabled() ? 'roles' : null, Teams::enabled() ? Teams::relation() : null],
+            static fn (?string $relation): bool => $relation !== null && method_exists($model, $relation),
+        ));
     }
 
     /**

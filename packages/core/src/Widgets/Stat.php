@@ -6,6 +6,7 @@ namespace NyonCode\WireCore\Widgets;
 
 use NyonCode\WireCore\Foundation\Concerns\HasColor;
 use NyonCode\WireCore\Foundation\Concerns\HasExtraAttributes;
+use NyonCode\WireCore\Foundation\Concerns\HasIcon;
 use NyonCode\WireCore\Foundation\Concerns\InteractsWithColor;
 use NyonCode\WireCore\Foundation\Icons\Icon;
 use NyonCode\WireCore\Foundation\Support\EvaluatesClosures;
@@ -17,6 +18,7 @@ class Stat
 {
     use EvaluatesClosures;
     use HasExtraAttributes;
+    use HasIcon;
 
     // $color + color() + getColor() come from the canonical colour-state owner;
     // HasColor stays for the class-map resolvers (getTextColorClasses, …).
@@ -32,8 +34,6 @@ class Stat
 
     /** @var array<int, int|float>|null Sparkline data points */
     protected ?array $chart = null;
-
-    protected ?string $icon = null;
 
     public function __construct(string $label, string $value)
     {
@@ -93,18 +93,6 @@ class Stat
         return $this->chart !== null && count($this->chart) > 0;
     }
 
-    public function icon(string|Icon|null $icon): static
-    {
-        $this->icon = $icon instanceof Icon ? $icon->value() : $icon;
-
-        return $this;
-    }
-
-    public function getIcon(): ?string
-    {
-        return $this->icon;
-    }
-
     public function getLabel(): string
     {
         return $this->label;
@@ -124,8 +112,8 @@ class Stat
      */
     public function getValueColorClass(): string
     {
-        return $this->color !== null
-            ? HasColor::getTextColorClasses($this->color)
+        return $this->getColor() !== null
+            ? HasColor::getTextColorClasses($this->getColor())
             : 'text-gray-900 dark:text-white';
     }
 
@@ -137,8 +125,8 @@ class Stat
      */
     public function getDescriptionColorClass(): string
     {
-        return $this->color !== null
-            ? HasColor::getTextColorClasses($this->color)
+        return $this->getColor() !== null
+            ? HasColor::getTextColorClasses($this->getColor())
             : 'text-gray-500 dark:text-gray-400';
     }
 
@@ -149,6 +137,6 @@ class Stat
      */
     public function getChartColorClass(): string
     {
-        return HasColor::getFillTextClasses($this->color ?? 'primary');
+        return HasColor::getFillTextClasses($this->getColor() ?? 'primary');
     }
 }

@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 use NyonCode\WireCore\Core\Plugin\PluginManager;
 use NyonCode\WireCore\Notifications\Contracts\ResolvesNotifiable;
@@ -476,3 +477,12 @@ it('says in php artisan about whether notifications are stored', function (strin
     'database among the drivers' => [['session', 'database'], 'on'],
     'transient only' => ['session', 'off'],
 ]);
+
+it('refuses a page size the browser rewrites', function () {
+    // Not a control on the screen, so nothing a reader sets — and a page of a
+    // million rows asked for from the console is one query that never ends.
+    Auth::setUser(NmUser::find(1));
+
+    expect(fn () => Livewire::test(ListNotifications::class)->set('perPage', 1_000_000))
+        ->toThrow(CannotUpdateLockedPropertyException::class);
+});

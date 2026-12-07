@@ -67,10 +67,10 @@ it('starts a row with nothing when its fields declare nothing, as before', funct
     expect($component->get('data')['tags'])->toBe([[]]);
 });
 
-it('starts an empty row for a path no form of the host knows', function () {
+it('adds nothing at a path no form of the host knows', function () {
     $component = Livewire::test(RnrBandsComponent::class)->call('addRepeaterItem', 'data.unknown');
 
-    expect($component->get('data')['unknown'])->toBe([[]]);
+    expect($component->get('data'))->not->toHaveKey('unknown');
 });
 
 it('answers null for a path that holds no repeater', function () {

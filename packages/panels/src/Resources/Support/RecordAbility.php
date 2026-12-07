@@ -31,4 +31,32 @@ final class RecordAbility
 
         return Gate::allows($ability, $record);
     }
+
+    /**
+     * Whether the model has a policy at all — the one question every
+     * "the policy decides when there is one" rule starts from.
+     *
+     * @param  Model|class-string<Model>  $model
+     */
+    public function governs(Model|string $model): bool
+    {
+        return Gate::getPolicyFor($model) !== null;
+    }
+
+    /**
+     * Whether the model's policy refuses `$ability` — never true for a model
+     * without one, whose pages are guarded by their routes alone, nor for a
+     * policy that does not declare the ability: a policy written for *Delete*
+     * alone says nothing about who may open the record, and reading its silence
+     * as a refusal would lock pages that opened before the question was asked.
+     *
+     * @param  Model|class-string<Model>  $subject  A record, or the class for an
+     *                                              ability about no record (`create`).
+     */
+    public function refuses(string $ability, Model|string $subject): bool
+    {
+        $policy = Gate::getPolicyFor($subject);
+
+        return $policy !== null && method_exists($policy, $ability) && Gate::denies($ability, $subject);
+    }
 }

@@ -24,7 +24,7 @@ it('triggers a deprecation warning for method rename', function () {
     expect($warnings)->toHaveCount(1)
         ->and($warnings[0])->toContain('oldMethod()')
         ->and($warnings[0])->toContain('newMethod()')
-        ->and($warnings[0])->toContain('v2.0');
+        ->and($warnings[0])->toContain('v3.0');
 });
 
 it('triggers a deprecation warning for class rename', function () {

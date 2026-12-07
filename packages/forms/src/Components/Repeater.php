@@ -6,10 +6,12 @@ namespace NyonCode\WireForms\Components;
 
 use Closure;
 use Illuminate\Contracts\View\View;
+use NyonCode\WireCore\Core\Support\Deprecation;
 use NyonCode\WireCore\Foundation\Components\Component;
 use NyonCode\WireCore\Foundation\Components\LayoutComponent;
 use NyonCode\WireCore\Foundation\Concerns\CanBeDehydrated;
 use NyonCode\WireCore\Foundation\Concerns\HasDefault;
+use NyonCode\WireCore\Foundation\Concerns\HasEmptyStateHeading;
 use NyonCode\WireCore\Foundation\Concerns\HasItemExpansion;
 use NyonCode\WireCore\Foundation\Contracts\CanBeDehydrated as CanBeDehydratedContract;
 use NyonCode\WireCore\Foundation\Support\EvaluatesClosures;
@@ -17,6 +19,7 @@ use NyonCode\WireForms\Concerns\ClonesItemSchema;
 use NyonCode\WireForms\Concerns\HasFormValidation;
 use NyonCode\WireForms\Concerns\HasItemLimits;
 use NyonCode\WireForms\Contracts\HasValidation;
+use NyonCode\WireForms\Contracts\ProvidesItemValidationRules;
 use NyonCode\WireForms\Forms\Runtime\RelationshipSaveHandler;
 
 /**
@@ -35,11 +38,13 @@ use NyonCode\WireForms\Forms\Runtime\RelationshipSaveHandler;
 class Repeater extends LayoutComponent implements CanBeDehydratedContract, HasValidation
 {
     use CanBeDehydrated {
+        dehydrated as private declareDehydrated;
         isDehydrated as isDehydratedByDeclaration;
     }
     use ClonesItemSchema;
     use EvaluatesClosures;
     use HasDefault;
+    use HasEmptyStateHeading;
     use HasFormValidation;
 
     // Not CanBeCollapsed: this brings it in, plus the positional policies a list
@@ -63,7 +68,7 @@ class Repeater extends LayoutComponent implements CanBeDehydratedContract, HasVa
 
     protected string $itemKeyName = 'id';
 
-    protected ?string $emptyLabel = null;
+    // $emptyStateHeading comes from Foundation\Concerns\HasEmptyStateHeading.
 
     protected ?string $addButtonLabel = null;
 
@@ -71,6 +76,9 @@ class Repeater extends LayoutComponent implements CanBeDehydratedContract, HasVa
     protected string|Closure|null $itemLabel = null;
 
     protected bool|Closure $isDisabled = false;
+
+    /** Whether the owner called {@see dehydrated()} rather than leaving the default. */
+    protected bool $dehydratedExplicitly = false;
 
     /** @var Closure|null fn(array): array — mutate item data before saving */
     protected ?Closure $mutateRelationshipDataBeforeSaveUsing = null;
@@ -100,6 +108,23 @@ class Repeater extends LayoutComponent implements CanBeDehydratedContract, HasVa
     public function isDehydrated(): bool
     {
         return $this->relationship === null && $this->isDehydratedByDeclaration();
+    }
+
+    /**
+     * Whether the rows are written on save. Said explicitly, it also lets a
+     * disabled repeater's rows be taken from the browser.
+     */
+    public function dehydrated(bool|Closure $condition = true): static
+    {
+        $this->dehydratedExplicitly = true;
+
+        return $this->declareDehydrated($condition);
+    }
+
+    /** Whether {@see dehydrated()} was called on this repeater. */
+    public function isDehydratedExplicitly(): bool
+    {
+        return $this->dehydratedExplicitly;
     }
 
     /** Whether the user can add rows. */
@@ -179,12 +204,16 @@ class Repeater extends LayoutComponent implements CanBeDehydratedContract, HasVa
         return $this;
     }
 
-    /** What to show in place of the rows when there are none. */
+    /**
+     * What to show in place of the rows when there are none.
+     *
+     * @deprecated since 2.11, use emptyStateHeading() instead; removed in 3.0.
+     */
     public function emptyLabel(?string $label): static
     {
-        $this->emptyLabel = $label;
+        Deprecation::method('Repeater::emptyLabel', 'Repeater::emptyStateHeading', '3.0');
 
-        return $this;
+        return $this->emptyStateHeading($label);
     }
 
     /** Set the add-row button label. */
@@ -272,9 +301,19 @@ class Repeater extends LayoutComponent implements CanBeDehydratedContract, HasVa
         return $this->itemKeyName;
     }
 
+    /**
+     * @deprecated since 2.11, use getEmptyStateHeading() instead; removed in 3.0.
+     */
     public function getEmptyLabel(): string
     {
-        return $this->emptyLabel ?? __('No items yet');
+        Deprecation::method('Repeater::getEmptyLabel', 'Repeater::getEmptyStateHeading', '3.0');
+
+        return (string) $this->getEmptyStateHeading();
+    }
+
+    protected function getDefaultEmptyStateHeading(): ?string
+    {
+        return __('No items yet');
     }
 
     /**
@@ -416,21 +455,7 @@ class Repeater extends LayoutComponent implements CanBeDehydratedContract, HasVa
      */
     public function getRules(): array
     {
-        $rules = [];
-
-        if ($this->minItems !== null) {
-            $rules[] = 'min:'.$this->minItems;
-        }
-
-        if ($this->maxItems !== null) {
-            $rules[] = 'max:'.$this->maxItems;
-        }
-
-        if (! empty($rules)) {
-            array_unshift($rules, 'array');
-        }
-
-        return $rules;
+        return $this->itemCountRules();
     }
 
     public function getValidationAttribute(): ?string
@@ -477,6 +502,12 @@ class Repeater extends LayoutComponent implements CanBeDehydratedContract, HasVa
      * components (Grid, Section, Fieldset, …) so fields wrapped in a layout are
      * validated the same as direct children.
      *
+     * A repeater nested in a row is not a layout here: its children live in
+     * its own rows, one level further down, so its rules are keyed the way the
+     * form keys a top-level repeater's — container rules at its name, child
+     * rules at `{name}.*.{child}`. A list field's per-item rules mount at
+     * `{name}.*`, as they do at the top level.
+     *
      * @param  array<int, Component|LayoutComponent>  $components
      * @return array<string, array<int, mixed>>
      */
@@ -485,6 +516,21 @@ class Repeater extends LayoutComponent implements CanBeDehydratedContract, HasVa
         $rules = [];
 
         foreach ($components as $component) {
+            if ($component instanceof self) {
+                $name = $component->getName();
+                $containerRules = $component->getContainerValidationRules();
+
+                if ($containerRules !== []) {
+                    $rules[$name] = $containerRules;
+                }
+
+                foreach ($component->getItemValidationRules() as $childName => $childRules) {
+                    $rules["{$name}.*.{$childName}"] = $childRules;
+                }
+
+                continue;
+            }
+
             if ($component instanceof LayoutComponent) {
                 $rules = array_merge($rules, $this->collectItemValidationRules($component->getSchema()));
 
@@ -498,6 +544,12 @@ class Repeater extends LayoutComponent implements CanBeDehydratedContract, HasVa
                 // validate() omits it from the validated data and its value is
                 // silently dropped before it reaches the relationship save.
                 $rules[$component->getName()] = $childRules !== [] ? $childRules : ['nullable'];
+
+                $itemRules = $component instanceof ProvidesItemValidationRules ? $component->itemValidationRules() : [];
+
+                if ($itemRules !== []) {
+                    $rules["{$component->getName()}.*"] = $itemRules;
+                }
             }
         }
 
