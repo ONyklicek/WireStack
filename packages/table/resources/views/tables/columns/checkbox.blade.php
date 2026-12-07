@@ -33,7 +33,7 @@
         :title="error"
         aria-label="{{ $columnName }}"
         @if($disabled) disabled @else @change="change($event.target.checked, $event)" :aria-busy="saving" @endif
-        :class="{ 'ring-2 ring-red-500': error }"
+        :class="{ 'ring-2 {{ \NyonCode\WireCore\Foundation\View\Palette::getFieldStateRingClasses() }}': error }"
         @class([
             'h-4 w-4 rounded-sm border-gray-300 dark:border-gray-600 dark:bg-gray-800 focus:ring-primary-500',
             $accentColorClass,
@@ -43,5 +43,5 @@
     >
 
     {{-- Inline error (e.g. optimistic-lock conflict) — self-contained, no toast needed. --}}
-    <p x-show="error" x-cloak x-text="error" class="mt-1 text-xs text-red-600 dark:text-red-400"></p>
+    <p x-show="error" x-cloak x-text="error" class="mt-1 text-xs {{ \NyonCode\WireCore\Foundation\View\Palette::getStatusMessageClasses() }}"></p>
 </div>

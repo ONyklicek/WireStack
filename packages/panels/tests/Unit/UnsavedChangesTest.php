@@ -151,3 +151,16 @@ it('keys a draft by page, record and user, and offers it back', function () {
         ->and($edit->html())->toContain('data-testid="form-draft-banner"')
         ->and($edit->html())->toContain('restoreDraft()');
 });
+
+it('draws the draft banner in the warning role', function () {
+    $note = UcNote::query()->create(['body' => 'Draft']);
+    $this->be(tap(new User)->forceFill(['id' => 7]));
+
+    config()->set('wire-core.colors.warning', 'violet');
+
+    expect(Livewire::test(UcDraftEditNote::class, ['record' => $note->getKey()])->html())
+        ->toContain('bg-violet-50 text-violet-900')
+        ->toContain('bg-violet-400 text-gray-950')
+        ->toContain('text-violet-900 hover:bg-violet-100')
+        ->not->toContain('amber-');
+});

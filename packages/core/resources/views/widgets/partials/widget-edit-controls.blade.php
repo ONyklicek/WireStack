@@ -111,7 +111,7 @@
                 wire:click="{{ $widget->getRemoveExpression() }}"
                 data-testid="widget-remove-{{ $editKey }}"
                 aria-label="{{ __('wire-core::messages.widget_remove') }}"
-                class="ml-0.5 rounded-sm p-0.5 text-gray-500 hover:text-red-600 dark:hover:text-red-400">
+                class="ml-0.5 rounded-sm p-0.5 text-gray-500 {{ \NyonCode\WireCore\Foundation\View\Palette::getDestructiveHoverClasses() }}">
             {!! icon('outline:x-mark', 'h-4 w-4') !!}
         </button>
     </div>

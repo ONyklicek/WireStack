@@ -108,7 +108,7 @@
                         type="button"
                         wire:click="deleteFolder({{ $node->id }})"
                         data-testid="media-folder-delete" @wireEl('media-folder-delete')
-                        class="rounded-sm p-1 text-gray-500 dark:text-gray-400 hover:text-red-600"
+                        class="rounded-sm p-1 text-gray-500 dark:text-gray-400 {{ \NyonCode\WireCore\Foundation\View\Palette::getDestructiveHoverClasses() }}"
                         title="{{ __('wire-module-media::messages.delete') }}"
                     >{!! icon('outline:trash', 'h-3.5 w-3.5') !!}</button>
                 </span>

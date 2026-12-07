@@ -244,7 +244,7 @@
             'focus:border-primary-500 focus:ring-1 focus:ring-primary-500',
             'hover:border-gray-400 dark:hover:border-gray-500 transition-colors duration-150',
             'disabled:opacity-50 disabled:cursor-not-allowed',
-            'border-red-500' => $hasError,
+            \NyonCode\WireCore\Foundation\View\Palette::getFieldStateBorderClasses() => $hasError,
             \NyonCode\WireCore\Foundation\Support\MobileSheet::touchTrigger($mobileBreakpoint) => $touch,
         ])
     >

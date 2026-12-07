@@ -62,7 +62,7 @@
                 >
                     {{ $label }}
                     @if($key === 'unread' && $unreadCount > 0)
-                        <span class="rounded-full bg-red-600 px-1.5 text-[10px] font-bold leading-4 text-white">{{ $unreadCount > 99 ? '99+' : $unreadCount }}</span>
+                        <span class="rounded-full {{ \NyonCode\WireCore\Foundation\View\Palette::getCountBadgeClasses() }} px-1.5 text-[10px] font-bold leading-4">{{ $unreadCount > 99 ? '99+' : $unreadCount }}</span>
                     @endif
                 </button>
             @endforeach

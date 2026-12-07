@@ -72,7 +72,7 @@
             'flex w-full items-center justify-between rounded-md border border-gray-300 bg-white px-3 py-2 text-left text-base shadow-sm',
             'dark:bg-gray-800 dark:border-gray-600 dark:text-white',
             'focus:border-primary-500 focus:ring-1 focus:ring-primary-500 disabled:opacity-50',
-            'border-red-500' => $errors->has($field->getStatePath()),
+            \NyonCode\WireCore\Foundation\View\Palette::getFieldStateBorderClasses() => $errors->has($field->getStatePath()),
         ])
     >
         <span x-text="display || @js($field->getPlaceholder() ?? '')" :class="{ 'text-gray-500 dark:text-gray-400': ! display }" class="tabular-nums"></span>
