@@ -239,6 +239,11 @@ removed in 3.0.
 
 ### Fixed
 
+- **Footer totals over a paginated table count every filtered row.** Once the page's rows were fetched, the
+  `query`-scope totals ran over that one page: a sub-row column's grand total added up only the children of the
+  parents on screen, and a parent column's total read zero past the first page. An expanded parent's
+  panel also showed the sub-row grand total, counted over that parent alone; it now shows only its `subRows`
+  summaries.
 - **Inline edits, row drags and board moves work on PostgreSQL over a joined table.** A table sorted or filtered
   by a relation reads through an outer join, and PostgreSQL refuses `FOR UPDATE` over one, so the write failed on
   that database only. The lock now names the model's own table there.
