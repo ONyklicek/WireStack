@@ -232,16 +232,17 @@ it('refuses an item outside the options of a list field', function (Closure $fie
     'multiple select' => fn () => Select::make('tags')->multiple()->options(['a' => 'A', 'b' => 'B']),
 ]);
 
-it('leaves the items of a list field that may hold values beyond its options alone', function () {
+it('takes an item beyond the options of a remote list field only when the owner allows any value', function (bool $any) {
     OmHost::$schema = fn (): array => [
-        Select::make('tags')->multiple()->searchable()->getSearchResultsUsing(fn (): array => ['x' => 'X']),
+        Select::make('tags')->multiple()->searchable()->getSearchResultsUsing(fn (): array => ['x' => 'X'])->allowAnyValue($any),
     ];
 
-    Livewire::test(OmHost::class)
+    $test = Livewire::test(OmHost::class)
         ->set('data.tags', ['anything'])
-        ->call('save')
-        ->assertHasNoErrors();
-});
+        ->call('save');
+
+    $any ? $test->assertHasNoErrors() : $test->assertHasErrors(['data.tags.0']);
+})->with(['unverifiable' => false, 'allowed' => true]);
 
 // ─── Queries ──────────────────────────────────────────────────────
 

@@ -22,8 +22,10 @@ Možnosti resolvuje ze souvisejícího modelu, místo aby vyžadoval ruční pol
 `searchable()` select bez `preload()` hledá v související tabulce na serveru, jak uživatel
 píše (párováním title atributu, omezeno na 50 výsledků), a resolvuje popisek vybrané
 hodnoty jedním klíčovaným lookupem — plný seznam možností se nikdy neposílá klientovi.
-Přidejte `preload()` pro načtení celého seznamu předem a filtrování na straně klienta. Explicitní
-callback `getSearchResultsUsing()` (zděděný ze `Select`) přepíše vestavěné hledání.
+Přidejte `preload()` pro načtení celého seznamu předem a filtrování na straně klienta — stejné
+`preload()` jako na [`Select`](select.md#remote-hledani), zpětně čitelné přes `isPreloaded()`
+(`isPreload()` stále funguje a je deprecated). Explicitní callback `getSearchResultsUsing()`
+(zděděný ze `Select`) přepíše vestavěné hledání.
 
 ## Běžné volby
 
@@ -42,7 +44,7 @@ BelongsToSelect::make('company_id')
 | `preload()` | Načíst plný seznam možností okamžitě a filtrovat na straně klienta |
 | `modifyOptionsQueryUsing()` | Zúžit nebo seřadit dotaz souvisejícího modelu |
 | `createOptionForm()` | Zobrazit inline create formulář pro nový související záznam (automaticky vytvoří přes relaci) |
-| `createOptionUsing()` | Přizpůsobit, jak se nová možnost ukládá |
+| `createOptionUsing()` | Přizpůsobit, jak se nová možnost ukládá — vyhodnocený jako každý callback pole: `fn (array $data, callable $get) => …` |
 | `editOptionForm()` | Editovat vybraný související záznam — automaticky naplní a zapíše zpět přes jeho relace |
 | `fillEditOptionUsing()` / `updateOptionUsing()` | Plná kontrola nad naplněním / uložením editu (každý dostává resolvnutý `$record`) |
 
@@ -62,10 +64,17 @@ pro vytvoření možnosti. Klíč mimo zúžení (neaktivní firma, řádek jin�
 ručně vepsaný do requestu) neprojde validací s hláškou `in` a prázdnou hodnotu
 jako obvykle rozhodne `required()` / nullable.
 
-Kontrola ustoupí jen tam, kde jste možnosti převzali sami: literální pole
-`options()` dostane místo ní obyčejné pravidlo `in:` a explicitní
-`getSearchResultsUsing()` může vracet hodnoty, které relace nevrací, takže jejich
-validace je na vás.
+Kontrola platí bez ohledu na to, co dalšího má pole nastavené. Literální nebo
+closure seznam `options()` ji dál zužuje (hodnota musí být v seznamu *a* v zúžení)
+a explicitní `getSearchResultsUsing()` ji nezruší — klíč se zapisuje do relace,
+takže musí být zúženým řádkem. Zakázaná možnost se odmítne, pokud ji záznam už
+nemá, a `allowAnyValue()` je explicitní vypnutí. Teprve když nejde resolvovat
+žádný související model (formulář bez `model()`), spadne pole na to, co kontroluje
+obyčejný [`Select`](select.md#validace): svůj seznam a své callbacky popisků.
+
+Vestavěné hledání uplatní zúžení před hledaným výrazem, uzavřené ve vlastní
+skupině, takže zúžení končící `orWhere()` nemůže vrátit řádky, které výrazu
+neodpovídají; limit 50 řádků platí na to, co zbude.
 
 Modaly možností se drží stejného zúžení. *Edit* se otevře jen pro vybraný řádek
 uvnitř něj, načte a uloží ten řádek přes zúžený dotaz místo holého `find()` a pro
@@ -89,7 +98,7 @@ Vytvoření na místě používá stejný průběh modalu jako [Select](select.m
 
 S nastavenou relací `createOptionForm()` **automaticky vytvoří související model** i bez `createOptionUsing()` — introspektuje `belongsTo` relaci, najde související třídu a vytvoří záznam z dat modalu. Pole dostává rodičovský záznam formu od runtime, což je to, co umožňuje tohle (a každý write-back níže) bez jakéhokoli drátování.
 
-Nový záznam se vytvoří z dat formuláře možnosti, která se smí zapsat: z klíčů, které jeho pole deklarují, bez čehokoli skrytého, disabled nebo read-only a s `->default()` zamčeného pole — stejné pravidlo, jaké uplatňuje uložení formuláře. Klíč, který modal nikdy neukázal, se do souvisejícího modelu hromadně nepřiřadí. `createOptionUsing()` dostane stejná filtrovaná `$data`.
+Nový záznam se vytvoří z dat formuláře možnosti, která se smí zapsat: z klíčů, které jeho pole deklarují, bez čehokoli skrytého, disabled nebo read-only a s `->default()` zamčeného pole — stejné pravidlo, jaké uplatňuje uložení formuláře. Klíč, který modal nikdy neukázal, se do souvisejícího modelu hromadně nepřiřadí. `createOptionUsing()` dostane stejná filtrovaná `$data`, podle názvu: parametr pojmenujte `$data`. Callback, jehož parametr se jmenuje jinak, data do verze 3.0 dostane poziční, s deprecation notice.
 
 ## Write-back přes relace
 

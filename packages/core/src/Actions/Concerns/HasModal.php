@@ -10,6 +10,7 @@ use NyonCode\WireCore\Actions\Contracts\ModalForm;
 use NyonCode\WireCore\Actions\ModalStep;
 use NyonCode\WireCore\Actions\Support\ModalForms;
 use NyonCode\WireCore\Core\State\StateContainer;
+use NyonCode\WireCore\Core\Support\Deprecation;
 use NyonCode\WireCore\Core\Support\Trans;
 use NyonCode\WireCore\Foundation\Colors\Color;
 use NyonCode\WireCore\Foundation\Concerns\HasColor;
@@ -482,10 +483,21 @@ trait HasModal
             return ($this->modalDescriptionCallback)($context);
         }
 
-        return $this->modalDescription ?? ($this->doesRequireConfirmation() ? Trans::get('wire-core::actions.confirm_description') : null);
+        return $this->modalDescription ?? ($this->isConfirmationRequired() ? Trans::get('wire-core::actions.confirm_description') : null);
     }
 
+    /**
+     * @deprecated since 2.11, use isConfirmationRequired() instead; removed in 3.0.
+     */
     public function doesRequireConfirmation(): bool
+    {
+        Deprecation::method('Action::doesRequireConfirmation', 'Action::isConfirmationRequired', '3.0');
+
+        return $this->isConfirmationRequired();
+    }
+
+    /** Whether the modal is a bare confirmation — no form, no infolist, no steps. */
+    public function isConfirmationRequired(): bool
     {
         return $this->hasModal
             && $this->formInstance === null
@@ -900,7 +912,7 @@ trait HasModal
             'hasForm' => $this->hasFormModal(),
             'hasFormInstance' => $this->hasFormInstance(),
             'hasInfolist' => $this->hasInfolistModal(),
-            'isConfirmation' => $this->doesRequireConfirmation(),
+            'isConfirmation' => $this->isConfirmationRequired(),
             'actionColor' => $this->getColor(),
             'submitButtonClasses' => HasColor::getModalSubmitButtonClasses($this->getColor()),
             // Enhanced modal features

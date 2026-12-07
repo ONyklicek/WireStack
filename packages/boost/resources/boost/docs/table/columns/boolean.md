@@ -38,9 +38,9 @@ BooleanColumn::make('is_published')
 ## BooleanColumn API
 
 ```php
-->trueIcon(string|Icon $icon)        // default: 'check-circle'
-->falseIcon(string|Icon $icon)       // default: 'x-circle'
-->trueColor(string|Color $color)     // default: 'success'
-->falseColor(string|Color $color)    // default: 'danger'
+->trueIcon(string|Icon|null $icon)        // default: 'check-circle'
+->falseIcon(string|Icon|null $icon)       // default: 'x-circle'
+->trueColor(string|Color|null $color)     // default: 'success'
+->falseColor(string|Color|null $color)    // default: 'danger'
 ->labels(?string $trueLabel, ?string $falseLabel)  // text beside the icon
 ```

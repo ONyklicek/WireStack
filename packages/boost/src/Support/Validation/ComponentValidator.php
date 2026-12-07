@@ -526,7 +526,7 @@ class ComponentValidator
         }
 
         return [
-            'columns' => $this->callArray($builder, 'getColumns'),
+            'columns' => $this->callArray($builder, 'getDeclaredColumns'),
             'filters' => $this->callArray($builder, 'getFilters'),
             'actions' => $this->callArray($builder, 'getActions'),
             'headerActions' => $this->callArray($builder, 'getHeaderActions'),

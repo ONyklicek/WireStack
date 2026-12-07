@@ -10,8 +10,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use NyonCode\WireCore\Foundation\Concerns\HasRelationship;
 use NyonCode\WireCore\Foundation\Concerns\HasSheetOnMobile;
 use NyonCode\WireForms\Concerns\HasItemLimits;
+use NyonCode\WireForms\Concerns\HasOptionsQuery;
 use NyonCode\WireForms\Contracts\LoadsStateFromRecord;
+use NyonCode\WireForms\Contracts\ProvidesImplicitValidationRules;
+use NyonCode\WireForms\Contracts\ProvidesItemValidationRules;
 use NyonCode\WireForms\Contracts\SavesAfterRecordConditionally;
+use NyonCode\WireForms\Support\OptionKey;
+use NyonCode\WireForms\Validation\Rules\OfferedOption;
 
 /**
  * Free-form tag input with optional suggestions, limits, and relationship support.
@@ -19,13 +24,23 @@ use NyonCode\WireForms\Contracts\SavesAfterRecordConditionally;
  * Bound with `->relationship('tags', 'name')`, the chips are the titles of a
  * many-to-many's related rows: an edit form reads them off the record, and a
  * save syncs the relation to them — creating a row for a tag that has none,
- * unless {@see allowNew()} is off and the list is closed.
+ * unless {@see allowNew()} is off and the list is closed. Only rows the
+ * options scope returns ({@see modifyOptionsQueryUsing()}) are ever attached.
+ *
+ * What the browser sends back is held to the configuration on the server:
+ * each tag a string of at most {@see MAX_TAG_LENGTH} characters, no repeats
+ * unless {@see allowDuplicates()}, the {@see minItems()} / {@see maxItems()}
+ * count, and — with {@see allowNew()} off — only a suggestion or a scoped row.
  */
-class Tags extends Field implements LoadsStateFromRecord, SavesAfterRecordConditionally
+class Tags extends Field implements LoadsStateFromRecord, ProvidesImplicitValidationRules, ProvidesItemValidationRules, SavesAfterRecordConditionally
 {
     use HasItemLimits;
+    use HasOptionsQuery;
     use HasRelationship;
     use HasSheetOnMobile;
+
+    /** The longest tag accepted — a `string(255)` column holds it. */
+    public const MAX_TAG_LENGTH = 255;
 
     /** @var array<int, string>|Closure */
     protected array|Closure $suggestions = [];
@@ -131,7 +146,11 @@ class Tags extends Field implements LoadsStateFromRecord, SavesAfterRecordCondit
             static fn (string $tag): bool => $tag !== '',
         )));
 
-        $ids = $related->newQuery()->whereIn($titleAttribute, $titles)->pluck($related->getKeyName(), $titleAttribute)->all();
+        // Existing rows only from inside the scope: a tag another tenant owns
+        // is not this field's to attach, whatever its title.
+        $ids = $this->scopedOptionsQuery($related)->whereIn($related->qualifyColumn($titleAttribute), $titles)
+            ->pluck($related->getQualifiedKeyName(), $related->qualifyColumn($titleAttribute))
+            ->all();
 
         if ($this->allowNew) {
             foreach (array_diff($titles, array_keys($ids)) as $title) {
@@ -157,6 +176,60 @@ class Tags extends Field implements LoadsStateFromRecord, SavesAfterRecordCondit
         $relation = $record->{$this->relationship}();
 
         return $relation instanceof BelongsToMany ? $relation : null;
+    }
+
+    // ─── Validation ────────────────────────────────────────────────
+
+    /**
+     * The list itself: an array, within the item limits.
+     *
+     * @return array<int, mixed>
+     */
+    public function implicitValidationRules(): array
+    {
+        $rules = ['array', ...array_slice($this->itemCountRules(), 1)];
+
+        return $this->isRequired() ? $rules : ['nullable', ...$rules];
+    }
+
+    /**
+     * Each tag: a string of sane length, distinct unless duplicates are
+     * allowed, and — on a closed list — one the field offers.
+     *
+     * @return array<int, mixed>
+     */
+    public function itemValidationRules(): array
+    {
+        $rules = ['string', 'max:'.self::MAX_TAG_LENGTH];
+
+        if (! $this->allowDuplicates) {
+            $rules[] = 'distinct';
+        }
+
+        if (! $this->allowNew) {
+            $rules[] = new OfferedOption(fn (mixed $tag): bool => is_string($tag) && $this->offersTag($tag));
+        }
+
+        return $rules;
+    }
+
+    /**
+     * Whether a closed list offers `$tag`: a scoped related row titled so, in
+     * relationship mode, or one of the suggestions.
+     */
+    public function offersTag(string $tag): bool
+    {
+        $relation = $this->record === null ? null : $this->tagRelation($this->record);
+
+        if ($relation !== null) {
+            $related = $relation->getRelated();
+
+            return $this->scopedOptionsQuery($related)
+                ->where($related->qualifyColumn((string) $this->titleAttribute), trim($tag))
+                ->exists();
+        }
+
+        return isset(OptionKey::set($this->getSuggestions())[$tag]);
     }
 
     // ─── Getters ───────────────────────────────────────────────────

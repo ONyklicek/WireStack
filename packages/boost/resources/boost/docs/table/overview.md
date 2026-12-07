@@ -687,7 +687,11 @@ when `wire-core.navigate` is on; `navigate` is the links' own say — see
 ### Empty State
 
 ```php
-->emptyState(?string $heading = null, ?string $description = null, ?string $icon = null)
+->emptyState(string|Closure|null $heading = null, string|Closure|null $description = null, string|Icon|Closure|null $icon = null)
+// or one part at a time:
+->emptyStateHeading(string|Closure|null $heading)
+->emptyStateDescription(string|Closure|null $description)
+->emptyStateIcon(string|Icon|Closure|null $icon)
 ```
 
 ```php

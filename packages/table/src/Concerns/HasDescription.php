@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace NyonCode\WireTable\Concerns;
 
 use Closure;
+use Illuminate\Database\Eloquent\Model;
 use NyonCode\WireTable\Columns\Column;
 
 /**
@@ -39,8 +40,28 @@ trait HasDescription
         return $this;
     }
 
-    public function getDescription(): string|Closure|null
+    /**
+     * The description for a row — a Closure is called with the record, and
+     * answers null when there is no record to ask about.
+     */
+    public function getDescription(?Model $record = null): ?string
     {
+        if ($this->description instanceof Closure) {
+            if ($record === null) {
+                return null;
+            }
+
+            $description = ($this->description)($record);
+
+            return $description === null ? null : (string) $description;
+        }
+
         return $this->description;
+    }
+
+    /** 'below' or 'above' the cell's value. */
+    public function getDescriptionPosition(): string
+    {
+        return $this->descriptionPosition;
     }
 }

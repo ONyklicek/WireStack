@@ -6,10 +6,22 @@
     // Per-breakpoint map (['md' => 2, 'lg' => 3]) → literal grid-cols classes;
     // a plain int keeps the mobile-first reflow arms below.
     $columnsClass = is_array($columns) ? \NyonCode\WireCore\Foundation\Support\ResponsiveGrid::cols($columns) : '';
-    // groups(['Fruit' => ['apple' => 'Apple'], …]) renders a heading per group.
-    // Without an explicit map, grouped() alone has nothing to group by, so the
-    // list stays flat rather than inventing a grouping.
-    $groups = $field->isGrouped() ? $field->getGroups() : [];
+    // options(['Fruit' => ['apple' => 'Apple'], …]) renders a heading per group;
+    // a run of ungrouped options is a section without one.
+    $sections = $field->getOptionSections();
+    $descriptions = $field->getDescriptions();
+    $headings = $field->getOptionGroupHeadings();
+    // What the search reads for each option: its label, its description and
+    // the heading it sits under — so `invoices` finds the whole Invoices group,
+    // and `invoices view` the one row in it. Keys go over as strings, the form
+    // a ticked checkbox writes back.
+    $searchTexts = [];
+    foreach ($options as $optionValue => $optionLabel) {
+        $searchTexts[(string) $optionValue] = implode(' ', array_filter(
+            [$optionLabel, $descriptions[$optionValue] ?? null, $headings[$optionValue] ?? null],
+            static fn ($part): bool => $part !== null && $part !== '',
+        ));
+    }
     // @entangle takes no wire:model modifiers — see CanBeLive::getEntangleModifier().
     $entangleModifier = $field->getEntangleModifier();
 @endphp
@@ -25,8 +37,12 @@
         {{-- Body registered as `wireCheckboxList`; only per-instance config here. --}}
         x-data="wireCheckboxList({
             statePath: @js($field->getWireModelAttribute()),
-            values: @js(array_keys($options)),
+            values: @js(array_map('strval', array_keys($options))),
             labels: @js($options),
+            @if($field->isSearchable())
+                terms: @js($searchTexts),
+            @endif
+            disabled: @js($field->getDisabledOptionValues()),
             {{-- Entangled only where the chips need it. `@entangle` compiles to
                  a `$__livewire` lookup, so emitting it unconditionally would
                  make every checkbox list — including the ones with no chips —
@@ -109,36 +125,43 @@
                 ]);
             @endphp
 
-            @if($groups !== [])
-                @foreach($groups as $groupLabel => $groupOptions)
+            @foreach($sections as $section)
+                @if($section['label'] === null)
+                    <div class="mb-3 last:mb-0">
+                        @include('wire-forms::partials.checkbox-list-options', [
+                            'field' => $field,
+                            'wireAttr' => $wireAttr,
+                            'options' => $section['options'],
+                            'gridClasses' => $gridClasses,
+                            'descriptions' => $descriptions,
+                        ])
+                    </div>
+                @else
                     {{-- The heading goes with its options. Filtering hides each
                          option row on its own, so without this a search left
-                         every group's heading standing over nothing — visible
-                         only once something combined grouping with search, which
-                         is what a permission list does. Matched by the same
-                         rule as the rows (`matches()`), so a heading never
-                         stands over options that all disappeared. --}}
+                         every group's heading standing over nothing. Matched by
+                         the same rule as the rows (`shows()`), so a heading
+                         never stands over options that all disappeared. --}}
                     <div
                         class="mb-3 last:mb-0"
                         data-testid="form-checklist-{{ $field->getStatePath() }}-group"
                         @if($field->isSearchable())
-                            x-show="matchesAny(@js(array_values($groupOptions)))"
+                            x-show="showsAny(@js(array_map('strval', array_keys($section['options']))))"
                         @endif
                     >
                         <p class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
-                            {{ $groupLabel }}
+                            {{ $section['label'] }}
                         </p>
                         @include('wire-forms::partials.checkbox-list-options', [
                             'field' => $field,
                             'wireAttr' => $wireAttr,
-                            'options' => $groupOptions,
+                            'options' => $section['options'],
                             'gridClasses' => $gridClasses,
+                            'descriptions' => $descriptions,
                         ])
                     </div>
-                @endforeach
-            @else
-                @include('wire-forms::partials.checkbox-list-options', compact('field', 'wireAttr', 'options', 'gridClasses'))
-            @endif
+                @endif
+            @endforeach
         </div>
     </div>
 @endif

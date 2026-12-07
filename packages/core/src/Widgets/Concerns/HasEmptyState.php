@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace NyonCode\WireCore\Widgets\Concerns;
 
+use Closure;
+use NyonCode\WireCore\Foundation\Concerns\HasEmptyStateHeading;
+
 /**
  * What a widget shows when it has nothing to show.
  *
@@ -16,18 +19,24 @@ namespace NyonCode\WireCore\Widgets\Concerns;
  */
 trait HasEmptyState
 {
-    protected ?string $emptyState = null;
+    // emptyStateHeading() / getEmptyStateHeading(): the name a table and a
+    // repeater use for the same sentence.
+    use HasEmptyStateHeading;
 
-    /** The message shown when there is nothing to draw; null restores the default. */
-    public function emptyState(?string $message): static
+    /** The message shown when there is nothing to draw (a string or a Closure); null restores the default. */
+    public function emptyState(string|Closure|null $message): static
     {
-        $this->emptyState = $message;
-
-        return $this;
+        return $this->emptyStateHeading($message);
     }
 
+    /** The message shown when there is nothing to draw — the same as {@see getEmptyStateHeading()}. */
     public function getEmptyState(): string
     {
-        return $this->emptyState ?? (string) __('wire-core::messages.widget_empty');
+        return (string) $this->getEmptyStateHeading();
+    }
+
+    protected function getDefaultEmptyStateHeading(): ?string
+    {
+        return (string) __('wire-core::messages.widget_empty');
     }
 }

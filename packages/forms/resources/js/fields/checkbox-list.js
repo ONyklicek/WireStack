@@ -31,8 +31,18 @@ import { searchMatcher } from '../../../../core/resources/js/support/search'
  */
 const wireCheckboxList = (config = {}) => ({
     statePath: config.statePath ?? '',
-    values: config.values ?? [],
+    // Strings throughout: a ticked checkbox writes its `value` attribute, which
+    // is a string, while a PHP key that looks like a number arrives as one. Mixed,
+    // `[1, 2].includes('1')` is false — the chips and the bulk toggles lost
+    // every option keyed by a number.
+    values: (config.values ?? []).map(String),
     labels: config.labels ?? {},
+    // What the search reads per option: label, description and group heading.
+    // Absent on a list that is not searchable, and then the label alone.
+    terms: config.terms ?? {},
+    // Options rendered disabled: the bulk toggles leave them as they are, the
+    // same way a click cannot change them. The server refuses them anyway.
+    disabled: (config.disabled ?? []).map(String),
     // Absent unless the chips were asked for; the getter treats that as nothing
     // selected rather than reaching for a binding that was never made.
     state: config.state ?? null,
@@ -48,7 +58,7 @@ const wireCheckboxList = (config = {}) => ({
      * somebody works down a list is harder to read than the list it summarises.
      */
     get selected() {
-        const chosen = Array.isArray(this.state) ? this.state : []
+        const chosen = Array.isArray(this.state) ? this.state.map(String) : []
 
         return this.values
             .filter((value) => chosen.includes(value))
@@ -59,30 +69,45 @@ const wireCheckboxList = (config = {}) => ({
     remove(value) {
         if (! Array.isArray(this.state)) return
 
-        this.state = this.state.filter((selected) => selected !== value)
+        this.state = this.state.filter((selected) => String(selected) !== String(value))
     },
 
     /**
      * The option values the current search leaves standing.
      *
-     * Matched on the labels, the same text and the same comparison the rows
-     * filter themselves by — two rules would drift, and the one in Blade is the
-     * one nobody can test. With nothing typed this is every option.
+     * Matched by {@link shows}, the same rule the rows filter themselves by —
+     * two rules would drift, and the one in Blade is the one nobody can test.
+     * With nothing typed this is every option that is not disabled.
      */
     get matching() {
-        if (this.search.trim() === '') return this.values
+        const toggleable = this.values.filter((value) => ! this.disabled.includes(value))
 
-        return this.values.filter((value) => this.matches(this.labels[value] ?? value))
+        if (this.search.trim() === '') return toggleable
+
+        return toggleable.filter((value) => this.shows(value))
     },
 
     /**
-     * Whether a label survives the search — every word typed, in any order,
+     * Whether the option keyed `value` survives the search: every word typed,
+     * found in its label, its description or its group's heading.
+     */
+    shows(value) {
+        return this.matches(this.terms[value] ?? this.labels[value] ?? value)
+    },
+
+    /** Whether any of a group's options survives the search. */
+    showsAny(values) {
+        return values.some((value) => this.shows(value))
+    },
+
+    /**
+     * Whether a text survives the search — every word typed, in any order,
      * ignoring case and accents (`support/search.js`, the rule every list in
      * the stack filters by).
      *
-     * The rows and the group headings ask this from Blade, once per option per
-     * keystroke, so the term is folded once and the matcher kept until it
-     * changes.
+     * The rows and the group headings ask this through {@link shows}, once per
+     * option per keystroke, so the term is folded once and the matcher kept
+     * until it changes.
      */
     matches(label) {
         if (this._matcherTerm !== this.search) {
@@ -93,7 +118,12 @@ const wireCheckboxList = (config = {}) => ({
         return this._matcher(label)
     },
 
-    /** Whether any of a group's labels survives the search. */
+    /**
+     * Whether any of a group's labels survives the search.
+     *
+     * Kept for a published view written against it; the shipped one asks
+     * {@link showsAny} with the option keys.
+     */
     matchesAny(labels) {
         return labels.some((label) => this.matches(label))
     },
@@ -102,7 +132,7 @@ const wireCheckboxList = (config = {}) => ({
     current() {
         const selected = this.$wire.get(this.statePath)
 
-        return Array.isArray(selected) ? selected : []
+        return Array.isArray(selected) ? selected.map(String) : []
     },
 
     /** Add the matches, keeping whatever is selected outside the filter. */

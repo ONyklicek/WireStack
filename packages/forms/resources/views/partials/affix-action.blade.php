@@ -21,7 +21,7 @@
     @if($action->getIcon())
         {!! icon($action->getIcon(), 'w-4 h-4') !!}
     @endif
-    @unless($action->isHideLabel())
+    @unless($action->isLabelHidden())
         <span>{{ $action->getLabel() }}</span>
     @endunless
 </button>

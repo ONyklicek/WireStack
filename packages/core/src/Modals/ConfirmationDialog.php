@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace NyonCode\WireCore\Modals;
 
+use Closure;
 use NyonCode\WireCore\Core\Support\Trans;
 use NyonCode\WireCore\Foundation\Colors\Color;
 use NyonCode\WireCore\Foundation\Concerns\HasModalProperties;
-use NyonCode\WireCore\Foundation\Concerns\InteractsWithColor;
 use NyonCode\WireCore\Foundation\Icons\Icon;
+use NyonCode\WireCore\Foundation\Support\EvaluatesClosures;
 use NyonCode\WireCore\Modals\Concerns\HasFooterActions;
+use NyonCode\WireCore\Modals\Concerns\HasModalIcon;
 use NyonCode\WireCore\Modals\Contracts\ModalContract;
 
 /**
@@ -33,13 +35,10 @@ use NyonCode\WireCore\Modals\Contracts\ModalContract;
  */
 class ConfirmationDialog implements ModalContract
 {
+    use EvaluatesClosures;
     use HasFooterActions;
+    use HasModalIcon;
     use HasModalProperties;
-    use InteractsWithColor;
-
-    protected ?string $icon = null;
-
-    protected ?string $iconColor = Color::Warning->value;
 
     protected bool $isDanger = false;
 
@@ -118,14 +117,13 @@ class ConfirmationDialog implements ModalContract
 
     // ─── Fluent setters ─────────────────────────────────────────
 
-    public function icon(string|Icon|null $icon, string|Color|null $color = null): static
+    /**
+     * Set the header icon and, optionally, its colour. Unlike a plain modal, a
+     * colour chosen earlier survives a later `icon()` call that names none.
+     */
+    public function icon(string|Icon|Closure|null $icon, string|Color|Closure|null $color = null): static
     {
-        $this->icon = $icon instanceof Icon ? $icon->value() : $icon;
-        if ($color !== null) {
-            $this->iconColor = $color instanceof Color ? $color->value : $color;
-        }
-
-        return $this;
+        return $this->setModalIcon($icon, $color ?? $this->iconColor);
     }
 
     public function danger(bool $danger = true): static
@@ -157,14 +155,10 @@ class ConfirmationDialog implements ModalContract
 
     // ─── Getters ────────────────────────────────────────────────
 
-    public function getIcon(): ?string
+    /** A confirmation warns unless told otherwise. */
+    protected function defaultModalIconColor(): string
     {
-        return $this->icon;
-    }
-
-    public function getIconColor(): string
-    {
-        return $this->iconColor ?? Color::Warning->value;
+        return Color::Warning->value;
     }
 
     public function isDanger(): bool

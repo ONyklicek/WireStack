@@ -65,13 +65,10 @@ Select::make('status')->options(Status::class)
 An enum without `HasLabel` still works — the case name is headlined for the label
 (`LowPriority` → `Low Priority`). A closure returning an enum class is expanded too.
 
-**Automatic validation.** A single-value `Select` (or [`Radio`](radio.md)) whose options are an
-enum or a literal array is automatically constrained to those values with an `in:` rule — a
-submission outside them is rejected without you restating it, so a forged request cannot store
-a value the field never offered. It is skipped for options from a closure (the set may depend
-on other state), for a remote search or a `createOptionForm()` (both bring values the list
-does not hold), for `multiple()` selects (array state), and when you declare your own `in:` /
-`Rule::in()` / `Rule::enum()` rule.
+**Automatic validation.** A `Select` (or [`Radio`](radio.md), [`CheckboxList`](checkbox-list.md))
+accepts only a value it offers, without you restating the list — a forged request cannot store a
+value the field never showed. See [Validation](#validation) for how each kind of option list is
+checked, and how to opt out.
 
 > The same `->options(Enum::class)` shorthand works on [`Radio`](radio.md),
 > [`CheckboxList`](checkbox-list.md), table `SelectColumn`, and the table
@@ -103,6 +100,55 @@ Select::make('user_id')
     ->loadingMessage('Loading...')
 ```
 
+The search reads each option's label, its [description](#descriptions) and the
+heading of its [group](#grouped-options), word by word, ignoring case and
+accents: `users` keeps the whole Users group, and `users impersonate` the one row
+in it. A [remote search](#remote-search) is answered by your callback alone.
+
+## Grouped Options
+
+An entry of `options()` whose value is itself a map is a group: its key is the
+heading, its entries the options under it.
+
+```php
+Select::make('permissions')
+    ->multiple()
+    ->searchable()
+    ->options([
+        'Invoices' => ['invoices.view' => 'View invoices', 'invoices.create' => 'Create invoices'],
+        'Users'    => ['users.view' => 'View users', 'users.impersonate' => 'Impersonate'],
+    ])
+```
+
+The combobox draws each heading above its options, and the keyboard steps over
+it. The touch list on a phone draws the same headings, and the browser's own
+`<select>` draws an `<optgroup>`. A grouped option is offered and validated
+like a flat one; `getOptions()` returns every option in one flat map. A
+[`CheckboxList`](checkbox-list.md#grouped-options) reads the same shape.
+
+Put ungrouped options before the groups: one after a group is drawn under that
+group's heading.
+
+## Descriptions
+
+```php
+Select::make('permissions')
+    ->multiple()
+    ->options([...])
+    ->descriptions([
+        'users.impersonate' => 'Sign in as another user.',
+    ])
+```
+
+`descriptions()` takes a `value => text` map, or a Closure that returns one, and
+puts the text under the option's label in the combobox and the touch list. The
+browser's own `<select>` has no room for it and shows the labels alone. It is the
+same method as on [`Radio`](radio.md#descriptions) and
+[`CheckboxList`](checkbox-list.md).
+
+A [remote search](#remote-search) draws neither headings nor descriptions: its
+list is whatever the callback answered for the term.
+
 ## Remote Search
 
 Instead of filtering a preloaded list in the browser, resolve matches on the
@@ -120,22 +166,30 @@ Select::make('author_id')
 - `getOptionLabelUsing()` (single) / `getOptionLabelsUsing()` (multiple) resolve the
   label(s) for the current selection, so the trigger stays readable even when the
   chosen option was never preloaded.
-- `preload()` eagerly seeds the remote list on render (runs the search callback with
-  an empty term) instead of waiting for the first keystroke. The seed is the list
-  while nothing is typed — so the callback can answer an empty term with a
-  shortlist (the most used, the most recent) — and a typed term lists only the
-  server's matches, never the seed above them.
+- `preload()` ships the options with the render instead of waiting for the first
+  keystroke. With your own search callback that means running it with an empty
+  term: the seed is the list while nothing is typed — so the callback can answer
+  an empty term with a shortlist (the most used, the most recent) — and a typed
+  term lists only the server's matches, never the seed above them. (A
+  [`BelongsToSelect`](belongs-to-select.md) searching by itself ships its whole
+  scoped list instead.) Read it back with `isPreloaded()`.
 
 The host must expose the search endpoint — any `WithForms` component or a table
 action modal does. A [`BelongsToSelect`](belongs-to-select.md) gets relationship-driven
 remote search automatically.
 
-The endpoint answers only for a select the user can see and edit; a hidden or
-disabled one serves no search. A plain remote-search select also carries no
-implicit `in:` rule — the server never saw the whole list, so it cannot tell a
-search result from a forged key. Validate the value yourself (`->rules([Rule::exists(...)])`),
-or use a [`BelongsToSelect`](belongs-to-select.md), whose own relationship search
-checks every value against its scoped query.
+The endpoint answers only for a select the user can see and edit, and only for
+one that actually searches the server — a hidden, disabled, preloaded or native
+one serves no search.
+
+The server never saw the whole list, so on submit it asks the label callback:
+a value `getOptionLabelUsing()` (or, for `multiple()`, `getOptionLabelsUsing()`)
+resolves to a label is valid, one it answers `null` for is not. Scope that
+callback the way you scope the search, and a key from another tenant fails
+validation. A remote select with **no** label callback cannot verify anything it
+did not list, so it refuses such a value; add the callback, or opt out with
+`allowAnyValue()`. A [`BelongsToSelect`](belongs-to-select.md) checks its scoped
+relationship query instead and needs neither.
 
 ## Create & Edit Options
 
@@ -152,16 +206,22 @@ Select::make('category_id')
     ->editOptionForm([
         TextInput::make('name')->required(),
     ])
-    ->fillEditOptionUsing(fn ($value) => Category::find($value)->only('name'))
-    ->updateOptionUsing(fn ($value, array $data) => Category::find($value)->update($data))
+    ->fillEditOptionUsing(fn ($value) => Category::query()->visibleTo(auth()->user())->findOrFail($value)->only('name'))
+    ->updateOptionUsing(fn ($value, array $data) => Category::query()->visibleTo(auth()->user())->findOrFail($value)->update($data))
 ```
+
+Load and write the option through the same scope the options come from (here a
+`visibleTo()` scope on the model) rather than a bare `find()`: the selected value
+comes back from the browser.
 
 A "+ Create" (and, for a selected value, "Edit") affordance appears in the combobox
 panel footer and opens an isolated modal. Validation keeps the modal open with
 errors; on success the new value is selected (appended for a multi-select).
 
 - `createOptionUsing()` returns the new option's value — a scalar key, or a model
-  whose key is used.
+  whose key is used. That value passes validation on submit even when the option
+  list does not hold it: the host remembers, server-side, which values its option
+  modal made.
 - Editing targets the single selected option, so it is unavailable on `multiple()`.
 - Works in standalone `WithForms` components **and** inside table action modals.
 - So the newly created value renders a label, pair with `getOptionLabelUsing()`
@@ -175,6 +235,10 @@ errors; on success the new value is selected (appended for a multi-select).
   a key the form never asked for.
 - Neither modal opens for a select the user cannot see or edit: what the modal
   saves ends up as the field's value.
+- *Edit* opens, and `updateOptionUsing()` runs, only for a selected value the
+  select offers — the same check its validation makes — so a key typed into the
+  request reaches neither callback. `updateOptionUsing()` receives `$data` limited
+  to what the edit form declares and the user could change.
 
 ### A Full Form, Not A Field List
 
@@ -279,23 +343,28 @@ Select::make('tags')
     ->options([...])
 ```
 
-With a literal option list (or an enum class) every picked item is checked
-against it: the rule is mounted on each item (`tags.*`), so a value the select
-never offered fails validation rather than being saved. See
+Every picked item is checked against what the select offers: the rule is mounted
+on each item (`tags.*`), so a value the select never offered fails validation
+rather than being saved. `minItems()` / `maxItems()` are enforced on the server
+too — `array`, `min:` and `max:` on the field's own key. See
 [Choice Fields Hold To Their Options](../validation.md#choice-fields-hold-to-their-options).
 
 ## Relationship
 
+A select over a relationship is a [`BelongsToSelect`](belongs-to-select.md):
+
 ```php
-Select::make('author_id')
+use NyonCode\WireForms\Components\BelongsToSelect;
+
+BelongsToSelect::make('author_id')
     ->relationship('author', 'name')
     ->searchable()
 ```
 
-For a relationship-bound select, use [`BelongsToSelect`](belongs-to-select.md): it
-checks every value it saves — each item, when `multiple()` — against its scoped
-options query, which a plain select's `in:` rule cannot do for a remote search or
-a create-option form.
+It loads its options from the relationship and checks every value it saves —
+each item, when `multiple()` — against its scoped options query. A plain
+`Select` has never read `relationship()`: calling it there raises a deprecation
+notice, and it will be removed from `Select` in 3.0.
 
 ## Native vs Custom
 
@@ -364,7 +433,7 @@ opens a list made for a thumb below it: a bottom sheet with 48px rows, 16px text
 away.
 
 ```php
-Select::make('customer_id')
+BelongsToSelect::make('customer_id')
     ->relationship('customer', 'name')
     ->searchable()
     ->touchOnMobile()           // phone: touch list; desktop: combobox
@@ -386,12 +455,18 @@ Select::make('customer_id')
 
 ```php
 Select::make('active')
-    ->boolean()         // Yes/No options
+    ->boolean()                                         // Yes/No options
+
+Select::make('newsletter')
+    ->boolean(trueLabel: 'Subscribed', falseLabel: 'Not subscribed')
 ```
+
+The options are `1` and `0`, and only those pass validation. The signature is the
+same on [`Radio`](radio.md#boolean): `boolean(bool $condition = true, ?string $trueLabel = null, ?string $falseLabel = null)`.
 
 ## Disabled Options
 
-Render specific options as non-selectable:
+Render specific options as non-selectable — and refuse them on submit:
 
 ```php
 Select::make('status')
@@ -412,28 +487,68 @@ Select::make('tier')
     ->disabledOptions(fn () => Plan::unavailable()->pluck('id')->toArray())
 ```
 
+A disabled option fails validation like a value the select never offered — with
+one exception: a record that already holds it keeps it. Editing a record whose
+plan has since become unavailable does not fail on a field the user never
+touched. `disabledOptions()` is the same method on [`Radio`](radio.md) and
+[`CheckboxList`](checkbox-list.md).
+
+## Validation
+
+A choice field accepts what it offers and nothing else. How it knows depends on
+where the options come from, checked in this order:
+
+1. **Your own value-set rule wins.** An `in:` / `Rule::in()` / `Rule::enum()` in
+   `rules()` replaces the implicit one.
+2. **`allowAnyValue()`** drops the implicit rule — for a list that is a
+   suggestion, not a closed set.
+3. **A literal array or an enum class** becomes `Rule::in()` with those keys.
+4. **Anything else is asked at validation time**, with the same state a render
+   sees: options from a closure are evaluated again (a dependent select's
+   `$get()` reads the parent's current value), a remote or create-option select
+   asks its label callback and the values its create modal made, and a disabled
+   option is refused.
+5. **The record's current value always passes**, so keeping a saved value never
+   fails on an edit.
+
+An optional field is paired with `nullable`, so clearing it still validates. A
+`multiple()` select carries the rule on each item, plus its item count.
+
+```php
+Select::make('city_id')
+    ->options(fn (callable $get) => City::where('country_id', $get('country_id'))->pluck('name', 'id')->all())
+    // a city from another country fails, because the closure runs again on submit
+
+Select::make('keywords')
+    ->multiple()
+    ->getSearchResultsUsing(fn (string $search) => Keyword::search($search)->pluck('name', 'name')->all())
+    ->allowAnyValue()   // free-form: anything typed is fine
+```
+
 ## Methods
 
 | Method | Type | Description |
 |--------|------|-------------|
-| `options(array\|string\|Closure)` | array | Static, dynamic, or enum-class options (`value => label`) |
+| `options(array\|string\|Closure)` | array | Static, dynamic, or enum-class options (`value => label`); a nested map is a group |
 | `searchable()` | bool | Enable option search |
 | `multiple()` | bool | Allow multiple selections |
 | `native(bool $native = true)` | bool | Use the browser-native `<select>` instead of the combobox (default: `false`) |
 | `touchOnMobile(bool $condition = true)` | bool | Full-height touch list below the mobile breakpoint, the combobox above it (default: `wire-core.mobile.touch`, `false`) |
 | `nativeOnMobile(bool $condition = true)` | bool | Browser-native `<select>` below the mobile breakpoint only, the combobox above it (default: `wire-core.mobile.native`, `false`) |
-| `maxItems(int\|null)` | int | Maximum selected items (multi-select) |
-| `minItems(int\|null)` | int | Minimum selected items (multi-select) |
-| `disabledOptions(array\|Closure)` | array | Option keys that are rendered as disabled |
+| `maxItems(int\|null)` | int | Maximum selected items (multi-select), enforced on the server |
+| `minItems(int\|null)` | int | Minimum selected items (multi-select), enforced on the server |
+| `disabledOptions(array\|Closure)` | array | Option keys rendered disabled and refused on submit |
+| `descriptions(array\|Closure)` | array | A line of text under each option (`value => text`) |
 | `noSearchResultsMessage(string\|null)` | string | Message when search finds nothing |
 | `loadingMessage(string\|null)` | string | Message while options are loading |
 | `searchPrompt(string\|null)` | string | Prompt shown in the search box |
-| `boolean()` | — | Shorthand for Yes/No options |
-| `relationship(?string, ?string)` | — | Load options from a relationship |
+| `boolean(bool $condition = true, ?string $trueLabel = null, ?string $falseLabel = null)` | — | Shorthand for Yes/No options (`1` / `0`) |
+| `allowAnyValue(bool $condition = true)` | bool | Accept any submitted value, not only an offered one (default: `false`) |
+| `relationship(?string, ?string)` | — | Deprecated on a plain `Select` — use [`BelongsToSelect`](belongs-to-select.md) |
 | `getSearchResultsUsing(Closure)` | — | Remote search: resolve matches on the server (implies `searchable()`) |
 | `getOptionLabelUsing(Closure)` / `getOptionLabelsUsing(Closure)` | — | Resolve label(s) for the current selection |
-| `preload()` | bool | Eagerly seed the remote option list on render |
-| `createOptionForm(array\|Closure)` / `createOptionUsing(Closure)` | — | Create a new option from a modal |
+| `preload(bool $condition = true)` | bool | Ship the options with the render (read back with `isPreloaded()`) |
+| `createOptionForm(array\|Closure)` / `createOptionUsing(?Closure)` | — | Create a new option from a modal |
 | `editOptionForm(array\|Closure)` / `fillEditOptionUsing(Closure)` / `updateOptionUsing(Closure)` | — | Edit the selected option from a modal |
 | `createOptionModal(Closure)` / `editOptionModal(Closure)` | — | Configure the option modal through the canonical `Modal` object |
 | `createOptionModalHeading(string)` / `editOptionModalHeading(string)` | string | Modal headings (shorthand) |

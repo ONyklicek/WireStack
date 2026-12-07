@@ -81,7 +81,10 @@ trait InteractsWithFieldActions
     {
         $field = $this->resolveEditableFieldForAction($statePath);
 
-        if (! $field instanceof Select || ! $field->hasSearchResultsCallback()) {
+        // Only a select that searches the server answers here: one that ships
+        // its list (preloaded, native) has nothing to search remotely, and a
+        // callback it holds is not this endpoint's to run.
+        if (! $field instanceof Select || ! $field->isRemoteSearch()) {
             return [];
         }
 

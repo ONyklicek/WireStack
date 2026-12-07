@@ -6,6 +6,7 @@ namespace NyonCode\WireCore\Widgets;
 
 use NyonCode\WireCore\Foundation\Concerns\HasColor;
 use NyonCode\WireCore\Foundation\Concerns\HasExtraAttributes;
+use NyonCode\WireCore\Foundation\Concerns\HasIcon;
 use NyonCode\WireCore\Foundation\Concerns\InteractsWithColor;
 use NyonCode\WireCore\Foundation\Icons\Icon;
 use NyonCode\WireCore\Foundation\Support\EvaluatesClosures;
@@ -36,6 +37,7 @@ class ListItem
 {
     use EvaluatesClosures;
     use HasExtraAttributes;
+    use HasIcon;
 
     // $color + color() + getColor() come from the canonical colour-state owner;
     // HasColor stays for the class-map resolvers (getSoftBgClass, …).
@@ -44,8 +46,6 @@ class ListItem
     protected ?string $description = null;
 
     protected ?string $meta = null;
-
-    protected ?string $icon = null;
 
     protected ?string $url = null;
 
@@ -70,14 +70,6 @@ class ListItem
     public function meta(?string $meta): static
     {
         $this->meta = $meta;
-
-        return $this;
-    }
-
-    /** Set the icon shown on the disc beside the entry. */
-    public function icon(string|Icon|null $icon): static
-    {
-        $this->icon = $icon instanceof Icon ? $icon->value() : $icon;
 
         return $this;
     }
@@ -113,11 +105,6 @@ class ListItem
         return $this->meta;
     }
 
-    public function getIcon(): ?string
-    {
-        return $this->icon;
-    }
-
     public function getUrl(): ?string
     {
         return $this->url;
@@ -131,12 +118,12 @@ class ListItem
     /** Background classes for the icon's disc, from the canonical palette. */
     public function getIconBackgroundClass(): string
     {
-        return HasColor::getSoftBgClass($this->color ?? 'primary');
+        return HasColor::getSoftBgClass($this->getColor() ?? 'primary');
     }
 
     /** Icon colour on that disc, from the same palette. */
     public function getIconColorClass(): string
     {
-        return HasColor::getTextColorClasses($this->color ?? 'primary');
+        return HasColor::getTextColorClasses($this->getColor() ?? 'primary');
     }
 }

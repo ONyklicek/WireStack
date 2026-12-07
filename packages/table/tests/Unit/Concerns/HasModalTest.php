@@ -20,7 +20,7 @@ it('can require confirmation', function () {
 it('can check if it requires confirmation', function () {
     $action = Action::make('delete')->requiresConfirmation();
 
-    expect($action->doesRequireConfirmation())->toBeTrue();
+    expect($action->isConfirmationRequired())->toBeTrue();
 });
 
 it('does not require confirmation when form is set', function () {
@@ -28,7 +28,7 @@ it('does not require confirmation when form is set', function () {
         ->requiresConfirmation()
         ->form([TextInput::make('reason')]);
 
-    expect($action->doesRequireConfirmation())->toBeFalse()
+    expect($action->isConfirmationRequired())->toBeFalse()
         ->and($action->hasFormModal())->toBeTrue();
 });
 

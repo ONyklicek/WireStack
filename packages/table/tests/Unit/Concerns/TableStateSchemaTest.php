@@ -114,13 +114,15 @@ it('gives an unfilterable column no slot at all', function () {
 
 it('hides the columns that start hidden, and only the toggleable ones', function () {
     $state = TableStateSchema::initialFor(tssTable()->columns([
-        // Columns are toggleable by default, so a hidden one lands in the list
-        // the toggle menu restores from.
-        TextColumn::make('a')->hidden(),
+        // Starts hidden and can be shown, so it lands in the list the toggle
+        // menu restores from.
+        TextColumn::make('a')->toggleable(isToggledHiddenByDefault: true),
         TextColumn::make('b'),
         // Explicitly not toggleable: hidden because it always is, so the user
         // has no switch to restore it with and it does not belong in the list.
         TextColumn::make('c')->toggleable(false)->hidden(),
+        // A bare hidden() takes the column out of the table altogether.
+        TextColumn::make('d')->hidden(),
     ]));
 
     expect($state['columns']['hidden'] ?? [])->toBe(['a']);

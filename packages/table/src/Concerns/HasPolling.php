@@ -31,11 +31,13 @@ trait HasPolling
     /**
      * Enable polling with specified interval.
      *
-     * @param  string  $interval  Interval in Livewire format (e.g., '5s', '10s', '30s', '1m')
+     * @param  string|null  $interval  Interval in Livewire format (e.g., '5s', '10s', '30s', '1m'); null turns polling off
      */
-    public function poll(string $interval = '5s'): static
+    public function poll(?string $interval = '5s'): static
     {
-        $this->pollingConfig()->every($interval);
+        $interval === null
+            ? $this->pollingConfig()->stop()
+            : $this->pollingConfig()->every($interval);
 
         return $this;
     }

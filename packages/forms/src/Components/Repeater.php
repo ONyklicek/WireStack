@@ -6,10 +6,12 @@ namespace NyonCode\WireForms\Components;
 
 use Closure;
 use Illuminate\Contracts\View\View;
+use NyonCode\WireCore\Core\Support\Deprecation;
 use NyonCode\WireCore\Foundation\Components\Component;
 use NyonCode\WireCore\Foundation\Components\LayoutComponent;
 use NyonCode\WireCore\Foundation\Concerns\CanBeDehydrated;
 use NyonCode\WireCore\Foundation\Concerns\HasDefault;
+use NyonCode\WireCore\Foundation\Concerns\HasEmptyStateHeading;
 use NyonCode\WireCore\Foundation\Concerns\HasItemExpansion;
 use NyonCode\WireCore\Foundation\Contracts\CanBeDehydrated as CanBeDehydratedContract;
 use NyonCode\WireCore\Foundation\Support\EvaluatesClosures;
@@ -42,6 +44,7 @@ class Repeater extends LayoutComponent implements CanBeDehydratedContract, HasVa
     use ClonesItemSchema;
     use EvaluatesClosures;
     use HasDefault;
+    use HasEmptyStateHeading;
     use HasFormValidation;
 
     // Not CanBeCollapsed: this brings it in, plus the positional policies a list
@@ -65,7 +68,7 @@ class Repeater extends LayoutComponent implements CanBeDehydratedContract, HasVa
 
     protected string $itemKeyName = 'id';
 
-    protected ?string $emptyLabel = null;
+    // $emptyStateHeading comes from Foundation\Concerns\HasEmptyStateHeading.
 
     protected ?string $addButtonLabel = null;
 
@@ -201,12 +204,16 @@ class Repeater extends LayoutComponent implements CanBeDehydratedContract, HasVa
         return $this;
     }
 
-    /** What to show in place of the rows when there are none. */
+    /**
+     * What to show in place of the rows when there are none.
+     *
+     * @deprecated since 2.11, use emptyStateHeading() instead; removed in 3.0.
+     */
     public function emptyLabel(?string $label): static
     {
-        $this->emptyLabel = $label;
+        Deprecation::method('Repeater::emptyLabel', 'Repeater::emptyStateHeading', '3.0');
 
-        return $this;
+        return $this->emptyStateHeading($label);
     }
 
     /** Set the add-row button label. */
@@ -294,9 +301,19 @@ class Repeater extends LayoutComponent implements CanBeDehydratedContract, HasVa
         return $this->itemKeyName;
     }
 
+    /**
+     * @deprecated since 2.11, use getEmptyStateHeading() instead; removed in 3.0.
+     */
     public function getEmptyLabel(): string
     {
-        return $this->emptyLabel ?? __('No items yet');
+        Deprecation::method('Repeater::getEmptyLabel', 'Repeater::getEmptyStateHeading', '3.0');
+
+        return (string) $this->getEmptyStateHeading();
+    }
+
+    protected function getDefaultEmptyStateHeading(): ?string
+    {
+        return __('No items yet');
     }
 
     /**
@@ -438,21 +455,7 @@ class Repeater extends LayoutComponent implements CanBeDehydratedContract, HasVa
      */
     public function getRules(): array
     {
-        $rules = [];
-
-        if ($this->minItems !== null) {
-            $rules[] = 'min:'.$this->minItems;
-        }
-
-        if ($this->maxItems !== null) {
-            $rules[] = 'max:'.$this->maxItems;
-        }
-
-        if (! empty($rules)) {
-            array_unshift($rules, 'array');
-        }
-
-        return $rules;
+        return $this->itemCountRules();
     }
 
     public function getValidationAttribute(): ?string

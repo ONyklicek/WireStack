@@ -59,6 +59,10 @@ CheckboxList::make('permissions')
     ->searchPrompt('Filter permissions...')
 ```
 
+Hledání čte u každé možnosti její popisek, její popis i nadpis její skupiny, slovo
+po slově, bez ohledu na velikost písmen a diakritiku: `users` nechá celou skupinu
+Users a `users create` jediný řádek v ní.
+
 ## Co je vybrané
 
 `showSelected()` vypíše vybrané položky nad seznamem jako chipy, každý z nich
@@ -87,14 +91,29 @@ k odebrání.
 Ve výchozím stavu vypnuté — u seznamu pěti možností je to druhá kopie týchž pěti
 slov.
 
-Stav je pole, které posílá zpátky prohlížeč, takže s literálním seznamem
-možností (nebo třídou enumu) se proti možnostem validuje každá jeho položka:
-na každou položku se připojí pravidlo `in:` (`permissions.*`). Seskupený seznam
-počítá i hodnoty svých skupin, pokud je `groups()` literální mapa. Klíč, který
-seznam nikdy nenabídl, neprojde validací místo toho, aby se uložil. Možnosti
-dané Closure se takhle nekontrolují — jejich množina může záviset na stavu,
-který jste nechtěli zmrazit — takže tam přidejte vlastní `->rules()`. Viz
+Stav je pole, které posílá zpátky prohlížeč, takže se proti možnostem validuje
+každá jeho položka: na každou položku se připojí pravidlo (`permissions.*`) —
+`in:` pro literální seznam nebo třídu enumu, a pro možnosti
+dané Closure kontrola, která closure při odeslání vyhodnotí znovu. Seskupená
+možnost se kontroluje stejně jako neseskupená. Klíč, který seznam nikdy nenabídl, neprojde
+validací místo toho, aby se uložil; `allowAnyValue()` kontrolu vypne. Viz
 [Výběrová pole se drží svých možností](../validation.md#vyberova-pole-se-drzi-svych-moznosti).
+
+## Zakázané možnosti a popisy
+
+```php
+CheckboxList::make('permissions')
+    ->options(['posts.view' => 'Zobrazit příspěvky', 'posts.delete' => 'Mazat příspěvky'])
+    ->disabledOptions(['posts.delete'])                       // zobrazená, nejde zaškrtnout
+    ->descriptions(['posts.delete' => 'Tohle může udělit jen vlastník.'])
+```
+
+Zakázaná možnost se vykreslí jako disabled checkbox a hromadná přepnutí ji nechají
+tak, jak je — zaškrtnutou nebo ne. Pokud se přesto odešle, neprojde validací,
+ledaže ji záznam už má: úprava si ponechá oprávnění, které uživatel sám udělit
+nemohl. `descriptions()` přidá pod možnost řádek pomocného textu, jako na
+[`Radio`](radio.md#popisy); varianty s přepínacími tlačítky na něj nemají místo.
+
 
 ## Hromadné přepnutí
 
@@ -116,23 +135,30 @@ se chová přesně, jak čekáte: všechno, nebo nic.
 
 ## Seskupené možnosti
 
-Při použití `groups()` je každý klíč nadpisem skupiny a jeho hodnota je pole párů `value => label`.
+Položka `options()`, jejíž hodnota je sama mapa, je skupina: klíč je nadpis a
+její položky jsou možnosti pod ním. `Select` čte stejný tvar, takže seznam
+přejde mezi oběma poli beze změny.
 
 ```php
 CheckboxList::make('permissions')
-    ->groups([
+    ->options([
         'Posts' => ['create_post' => 'Create', 'edit_post' => 'Edit', 'delete_post' => 'Delete'],
         'Users' => ['create_user' => 'Create', 'edit_user' => 'Edit'],
+        'impersonate' => 'Impersonate',          // bez skupiny, vykreslí se bez nadpisu
     ])
 ```
 
-Volání `groups()` automaticky zapne seskupený layout — a prázdná mapa se vykreslí
-naplocho, takže *odmítnout* seskupení je totéž volání s ničím uvnitř. Můžete také
-zavolat `grouped()` explicitně.
+Seskupená možnost je možnost jako každá jiná: validuje se, má popisek na chipech
+a berou ji hromadné přepínače. `getOptions()` vrátí všechny možnosti v jedné
+ploché mapě a `getOptionSections()` skupiny tak, jak je vykreslí view.
 
 **Se `searchable()` odejde skupina spolu se svými položkami.** Filtrování skrývá
 každý řádek zvlášť; nadpis, který zůstane stát nad ničím, se čte jako skupina,
 která se nenačetla — proto nese tutéž podmínku jako jeho položky.
+
+`groups()` a `grouped()` jsou od 2.11 zastaralé a ve 3.0 se odstraní. Fungují
+dál: `groups()` nahradí na obrazovce možnosti, dokud v jeho mapě něco je, a
+prázdná mapa vykreslí plochý seznam.
 
 ## Varianty s přepínacími tlačítky
 
@@ -170,10 +196,13 @@ sloupce jsou výbava seznamu a neuplatní se.
 | `bulkToggleable(bool)` | bool | Zobrazit ovládání „vybrat vše“ / „zrušit výběr“ |
 | `selectAllLabel(string\|null)` | string | Popisek tlačítka „vybrat vše“ |
 | `deselectAllLabel(string\|null)` | string | Popisek tlačítka „zrušit výběr“ |
-| `grouped(bool)` | bool | Zapnout seskupený layout |
-| `groups(array\|Closure)` | array | Definice skupin (také zapíná seskupený layout) |
+| `grouped(bool)` | bool | Zastaralé — skupiny jsou v `options()` |
+| `groups(array\|Closure)` | array | Zastaralé — skupiny předejte do `options()` |
 | `default(array\|Closure)` | array | Předvybrané hodnoty |
 | `disabled(bool\|Closure)` | bool | Znepřístupnit všechny checkboxy |
+| `disabledOptions(array\|Closure)` | array | Klíče možností vykreslené jako zakázané a odmítnuté při odeslání |
+| `descriptions(array\|Closure)` | array | Pomocný text pro každou možnost (`value => description`) |
+| `allowAnyValue(bool $condition = true)` | bool | Přijmout jakoukoli odeslanou hodnotu, nejen nabízenou (výchozí: `false`) |
 | `required()` | — | Označit jako povinné |
 | `live()` | — | Spustit Livewire update při změně |
 
