@@ -81,6 +81,8 @@ How it resolves, in order:
 Under `->outputJson()` the default may be a TipTap JSON document string, or the
 same HTML — HTML is parsed into a document and stored as JSON either way.
 
+<!-- preview: field-tiptap-default -->
+
 ## Custom Toolbar
 
 ```php
@@ -125,6 +127,8 @@ TiptapEditor::make('content')
 ```
 
 When an extension is enabled, its toolbar button is appended automatically.
+
+<!-- preview: field-tiptap-tables -->
 
 ## Mentions
 

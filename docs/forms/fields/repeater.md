@@ -191,6 +191,8 @@ In the [table layout](#table-layout) the name gets a column of its own, headed
 once — and only when `itemLabel()` was configured at all, so a closure that
 resolves to nothing for one row does not make the heading come and go.
 
+<!-- preview: forms-repeater-controls -->
+
 ## Limits And Emptiness
 
 ```php
@@ -221,6 +223,8 @@ Repeater::make('lines')
 Each schema field becomes a column headed by its own label, and the per-cell
 label is hidden so it is not repeated on every row. Per-item collapsing does not
 apply to a row, so `collapsible()` is ignored in this layout.
+
+<!-- preview: forms-repeater-table -->
 
 ## Extended Example
 

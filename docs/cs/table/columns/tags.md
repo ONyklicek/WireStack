@@ -25,6 +25,8 @@ načtené přes tečkovou cestu:
 TagsColumn::make('skills.name')
 ```
 
+<!-- preview: table-column-surfaces -->
+
 ## Řetězce s oddělovačem
 
 Prostý řetězec je jeden štítek, dokud neřeknete, jak ho rozdělit:

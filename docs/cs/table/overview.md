@@ -471,6 +471,8 @@ někým jiným — takže neexistující stránka se nikdy nevykreslí jako prá
 tabulka. Jednoduché a kurzorové stránkování nemá celkový počet, ke kterému by
 šlo oříznout, a zůstává beze změny.
 
+<!-- preview: table-paginated -->
+
 ### Výběr (hromadné akce)
 
 ```php
@@ -485,6 +487,8 @@ a lišta výběru reagují okamžitě bez roundtripu na server. Stav se synchron
 s dalším requestem, takže hromadné akce vždy vidí aktuální výběr; tabulky se
 souhrnnou patičkou commitují změny výběru automaticky (debounced), aby součty
 v rozsahu výběru zůstaly živé.
+
+<!-- preview: table-selection -->
 
 ### Vzhled
 
@@ -665,6 +669,8 @@ $table->emptyState(
     icon: 'users',
 )
 ```
+
+<!-- preview: table-empty-state -->
 
 #### Akce prázdného stavu
 

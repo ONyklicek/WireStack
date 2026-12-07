@@ -75,6 +75,8 @@ class TaskTable extends Component
 
 > **Note:** The "Reorder" / "Done reordering" toggle button is rendered automatically by the sortable view. You do not need to add it manually.
 
+<!-- preview: sortable-everything -->
+
 ## Row reordering only
 
 ```php

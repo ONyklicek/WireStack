@@ -140,7 +140,7 @@ try {
     const pm = document.querySelector('.ProseMirror');
     return pm ? { html: pm.innerHTML, headings: pm.querySelectorAll('h2').length, items: pm.querySelectorAll('li').length } : null;
   })()`);
-  check('editor opens on the ->default() document', !!seededDoc && /Nějaký/.test(seededDoc.html),
+  check('editor opens on the ->default() document', !!seededDoc && /moves to Thursday/.test(seededDoc.html),
     seededDoc ? seededDoc.html.slice(0, 80) : 'no editor');
   check('the default keeps its formatting (h2 + list + <strong>)',
     !!seededDoc && seededDoc.headings === 1 && seededDoc.items === 1 && /<strong>/.test(seededDoc.html));
@@ -149,7 +149,7 @@ try {
     const wire = window.Livewire.find(root.closest('[wire\\\\:id]').getAttribute('wire:id'));
     return wire.get('data.intro') ?? null;
   })()`);
-  check('the seeded default is pushed into Livewire state', typeof seededState === 'string' && /Nějaký/.test(seededState),
+  check('the seeded default is pushed into Livewire state', typeof seededState === 'string' && /moves to Thursday/.test(seededState),
     String(seededState).slice(0, 80));
   await shot('04-default-document');
 

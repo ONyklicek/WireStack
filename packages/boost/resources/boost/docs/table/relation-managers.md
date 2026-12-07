@@ -41,6 +41,8 @@ Pass the owner record from the parent view:
 
 The component renders an optional heading (`$title`) above the scoped table.
 
+<!-- preview: resource-relation-manager -->
+
 ## Supported Relationships
 
 Any Eloquent relationship works for **listing**. For belongs-to-many, the query selects the related table's columns (`related.*`), so pivot columns never overwrite related attributes or the row key.

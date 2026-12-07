@@ -139,6 +139,8 @@ takže překlep vás stojí tu změnu, ne barvu.
 ---
 
 <a id="shape"></a>
+
+<!-- preview: palette -->
 ## Tvar
 
 Jak jsou seříznuté rohy. Dvě nastavení, `rounded` a `sharp`:

@@ -308,6 +308,8 @@ Because sub-row columns don't align with the parent grid, these totals render
 as full-width footer rows. Only direct parent→child relations (`HasMany`,
 `HasOne`, and their morph variants) are supported.
 
+<!-- preview: table-subrows -->
+
 ## Custom Closure Summaries
 
 For anything the built-ins don't cover, pass a closure. It receives a collection

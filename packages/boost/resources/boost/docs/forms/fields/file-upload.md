@@ -162,6 +162,8 @@ FileUpload::make('gallery')
     ->deletable(false)   // display files read-only
 ```
 
+<!-- preview: field-file-upload-document -->
+
 ## Private disks & previews
 
 Stored paths resolve to a browser URL based on `visibility()`:

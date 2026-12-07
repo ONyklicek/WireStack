@@ -37,6 +37,8 @@ class TaskTable extends Component
 
 Users can drag column headers to rearrange them. The body cells reorder automatically to match.
 
+<!-- preview: sortable-columns -->
+
 ## Database persistence
 
 Column order is stored in the `reorderable_column_orders` table with a unique constraint on `(user_id, model_type, table_identifier)`. This means:

@@ -27,6 +27,8 @@ const fieldSlugs = [
   'radio-color', 'radio-sizes', 'radio-segmented', 'radio-buttons', 'toggle',
   'color-picker', 'slider', 'tags', 'rating', 'otp-input', 'key-value',
   'date-time-picker', 'file-upload',
+  'code-editor', 'markdown-editor', 'rich-editor', 'money-input', 'phone-input',
+  'alert', 'button', 'placeholder', 'html',
 ];
 
 const captures = [
@@ -44,7 +46,6 @@ const captures = [
   { slug: 'table-subrows', path: 'table-subrows' },
   { slug: 'table-summary', path: 'table-summary' },
   { slug: 'table-image-gallery', path: 'table-image-gallery' },
-  { slug: 'table-subrows-flatten', path: 'table-subrows-flatten' },
   { slug: 'table-subrows-limit', path: 'table-subrows-limit' },
   { slug: 'table-subrows-filter', path: 'table-subrows-filter' },
   { slug: 'sortable-overview', path: 'sortable-overview' },
@@ -73,6 +74,134 @@ const captures = [
   { slug: 'infolists-overview', path: 'infolists-overview' },
   { slug: 'infolists-entries', path: 'infolists-entries' },
   ...fieldSlugs.map((slug) => ({ slug: `field-${slug}`, path: `field-${slug}` })),
+  // The pickers are photographed open: a closed one is an empty input.
+  {
+    slug: 'field-time-picker',
+    path: 'field-time-picker',
+    action: `document.querySelector('[data-testid="form-time-data.opens_at-toggle"]').click();`,
+    alsoInclude: ['[data-testid="form-time-data.opens_at-dial"]'],
+    wait: 700,
+  },
+  {
+    slug: 'field-date-range-picker',
+    path: 'field-date-range-picker',
+    action: `document.querySelector('[data-testid="form-date-range-data.valid_from-toggle"]').click();`,
+    alsoInclude: ['[data-testid="form-date-range-data.valid_from-panel"]'],
+    wait: 700,
+  },
+  {
+    slug: 'field-morph-to-select',
+    path: 'field-morph-to-select',
+    // A type, then a record of that type: the second list only fills once the
+    // first has an answer, which is the whole point of the field.
+    action: `
+      (() => {
+        const type = document.querySelector('[data-testid="form-select-data.subject-type"]');
+        type.selectedIndex = 1;
+        type.dispatchEvent(new Event('change', { bubbles: true }));
+        setTimeout(() => {
+          const record = document.querySelector('[data-testid="form-select-data.subject-record"]');
+          record.selectedIndex = 2;
+          record.dispatchEvent(new Event('change', { bubbles: true }));
+        }, 900);
+      })()
+    `,
+    wait: 1800,
+  },
+  {
+    slug: 'field-signature-pad',
+    path: 'field-signature-pad',
+    // An empty canvas shows nothing a reader can recognise: sign it first.
+    action: `
+      (() => {
+        const canvas = document.querySelector('canvas[data-testid$="-canvas"]');
+        const rect = canvas.getBoundingClientRect();
+        const at = (t) => ({
+          x: rect.left + rect.width * (0.18 + 0.6 * t),
+          y: rect.top + rect.height * (0.55 - 0.22 * Math.sin(t * Math.PI * 5) * (1 - t * 0.5)),
+        });
+        const fire = (type, p) => canvas.dispatchEvent(new PointerEvent(type, {
+          bubbles: true, pointerId: 1, pointerType: 'mouse', isPrimary: true,
+          buttons: type === 'pointerup' ? 0 : 1, clientX: p.x, clientY: p.y,
+        }));
+        fire('pointerdown', at(0));
+        for (let i = 1; i <= 80; i++) fire('pointermove', at(i / 80));
+        fire('pointerup', at(1));
+      })()
+    `,
+    wait: 400,
+  },
+  // Variants and features shown inline on their own docs sections. Each one is
+  // a workbench preview captured as it renders, clipped to its frame.
+  ...[
+    'field-checkbox-list-responsive', 'field-checkbox-list-permissions',
+    'field-checkbox-list-choices', 'field-tiptap-tables', 'field-tiptap-default',
+    'field-file-upload-document', 'table-column-surfaces',
+    'table-select-cells', 'table-split-columns', 'table-editable-fill',
+    'table-column-layout', 'table-column-filters', 'table-column-filters-row-operators',
+    'table-trashed-filter', 'table-paginated', 'table-empty-state',
+    'table-header-actions-many', 'table-list', 'widgets-progress-list',
+    'infolists-order',
+  ].map((slug) => ({ slug, path: slug })),
+  // Photographed open: a closed popover or menu shows only its trigger.
+  {
+    slug: 'table-column-filters-popover',
+    path: 'table-column-filters-popover',
+    action: `document.querySelector('[data-testid="column-filter-trigger-role"]').click();`,
+    wait: 700,
+  },
+  {
+    slug: 'table-actions-group',
+    path: 'table-actions-group',
+    action: `document.querySelector('[data-testid="action-group-trigger"]').click();`,
+    wait: 700,
+  },
+  {
+    slug: 'widgets-editable',
+    path: 'widgets-editable',
+    action: `document.querySelector('[data-testid="layout-edit"]').click();`,
+    wait: 1000,
+  },
+  // Modals over the table they were opened from: the whole frame, since the
+  // dimmed page behind is part of what a reader needs to see.
+  { slug: 'table-modal-form', path: 'table-modal-form', fullPage: true, viewport: { width: 1440, height: 820 }, wait: 1200 },
+  { slug: 'table-modal-wizard', path: 'table-modal-wizard', fullPage: true, viewport: { width: 1440, height: 640 }, wait: 1200 },
+  {
+    slug: 'table-modal-nested',
+    path: 'table-modal-nested',
+    fullPage: true,
+    viewport: { width: 1440, height: 820 },
+    // The second modal, opened from the first one's footer.
+    action: `[...document.querySelectorAll('button')].find((b) => b.textContent.includes('Add a role first'))?.click();`,
+    wait: 1400,
+  },
+  // Whole pages, framed by the viewport.
+  { slug: 'task-board', path: 'task-board', fullPage: true, viewport: { width: 1440, height: 380 } },
+  { slug: 'resource-manage', path: 'resource-manage', fullPage: true, viewport: { width: 1440, height: 520 } },
+  { slug: 'panels-editable', path: 'panels-editable', fullPage: true, viewport: { width: 1180, height: 330 } },
+  {
+    slug: 'resource-relation-manager',
+    path: 'resource-edit',
+    // The edit page is long; the relation manager under the form is the shot.
+    action: `
+      (() => {
+        const heading = [...document.querySelectorAll('h2,h3,h4')].find((h) => h.textContent.trim() === 'Line items');
+        let box = heading;
+        while (box && !box.querySelector('[data-wire="table-toolbar"]')) box = box.parentElement;
+        box?.setAttribute('data-capture', '');
+      })()
+    `,
+    selector: '[data-capture]',
+    pad: 24,
+  },
+  // Frames that are a fixed height: shot at the height of their content.
+  ...[
+    'forms-repeater-table', 'forms-repeater-controls', 'forms-grid-spans',
+    'forms-tabs', 'forms-wizard', 'sortable-columns', 'sortable-everything',
+  ].map((slug) => ({ slug, path: slug, fit: true })),
+
+  // The page is tiptap-editor.md; the workbench route predates the name.
+  { slug: 'field-tiptap-editor', path: 'field-tiptap' },
 
   // The two auth screens that are not component previews: they live outside
   // `/previews` because Fortify routes them, so these carry an absolute `url`.
@@ -349,8 +478,31 @@ try {
       expression: `(() => {
         const el = document.querySelector(${JSON.stringify(selector)});
         if (!el) return null;
+        // Some preview frames are a fixed 800px tall; let the frame take the
+        // height of what it holds, so the shot carries no empty band.
+        if (${JSON.stringify(Boolean(capture.fit))}) el.style.height = 'auto';
         el.scrollIntoView();
-        const r = el.getBoundingClientRect();
+        // An open panel (a picker, a dropdown) hangs outside the frame: grow
+        // the clip to take it in, so the shot shows what the field opens.
+        const rects = [el, ...${JSON.stringify(capture.alsoInclude ?? [])}
+          .map((s) => document.querySelector(s))
+          .filter((n) => n && n.offsetParent !== null)
+          // The floating panel the match sits in, not just the match itself.
+          .map((n) => {
+            for (let p = n; p && p !== el; p = p.parentElement) {
+              if (['absolute', 'fixed'].includes(getComputedStyle(p).position) && p.offsetHeight > 120) return p;
+            }
+            return n;
+          })]
+          .map((n) => n.getBoundingClientRect());
+        const left = Math.min(...rects.map((b) => b.left));
+        const top = Math.min(...rects.map((b) => b.top));
+        const r = {
+          x: left,
+          y: top,
+          width: Math.max(...rects.map((b) => b.right)) - left,
+          height: Math.max(...rects.map((b) => b.bottom)) - top + (rects.length > 1 ? 32 : 0),
+        };
 
         // Page coordinates, not viewport ones: the screenshot clips against the
         // document (captureBeyondViewport), so a target that had to be scrolled

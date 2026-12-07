@@ -310,6 +310,8 @@ hook `afterValidation`; hook `before` dalšího kroku může vrátit pole, aby h
 předvyplnil. **Submit** znovu zvaliduje každý krok kumulativně (hooky
 `afterValidation` se nespouští znovu, takže nikdy nevystřelí dvakrát).
 
+<!-- preview: table-modal-wizard -->
+
 ### Přizpůsobení popisků navigace
 
 Popisky wizardu **Back**, **Next** a submit-in-progress **Saving…** jsou

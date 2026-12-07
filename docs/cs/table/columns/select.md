@@ -44,6 +44,8 @@ Dva náklady zůstávají mimo řádky:
 Server nevěří seznamu, který prohlížeč ukázal: hodnota, která není mezi možnostmi, se
 odmítne a buňka se vrátí zpět se zprávou pod sebou.
 
+<!-- preview: table-select-cells -->
+
 ## Možnosti z relace
 
 ```php

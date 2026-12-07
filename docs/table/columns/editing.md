@@ -52,6 +52,8 @@ TextColumn::make('age')
     ->filterOperator('>=')
 ```
 
+<!-- preview: table-column-filters -->
+
 ### Column-Level Filter API
 
 A column header filter is a placement of a canonical `Filter` — the `filterAs*()`
@@ -105,6 +107,8 @@ ever read one, so it would silently do nothing. Use `SelectColumn` instead.
 The `options` argument of `filterable()` / `filterAsSelect()` accepts a PHP enum
 class — it expands to `value => label` exactly like the dedicated
 `SelectColumn`/`SelectFilter`. See [Enum Options](select.md#enum-options).
+
+<!-- preview: table-editable-fill -->
 
 ### Inline Editing API
 

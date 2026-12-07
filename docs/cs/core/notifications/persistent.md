@@ -293,6 +293,8 @@ Všechno je scopované na resolvovaného příjemce, `markAsRead()` včetně —
 přichází z Livewire akce, tedy je to uživatelský vstup, a nescopované vyhledání
 by nechalo jednoho uživatele označit notifikaci jiného.
 
+<!-- preview: landing-notifications -->
+
 ### Tabulka
 
 Migrace odpovídá Laravelovu tvaru `notifications` (id / type / notifiable / data

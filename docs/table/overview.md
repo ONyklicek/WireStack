@@ -474,6 +474,8 @@ somebody else — so a page that no longer exists never renders as an empty
 table. Simple and cursor pagination have no total to clamp against and are left
 as-is.
 
+<!-- preview: table-paginated -->
+
 ### Selection (Bulk Actions)
 
 ```php
@@ -488,6 +490,8 @@ selection bar react instantly without a server roundtrip. The state syncs with
 the next request, so bulk actions always see the current selection; tables with
 a summary footer commit selection changes automatically (debounced) so
 selection-scope totals stay live.
+
+<!-- preview: table-selection -->
 
 ### Appearance
 
@@ -669,6 +673,8 @@ $table->emptyState(
     icon: 'users',
 )
 ```
+
+<!-- preview: table-empty-state -->
 
 #### Empty State Actions
 

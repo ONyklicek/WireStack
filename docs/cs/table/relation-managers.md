@@ -41,6 +41,8 @@ Předejte vlastnický záznam z rodičovského pohledu:
 
 Komponenta vykreslí volitelný nadpis (`$title`) nad zúženou tabulkou.
 
+<!-- preview: resource-relation-manager -->
+
 ## Podporované relace
 
 Pro **výpis** funguje jakákoli Eloquent relace. U belongs-to-many dotaz vybírá sloupce související tabulky (`related.*`), takže pivot sloupce nikdy nepřepíšou atributy související entity ani klíč řádku.

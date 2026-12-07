@@ -22,6 +22,8 @@ The state is a CSS color *stored on the record* — hex, `rgb()`, `hsl()`, or a
 keyword. It is not a palette name: for palette-driven coloring (a status pill,
 a state icon) use [BadgeColumn](badge.md) or [IconColumn](icon.md).
 
+<!-- preview: table-column-surfaces -->
+
 ## Swatch Only
 
 Drop the literal value where the column is narrow and the swatch is enough:

@@ -90,6 +90,8 @@ That's the whole thing. Flip the `is_paid` switch and the `orders.is_paid` colum
 
 > **Why a component, not just `{{ $panel }}`?** Read-only infolists are stateless, so you can echo them anywhere. A panel writes, so it needs a Livewire host to receive the commit. `PanelComponent` is that host; if you already have a component, use the [`WithEditablePanel`](#using-the-trait-directly) trait instead of extending.
 
+<!-- preview: panels-editable -->
+
 ## Editable entries
 
 Every editable entry is bound to a record attribute by its name (`ToggleEntry::make('is_active')` reads and writes `is_active`). They share the fluent Foundation vocabulary (label, icon, color, column span, visibility) with infolist entries and form fields.

@@ -158,6 +158,8 @@ jednou.
 ])
 ```
 
+<!-- preview: core-toasts -->
+
 ### Úprava mnoha záznamů najednou — `BulkEditAction`
 
 „Přesuň těchto 40 faktur do Zaplaceno“, „přiřaď tyhle tikety Evě“: jedna akce,
@@ -260,6 +262,8 @@ use NyonCode\WireCore\Actions\HeaderAction;
 ])
 ```
 
+<!-- preview: table-header-actions-many -->
+
 ## Potvrzovací modaly
 
 Vyžadujte potvrzení pro destruktivní nebo vysoce dopadové akce.
@@ -302,6 +306,8 @@ Action::make('edit')
 ```
 
 Kompletní API formuláře viz [Přehled formulářů](../forms/overview.md) a [Pole formulářů](../forms/fields/index.md).
+
+<!-- preview: table-modal-form -->
 
 ### Odmítnutí zastaralého záznamu — `optimisticLock()`
 
@@ -357,6 +363,8 @@ use NyonCode\WireCore\Actions\ActionGroup;
     ])->tooltip('More actions'),
 ])
 ```
+
+<!-- preview: table-actions-group -->
 
 ## Jak sloupec udržet v zorném poli
 

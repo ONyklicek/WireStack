@@ -177,6 +177,8 @@ Tabulka, které zbyla jen deklarovaná klik akce, neoznačuje nic. Klik tam otev
 záznam a jde se dál; zvýrazněný řádek, který po něm zůstane, by byl aplikační
 afordance na stránce, která o žádnou nežádala.
 
+<!-- preview: landing-gestures -->
+
 ## Výchozí nastavení pro celý projekt
 
 Nastavte jednou pro všechny tabulky:

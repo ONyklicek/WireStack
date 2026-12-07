@@ -23,6 +23,8 @@ Clicking commits immediately and rolls back with an inline error if the write is
 rejected (including an optimistic-lock conflict — see
 [Editing](editing.md)).
 
+<!-- preview: table-column-surfaces -->
+
 ## Accent Color
 
 ```php

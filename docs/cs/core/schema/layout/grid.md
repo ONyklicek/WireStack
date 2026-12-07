@@ -83,6 +83,8 @@ Grid::make()
 Ve výchozím případě sahej po `columnSpanFull()`. Znamená „kolik je sloupců, tolik
 si vezměte“, takže funguje dál, když grid ze dvou sloupců předěláte na tři.
 
+<!-- preview: forms-grid-spans -->
+
 ## Responzivní sloupce
 
 Když int přeskládání není to, co chcete, vyjmenuj každý breakpoint sám:

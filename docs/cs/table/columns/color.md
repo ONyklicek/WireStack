@@ -22,6 +22,8 @@ Stavem je CSS barva *uložená u záznamu* — hex, `rgb()`, `hsl()` nebo klíč
 slovo. Není to název z palety: pro barvy řízené paletou (stavová pilulka, ikona
 podle stavu) použijte [BadgeColumn](badge.md) nebo [IconColumn](icon.md).
 
+<!-- preview: table-column-surfaces -->
+
 ## Jen vzorník
 
 Tam, kde je sloupec úzký a vzorník stačí, textovou hodnotu vynechte:

@@ -38,6 +38,8 @@ class TaskTable extends Component
 
 Uživatelé mohou táhnout hlavičky sloupců pro jejich přeuspořádání. Buňky těla se přeřadí automaticky, aby odpovídaly.
 
+<!-- preview: sortable-columns -->
+
 ## Databázová perzistence
 
 Pořadí sloupců je uloženo v tabulce `reorderable_column_orders` s unikátním omezením na `(user_id, model_type, table_identifier)`. To znamená:

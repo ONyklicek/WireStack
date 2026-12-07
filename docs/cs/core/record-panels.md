@@ -90,6 +90,8 @@ To je celé. Přepni switch `is_paid` a sloupec `orders.is_paid` se okamžitě a
 
 > **Proč komponenta, ne jen `{{ $panel }}`?** Read-only infolisty jsou bezstavové, takže je můžete vypsat kdekoliv. Panel zapisuje, a proto potřebuje Livewire hostitele, který commit přijme. `PanelComponent` je tím hostitelem; pokud už komponentu máte, použijte místo dědění trait [`WithEditablePanel`](#prime-pouziti-traitu).
 
+<!-- preview: panels-editable -->
+
 ## Editovatelné entry
 
 Každé editovatelné entry je navázané na atribut záznamu podle svého názvu (`ToggleEntry::make('is_active')` čte i zapisuje `is_active`). Sdílejí fluent Foundation slovník (popisek, ikona, barva, column span, viditelnost) s infolist entry a poli formulářů.

@@ -7,12 +7,16 @@ namespace Workbench\App\Livewire\Previews;
 use Livewire\Component;
 use NyonCode\WireCore\Actions\Action;
 use NyonCode\WireCore\Foundation\Components\LayoutComponent;
+use NyonCode\WireForms\Components\Button;
 use NyonCode\WireForms\Components\Checkbox;
 use NyonCode\WireForms\Components\CheckboxList;
 use NyonCode\WireForms\Components\CodeEditor;
 use NyonCode\WireForms\Components\ColorPicker;
 use NyonCode\WireForms\Components\DateRangePicker;
 use NyonCode\WireForms\Components\DateTimePicker;
+use NyonCode\WireForms\Components\Display\Alert;
+use NyonCode\WireForms\Components\Display\Html;
+use NyonCode\WireForms\Components\Display\Placeholder;
 use NyonCode\WireForms\Components\Field;
 use NyonCode\WireForms\Components\FileUpload;
 use NyonCode\WireForms\Components\KeyValue;
@@ -292,6 +296,65 @@ class FieldPreview extends Component
             ];
         }
 
+        // The display components: none binds to state, so each preview shows
+        // one in the company it keeps — beside the inputs it explains.
+        if ($field === 'alert') {
+            return [
+                Alert::make('alert_info')->info()->icon('outline:information-circle')
+                    ->title('Changes apply to every user')
+                    ->message('The new role takes effect at the next sign-in.'),
+                Alert::make('alert_success')->success()->icon('outline:check-circle')
+                    ->title('Domain verified')
+                    ->message('Mail from this domain is now delivered.'),
+                Alert::make('alert_warning')->warning()->icon('outline:exclamation-triangle')
+                    ->title('This cannot be undone')
+                    ->message('Deleting the project removes every task in it.')
+                    ->dismissible(),
+                Alert::make('alert_danger')->danger()->icon('outline:x-circle')
+                    ->title('Account suspended')
+                    ->message('Billing failed three times. Update the card to restore access.'),
+            ];
+        }
+
+        if ($field === 'button') {
+            return [
+                TextInput::make('name')->label('Title'),
+                Button::make('generate_slug')
+                    ->label('Generate slug')
+                    ->icon('outline:sparkles')
+                    ->action(fn () => null),
+                Button::make('verify')
+                    ->label('Verify now')
+                    ->icon('outline:check', 'after')
+                    ->color('success')
+                    ->action(fn () => null),
+            ];
+        }
+
+        if ($field === 'placeholder') {
+            return [
+                Placeholder::make('reference')
+                    ->label('Reference')
+                    ->content('INV-2026-0184'),
+                TextInput::make('name')->label('Customer'),
+                Placeholder::make('total')
+                    ->label('Total')
+                    ->content('1 234,50 CZK')
+                    ->helperText('Computed from the lines; not submitted with the form.'),
+            ];
+        }
+
+        if ($field === 'html') {
+            return [
+                Html::heading('Billing details'),
+                Html::paragraph('We never store card numbers.'),
+                TextInput::make('name')->label('Name on the invoice'),
+                Html::divider(),
+                Html::heading('Card', 3),
+                TextInput::make('phone')->label('Contact phone'),
+            ];
+        }
+
         return [$this->fieldFor($field)];
     }
 
@@ -306,16 +369,16 @@ class FieldPreview extends Component
             // Core editor: no opt-in extensions, so only the base ESM entry + the
             // shared core chunk load (the addon chunk is never injected).
             'tiptap' => TiptapEditor::make('bio')
-                ->label('Rich text (core only)')
-                ->helperText('Core editor — the tables/images addon chunk is not loaded.'),
+                ->label('Description')
+                ->helperText('Saved as HTML. Tables and images are opt-in extensions.'),
 
             // A pre-formatted starting document. `intro` is deliberately absent
             // from $data, so nothing seeded it server-side — the editor itself
             // has to open on ->default() and push it back into Livewire.
             'tiptap-default' => TiptapEditor::make('intro')
-                ->label('Rich text with a default document')
-                ->default('<h2>Zápis z porady</h2><p>Nějaký <strong>text</strong>.</p><ul><li>První bod</li></ul>')
-                ->helperText('Opens on the ->default() markup when the bound state is empty.'),
+                ->label('Meeting notes')
+                ->default('<h2>Weekly sync</h2><p>Release <strong>2.11</strong> moves to Thursday.</p><ul><li>Docs review on Tuesday</li></ul>')
+                ->helperText('Opens on the default document while the field is empty.'),
 
             // Two models under one trigger — the case a single ->model() could not
             // express, and the reason a mention stores a morph type beside its id.
@@ -333,21 +396,21 @@ class FieldPreview extends Component
                 ->helperText('Type @ for people, # for tasks and invoices.'),
 
             'tiptap-tables' => TiptapEditor::make('bio')
-                ->label('Rich text with tables')
+                ->label('Article')
                 ->withTables()
                 ->withImages()
-                ->helperText('Enables the opt-in extension addon chunk.'),
+                ->helperText('Tables and images switched on: two more buttons at the end of the toolbar.'),
 
             // The two older editors: both title their toolbars from the same
             // shared vocabulary as TipTap, and RichEditor's link prompt is
             // rendered into its x-data — which only a browser can vouch for.
             'rich-editor' => RichEditor::make('bio')
-                ->label('Rich text (execCommand)')
-                ->helperText('Toolbar titles and the link prompt come from wire-forms::fields.editor.*.'),
+                ->label('Description')
+                ->helperText('Saved as HTML.'),
 
             'markdown-editor' => MarkdownEditor::make('bio')
-                ->label('Markdown')
-                ->helperText('Toolbar titles and the Write/Preview tabs share the same vocabulary.'),
+                ->label('Release notes')
+                ->helperText('Saved as Markdown; Preview renders it.'),
 
             'select' => Select::make('role')
                 ->label('Workspace role')

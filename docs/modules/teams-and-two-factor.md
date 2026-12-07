@@ -147,6 +147,8 @@ than accidental: this module *detects* Fortify and works fine without it, and a
 package whose only job is Fortify's screens *requires* it. See
 [the auth module](auth.md).
 
+<!-- preview: auth-two-factor -->
+
 ### Answering for yourself
 
 ```php
@@ -438,6 +440,8 @@ platform's dialog, and removes one through the package's own action — so
 same reason the two-factor challenge does. See [the auth
 module](auth.md#passkeys) — including the local-development trap: browse
 `localhost`, never `127.0.0.1`.
+
+<!-- preview: auth-passkeys -->
 
 ## Extended Example
 

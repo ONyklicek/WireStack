@@ -18,6 +18,8 @@ ToggleColumn::make('is_active')
 ToggleColumn::make('is_featured')
 ```
 
+<!-- preview: table-editable-fill -->
+
 ## Vlastní barvy
 
 ```php

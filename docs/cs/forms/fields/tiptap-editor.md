@@ -81,6 +81,8 @@ Jak se to vyhodnotí, v tomto pořadí:
 Při `->outputJson()` může být výchozí hodnotou TipTap JSON dokument jako řetězec,
 nebo totéž HTML — HTML se tak jako tak rozparsuje na dokument a uloží jako JSON.
 
+<!-- preview: field-tiptap-default -->
+
 ## Vlastní toolbar
 
 ```php
@@ -125,6 +127,8 @@ TiptapEditor::make('content')
 ```
 
 Když je rozšíření zapnuto, jeho toolbarové tlačítko se přidá automaticky.
+
+<!-- preview: field-tiptap-tables -->
 
 ## Zmínky
 

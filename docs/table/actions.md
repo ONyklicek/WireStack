@@ -159,6 +159,8 @@ the table. A token is good for one use.
 ])
 ```
 
+<!-- preview: core-toasts -->
+
 ### Editing Many Records At Once — `BulkEditAction`
 
 "Move these 40 invoices to Paid", "assign these tickets to Eva": one action that
@@ -261,6 +263,8 @@ use NyonCode\WireCore\Actions\HeaderAction;
 ])
 ```
 
+<!-- preview: table-header-actions-many -->
+
 ## Confirmation Modals
 
 Require confirmation for destructive or high-impact actions.
@@ -303,6 +307,8 @@ Action::make('edit')
 ```
 
 For the full form API, see [Forms Overview](../forms/overview.md) and [Form Fields](../forms/fields/index.md).
+
+<!-- preview: table-modal-form -->
 
 ### Refusing a stale record — `optimisticLock()`
 
@@ -358,6 +364,8 @@ use NyonCode\WireCore\Actions\ActionGroup;
     ])->tooltip('More actions'),
 ])
 ```
+
+<!-- preview: table-actions-group -->
 
 ## Keeping the Column in View
 

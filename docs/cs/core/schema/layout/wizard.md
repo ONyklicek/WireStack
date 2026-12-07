@@ -52,6 +52,8 @@ Wizard::make()->schema([
 ])
 ```
 
+<!-- preview: forms-wizard -->
+
 ## Popisky kroků
 
 ```php

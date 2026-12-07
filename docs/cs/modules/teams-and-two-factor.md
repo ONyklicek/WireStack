@@ -142,6 +142,8 @@ je tentýž Fortify. To rozdělení je záměr, ne náhoda: tenhle modul si Fort
 *detekuje* a funguje i bez něj, kdežto balíček, jehož jediná práce jsou obrazovky
 Fortify, ho *vyžaduje*. Viz [modul přihlášení](auth.md).
 
+<!-- preview: auth-two-factor -->
+
 ### Odpovědět za sebe
 
 ```php
@@ -430,6 +432,8 @@ naslouchá.
 formuláře, ze stejného důvodu jako dvoufázová výzva. Viz [modul
 auth](auth.md#passkeys) — včetně pasti při vývoji: choďte na `localhost`, nikdy na
 `127.0.0.1`.
+
+<!-- preview: auth-passkeys -->
 
 ## Rozšířený příklad
 

@@ -228,6 +228,8 @@ Wireless mouse   3     1 350 Kč
        Show 1 more                 ← appears because limit (2) < total (3)
 ```
 
+<!-- preview: table-subrows-limit -->
+
 ## Filter the Child Query
 
 Shape the underlying relationship query with `subRowQuery()`:
@@ -255,6 +257,8 @@ Filter:  [ Product…    ]  [ price from – to ]   ✕ Reset
 Product        Qty   Line total
 Keyboard         2     2 400 Kč     ← only rows matching the filter
 ```
+
+<!-- preview: table-subrows-filter -->
 
 ## Filter by Sub-Row Values from Table Filters
 

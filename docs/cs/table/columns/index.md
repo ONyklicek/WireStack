@@ -376,6 +376,8 @@ TextColumn::make('reference')
     ->maxWidth('12rem');
 ```
 
+<!-- preview: table-column-layout -->
+
 ### Ikony
 
 ```php

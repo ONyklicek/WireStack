@@ -157,6 +157,10 @@ The last five are [one-time codes](#one-time-codes), and every one of them is of
 until it is switched on: an installation that says nothing has no extra lines in
 `route:list`.
 
+<!-- preview: auth-register -->
+
+<!-- preview: auth-verify-email -->
+
 ## Turning The Features On
 
 Fortify's own configuration decides which screens exist. This is the whole of
@@ -479,6 +483,8 @@ class AppServiceProvider extends ServiceProvider
 }
 ```
 
+<!-- preview: auth-code-challenge -->
+
 ### Confirming An Address By Code
 
 Beside the signed link, never instead of it — for the mail client that rewrote
@@ -563,6 +569,8 @@ class FortifyServiceProvider extends ServiceProvider
     }
 }
 ```
+
+<!-- preview: auth-reset-code -->
 
 ### When No Code Arrives
 
@@ -1016,6 +1024,8 @@ Managing them, on the profile page:
 The card is `wire-module-users`', beside the two-factor card, because it is the
 signed-in person's own account: see [Teams and
 Two-Factor](teams-and-two-factor.md#passkeys-on-the-profile-page).
+
+<!-- preview: auth-passkeys -->
 
 ### When A Passkey Does Not Work
 

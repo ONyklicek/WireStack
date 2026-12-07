@@ -58,6 +58,8 @@ final class TaskBoard extends Page
 }
 ```
 
+<!-- preview: task-board -->
+
 ## Lanes
 
 Three ways to say what the lanes are, in the order they are drawn:

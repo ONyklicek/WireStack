@@ -96,6 +96,8 @@ Stat::make('Active Users', '2,847')
     ->color('primary')
 ```
 
+<!-- preview: widgets-overview -->
+
 ### Stat API
 
 ```php

@@ -311,6 +311,8 @@ Protože sloupce podřádků nezarovnávají s rodičovským gridem, tyto součt
 vykreslují jako řádky patičky přes celou šířku. Podporují se jen přímé relace
 rodič→dítě (`HasMany`, `HasOne` a jejich morph varianty).
 
+<!-- preview: table-subrows -->
+
 ## Vlastní closure souhrny
 
 Pro cokoli, co vestavěné nepokrývají, předejte closuru. Dostane kolekci non-null

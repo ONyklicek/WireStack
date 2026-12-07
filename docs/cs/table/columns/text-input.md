@@ -19,6 +19,8 @@ TextInputColumn::make('name')
     ->saveOnBlur()
 ```
 
+<!-- preview: table-editable-fill -->
+
 ## Typy inputu
 
 `type()` nastaví HTML typ inputu přímo; zkratky níže pokrývají běžné případy

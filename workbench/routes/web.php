@@ -219,6 +219,10 @@ $fieldPreviews = [
     'file-upload' => 'File Upload',
     'file-upload-auto' => 'File Upload (centre crop)',
     'file-upload-document' => 'File Upload · documents',
+    'alert' => 'Alert',
+    'button' => 'Button',
+    'placeholder' => 'Placeholder',
+    'html' => 'Html',
 ];
 
 // Pages that are not a captured component preview but still belong on the index.

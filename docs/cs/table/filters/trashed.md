@@ -32,6 +32,8 @@ zrušení filtru:
 | `with` | `withTrashed()` — živé i smazané dohromady |
 | `only` | `onlyTrashed()` — jen smazané záznamy |
 
+<!-- preview: table-trashed-filter -->
+
 ## Popisky
 
 ```php

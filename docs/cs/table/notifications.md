@@ -69,6 +69,8 @@ Pokud chcete vestavěné vykreslování toastů, přidejte kontejner do layoutu:
 
 Bez něj lze notifikace stále odesílat přes vlastní driver, ale výchozí vizuální kontejner se nevykreslí.
 
+<!-- preview: core-toasts -->
+
 ## Drivery
 
 Doručování notifikací je založené na driverech.

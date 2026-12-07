@@ -71,6 +71,8 @@ pravé tlačítko na textu buňky otevře menu řádku, ne nabídku prohlížeč
 odkaz, a klik ho dál následuje (⌘+klik i prostřední tlačítko dál otevřou novou
 kartu).
 
+<!-- preview: landing-gestures -->
+
 ## Jen chování vs. i tlačítko
 
 Record action se ve výchozím stavu **nerenderuje jako tlačítko** — je to čisté

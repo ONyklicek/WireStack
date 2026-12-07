@@ -971,6 +971,8 @@ Selection is the one worth thinking about rather than copying: what it buys is
 acting on the rows ticked *on this page*, and a header action over the whole
 filtered set is usually both stronger and quieter.
 
+<!-- preview: table-list -->
+
 ### Stacked on Mobile
 
 Below a breakpoint, columns stack vertically as label-value pairs:

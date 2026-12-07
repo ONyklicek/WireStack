@@ -138,6 +138,8 @@ The actions are plain invokable classes — `RegisterTenant`, `InviteMember`,
 `AcceptInvitation`, `ChangeMemberRole`, `RemoveMember`, `DeleteTenant` — for an
 application that wants the same rules behind a screen of its own.
 
+<!-- preview: landing-tenants -->
+
 ## Projects Inside A Company
 
 The module does not manage teams. With the [users module](users.md) installed and

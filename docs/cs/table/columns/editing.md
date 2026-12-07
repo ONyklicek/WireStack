@@ -53,6 +53,8 @@ TextColumn::make('age')
     ->filterOperator('>=')
 ```
 
+<!-- preview: table-column-filters -->
+
 ### API filtru na úrovni sloupce
 
 Filtr hlavičky sloupce je umístění kanonického `Filter` — pomocné metody
@@ -105,6 +107,8 @@ Pojmenování typu editoru — `editable(true, 'select', […])` — vyhodí vý
 Argument `options` u `filterable()` / `filterAsSelect()` přijímá i PHP enum —
 rozbalí se na `value => label` stejně jako u `SelectColumn`/`SelectFilter`.
 Viz [Možnosti z enumu](select.md#moznosti-z-enumu).
+
+<!-- preview: table-editable-fill -->
 
 ### API inline editace
 

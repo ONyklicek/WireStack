@@ -50,6 +50,8 @@ CheckboxList::make('features')
     ->columns(3)
 ```
 
+<!-- preview: field-checkbox-list-responsive -->
+
 ## Search
 
 ```php
@@ -58,6 +60,8 @@ CheckboxList::make('permissions')
     ->searchable()
     ->searchPrompt('Filter permissions...')
 ```
+
+<!-- preview: field-checkbox-list-permissions -->
 
 ## What Is Selected
 
@@ -147,6 +151,8 @@ CheckboxList::make('roles')
 
 These variants show the options alone: search, bulk toggle, grouping and columns
 are list chrome and do not apply.
+
+<!-- preview: field-checkbox-list-choices -->
 
 ## Methods
 

@@ -136,6 +136,8 @@ a typo costs you the change and not the colour.
 
 ---
 
+<!-- preview: palette -->
+
 ## Shape
 
 How the corners are cut. Two settings, `rounded` and `sharp`:

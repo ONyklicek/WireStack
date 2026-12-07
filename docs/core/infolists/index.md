@@ -289,6 +289,8 @@ Flex::make()->from('lg')->schema([
 ]);
 ```
 
+<!-- preview: infolists-order -->
+
 ## Infolist API
 
 | Method | Description |

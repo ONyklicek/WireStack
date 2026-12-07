@@ -57,6 +57,8 @@ ListWidget::make()
     ])
 ```
 
+<!-- preview: widgets-progress-list -->
+
 ## Entries That Link Somewhere
 
 ```php

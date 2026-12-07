@@ -177,6 +177,8 @@ A table left with nothing but a declared click action marks nothing. A click
 there opens the record and moves on; a highlighted row left behind would be an
 application affordance on a page that asked for none.
 
+<!-- preview: landing-gestures -->
+
 ## A project-wide default
 
 Set it once for every table:

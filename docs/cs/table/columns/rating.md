@@ -21,6 +21,8 @@ RatingColumn::make('score')            // 3 → ★★★☆☆
 Nečíselný nebo prázdný stav vykreslí prázdný text sloupce, ne řadu prázdných
 hvězdiček.
 
+<!-- preview: table-column-surfaces -->
+
 ## Škála, poloviny a hodnota
 
 ```php

@@ -187,6 +187,8 @@ items, and the menu is built on first open. That trades a small open-time cost
 for a large drop in per-row render work — worth it on a long table where every
 row has a group, and not worth it on a table with three rows.
 
+<!-- preview: table-actions-group -->
+
 ## Dynamic Properties
 
 All properties support Closures — evaluated per-record at render time:

@@ -159,6 +159,8 @@ panelu. Stránka je proto obalí, a jen tam, kde obal chybí: skupina, která si
 přinese vlastní `Section`, `Grid` nebo `Tabs`, se vykreslí tak, jak je — karta
 kolem karty je rámeček uvnitř rámečku a skupina už řekla, kde má vlastní okraje.
 
+<!-- preview: landing-settings -->
+
 ## Balíček může dodat vlastní tab
 
 `groups` je seznam aplikace a zůstává jím — majitel panelu říká, co se v jeho

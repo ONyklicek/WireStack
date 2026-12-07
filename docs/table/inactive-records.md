@@ -133,6 +133,8 @@ The row also carries `aria-disabled="true"` and `data-inactive="true"`, so
 assistive technology is told and an application can style by
 `[data-inactive]` without publishing a view.
 
+<!-- preview: landing-inline-edit -->
+
 ## What stays live, and how to take it away
 
 Row actions, the selection checkbox and a record click keep working on an

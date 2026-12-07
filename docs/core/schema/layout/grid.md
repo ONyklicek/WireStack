@@ -86,6 +86,8 @@ Grid::make()
 columns there are, take all of them", so it keeps working when you change the
 grid from two columns to three.
 
+<!-- preview: forms-grid-spans -->
+
 ## Responsive Columns
 
 When the int reflow is not what you want, say every breakpoint yourself:

@@ -131,6 +131,8 @@ tabulce dovolí tónovat podle stavu *a zároveň* označit stornované řádky:
 asistivní technologie se to dozví a aplikace si může stylovat podle
 `[data-inactive]`, aniž by publikovala view.
 
+<!-- preview: landing-inline-edit -->
+
 ## Co zůstává živé a jak to vzít pryč
 
 Akce řádku, zaškrtávátko výběru i kliknutí na záznam na neaktivním řádku fungují

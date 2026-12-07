@@ -22,6 +22,8 @@ CheckboxColumn::make('is_active')
 Kliknutí se ukládá okamžitě a při odmítnutí zápisu se vrátí zpět s inline chybou
 (včetně konfliktu optimistického zámku — viz [Editace](editing.md)).
 
+<!-- preview: table-column-surfaces -->
+
 ## Barva zaškrtnutí
 
 ```php

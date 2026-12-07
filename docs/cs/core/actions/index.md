@@ -187,6 +187,8 @@ postaví při prvním otevření. To vymění malou cenu při otevření za velk
 práce na vykreslení každého řádku — vyplatí se na dlouhé tabulce, kde má skupinu
 každý řádek, a nevyplatí se na tabulce o třech řádcích.
 
+<!-- preview: table-actions-group -->
+
 ## Dynamické vlastnosti
 
 Všechny vlastnosti přijímají closury — vyhodnocené pro každý záznam v době renderu:

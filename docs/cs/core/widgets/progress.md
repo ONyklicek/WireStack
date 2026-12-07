@@ -59,6 +59,8 @@ ProgressWidget::make()
     ])
 ```
 
+<!-- preview: widgets-progress-list -->
+
 ## Hodnoty na řádcích
 
 Každý řádek vypíše svůj údaj vedle popisku. Na husté nástěnce, kde je porovnáním

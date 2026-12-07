@@ -47,6 +47,8 @@ SplitColumn::make('name_status')
     ])
 ```
 
+<!-- preview: table-split-columns -->
+
 ## Vertical Layout
 
 ```php

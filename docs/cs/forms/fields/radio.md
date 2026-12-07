@@ -130,6 +130,8 @@ Radio::make('plan')
     ->cards()
 ```
 
+<!-- preview: field-radio -->
+
 ### Karty bez indikátorů
 
 Skrýt radio tečku na každé kartě — výběr je ukázán jen zvýrazněným ohraničením.
@@ -156,6 +158,8 @@ Radio::make('range')
     ->segmented()
 ```
 
+<!-- preview: field-radio-segmented -->
+
 ## Tlačítková varianta
 
 `->buttons()` vykreslí každou možnost jako samostatné tlačítko; vybrané je vyplněné
@@ -171,6 +175,8 @@ Radio::make('alignment')
 
 > Ikony fungují v **každé** variantě — výchozí seznam, `cards`, `segmented` a `buttons` —
 > ať nastavené přes `->icons([...])` nebo odvozené z `HasIcon` enumu.
+
+<!-- preview: field-radio-buttons -->
 
 ## Velikost
 
@@ -190,6 +196,8 @@ Radio::make('alignment')
     ->lg()
 ```
 
+<!-- preview: field-radio-sizes -->
+
 ## Barva
 
 Zabarvěte vybranou možnost pomocí `->color()` (nebo `Color` enumu). Aplikuje se na **každou**
@@ -204,6 +212,8 @@ Radio::make('align')->options([...])->buttons()->color(Color::Danger);
 ```
 
 Podporované barvy: kompletní Tailwind paleta — sémantické role (`primary`, `success`, `danger`, `warning`, `info`, `gray`), každá surová rodina odstínů (`blue`, `green`, `red`, `yellow`, `cyan`, `slate`, `zinc`, `neutral`, `stone`, `orange`, `lime`, `teal`, `sky`, `indigo`, `violet`, `purple`, `fuchsia`, `pink`, `rose`) a adaptivní achromatické krajní body (`white`, `black`). Literal odstíny jsou odlišné od sémantických rolí — `blue` ≠ `primary`, `green` ≠ `success`, `yellow` ≠ `warning`.
+
+<!-- preview: field-radio-color -->
 
 ### Barvy jednotlivých možností
 

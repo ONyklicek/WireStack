@@ -228,6 +228,8 @@ Wireless mouse   3     1 350 Kč
        Show 1 more                 ← objeví se, protože limit (2) < total (3)
 ```
 
+<!-- preview: table-subrows-limit -->
+
 ## Filtrování dětského dotazu
 
 Tvarujte podkladový dotaz relace pomocí `subRowQuery()`:
@@ -255,6 +257,8 @@ Filter:  [ Product…    ]  [ price from – to ]   ✕ Reset
 Product        Qty   Line total
 Keyboard         2     2 400 Kč     ← jen řádky odpovídající filtru
 ```
+
+<!-- preview: table-subrows-filter -->
 
 ## Filtrování podle hodnot podřádků z filtrů tabulky
 

@@ -238,6 +238,8 @@ names no dashboard works exactly as before. A page that declares neither refuses
 to render rather than showing an empty grid, because empty reads as "no widgets"
 rather than as a mistake.
 
+<!-- preview: landing-dashboard -->
+
 ### Putting it in the menu
 
 A dashboard reaches a menu the same way a resource does — by implementing
@@ -285,6 +287,8 @@ needs no view of its own. Every widget on one needs its own `key()`.
 newcomer sees, whether a change is stored at once, how many widgets fit. See
 [Widgets → Customisable dashboards](index.md#customisable-dashboards) for the
 store, the tray, `group()`, `sizes()` and those three.
+
+<!-- preview: widgets-editable -->
 
 ### Filters over the whole dashboard
 

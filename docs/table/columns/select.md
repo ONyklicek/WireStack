@@ -44,6 +44,8 @@ Two costs stay off the rows:
 The server never trusts the list the browser was shown: a value that is not one of the
 options is refused, and the cell rolls back with the message under it.
 
+<!-- preview: table-select-cells -->
+
 ## Relationship Options
 
 ```php

@@ -53,6 +53,8 @@ Wizard::make()->schema([
 ])
 ```
 
+<!-- preview: forms-wizard -->
+
 ## Labelling The Steps
 
 ```php

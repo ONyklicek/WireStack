@@ -38,6 +38,8 @@ ChartWidget::make()
     ])
 ```
 
+<!-- preview: widgets-chart -->
+
 ### Chart Types
 
 ```php
@@ -209,6 +211,8 @@ BarChartWidget::make()
     ->maxValue(100)
     ->items([ /* ChartItem… */ ])
 ```
+
+<!-- preview: widgets-bar-chart -->
 
 ### How fill height is resolved
 

@@ -313,6 +313,8 @@ the user moves back and forth. Validation on **Next** runs the step's field rule
 pre-fill it. **Submit** re-validates every step cumulatively (the
 `afterValidation` hooks are not re-run, so they never fire twice).
 
+<!-- preview: table-modal-wizard -->
+
 ### Customising the navigation labels
 
 The wizard's **Back**, **Next** and the submit-in-progress **Saving…** labels are

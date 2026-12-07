@@ -158,6 +158,10 @@ Posledních pět jsou [jednorázové kódy](#jednorazove-kody) a každý z nich 
 vypnutý, dokud ho nezapnete: instalace, která nic neřekne, nemá v `route:list`
 řádek navíc.
 
+<!-- preview: auth-register -->
+
+<!-- preview: auth-verify-email -->
+
 ## Zapnutí jednotlivých funkcí
 
 Které obrazovky existují, rozhoduje konfigurace samotného Fortify. Tohle je celé,
@@ -475,6 +479,8 @@ class AppServiceProvider extends ServiceProvider
 }
 ```
 
+<!-- preview: auth-code-challenge -->
+
 ### Potvrzení adresy kódem
 
 Vedle podepsaného odkazu, ne místo něj — pro poštovního klienta, který URL
@@ -556,6 +562,8 @@ class FortifyServiceProvider extends ServiceProvider
     }
 }
 ```
+
+<!-- preview: auth-reset-code -->
 
 ### Když žádný kód nedorazí
 
@@ -1006,6 +1014,8 @@ Správa na profilu:
 Karta patří `wire-module-users`, vedle karty s dvoufázovým ověřením, protože jde o
 vlastní účet přihlášeného člověka: viz [Týmy a dvoufázové
 ověření](teams-and-two-factor.md#passkeys-na-profilu).
+
+<!-- preview: auth-passkeys -->
 
 ### Když passkey nefunguje
 

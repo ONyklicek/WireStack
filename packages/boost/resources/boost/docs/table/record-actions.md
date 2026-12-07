@@ -71,6 +71,8 @@ right-click on the cell text opens the row's menu rather than the browser's link
 menu, while a click still follows it (⌘-click and the middle button still open a
 new tab).
 
+<!-- preview: landing-gestures -->
+
 ## Behaviour-only vs. also a button
 
 A record action renders **no button** by default — it is pure row behaviour. This

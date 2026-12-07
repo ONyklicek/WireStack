@@ -87,6 +87,10 @@ $table->columnFilterLayout(ColumnFilterLayout::Popover)   // or 'popover'
 Both layouts draw the same control bound to the same `columnFilters.<column>`
 state, so chips, URLs and saved views do not know which one drew it.
 
+<!-- preview: table-column-filters -->
+
+<!-- preview: table-column-filters-popover -->
+
 ## Operators On A Column
 
 `->filterOperators()` hands the column's filter the same operator picker a panel
@@ -108,6 +112,8 @@ BadgeColumn::make('role')
 
 With a picker the column's state becomes `{value, operator}` and the URL carries
 the operator as `col_<column>_op`.
+
+<!-- preview: table-column-filters-row-operators -->
 
 ## Counts And Value Lists
 

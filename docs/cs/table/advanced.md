@@ -970,6 +970,8 @@ Výběr je ten, nad kterým stojí za to přemýšlet, ne ho jen opsat: kupuje a
 řádky zaškrtnutými *na téhle stránce*, a hlavičková akce nad celou filtrovanou
 množinou bývá silnější i tišší.
 
+<!-- preview: table-list -->
+
 ### Naskládané na mobilu
 
 Pod breakpointem se sloupce naskládají svisle jako dvojice popisek–hodnota:

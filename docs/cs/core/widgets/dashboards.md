@@ -237,6 +237,8 @@ Obě cesty zůstávají rovnocenné: stránka, která si deklaruje vlastní
 nedeklaruje ani jedno, se odmítne vykreslit místo prázdné mřížky — prázdná se
 čte jako „žádné widgety“, ne jako chyba.
 
+<!-- preview: landing-dashboard -->
+
 ### Jak se dostane do menu
 
 Dashboard se do menu dostane stejně jako resource — implementací
@@ -285,6 +287,8 @@ Tu funkci tvarují `defaultLayout()`, `autosave()` a `maxWidgets()` — co uvid�
 nováček, jestli se změna uloží hned, kolik widgetů se vejde. Úložiště, zásobník,
 `group()`, `sizes()` i ty tři popisují
 [Widgety → Přizpůsobitelné dashboardy](index.md#prizpusobitelne-dashboardy).
+
+<!-- preview: widgets-editable -->
 
 ### Filtry nad celým dashboardem
 

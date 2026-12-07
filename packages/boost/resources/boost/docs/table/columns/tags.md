@@ -25,6 +25,8 @@ relation collection loaded through a dot path:
 TagsColumn::make('skills.name')
 ```
 
+<!-- preview: table-column-surfaces -->
+
 ## Delimited Strings
 
 A plain string is one tag unless you say how to split it:

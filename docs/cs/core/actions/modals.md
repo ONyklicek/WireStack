@@ -98,6 +98,8 @@ HeaderAction::make('create')
     ->action(fn (array $data) => Role::create($data));
 ```
 
+<!-- preview: table-modal-form -->
+
 ## Modal s infolistem
 
 Použijte `->infolist()` k otevření **read-only** modalu, který zobrazuje záznam — protějšek `->form()`. Záznam akce se naváže automaticky, modal není potvrzení a ukazuje jen tlačítko zavření (žádné submit). Kompletní referenci entries viz [Infolisty](../infolists/index.md).
@@ -148,6 +150,8 @@ Action::make('create')
 dřívějších krocích — `->schema(fn (array $data) => [...])`. Closura dostane živý
 form-data bag i pro `HeaderAction` (která nemá záznam). Rozpracovaný příklad viz
 [Vícekrokový wizard](modals.md#vicekrokovy-wizard).
+
+<!-- preview: table-modal-wizard -->
 
 ## Akce v patičce
 
@@ -227,6 +231,8 @@ Action::make('editOrder')
             ->action(fn ($component) => $component->mountAction('createCustomer')),
     ]);
 ```
+
+<!-- preview: table-modal-nested -->
 
 ### Vrácení dat rodiči
 

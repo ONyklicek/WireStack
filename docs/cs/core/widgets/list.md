@@ -55,6 +55,8 @@ ListWidget::make()
     ])
 ```
 
+<!-- preview: widgets-progress-list -->
+
 ## Položky, které někam vedou
 
 ```php

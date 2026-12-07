@@ -58,6 +58,8 @@ final class TaskBoard extends Page
 }
 ```
 
+<!-- preview: task-board -->
+
 ## Dráhy
 
 Tři způsoby, jak říct, jaké jsou dráhy, v pořadí, v jakém se kreslí:

@@ -75,6 +75,8 @@ class TaskTable extends Component
 
 > **Poznámka:** Toggle tlačítko „Reorder“ / „Done reordering“ se vykreslí automaticky sortable pohledem. Nemusíte ho přidávat manuálně.
 
+<!-- preview: sortable-everything -->
+
 ## Jen řazení řádků
 
 ```php

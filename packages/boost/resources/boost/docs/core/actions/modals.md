@@ -97,6 +97,8 @@ HeaderAction::make('create')
     ->action(fn (array $data) => Role::create($data));
 ```
 
+<!-- preview: table-modal-form -->
+
 ## Infolist Modal
 
 Use `->infolist()` to open a **read-only** modal that displays the record — the counterpart of `->form()`. The action's record is bound automatically, the modal is not a confirmation, and it shows only a close button (no submit). See [Infolists](../infolists/index.md) for the full entry reference.
@@ -147,6 +149,8 @@ A step's `->schema()` accepts a Closure to build its fields from data entered in
 earlier steps — `->schema(fn (array $data) => [...])`. The Closure receives the live
 form-data bag even for `HeaderAction` (which has no record). See
 [Multi-Step Wizard](modals.md#multi-step-wizard) for a worked example.
+
+<!-- preview: table-modal-wizard -->
 
 ## Footer Actions
 
@@ -226,6 +230,8 @@ Action::make('editOrder')
             ->action(fn ($component) => $component->mountAction('createCustomer')),
     ]);
 ```
+
+<!-- preview: table-modal-nested -->
 
 ### Returning data to the parent
 

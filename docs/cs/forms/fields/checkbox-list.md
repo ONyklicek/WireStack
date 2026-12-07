@@ -50,6 +50,8 @@ CheckboxList::make('features')
     ->columns(3)
 ```
 
+<!-- preview: field-checkbox-list-responsive -->
+
 ## Hledání
 
 ```php
@@ -58,6 +60,8 @@ CheckboxList::make('permissions')
     ->searchable()
     ->searchPrompt('Filter permissions...')
 ```
+
+<!-- preview: field-checkbox-list-permissions -->
 
 ## Co je vybrané
 
@@ -148,6 +152,8 @@ CheckboxList::make('roles')
 
 Tyto varianty zobrazují jen volby: hledání, hromadné přepnutí, seskupení a
 sloupce jsou výbava seznamu a neuplatní se.
+
+<!-- preview: field-checkbox-list-choices -->
 
 ## Metody
 

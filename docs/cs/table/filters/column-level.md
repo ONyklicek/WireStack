@@ -87,6 +87,10 @@ Obě rozvržení vykreslí stejný prvek navázaný na stejný stav
 `columnFilters.<sloupec>`, takže chipy, URL a uložené pohledy nepoznají, které z
 nich ho vykreslilo.
 
+<!-- preview: table-column-filters -->
+
+<!-- preview: table-column-filters-popover -->
+
 ## Operátory na sloupci
 
 `->filterOperators()` dá filtru sloupce stejný výběr operátoru, jaký dostane
@@ -108,6 +112,8 @@ BadgeColumn::make('role')
 
 S výběrem se stav sloupce stane `{value, operator}` a URL nese operátor jako
 `col_<sloupec>_op`.
+
+<!-- preview: table-column-filters-row-operators -->
 
 ## Počty a seznamy hodnot
 

@@ -157,6 +157,8 @@ FileUpload::make('gallery')
     ->deletable(false)   // zobrazit soubory read-only
 ```
 
+<!-- preview: field-file-upload-document -->
+
 ## Privátní disky & náhledy
 
 Uložené cesty se resolvují na URL podle `visibility()`:

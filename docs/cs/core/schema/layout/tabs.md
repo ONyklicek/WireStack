@@ -62,6 +62,8 @@ Tabs::make()->schema([
 ])
 ```
 
+<!-- preview: forms-tabs -->
+
 ## Ikony, sloupce a výchozí záložka
 
 ```php

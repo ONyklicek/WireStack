@@ -62,6 +62,8 @@ Tabs::make()->schema([
 ])
 ```
 
+<!-- preview: forms-tabs -->
+
 ## Icons, Columns And A Starting Tab
 
 ```php

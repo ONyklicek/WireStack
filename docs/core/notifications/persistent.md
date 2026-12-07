@@ -297,6 +297,8 @@ Every one is scoped to the resolved recipient, `markAsRead()` included — an id
 arriving from a Livewire action is user input, and an unscoped lookup would let
 one user mark another's notification read.
 
+<!-- preview: landing-notifications -->
+
 ### The table
 
 The migration matches Laravel's own `notifications` shape (id / type /

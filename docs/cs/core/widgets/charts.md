@@ -38,6 +38,8 @@ ChartWidget::make()
     ])
 ```
 
+<!-- preview: widgets-chart -->
+
 ### Typy chartů
 
 ```php
@@ -209,6 +211,8 @@ BarChartWidget::make()
     ->maxValue(100)
     ->items([ /* ChartItem… */ ])
 ```
+
+<!-- preview: widgets-bar-chart -->
 
 ### Jak se resolvuje výška výplně
 

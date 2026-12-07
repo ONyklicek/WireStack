@@ -69,6 +69,8 @@ If you want built-in toast rendering, include the container in your layout:
 
 Without it, notifications can still be dispatched through a custom driver, but the default visual container will not render.
 
+<!-- preview: core-toasts -->
+
 ## Drivers
 
 Notification delivery is driver-based.

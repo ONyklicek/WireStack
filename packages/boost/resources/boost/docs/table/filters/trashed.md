@@ -33,6 +33,8 @@ placeholder, i.e. clearing the filter:
 | `with` | `withTrashed()` — live and deleted together |
 | `only` | `onlyTrashed()` — deleted records only |
 
+<!-- preview: table-trashed-filter -->
+
 ## Labels
 
 ```php

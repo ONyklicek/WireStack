@@ -60,6 +60,8 @@ ProgressWidget::make()
     ])
 ```
 
+<!-- preview: widgets-progress-list -->
+
 ## Values On The Rows
 
 Each row prints its reading beside the label. On a dense board where the fills

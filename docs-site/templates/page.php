@@ -157,22 +157,6 @@ $nextPage = ($activeIndex !== null && isset($flatNav[$activeIndex + 1])) ? $flat
                                 </figure>
                             <?php } ?>
 
-                            <?php $galleryItems = array_slice($page['previewItems'] ?? [], 1); ?>
-                            <?php if ($galleryItems !== []) { ?>
-                                <div class="preview-gallery">
-                                    <?php foreach ($galleryItems as $preview) { ?>
-                                        <article class="preview-card">
-                                            <figure class="preview-card-image">
-                                                <img src="<?= htmlspecialchars($preview['image'], ENT_QUOTES) ?>" alt="<?= htmlspecialchars($preview['title'], ENT_QUOTES) ?>" loading="lazy">
-                                            </figure>
-                                            <div class="preview-card-copy">
-                                                <strong><?= htmlspecialchars($preview['title'], ENT_QUOTES) ?></strong>
-                                                <p><?= htmlspecialchars($preview['caption'], ENT_QUOTES) ?></p>
-                                            </div>
-                                        </article>
-                                    <?php } ?>
-                                </div>
-                            <?php } ?>
                         </div>
 
                         <?php if ($page['headings'] !== []) { ?>

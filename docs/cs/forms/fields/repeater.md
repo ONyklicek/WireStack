@@ -191,6 +191,8 @@ nadepsaný jednou — a jen tehdy, když bylo `itemLabel()` vůbec nastaveno, ab
 closure, která se pro jeden řádek nevyhodnotí, nezpůsobila mizení a objevování
 záhlaví.
 
+<!-- preview: forms-repeater-controls -->
+
 ## Limity a prázdnota
 
 ```php
@@ -222,6 +224,8 @@ Repeater::make('lines')
 Z každého pole schématu se stane sloupec nadepsaný vlastním popiskem a popisek
 u buňky je skrytý, aby se neopakoval na každém řádku. Skládání po položkách se
 na řádek nevztahuje, takže `collapsible()` se v tomto rozvržení ignoruje.
+
+<!-- preview: forms-repeater-table -->
 
 ## Rozšířený příklad
 

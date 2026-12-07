@@ -129,6 +129,8 @@ Radio::make('plan')
     ->cards()
 ```
 
+<!-- preview: field-radio -->
+
 ### Cards Without Indicators
 
 Hide the radio dot on each card — selection is shown by the highlighted border only.
@@ -155,6 +157,8 @@ Radio::make('range')
     ->segmented()
 ```
 
+<!-- preview: field-radio-segmented -->
+
 ## Buttons Variant
 
 `->buttons()` renders each option as a separate button; the selected one is filled with
@@ -170,6 +174,8 @@ Radio::make('alignment')
 
 > Icons work in **every** variant — the default list, `cards`, `segmented`, and `buttons` —
 > whether set via `->icons([...])` or derived from a `HasIcon` enum.
+
+<!-- preview: field-radio-buttons -->
 
 ## Size
 
@@ -189,6 +195,8 @@ Radio::make('alignment')
     ->lg()
 ```
 
+<!-- preview: field-radio-sizes -->
+
 ## Color
 
 Tint the selected option with `->color()` (or a `Color` enum). It applies to **every**
@@ -203,6 +211,8 @@ Radio::make('align')->options([...])->buttons()->color(Color::Danger);
 ```
 
 Supported colors: the full Tailwind palette — the semantic roles (`primary`, `success`, `danger`, `warning`, `info`, `gray`), every raw hue family (`blue`, `green`, `red`, `yellow`, `cyan`, `slate`, `zinc`, `neutral`, `stone`, `orange`, `lime`, `teal`, `sky`, `indigo`, `violet`, `purple`, `fuchsia`, `pink`, `rose`) and the adaptive achromatic endpoints (`white`, `black`). The literal hues are distinct from the semantic roles — `blue` ≠ `primary`, `green` ≠ `success`, `yellow` ≠ `warning`.
+
+<!-- preview: field-radio-color -->
 
 ### Per-option colors
 

@@ -21,6 +21,8 @@ RatingColumn::make('score')            // 3 → ★★★☆☆
 A non-numeric or null state renders the column's empty text instead of an empty
 star row.
 
+<!-- preview: table-column-surfaces -->
+
 ## Scale, Halves and the Value
 
 ```php
