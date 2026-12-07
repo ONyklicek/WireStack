@@ -122,7 +122,8 @@ v `tailwind.config.js`.
 
 `success`, `danger`, `warning` a `info` jsou role, ne barvy. Co se za každou
 vykreslí, je odstín, který si zvolíte, a následuje ho každá plocha — tlačítka,
-badge, alerty, ikony modalů, toasty, tinty řádků tabulky i audit timeline:
+badge, alerty, ikony modalů, toasty, tinty řádků tabulky, audit timeline,
+chyby polí i bannery stránek:
 
 ```php
 // config/wire-core.php
@@ -149,19 +150,31 @@ takže překlep vás stojí tu změnu, ne barvu.
 
 **Tailwind ty třídy musí vidět.** Role se překládá na řetězce tříd, které bydlí
 v PHP zdrojácích balíčku (`src/Foundation/Colors`), ne v jeho views. Pokud vaše
-řádky `@source` nebo cesty `content` jmenují jen `resources/views`, dodávané
-odstíny se zkompilují náhodou, protože je používá něco jiného, a přesměrovaný ne.
-Skenujte i `src/`, jak uvádí [Začínáme](getting-started.md).
+řádky `@source` nebo cesty `content` jmenují jen `resources/views`, přesměrovaná
+role se nezkompiluje nikdy a některé dodávané také ne — rámeček a ring chyby pole
+nejsou napsané nikde jinde. Skenujte i `src/`, jak uvádí
+[Začínáme](getting-started.md).
 
 **`info` je jediná informační barva.** Callout nebo alert, který dostane odstín,
 jenž nevlastní — `purple`, `primary`, překlep — se vykreslí jako role `info`,
 takže výchozí callout a ten fallback se posunou spolu, když změníte `info`.
 
-**Kam role nedosáhne.** Validační chyba pole, tečka s počtem nepřečtených na
-zvonku notifikací, banner konceptu a impersonace a pár stavových řádků jsou ve
-svých views napsané jako literální třídy `red`/`amber`/`green`. Za
-`wire-core.colors` zatím nejdou. Bannery a zvonek nesou
-[styling hooky](#stylovaci-hooky), přes které je přestylujete; chyba pole ne.
+**Co jde za kterou rolí.** Kromě tlačítek a badge se v roli kreslí i chrome,
+který hlásí stav:
+
+- **`danger`** — pole, které server odmítl: jeho rámeček, ring, zpráva pod ním
+  a hvězdička povinného pole, ve formuláři i v editovatelné buňce tabulky. Dál
+  počet nepřečtených na zvonku notifikací a ovládací prvky pro odebrání
+  a smazání, které pod kurzorem zčervenají.
+- **`warning`** — banner, který nabízí zpět neuložený koncept, a ten, který
+  svítí, když jste přihlášeni za jiného uživatele, i s jejich tlačítky.
+- **`success`** — inline buňka tabulky, která se právě uložila, a řádek
+  označující relaci, ze které jste přihlášeni.
+
+Každý z nich je jedna metoda `Foundation\Colors\StatusPalette`, takže když
+přesměrujete `danger` na `rose`, zrůžoví každá chyba pole spolu s tlačítky.
+Jasný odstín — `amber`, `lime`, `emerald` — posune zprávu na odstín `-700`, aby
+si na bílé udržela kontrast.
 
 ---
 

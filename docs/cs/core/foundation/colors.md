@@ -116,9 +116,10 @@ Nikdy nevolejte `HasColor::getX()` přímo na traitu: PHP 8.1 volání statické
 metody na traitu označilo za zastaralé, takže každé takové volání je notice při
 každém vykreslení.
 
-Samotná pravidla bydlí v pěti třídách pod `Foundation\Colors`, jedna na povrch —
-`ButtonPalette`, `TintPalette`, `TextPalette`, `NoticePalette` a `ChartPalette` —
-protože rozhodnutí o alertu je jiné rozhodnutí než rozhodnutí o grafu.
+Samotná pravidla bydlí v šesti třídách pod `Foundation\Colors`, jedna na povrch —
+`ButtonPalette`, `TintPalette`, `TextPalette`, `NoticePalette`, `ChartPalette`
+a `StatusPalette` — protože rozhodnutí o alertu je jiné rozhodnutí než
+rozhodnutí o grafu.
 **Volejte dál `HasColor`**: palety jsou místo, kde se pravidlo najde a změní, ne
 druhá sada jmen k volání.
 
@@ -150,6 +151,14 @@ samy na sebe.
 | `getRowTintClasses()` / `getRowHoverClasses()` | klikatelný řádek tabulky, v klidu a pod ukazatelem |
 | `getSoftTintClasses()` | klidová výplň bez hoveru — buňka diffu, měkký blok |
 | `getAccentBgClass()` | jasný akcent `-500` — živá tečka, progress bar, vyplněná hvězda |
+| `getFieldStateClasses()` | odmítnutý ovládací prvek s rámečkem — rámeček, rámeček a ring při fokusu (výchozí `danger`) |
+| `getFieldStateBorderClasses()` / `getFieldStateWithinClasses()` | jen rámeček, nebo s ringem `focus-within` pro složený prvek |
+| `getFieldStateRingClasses()` / `getFieldStateTrackClasses()` | ring odmítnutého checkboxu, dráha odmítnutého přepínače |
+| `getStatusMessageClasses()` | chybová zpráva pole a hvězdička povinného pole |
+| `getCountBadgeClasses()` | plný počet, který chce být vidět — číslo nepřečtených na zvonku |
+| `getDestructiveHoverClasses()` / `getDestructiveIconClasses()` | tlačítko pro odebrání, které pod kurzorem zčervená, nebo nese barvu i v klidu |
+| `getDestructiveTintClasses()` / `getDestructiveMenuItemClasses()` | tiché smazání, které pod kurzorem dostane tint; položka menu pro smazání |
+| `getBannerClasses()` / `getBannerActionClasses()` / `getBannerLinkClasses()` | banner stránky (výchozí `warning`; `strong: true` pro ten hlasitější), jeho tlačítko a jeho druhá volba |
 
 Při přidávání barvy nebo povrchu rozšiřte jednou paletu, která ji vlastní — navazující
 sloupce, badge, akce a toggly ho vyzvednou automaticky. Udržujte utility

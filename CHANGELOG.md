@@ -249,6 +249,15 @@ removed in 3.0.
 - **Colour odds and ends.** A toast action coloured `danger` is danger instead of the toast's own colour, a
   `Rating` coloured `secondary` is gray instead of amber, and a focused `ToggleColumn` rings in `primary` instead
   of a literal blue.
+- **Field errors, the unread count and the page banners follow the colour roles.** A rejected field's border,
+  ring, message and required asterisk, the notification bell's unread count, the remove and delete controls, the
+  unsaved-draft and impersonation banners and a few status lines were literal `red`, `amber` and `green` classes,
+  so re-pointing `danger`, `warning` or `success` in `wire-core.colors` repainted the buttons and left them as they
+  were. They are drawn in their role now, through one status palette, and look the same with the shipped roles.
+  Three small visible changes come with it: an inline cell that saved, a `TextInputEntry` that saved and
+  `Primitives::successCheck()` are drawn in `success` (emerald) instead of a literal green; the remove buttons of
+  `KeyValue` and `FileUpload` take the same `-600` hover as every other remove; and the media manager's error strip
+  uses the alert shades.
 - **No deprecation notice per coloured render.** About thirty call sites asked a colour resolver as
   `HasColor::getX()`, a static call on the trait itself, which PHP 8.1 deprecated. They ask
   `Foundation\View\Palette`, as Blade views are meant to.

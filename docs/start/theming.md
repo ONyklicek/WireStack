@@ -119,7 +119,8 @@ step in `@theme`, or `gray: colors.zinc` in `tailwind.config.js`.
 
 `success`, `danger`, `warning` and `info` are roles, not colours. What each one
 renders as is a hue you choose, and every surface follows it — buttons, badges,
-alerts, modal icons, toasts, table row tints and the audit timeline:
+alerts, modal icons, toasts, table row tints, the audit timeline, field errors
+and the page banners:
 
 ```php
 // config/wire-core.php
@@ -146,19 +147,31 @@ a typo costs you the change and not the colour.
 
 **Tailwind has to see the classes.** A role resolves to class strings that live
 in the package's PHP source (`src/Foundation/Colors`), not in its views. If your
-`@source` lines or `content` paths name only `resources/views`, the shipped hues
-happen to compile because something else uses them, and a re-pointed one does
-not. Scan `src/` too, as [Getting Started](getting-started.md) lists.
+`@source` lines or `content` paths name only `resources/views`, a re-pointed role
+never compiles, and neither do some shipped ones — a field error's border and
+ring are written nowhere else. Scan `src/` too, as
+[Getting Started](getting-started.md) lists.
 
 **`info` is the one informational colour.** A callout or alert asked for a hue it
 does not own — `purple`, `primary`, a typo — is drawn as the `info` role, so the
 default callout and that fallback move together when you change `info`.
 
-**What a role does not reach.** A field's validation error, the unread-count dot
-on the notification bell, the draft and impersonation banners and a handful of
-status lines are written as literal `red`/`amber`/`green` classes in their views.
-They do not follow `wire-core.colors` yet. The banners and the bell carry
-[styling hooks](#styling-hooks) you can restyle them by; a field error does not.
+**What follows which role.** Beyond the buttons and badges, the chrome that
+reports a state is drawn in a role too:
+
+- **`danger`** — a field the server rejected: its border, its ring, the message
+  under it and a required field's asterisk, in a form and in an editable table
+  cell alike. Also the unread count on the notification bell, and the remove and
+  delete controls that turn red under the pointer.
+- **`warning`** — the banner offering back an unsaved draft and the one shown
+  while you impersonate another user, with their buttons.
+- **`success`** — an inline table cell that just saved, and the line marking the
+  session you are signed in from.
+
+Each of these is one method of `Foundation\Colors\StatusPalette`, so re-pointing
+`danger` to `rose` turns every field error rose with the buttons. A bright hue —
+`amber`, `lime`, `emerald` — moves a message to its `-700` shade so it keeps its
+contrast on white.
 
 ---
 
