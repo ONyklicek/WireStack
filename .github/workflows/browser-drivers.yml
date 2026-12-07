@@ -89,9 +89,20 @@ jobs:
           bash scripts/workbench-clean.sh
           npm run build
 
+      # Headless Chrome on a Linux runner has no pointing device, so it answers
+      # `(hover: hover)` with no and every hover style, which Tailwind puts behind
+      # that query, never applies. Every driver launches CHROME_BIN, most of them
+      # by hand, so the device is declared once here, in front of the binary: a
+      # mouse, as on the desktops the drivers were written on.
+      - name: Give Chrome a mouse
+        run: |
+          printf '#!/bin/sh\nexec /usr/bin/google-chrome --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 "$@"\n' > "$RUNNER_TEMP/chrome"
+          chmod +x "$RUNNER_TEMP/chrome"
+          cat "$RUNNER_TEMP/chrome"
+
       - name: Run drivers ${{ matrix.shard }}/4
         env:
-          CHROME_BIN: /usr/bin/google-chrome
+          CHROME_BIN: ${{ runner.temp }}/chrome
           DRIVER_SHARD: ${{ matrix.shard }}/4
         run: bash scripts/verify-drivers.sh
 

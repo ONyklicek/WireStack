@@ -78,7 +78,9 @@ try {
   check('and it is the styled 10px one, not the platform default', vertical === 10, `${vertical}px`);
 
   // The comparison that makes the number mean something: an element with the
-  // same overflow and no stylesheet gets the overlay scrollbar back.
+  // same overflow and no stylesheet gets the platform's own scrollbar back. That
+  // is an overlay on macOS (0px) and a classic 15px one on Linux, which is where
+  // CI runs; either way, not the styled 10px.
   const unstyled = await eval_(`(() => {
     const d = document.createElement('div')
     d.style.cssText = 'width:200px;height:100px;overflow:auto;position:absolute;top:-9999px'
@@ -88,7 +90,7 @@ try {
     d.remove()
     return g
   })()`);
-  check('an unstyled scroller beside it gets none — so the rules are doing it', unstyled === 0, `${unstyled}px`);
+  check('an unstyled scroller beside it gets the platform default, not 10px — so the rules are doing it', unstyled !== 10, `${unstyled}px`);
 
   const pinned = await eval_(`(() => {
     const el = ${scroller}
