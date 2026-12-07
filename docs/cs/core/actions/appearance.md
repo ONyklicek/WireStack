@@ -15,7 +15,8 @@ ten kanonický, přes který si své hodnoty řeší každý další povrch fram
 ```php
 Action::make('edit')
     ->icon('pencil')
-    ->iconButton()          // vykreslí jako tlačítko jen s ikonou
+    ->iconButton()          // tvar icon buttonu: bez výplně, barva na glyfu
+    ->hideLabel()
     ->tooltip('Edit record');
 
 // Nebo skrýt jen label
@@ -23,6 +24,16 @@ Action::make('edit')
     ->icon('pencil')
     ->hiddenLabel();        // label tlačítko dál pojmenuje pro asistenční technologie
 ```
+
+<!-- preview: core-action-icon-button -->
+
+`iconButton()` a `hideLabel()` nejsou totéž: první dá tlačítku tvar icon buttonu
+a vlastní resolver barev — bez výplně, barva na glyfu — druhé jen odebere slova a
+nechá plné tlačítko. `iconButton()` label sám **neodebere**; samotné nakreslí glyf
+i label v barvě akce, takže pro holou ikonu ho spojte s `hideLabel()`. Tooltip je
+`title` tlačítka, ukáže se při najetí myší. `onlyIcon()` je alias pro
+`hideLabel(true)` — zůstal, protože přesně tohle to volání na místě řádkové akce
+znamená.
 
 `iconButton()` a `hiddenLabel()` nejsou totéž: první dá tlačítku i čtvercový tvar
 icon buttonu a vlastní resolver barev, druhé jen odebere slova. `hiddenLabel()` je
@@ -84,8 +95,18 @@ Každé tlačítko se zkratkou ji poslouchá na celém okně, přes Alpine vazbu
 Action::make('cancel')
     ->outlined()                    // outline varianta místo výchozí solid výplně
     ->color('gray')
-    ->size('sm');                   // xs, sm, md, lg
+    ->size('sm');
+
+Action::make('save')->icon('check')->color('primary')->size('xs');
+Action::make('save')->icon('check')->color('primary')->size('sm');
+Action::make('save')->icon('check')->color('primary')->size('md');   // výchozí
+Action::make('save')->icon('check')->color('primary')->size('lg');
 ```
+
+<!-- preview: core-action-sizes -->
+
+Velikost je `xs`, `sm`, `md` (výchozí) nebo `lg` — kanonický slovník `Size`, který
+čte každé tlačítko ve frameworku.
 
 ## Tiché řádkové akce
 
@@ -117,6 +138,8 @@ $table
     ])
     ->actionsStyle('quiet');
 ```
+
+<!-- preview: table-actions-quiet -->
 
 Tichý styl je opt-in; existující tabulky zůstávají beze změny. `->solid()` a
 `->outlined()` zůstávají dostupné jako override u jednotlivých akcí.

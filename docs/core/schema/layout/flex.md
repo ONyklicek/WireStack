@@ -139,6 +139,8 @@ class OrderFilters extends Component
 }
 ```
 
+<!-- preview: core-flex -->
+
 Three controls of equal width from `md` up, stacked on a phone, their bottom
 edges lined up because one of them carries a longer label than the others.
 

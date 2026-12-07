@@ -14,12 +14,15 @@ use NyonCode\WireTable\Columns\ButtonColumn;
 ## Link Button
 
 ```php
-ButtonColumn::make('view')
-    ->buttonLabel('View')
-    ->buttonIcon('eye')
+ButtonColumn::make('open')
+    ->label('')
+    ->buttonLabel('Open')
+    ->buttonIcon('outline:eye')
     ->buttonColor('primary')
-    ->actionUrl(fn ($record) => route('users.show', $record), openInNewTab: true)
+    ->actionUrl(fn (Invoice $record) => route('invoices.show', $record), openInNewTab: true)
 ```
+
+<!-- preview: table-display-columns -->
 
 ## Action Button (Livewire)
 

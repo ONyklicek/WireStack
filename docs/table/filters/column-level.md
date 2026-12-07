@@ -87,6 +87,80 @@ $table->columnFilterLayout(ColumnFilterLayout::Popover)   // or 'popover'
 Both layouts draw the same control bound to the same `columnFilters.<column>`
 state, so chips, URLs and saved views do not know which one drew it.
 
+The default row, on a users table — every filter open at once under its label:
+
+```php
+return $table
+    ->model(User::class)
+    ->columns([
+        TextColumn::make('name')->label('Name')->sortable()
+            ->filterable(),                                   // [tl! focus:start]
+        TextColumn::make('email')->label('Email')
+            ->filterable(),
+        BadgeColumn::make('role')
+            ->label('Role')
+            ->colors([
+                'admin' => 'primary',
+                'manager' => 'info',
+                'editor' => 'warning',
+                'viewer' => 'gray',
+            ])
+            ->filterAsMultiSelect([
+                'admin' => 'Administrator',
+                'manager' => 'Manager',
+                'editor' => 'Editor',
+                'viewer' => 'Viewer',
+            ], 'Any role'),
+        BooleanColumn::make('is_active')->label('Active')
+            ->filterAsBoolean('Active', 'Inactive'),          // [tl! focus:end]
+    ])
+    ->searchable(false)
+    ->paginated(false);
+```
+
+<!-- preview: table-column-filters -->
+
+The same kind of table in popovers, with an operator picker on the text and role filters and date presets on *Joined* — here with the role funnel open:
+
+```php
+return $table
+    ->model(User::class)
+    ->columnFilterLayout(ColumnFilterLayout::Popover)                  // [tl! focus]
+    ->columns([
+        TextColumn::make('name')->label('Name')->sortable()
+            ->filterable()
+            ->filterOperators(),
+        TextColumn::make('email')->label('Email')
+            ->filterable()
+            ->filterOperators(['contains', 'not_contains', 'ends_with', 'is_empty', 'is_not_empty']),
+        BadgeColumn::make('role')
+            ->label('Role')
+            ->colors([
+                'admin' => 'primary',
+                'manager' => 'info',
+                'editor' => 'warning',
+                'viewer' => 'gray',
+            ])
+            ->filterAsMultiSelect([
+                'admin' => 'Administrator',
+                'manager' => 'Manager',
+                'editor' => 'Editor',
+                'viewer' => 'Viewer',
+            ], 'Any role')
+            ->filterOperators()
+            ->filterWithCounts(),
+        BooleanColumn::make('is_active')->label('Active')
+            ->filterAsBoolean('Active', 'Inactive'),
+        TextColumn::make('created_at')->label('Joined')
+            ->date()
+            ->filterPresets(),
+    ])
+    ->searchable(false)
+    ->paginated(false);
+```
+
+<!-- preview: table-column-filters-popover -->
+
 ## Operators On A Column
 
 `->filterOperators()` hands the column's filter the same operator picker a panel
@@ -108,6 +182,15 @@ BadgeColumn::make('role')
 
 With a picker the column's state becomes `{value, operator}` and the URL carries
 the operator as `col_<column>_op`.
+
+That popover table switched to the filter row — each operator picker sits above its value:
+
+```php
+// The popover table above, with one line changed
+->columnFilterLayout(ColumnFilterLayout::Row)
+```
+
+<!-- preview: table-column-filters-row-operators -->
 
 ## Counts And Value Lists
 

@@ -59,7 +59,11 @@ and `default_country` are what a field falls back to; naming them per field is f
 
 ```php
 PhoneInput::make('phone')
+    ->label('Phone')
+    ->helperText('The prefix and the number are one value.')
 ```
+
+<!-- preview: field-phone-input -->
 
 Every country in the table, opening on Czechia.
 

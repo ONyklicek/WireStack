@@ -112,6 +112,8 @@ That is a working list. Adding a form makes create and edit work; adding
 `navigation()` puts it in a menu; declaring `pages()` gives it URLs — each an
 opt-in, in that order.
 
+<!-- preview: landing-invoices -->
+
 ## What This Package Does Not Do
 
 It ships no layout, no sidebar markup and no dashboard chrome. A full-page

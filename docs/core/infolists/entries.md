@@ -10,24 +10,99 @@ what the value *is* — a string, a state with a colour, a boolean, a list, an
 image, a diff — and every one of them shares the label, icon, colour, size and
 visibility vocabulary from [Foundation](../foundation/index.md).
 
+One record, shown through six of the entry types on this page:
+
+```php
+use NyonCode\WireCore\Foundation\Colors\Color;
+use NyonCode\WireCore\Foundation\Schema\Section;
+use NyonCode\WireCore\Infolists\Components\BadgeEntry;
+use NyonCode\WireCore\Infolists\Components\BooleanEntry;
+use NyonCode\WireCore\Infolists\Components\ColorEntry;
+use NyonCode\WireCore\Infolists\Components\KeyValueEntry;
+use NyonCode\WireCore\Infolists\Components\ListEntry;
+use NyonCode\WireCore\Infolists\Components\RepeatableEntry;
+use NyonCode\WireCore\Infolists\Components\TextEntry;
+use NyonCode\WireCore\Infolists\Infolist;
+
+Infolist::make()
+    ->record([
+        'status' => 'published',
+        'is_featured' => true,
+        'is_archived' => false,
+        'brand_color' => '#6366f1',
+        'tags' => ['laravel', 'livewire', 'tailwind'],
+        'meta' => ['SKU' => 'WIRE-001', 'Weight' => '1.2 kg', 'Origin' => 'CZ'],
+        'items' => [
+            ['label' => 'Wire Forms license', 'price' => 4900, 'qty' => 2],
+            ['label' => 'Wire Table license', 'price' => 6900, 'qty' => 1],
+            ['label' => 'Priority support', 'price' => 2400, 'qty' => 1],
+        ],
+    ])
+    ->schema([
+        Section::make('Product')
+            ->icon('squares-2x2')
+            ->description('The catalogue record as the shop sees it')
+            ->columns(2)
+            ->schema([
+                BadgeEntry::make('status') // [tl! focus:start]
+                    ->label('Status')
+                    ->color(fn ($state) => $state === 'published' ? Color::Success : Color::Warning),
+                ListEntry::make('tags')->label('Tags')->badge()->color(Color::Info),
+                BooleanEntry::make('is_featured')->label('Featured'),
+                BooleanEntry::make('is_archived')->label('Archived'),
+                ColorEntry::make('brand_color')->label('Brand colour')->copyable(),
+                KeyValueEntry::make('meta')->label('Metadata'),
+                RepeatableEntry::make('items')
+                    ->label('Line items')
+                    ->columnSpan('full')
+                    ->columns(3)
+                    ->schema([
+                        TextEntry::make('label')->weight('medium'),
+                        TextEntry::make('price')->money('Kč'),
+                        TextEntry::make('qty')->label('Qty')->numeric(),
+                    ]), // [tl! focus:end]
+            ]),
+    ]);
+```
+
+<!-- preview: infolists-entries -->
+
 ## TextEntry
 
 The default entry. It shares the canonical `FormatsState` concern with table columns, so `money()`, `numeric()`, `date()`, `dateTime()`, and `since()` format a value exactly as the matching `TextColumn` would.
 
 ```php
-TextEntry::make('total')->money('Kč');                 // 1 234 Kč
-TextEntry::make('weight')->numeric(2);                  // 1 234,50
-TextEntry::make('created_at')->date();                  // 20.06.2026
-TextEntry::make('updated_at')->dateTime()->since();     // 3 hours ago
-
-TextEntry::make('status')->badge()->color(Color::Success);
-TextEntry::make('email')->icon('envelope')->copyable();
-TextEntry::make('bio')->limit(120);
-TextEntry::make('name')->weight('bold');                // normal|medium|semibold|bold|light
-TextEntry::make('notes')->prose();                      // long-form, prose styling
-TextEntry::make('tags')->bulleted();                    // array → bulleted list
-TextEntry::make('aliases')->listWithLineBreaks();       // array → line-separated list
+Infolist::make()
+    ->record([
+        'total' => 1234,
+        'weight' => 1234.5,
+        'created_at' => '2026-06-20 09:15:00',
+        'updated_at' => now()->subHours(3),
+        'status' => 'Published',
+        'email' => 'ada@analytical.co',
+        'bio' => 'Mathematician and writer, known for her work on the Analytical Engine and for the first algorithm meant to be carried out by a machine.',
+        'name' => 'Ada Lovelace',
+        'notes' => 'She saw that the engine could act on things other than numbers — music, for one — if their relations could be expressed in its notation.',
+        'tags' => ['Mathematics', 'Computing', 'Poetry'],
+        'aliases' => ['Augusta Ada King', 'Countess of Lovelace'],
+    ])
+    ->columns(3)
+    ->schema([
+        TextEntry::make('total')->money('Kč'),                  // 1 234 Kč [tl! focus:start]
+        TextEntry::make('weight')->numeric(2),                  // 1 234,50
+        TextEntry::make('created_at')->date(),                  // 20.06.2026
+        TextEntry::make('updated_at')->dateTime()->since(),     // 3 hours ago
+        TextEntry::make('status')->badge()->color(Color::Success),
+        TextEntry::make('email')->icon('envelope')->copyable(),
+        TextEntry::make('bio')->limit(120),
+        TextEntry::make('name')->weight('bold'),                // normal|medium|semibold|bold|light
+        TextEntry::make('notes')->prose(),                      // long-form, prose styling
+        TextEntry::make('tags')->bulleted(),                    // array → bulleted list
+        TextEntry::make('aliases')->listWithLineBreaks(),       // array → line-separated list [tl! focus:end]
+    ]);
 ```
+
+<!-- preview: infolists-text -->
 
 ### TextEntry API
 
@@ -64,17 +139,26 @@ BadgeEntry::make('status')
 Renders an icon derived from the state. Use `boolean()` for true/false, or `icons()` for a value → icon map.
 
 ```php
-IconEntry::make('is_verified')->boolean();              // ✓ success / ✕ danger
-
-IconEntry::make('is_active')
-    ->boolean()
-    ->trueIcon('check-badge')->trueColor('success')
-    ->falseIcon('no-symbol')->falseColor('gray');
-
-IconEntry::make('status')
-    ->icons(['draft' => 'pencil', 'published' => 'check', 'archived' => 'archive-box'])
-    ->colors(['draft' => 'gray', 'published' => 'success', 'archived' => 'warning']);
+Infolist::make()
+    ->record([
+        'is_verified' => true,
+        'is_active' => false,
+        'status' => 'published',
+    ])
+    ->columns(3)
+    ->schema([
+        IconEntry::make('is_verified')->boolean(),              // ✓ success / ✕ danger [tl! focus:start]
+        IconEntry::make('is_active')
+            ->boolean()
+            ->trueIcon('check-badge')->trueColor('success')
+            ->falseIcon('no-symbol')->falseColor('gray'),
+        IconEntry::make('status')
+            ->icons(['draft' => 'pencil', 'published' => 'check', 'archived' => 'archive-box'])
+            ->colors(['draft' => 'gray', 'published' => 'success', 'archived' => 'warning']), // [tl! focus:end]
+    ]);
 ```
+
+<!-- preview: infolists-icon -->
 
 ### IconEntry API
 
@@ -198,7 +282,24 @@ every mention in it resolved on render.
 
 ```php
 use NyonCode\WireCore\Infolists\Components\HtmlEntry;
+use NyonCode\WireCore\Infolists\Infolist;
 
+Infolist::make()
+    ->record([
+        'body' => '<h3>Release notes</h3>'
+            .'<p>The invoice list now remembers your <strong>filters</strong> and <em>sort order</em> between visits.</p>'
+            .'<ul><li>Overdue invoices are flagged in red</li><li>Exports include the line items</li></ul>',
+    ])
+    ->schema([
+        HtmlEntry::make('body'), // [tl! focus]
+    ]);
+```
+
+<!-- preview: infolists-html -->
+
+A page that resolves mentions per zone passes the zone on:
+
+```php
 HtmlEntry::make('body')
     ->zone('business');     // where mentions link to, when a resource routes per zone
 ```
@@ -275,8 +376,21 @@ RepeatableEntry::make('lines')
 Renders a before-and-after diff as **one** table — a row per field that moved, the old side and the new side beside each other and coloured, with one set of headings for the whole diff.
 
 ```php
-ChangesEntry::make('changes');
+Infolist::make()
+    ->record([
+        'changes' => [
+            'status' => ['old' => 'draft', 'new' => 'sent'],
+            'total' => ['old' => 12400, 'new' => 13900],
+            'is_paid' => ['old' => false, 'new' => true],
+            'notes' => ['old' => null, 'new' => 'Net 14 days'],
+        ],
+    ])
+    ->schema([
+        ChangesEntry::make('changes'), // [tl! focus]
+    ]);
 ```
+
+<!-- preview: infolists-changes -->
 
 Reach for it wherever something records what changed: an audit entry, a revision, the report of a sync. It is what the audit module's entry page draws, and what the audit trail slide-over draws inside a record — the same table, so a diff reads the same in both places.
 

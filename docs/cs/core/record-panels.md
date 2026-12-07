@@ -56,37 +56,52 @@ Editovatelné entry odesílají přes sdílený Alpine engine `wireEditableCell`
 Panel potřebuje Livewire hostitele, aby jeho editace měly kam odeslat. Nejrychlejší cesta je rozšířit `PanelComponent`: podržte si záznam, vraťte schéma z `panel()` a hotovo — základní komponenta ho vykreslí a poskytne zapisovací endpoint.
 
 ```php
+use NyonCode\WireCore\Foundation\Schema\Section;
+use NyonCode\WireCore\Infolists\Components\TextEntry;
 use NyonCode\WireCore\Panels\Panel;
 use NyonCode\WireCore\Panels\PanelComponent;
 use NyonCode\WireCore\Panels\Components\ToggleEntry;
 use NyonCode\WireCore\Panels\Components\SelectEntry;
 use NyonCode\WireCore\Panels\Components\TextInputEntry;
 
-class EditOrderPanel extends PanelComponent // [tl! focus:start]
+class EditUserPanel extends PanelComponent
 {
-    public Order $order;                    // Livewire ho každý request znovu načte z DB
+    public User $user;                      // Livewire ho každý request znovu načte z DB
 
     public function panel(): Panel
     {
         return Panel::make()
-            ->record($this->order)          // 1. záznam, který každé entry čte i zapisuje
-            ->columns(2)
+            ->record($this->user)           // 1. záznam, který každé entry čte i zapisuje
             ->schema([                       // 2. co zobrazit / editovat
-                TextInputEntry::make('reference')->rules(['required']),
-                SelectEntry::make('status')->options(OrderStatus::class),
-                ToggleEntry::make('is_paid')->label('Zaplaceno'),
+                Section::make('Account') // [tl! focus:start]
+                    ->icon('user')
+                    ->description('Edits below write straight to the record — no Save button.')
+                    ->columns(2)
+                    ->schema([
+                        TextInputEntry::make('name')->label('Name')->rules(['required', 'min:2']),
+                        SelectEntry::make('role')->label('Role')->options([
+                            'viewer' => 'Viewer',
+                            'editor' => 'Editor',
+                            'manager' => 'Manager',
+                            'admin' => 'Admin',
+                        ]),
+                        ToggleEntry::make('is_active')->label('Active')->onColor('success'),
+                        TextEntry::make('email')->label('Email')->icon('envelope'), // read-only, smíchané s editovatelnými
+                    ]), // [tl! focus:end]
             ]);
     }
-} // [tl! focus:end]
+}
 ```
 
 Umísti ho na stránku jako každou Livewire komponentu:
 
 ```blade
-<livewire:edit-order-panel :order="$order" />
+<livewire:edit-user-panel :user="$user" />
 ```
 
-To je celé. Přepni switch `is_paid` a sloupec `orders.is_paid` se okamžitě aktualizuje; žádný formulář, žádné odeslání.
+<!-- preview: panels-editable -->
+
+To je celé. Přepni switch **Active** a sloupec `users.is_active` se okamžitě aktualizuje; žádný formulář, žádné odeslání. E-mail je obyčejné `TextEntry` — read-only entries se mísí do stejného schématu.
 
 > **Proč komponenta, ne jen `{{ $panel }}`?** Read-only infolisty jsou bezstavové, takže je můžete vypsat kdekoliv. Panel zapisuje, a proto potřebuje Livewire hostitele, který commit přijme. `PanelComponent` je tím hostitelem; pokud už komponentu máte, použijte místo dědění trait [`WithEditablePanel`](#prime-pouziti-traitu).
 

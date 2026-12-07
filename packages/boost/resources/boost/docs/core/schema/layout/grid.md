@@ -86,6 +86,38 @@ Grid::make()
 columns there are, take all of them", so it keeps working when you change the
 grid from two columns to three.
 
+Each child below says how many columns it takes, in a two-, three- and four-column layout:
+
+```php
+$form->schema([
+    Section::make('Two columns')
+        ->columns(2)
+        ->schema([
+            TextInput::make('two_a')->label('One column'),
+            TextInput::make('two_b')->label('Spans two')->columnSpan(2), // [tl! focus]
+        ]),
+
+    Grid::make()
+        ->columns(3)
+        ->schema([
+            TextInput::make('three_a')->label('One column'),
+            TextInput::make('three_b')->label('Spans two')->columnSpan(2),   // [tl! focus]
+            TextInput::make('three_c')->label('Spans three')->columnSpan(3), // [tl! focus]
+        ]),
+
+    Fieldset::make('Four columns')
+        ->columns(4)
+        ->schema([
+            TextInput::make('four_a')->label('One column'),
+            TextInput::make('four_b')->label('Spans two')->columnSpan(2),   // [tl! focus]
+            TextInput::make('four_c')->label('Spans three')->columnSpan(3), // [tl! focus]
+            TextInput::make('four_d')->label('Spans four')->columnSpan(4),  // [tl! focus]
+        ]),
+]);
+```
+
+<!-- preview: forms-grid-spans -->
+
 ## Responsive Columns
 
 When the int reflow is not what you want, say every breakpoint yourself:

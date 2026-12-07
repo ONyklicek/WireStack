@@ -30,11 +30,21 @@ vykreslí všechny obrázky. `stacked()` je překryje jako avatary, `stackLimit(
 omezí, kolik se jich vykreslí, a zbytek shrne do čipu `+N`.
 
 ```php
-ImageColumn::make('members')
+ImageColumn::make('avatar_url')
+    ->label('Single')
+    ->circular(),
+
+ImageColumn::make('photos')                 // pole tří URL
+    ->label('Gallery'),
+
+ImageColumn::make('team_avatars')           // pole šesti URL // [tl! focus:start]
+    ->label('Stacked (limit 3)')
     ->circular()
     ->stacked()                 // překryv s oddělujícím prstencem
-    ->stackLimit(3)             // vykreslí 3, zbytek jako „+N" (výchozí 3)
+    ->stackLimit(3),            // vykreslí 3, zbytek jako „+N" (výchozí 3) // [tl! focus:end]
 ```
+
+<!-- preview: table-image-gallery -->
 
 `stackLimit()` platí jen pro stack — galerie bez `stacked()` se zalomí a ukáže vše.
 

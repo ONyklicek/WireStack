@@ -18,7 +18,7 @@ class ExportAction extends HeaderAction
     {
         return static::make('export')
             ->label(Trans::get('wire-table::messages.export_label'))
-            ->icon('heroicon-o-arrow-down-tray')
+            ->icon('outline:arrow-down-tray')
             ->color('gray');
     }
 

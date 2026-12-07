@@ -73,15 +73,17 @@ publikovatelný partial místo řetězce ve vašem schématu.
 ## Rozdělení dlouhého formuláře
 
 ```php
-Html::heading('Kontakt'),              // [tl! focus]
-TextInput::make('email')->email(),
-TextInput::make('phone'),
+Html::heading('Billing details'),                     // [tl! focus]
+Html::paragraph('We never store card numbers.'),
+TextInput::make('name')->label('Name on the invoice'),
 
-Html::divider(),                       // [tl! focus]
+Html::divider(),                                      // [tl! focus]
 
-Html::heading('Fakturace'),            // [tl! focus]
-TextInput::make('vat_number'),
+Html::heading('Contact', 3),                             // [tl! focus]
+TextInput::make('phone')->label('Contact phone'),
 ```
+
+<!-- preview: field-html -->
 
 [`Section`](../../core/schema/layout/section.md) tohle dělá s kartou, skládáním
 a hlavičkovými akcemi; `Html::heading()` plus `Html::divider()` je plochá verze,

@@ -64,6 +64,8 @@ public function table(Table $table): Table
 }
 ```
 
+<!-- preview: table-export-defaults -->
+
 The download still happens through `exportTable('csv')`, `exportTable('xlsx')`, or `exportTable('pdf')`. The first `ExportAction` on the table provides the default export settings.
 
 ### Who may export

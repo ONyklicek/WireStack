@@ -90,11 +90,37 @@ Stat::make('Monthly Revenue', '$12,430')
 ->chart(array $data)   // array of numeric data points for SVG sparkline
 ```
 
+Four stats, each with its eight-point sparkline:
+
 ```php
-Stat::make('Active Users', '2,847')
-    ->chart([12, 15, 18, 14, 22, 25, 28, 32])
-    ->color('primary')
+StatsOverviewWidget::make()
+    ->columns(4)
+    ->stats([
+        Stat::make('Monthly revenue', '$48,320')
+            ->description('12.4% vs last month')
+            ->color('success')
+            ->icon('banknotes')
+            ->chart([18, 22, 19, 27, 24, 31, 29, 38]), // [tl! focus]
+        Stat::make('Active users', '8,294')
+            ->description('6.1% growth')
+            ->color('primary')
+            ->icon('users')
+            ->chart([30, 34, 33, 40, 44, 42, 49, 55]), // [tl! focus]
+        Stat::make('Open tickets', '47')
+            ->description('9 awaiting reply')
+            ->descriptionIcon('clock')
+            ->color('warning')
+            ->icon('inbox-arrow-down')
+            ->chart([12, 9, 14, 11, 16, 13, 10, 8]), // [tl! focus]
+        Stat::make('Churn rate', '1.8%')
+            ->description('0.3% lower than last month')
+            ->color('danger')
+            ->icon('heart')
+            ->chart([5, 4, 6, 5, 4, 3, 4, 3]), // [tl! focus]
+    ])
 ```
+
+<!-- preview: widgets-overview -->
 
 ### Stat API
 

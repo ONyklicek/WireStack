@@ -14,10 +14,14 @@ use NyonCode\WireTable\Columns\TextInputColumn;
 ## Základní použití
 
 ```php
-TextInputColumn::make('name')
-    ->rules(['required', 'string', 'max:255'])
+TextInputColumn::make('email')
+    ->label('Email (not fillable)')
+    ->rules(['required', 'email', 'max:255'])
     ->saveOnBlur()
+    ->fillable(false)
 ```
+
+<!-- preview: table-editable-fill -->
 
 ## Typy inputu
 

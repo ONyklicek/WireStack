@@ -114,9 +114,32 @@ S vlastním sloupcem:
 ```php
 return $table
     ->model(Task::class)
-    ->alwaysReorderable('position')
-    ->columns([...]);
+    ->alwaysReorderable('sort_order')    // [tl! focus]
+    ->selectable()
+    ->defaultSort('sort_order')
+    ->columns([
+        TextColumn::make('title')->label('Task')->searchable(),
+        BadgeColumn::make('status')
+            ->label('Status')
+            ->colors([
+                'todo' => 'gray',
+                'in_progress' => 'info',
+                'review' => 'warning',
+                'blocked' => 'danger',
+                'done' => 'success',
+            ]),
+        BadgeColumn::make('priority')
+            ->label('Priority')
+            ->colors([
+                'high' => 'danger',
+                'medium' => 'warning',
+                'low' => 'success',
+            ]),
+    ])
+    ->paginated(false);
 ```
+
+<!-- preview: sortable-detail -->
 
 V tomto režimu je tabulka vždy v reorder režimu -- žádné toggle tlačítko se nevykreslí a `$isReordering` je při mountu nastaveno na `true`. Cesta zpět k běžné tabulce neexistuje, a přesně proto reorder režim ponechává hledání a filtry funkční: vyhledávací pole by na vždy přeřaditelné tabulce jinak nikdy nic neudělalo.
 

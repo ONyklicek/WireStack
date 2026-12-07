@@ -23,16 +23,22 @@ TextColumn::make('order.customer.company.name') // 4 levels deep
 
 ## Aggregates
 
+A rollup over a relation is declared with one of the aggregate methods. It adds a
+`withCount` / `withSum` / … subquery to the table's query, and the column reads the
+attribute Eloquent writes — `{relation}_{function}[_{column}]`, so naming the
+column after it keeps sorting and exports on the same value. A dotted name such as
+`orders.count` is not an aggregate: it is read as an attribute of the relation.
+
 ```php
-TextColumn::make('orders.count')               // withCount
-TextColumn::make('items.sum.amount')           // withSum
-TextColumn::make('ratings.avg.score')          // withAvg
-TextColumn::make('bids.min.amount')            // withMin
-TextColumn::make('bids.max.amount')            // withMax
+TextColumn::make('orders_count')->counts('orders')                   // withCount
+TextColumn::make('items_sum_amount')->sums('items', 'amount')        // withSum
+TextColumn::make('ratings_avg_score')->averages('ratings', 'score')  // withAvg
+TextColumn::make('bids_min_amount')->mins('bids', 'amount')          // withMin
+TextColumn::make('bids_max_amount')->maxes('bids', 'amount')         // withMax
 ```
 
-Columns can also declare a relation rollup directly, including when the displayed
-column name is not the aggregate attribute:
+The column name may differ from the aggregate attribute; the rollup is still read
+from the attribute. The methods:
 
 ```php
 ->counts(string $relationship): static

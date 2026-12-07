@@ -62,6 +62,30 @@ there; a few examples:
 `document-text`, `envelope`, `funnel`, `magnifying-glass`, `pencil`, `qr-code`,
 `trash`, `user`, `wrench-screwdriver`, `x-mark`.
 
+Every one of those names is also in the **outline** set — Heroicons' 24×24
+stroke variant, registered under the `outline:` prefix. The same name with and
+without the prefix, side by side:
+
+```blade
+@php
+    $icons = [
+        'envelope', 'pencil', 'trash', 'user', 'funnel', 'cog-6-tooth', 'document-text', 'magnifying-glass',
+        'outline:envelope', 'outline:pencil', 'outline:trash', 'outline:user', 'outline:funnel', 'outline:cog-6-tooth', 'outline:document-text', 'outline:magnifying-glass',
+    ];
+@endphp
+
+<div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+    @foreach ($icons as $name) {{-- [tl! focus:start] --}}
+        <div class="flex flex-col items-center gap-2 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
+            <x-wire::icon :name="$name" class="h-6 w-6 text-gray-700 dark:text-gray-200" />
+            <code class="text-xs text-gray-500 dark:text-gray-400">{{ $name }}</code>
+        </div>
+    @endforeach {{-- [tl! focus:end] --}}
+</div>
+```
+
+<!-- preview: core-icons -->
+
 For IDE autocompletion you can reference icons through the `Icon` enum instead of
 raw strings:
 

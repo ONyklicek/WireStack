@@ -175,6 +175,8 @@ nebo seznam a drobečková navigace, po které se dá vyjít ven.
   zrovna stojíte, je způsob, jak soubor, který si nikdo nepamatuje založit,
   zůstane ztracený.
 
+<!-- preview: landing-media -->
+
 ## Neveřejné soubory a kdo je smí vidět
 
 Disk, který aplikace **publikuje** — tedy má `url` ve svém záznamu ve

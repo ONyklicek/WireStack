@@ -37,6 +37,19 @@ DateTimePicker::make('x')->mode('date')      // 'date', 'month', 'time', 'dateti
 > — otevírací doba, termíny — ukládá [`TimePicker`](time-picker.md) tutéž hodnotu,
 > ale vybírá ji ze seznamu v pevném intervalu.
 
+Picker v režimu `datetime` s vlastním formátem zobrazení:
+
+```php
+DateTimePicker::make('event_at')
+    ->label('Event start')
+    ->helperText('Pick a date and time.')
+    ->displayFormat('j. n. Y H:i')
+    ->closeOnDateSelection()
+    ->mode('datetime')
+```
+
+<!-- preview: field-date-time-picker -->
+
 ## Omezení data
 
 ```php
