@@ -44,8 +44,20 @@ try {
   check('and still shows what was saved until asked', (await eval_(`${field}.value`)) === original);
   await shot('01-offered');
 
+  // Restore is a $wire.$set: the input shows the draft at once, the server has it
+  // a roundtrip later. Type before that answer is back and it lands over the
+  // typing (on a slow runner it did, and the save then wrote the draft). Wait for
+  // the request, not just for the value.
+  await eval_(`(() => {
+    window.__inflight = 0; window.__sent = 0;
+    const original = window.fetch;
+    window.fetch = (...args) => {
+      window.__inflight++; window.__sent++;
+      return original(...args).finally(() => { window.__inflight--; });
+    };
+  })()`);
   await eval_(`document.querySelector('[data-testid=form-draft-restore]').click()`);
-  await waitFor(`${field}.value === ${JSON.stringify(`${original}-draft`)}`).catch(() => {});
+  await waitFor(`${field}.value === ${JSON.stringify(`${original}-draft`)} && window.__sent > 0 && window.__inflight === 0`).catch(() => {});
   check('Restore puts the draft into the form', (await eval_(`${field}.value`)) === `${original}-draft`);
   check('and the offer goes away', ! (await eval_(banner)));
 

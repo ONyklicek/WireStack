@@ -1,6 +1,7 @@
 import { computePosition, autoUpdate, flip, shift, offset, size } from '@floating-ui/dom'
 import { registerScrollLock } from './scroll-lock.js'
 import { registerSheetGesture } from './sheet.js'
+import { registerDeadMorphGuard } from './support/dead-morph.js'
 
 import { syncNodeOf } from './editable/sync'
 import { laneKey, runInLane } from './editable/lanes'
@@ -1158,6 +1159,8 @@ const registerWireCoreDropdown = () => {
     registerSheetGesture(window.Alpine)
     registerFocusTrap(window.Alpine)
     registerScrollLock(window.Alpine)
+    // Every page loads this bundle, so the one guard over every component lives here.
+    registerDeadMorphGuard(window.Alpine)
 }
 
 if (window.Alpine) {

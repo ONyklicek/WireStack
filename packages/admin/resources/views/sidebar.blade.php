@@ -106,7 +106,7 @@
                         type="search"
                         x-ref="filter"
                         x-model="query"
-                        x-on:keydown.escape.stop.prevent="clear()"
+                        x-on:keydown.escape="escape($event)"
                         x-on:keydown.down="enter($event)"
                         placeholder="{{ __('wire-admin::messages.filter') }}"
                         autocomplete="off"

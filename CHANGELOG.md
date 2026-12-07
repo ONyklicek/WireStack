@@ -246,6 +246,14 @@ removed in 3.0.
   combobox that holds its own value (a `Select` bound to a Livewire property, a select or ternary filter, a column
   filter) called a hand-off that only an editable table cell has. Every single pick and every clear logged
   `commit is not a function`. The value was saved all the same; the console is now clean.
+- **Saving and leaving at once no longer fills the console with errors.** A save still in flight when the
+  page changed was morphed over the old page after Alpine had torn it down, and every component with state on it
+  threw from a binding (`display is not defined` from the time wheel, `typing is not defined` from the date
+  picker). Nothing was visible, the tree was already out of the document. Core now skips initialising the clone
+  of an element that has left the document, so a late answer finishes with nothing to evaluate.
+- **Escape closes the mobile menu from an empty filter field.** The field above the admin menu kept every
+  Escape for itself, so a keyboard user whose caret was in it could not close the drawer. A filter with text in
+  it is still cleared first; an empty one lets Escape through.
 - **Inline edits, row drags and board moves work on PostgreSQL over a joined table.** A table sorted or filtered
   by a relation reads through an outer join, and PostgreSQL refuses `FOR UPDATE` over one, so the write failed on
   that database only. The lock now names the model's own table there.
