@@ -31,6 +31,8 @@ MetricColumn::make('items.sum.amount')->label('Volume')  // withSum
 MetricColumn::make('open_tickets')                       // an ordinary column works too
 ```
 
+<!-- preview: table-display-columns -->
+
 ## Adding a trend
 
 ```php

@@ -19,12 +19,17 @@ use NyonCode\WireForms\Components\TextInput;
 use NyonCode\WireForms\Components\Toggle;
 use NyonCode\WireTable\Columns\BadgeColumn;
 use NyonCode\WireTable\Columns\BooleanColumn;
+use NyonCode\WireTable\Columns\ButtonColumn;
 use NyonCode\WireTable\Columns\CheckboxColumn;
 use NyonCode\WireTable\Columns\ColorColumn;
+use NyonCode\WireTable\Columns\IconColumn;
 use NyonCode\WireTable\Columns\ImageColumn;
+use NyonCode\WireTable\Columns\MetricColumn;
+use NyonCode\WireTable\Columns\PollColumn;
 use NyonCode\WireTable\Columns\RatingColumn;
 use NyonCode\WireTable\Columns\SelectColumn;
 use NyonCode\WireTable\Columns\SplitColumn;
+use NyonCode\WireTable\Columns\StackedColumn;
 use NyonCode\WireTable\Columns\TagsColumn;
 use NyonCode\WireTable\Columns\TextColumn;
 use NyonCode\WireTable\Columns\TextInputColumn;
@@ -33,8 +38,10 @@ use NyonCode\WireTable\Concerns\WithTable;
 use NyonCode\WireTable\Enums\ColumnFilterLayout;
 use NyonCode\WireTable\Enums\FiltersLayout;
 use NyonCode\WireTable\Filters\DateFilter;
+use NyonCode\WireTable\Filters\NumberRangeFilter;
 use NyonCode\WireTable\Filters\QueryBuilderFilter;
 use NyonCode\WireTable\Filters\SelectFilter;
+use NyonCode\WireTable\Filters\TernaryFilter;
 use NyonCode\WireTable\Filters\TextFilter;
 use NyonCode\WireTable\Filters\TrashedFilter;
 use NyonCode\WireTable\Support\InactiveRow;
@@ -252,8 +259,12 @@ class TablePreview extends Component
                 ->paginated(false);
         }
 
-        if (in_array($this->variant, ['column-surfaces', 'trashed-filter'], true)) {
+        if (in_array($this->variant, ['column-surfaces', 'trashed-filter', 'ternary-range-filters'], true)) {
             return $this->documentsTable($table);
+        }
+
+        if ($this->variant === 'display-columns') {
+            return $this->displayColumnsTable($table);
         }
 
         if (in_array($this->variant, self::GESTURE_VARIANTS, true)) {
@@ -731,7 +742,75 @@ class TablePreview extends Component
             ]);
         }
 
+        if ($this->variant === 'ternary-range-filters') {
+            $table->filters([
+                TernaryFilter::make('is_published')
+                    ->label('Published')
+                    ->trueLabel('Published only')
+                    ->falseLabel('Drafts only'),
+                NumberRangeFilter::make('score')
+                    ->label('Score')
+                    ->min(0)
+                    ->max(5)
+                    ->step(0.5),
+            ]);
+        }
+
         return $table;
+    }
+
+    /**
+     * The read-only columns that draw something other than text: a stacked
+     * name over a detail, a state as an icon, a count
+     * from a relation, a state that polls, and a button per row.
+     */
+    private function displayColumnsTable(Table $table): Table
+    {
+        return $table
+            ->model(Invoice::class)
+            ->columns([
+                StackedColumn::make('customer_stack')
+                    ->label('Customer')
+                    ->primary('customer')
+                    ->secondary('number'),
+                IconColumn::make('status')
+                    ->label('Paid')
+                    ->icons([
+                        'paid' => 'check-circle',
+                        'pending' => 'clock',
+                        'overdue' => 'exclamation-triangle',
+                    ])
+                    ->colors([
+                        'paid' => 'success',
+                        'pending' => 'warning',
+                        'overdue' => 'danger',
+                    ]),
+                MetricColumn::make('items_count')->counts('items')->label('Lines'),
+                PollColumn::make('status')
+                    ->label('Payment')
+                    ->badge()
+                    ->intervalSeconds(30)
+                    ->stateDisplays([
+                        'pending' => 'Waiting for payment',
+                        'paid' => 'Settled',
+                        'overdue' => 'Reminder sent',
+                    ])
+                    ->colors([
+                        'pending' => 'warning',
+                        'paid' => 'success',
+                        'overdue' => 'danger',
+                    ]),
+                ButtonColumn::make('open')
+                    ->label('')
+                    ->buttonLabel('Open')
+                    ->buttonIcon('outline:eye')
+                    ->buttonColor('primary')
+                    ->actionUrl(fn () => '#'),
+            ])
+            ->searchable(false)
+            ->paginated()
+            ->perPage(5)
+            ->defaultSort('id', 'asc');
     }
 
     /**

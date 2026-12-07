@@ -40,6 +40,8 @@ StackedColumn::make('user')
     ->circular()
 ```
 
+<!-- preview: table-display-columns -->
+
 ## Vlastní stack
 
 ```php

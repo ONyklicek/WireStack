@@ -36,6 +36,8 @@ PollColumn::make('status')
     ])
 ```
 
+<!-- preview: table-display-columns -->
+
 ## Job Status Preset
 
 ```php

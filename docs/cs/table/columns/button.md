@@ -21,6 +21,8 @@ ButtonColumn::make('view')
     ->actionUrl(fn ($record) => route('users.show', $record), openInNewTab: true)
 ```
 
+<!-- preview: table-display-columns -->
+
 ## Akční tlačítko (Livewire)
 
 ```php

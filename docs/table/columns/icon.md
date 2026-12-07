@@ -33,6 +33,8 @@ Both maps are keyed by the **state**. A state the map does not mention falls bac
 to the column's own `->icon()` / `->color()` — to `gray` when no colour is set,
 and to no icon when no icon is set.
 
+<!-- preview: table-display-columns -->
+
 ## Dynamic Resolution
 
 ```php

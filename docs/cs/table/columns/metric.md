@@ -31,6 +31,8 @@ MetricColumn::make('items.sum.amount')->label('Objem')   // withSum
 MetricColumn::make('open_tickets')                       // obyčejný sloupec taky funguje
 ```
 
+<!-- preview: table-display-columns -->
+
 ## Přidání trendu
 
 ```php

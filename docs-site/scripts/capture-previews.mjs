@@ -252,6 +252,13 @@ const captures = [
     alsoInclude: ['.wire-mention-suggestions'],
     wait: 3000,
   },
+  { slug: 'table-display-columns', path: 'table-display-columns' },
+  {
+    slug: 'table-ternary-range-filters',
+    path: 'table-ternary-range-filters',
+    action: `document.querySelector('[data-testid="table-filters-trigger"]')?.click();`,
+    wait: 900,
+  },
   // Frames that are a fixed height: shot at the height of their content.
   ...[
     'forms-repeater-table', 'forms-repeater-controls', 'forms-grid-spans',

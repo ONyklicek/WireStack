@@ -33,6 +33,8 @@ Obě mapy jsou klíčované **stavem**. Stav, který mapa neuvádí, spadne zpě
 vlastní `->icon()` / `->color()` sloupce — bez nastavené barvy na `gray`, bez
 nastavené ikony se ikona nezobrazí.
 
+<!-- preview: table-display-columns -->
+
 ## Dynamické resolvování
 
 ```php

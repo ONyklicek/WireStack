@@ -20,6 +20,8 @@ NumberRangeFilter::make('price')
     ->step(0.01)
 ```
 
+<!-- preview: table-ternary-range-filters -->
+
 ## Integer Range
 
 ```php

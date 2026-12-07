@@ -25,6 +25,8 @@ TernaryFilter::make('is_active')
 // No: WHERE is_active = 0
 ```
 
+<!-- preview: table-ternary-range-filters -->
+
 ## Nullable Column
 
 ```php

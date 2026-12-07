@@ -349,6 +349,8 @@ $previewMeta += [
     'field-tiptap-mentions' => ['title' => 'Mentions', 'caption' => 'Typing # opens the suggestion list, grouped by model and searched as you type.'],
     'auth-verify-email-code' => ['title' => 'Confirming An Address By Code', 'caption' => 'Six boxes for the code that was mailed, with a way to send it again.'],
     'profile-browser-sessions' => ['title' => 'Browser Sessions', 'caption' => 'Every device this account is signed in on, this one marked, and one button that signs out the rest.'],
+    'table-display-columns' => ['title' => 'Display Columns', 'caption' => 'A stacked customer over the invoice number with a generated avatar, an icon per state, a line count, a polled payment state and a button per row.'],
+    'table-ternary-range-filters' => ['title' => 'Yes/No And Range Filters', 'caption' => 'The filter panel with a ternary Published filter and a From–To score range.'],
     'field-radio' => ['title' => 'Card Variant', 'caption' => 'Cards with an icon and a description; the selected card carries the accent ring.'],
     'field-radio-segmented' => ['title' => 'Segmented Variant', 'caption' => 'A compact segmented control — a pill highlight slides over a shared track.'],
     'field-radio-buttons' => ['title' => 'Buttons Variant', 'caption' => 'Separate buttons; the selected one is filled with the accent color.'],
