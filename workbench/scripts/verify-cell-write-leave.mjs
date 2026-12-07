@@ -40,7 +40,7 @@ const url = process.env.PREVIEW_URL ?? `${origin}/previews/table-editable-row-pa
 const db = process.env.PREVIEW_DB ?? 'vendor/orchestra/testbench-core/laravel/database/database.sqlite';
 const flag = process.env.SLOW_FLAG ?? 'vendor/orchestra/testbench-core/laravel/storage/framework/slow-cell-write';
 
-const sql = (query) => execFileSync('sqlite3', [db, query], { encoding: 'utf8' }).trim();
+const sql = (query) => execFileSync('sqlite3', ['-cmd', '.timeout 5000', db, query], { encoding: 'utf8' }).trim();
 const db1 = (col) => sql(`select ${col} from users where id = 1`);
 const slow = (ms) => (ms ? writeFileSync(flag, String(ms)) : rmSync(flag, { force: true }));
 const stamp = Date.now();
