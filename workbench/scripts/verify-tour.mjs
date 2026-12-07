@@ -83,7 +83,9 @@ try {
   // Step one is `admin-sidebar` at `right-start`: the panel must sit to the
   // right of the sidebar and overlap it vertically. Asserted as a relationship
   // rather than as coordinates, which would pin the sidebar's width.
-  const anchored = await eval_(`(() => {
+  // Floating UI places the panel a frame or two after it renders; measured
+  // before that, it sits at left 0. Wait for the relationship, then report it.
+  const anchoredProbe = `(() => {
     const sidebar = document.querySelector('[data-wire="admin-sidebar"]');
     const panel = document.querySelector('[data-wire="tour-panel"]');
     if (! sidebar || ! panel) return { ok: false, why: 'missing element' };
@@ -93,7 +95,9 @@ try {
       ok: p.left >= s.right - 4 && p.top < s.bottom && p.bottom > s.top,
       why: 'sidebar right ' + Math.round(s.right) + ', panel left ' + Math.round(p.left),
     };
-  })()`);
+  })()`;
+  await waitFor(`${anchoredProbe}.ok`);
+  const anchored = await eval_(anchoredProbe);
   check('the panel is positioned against the element its step names', anchored.ok, anchored.why);
 
   check('the highlight ring is drawn over that element', await eval_(`(() => {

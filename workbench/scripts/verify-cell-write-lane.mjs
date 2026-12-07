@@ -46,7 +46,7 @@ const url = process.env.PREVIEW_URL
   ?? `${process.env.PREVIEW_ORIGIN ?? 'http://127.0.0.1:8085'}/previews/table-editable-row-partials`;
 const db = process.env.PREVIEW_DB ?? 'vendor/orchestra/testbench-core/laravel/database/database.sqlite';
 
-const sql = (query) => execFileSync('sqlite3', [db, query], { encoding: 'utf8' }).trim();
+const sql = (query) => execFileSync('sqlite3', ['-cmd', '.timeout 5000', db, query], { encoding: 'utf8' }).trim();
 const stamp = Date.now();
 
 const { page, eval_, shot, shotDir, consoleErrors, badResponses, close } = await openPage({

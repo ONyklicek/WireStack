@@ -67,6 +67,10 @@ const helpers = (prefix) => `
     await eval_(`click('toggle')`);
     await waitFor(`!! tid('month-toggle')`);
     check('the desktop header opens month and year grids', await eval_(`!! tid('year-toggle') && ! tid('hours-up')`));
+    // Focus lands a tick after the panel renders; on a slow runner the check
+    // read it before, and the pending focusGrid() then put the view back to days
+    // under the year-toggle click that followed. Wait for it.
+    await waitFor(`document.activeElement?.dataset?.date === '2026-06-15'`);
     check('the toggle puts keyboard focus on the picked day',
       await eval_(`document.activeElement?.dataset?.date`) === '2026-06-15');
 

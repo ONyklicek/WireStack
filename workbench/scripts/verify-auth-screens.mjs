@@ -125,10 +125,12 @@ try {
   // The half a markup test cannot see: focus() on an element that is still
   // hidden is a no-op that reports nothing, so the switch is only finished if
   // the caret ends up in the field it just revealed.
+  await waitFor(`document.activeElement?.name === 'recovery_code'`, 4000);
   check('and puts the caret in it', await eval_(`document.activeElement?.name === 'recovery_code'`));
 
   await eval_(`document.querySelector('[data-testid="auth-two-factor-toggle"]').click()`);
   await waitFor(`!! document.querySelector('[data-testid="form-otp-code-0"]')?.offsetParent`, 4000);
+  await waitFor(`document.activeElement?.dataset.testid === 'form-otp-code-0'`, 4000);
   check('and switches back, into the first box', await eval_(`
     document.activeElement?.dataset.testid === 'form-otp-code-0'
   `));
