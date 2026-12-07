@@ -44,8 +44,25 @@ try {
   check('and still shows what was saved until asked', (await eval_(`${field}.value`)) === original);
   await shot('01-offered');
 
+  // Restore is a live $set: the field shows the draft at once, but the round
+  // trip is still out. Typing before it lands lets its answer write the draft
+  // back over what was typed, and the save below then stores the draft — which
+  // the next run reads as the "original". So the click waits for the request to
+  // come back, counted rather than slept on. Counted per message, not per
+  // request: a request's onFinish fires when the HTTP answer arrives, before
+  // the snapshot is merged and the page morphed, so typing on that signal still
+  // lost the race now and then. A message finishes after both.
+  await eval_(`(() => {
+    window.__draftRequests = { out: 0, done: 0 };
+    window.Livewire.interceptMessage(({ onFinish }) => {
+      window.__draftRequests.out++;
+      onFinish(() => { window.__draftRequests.out--; window.__draftRequests.done++; });
+    });
+    return true;
+  })()`);
   await eval_(`document.querySelector('[data-testid=form-draft-restore]').click()`);
   await waitFor(`${field}.value === ${JSON.stringify(`${original}-draft`)}`).catch(() => {});
+  await waitFor(`window.__draftRequests.done > 0 && window.__draftRequests.out === 0`).catch(() => {});
   check('Restore puts the draft into the form', (await eval_(`${field}.value`)) === `${original}-draft`);
   check('and the offer goes away', ! (await eval_(banner)));
 
