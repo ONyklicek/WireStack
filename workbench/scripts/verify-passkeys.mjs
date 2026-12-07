@@ -110,16 +110,23 @@ try {
   await shot('02-card-registered');
 
   // ── 3. Sign out, and sign back in with it ────────────────────────────────
+  // Signed out by the form's own request, and only then off to the sign-in
+  // screen. Submitting the form and navigating straight after raced the two: a
+  // /login that reached the server before the sign-out was answered by
+  // Fortify's guest redirect, to /home, and the screen under test never loaded.
   await eval_(`
     (() => {
       const form = document.querySelector('[data-testid="auth-sign-out"]')?.closest('form');
-      if (form) form.submit();
+      window.__signedOut = false;
+      if (! form) return;
+      fetch(form.action, { method: 'POST', body: new FormData(form), credentials: 'same-origin', redirect: 'manual' })
+        .finally(() => { window.__signedOut = true; });
     })()
   `);
-  await waitFor(`window.location.pathname !== '/previews/routed/users/profile'`, 10000);
+  await waitFor(`window.__signedOut === true`, { timeout: 10000 });
 
   await eval_(`window.location.href = ${JSON.stringify(`${origin}/login`)}`);
-  await waitFor(`!! document.querySelector('[data-testid="auth-passkey-button"]')`, 12000);
+  await waitFor(`window.location.pathname === '/login' && !! document.querySelector('[data-testid="auth-passkey-button"]')`, { timeout: 12000 });
   await waitFor(`!! window.Alpine`, 8000);
   // The button is shown, and the address field given its webauthn token, once
   // the page has asked the browser whether it supports passkeys, which is a
