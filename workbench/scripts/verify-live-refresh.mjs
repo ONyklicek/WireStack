@@ -130,9 +130,20 @@ try {
   });
 
   const us = await open();
+  // A screenshot is evidence, not a check. On the Linux CI runner one never came
+  // back (the mid-edit frame) and the sweep killed the driver after every check
+  // had already passed; a frame that does not arrive in 15s is reported and
+  // skipped.
   const shot = async (name) => {
-    const { data } = await us.page('Page.captureScreenshot', { format: 'png' });
-    await writeFile(join(shotDir, `${name}.png`), Buffer.from(data, 'base64'));
+    const frame = await Promise.race([
+      us.page('Page.captureScreenshot', { format: 'png' }),
+      sleep(15000).then(() => null),
+    ]);
+    if (! frame) {
+      console.log(`NOTE  screenshot ${name} did not arrive in 15s, skipped`);
+      return;
+    }
+    await writeFile(join(shotDir, `${name}.png`), Buffer.from(frame.data, 'base64'));
   };
 
   const booted = await us.eval_(`typeof Alpine !== 'undefined' && !!cell('email') && !!sync('email')`);
