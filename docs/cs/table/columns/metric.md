@@ -13,10 +13,11 @@ use NyonCode\WireTable\Columns\MetricColumn;
 
 ## Jak to funguje
 
-Nic neagreguje. Tečková notace už převádí cestu přes relaci na `withCount` /
-`withSum` poddotaz, takže `MetricColumn::make('orders.count')` je pořád ten jeden
-dotaz, co byl vždycky — viz [Cesty přes relace](relations.md#agregaty). Co ten typ
-přidává, je prezentace:
+Sám nic neagreguje. Rollup se deklaruje na sloupci — `->counts('orders')`,
+`->sums('items', 'line_total')` — a stane se z něj `withCount` / `withSum`
+poddotaz v jednom dotazu tabulky, stejně jako u každého jiného sloupce; viz
+[Cesty přes relace](relations.md#agregaty). Tečkový název jako `orders.count` se
+čte jako atribut relace, nepočítá se. Co ten typ přidává, je prezentace:
 
 - výchozí hodnoty pro čísla, sdílené s [MoneyColumn](money.md) — zarovnání
   doprava, tabulární číslice, nezalamování — takže čísla lícují po sloupci dolů
@@ -102,13 +103,14 @@ Tah se řídí barvou sloupce, nebo tou, která je řečená jen pro trend:
 
 ```php
 MetricColumn::make('churn')->color('danger')                   // číslo i čára
-MetricColumn::make('orders.count')->trend($series, 'success')  // jen čára
+MetricColumn::make('orders_count')->counts('orders')->trend($series, 'success')  // jen čára
 ```
 
 ## Přepsání výchozích hodnot
 
 ```php
-MetricColumn::make('orders.count')
+MetricColumn::make('orders_count')
+    ->counts('orders')
     ->alignment('left')     // …a přestává být metrikou stacked karty
     ->textSize('lg')
 ```

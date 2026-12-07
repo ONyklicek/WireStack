@@ -69,14 +69,12 @@ docs/table/advanced.md#889546ac
 docs/table/advanced.md#725ac5c0
 docs/table/advanced.md#a700366b
 docs/table/advanced.md#f8560000
-docs/table/advanced.md#a7705baa
 docs/table/columns/badge.md#bfc1115c
 docs/table/columns/button.md#eae03f5b
 docs/table/columns/button.md#e1071dce
 docs/table/columns/casts.md#95b1ecc3
 docs/table/columns/casts.md#e0f4a1d0
 docs/table/columns/editing.md#51ad2350
-docs/table/columns/patterns.md#ca5badb8
 docs/table/columns/patterns.md#c87baab9
 docs/table/columns/patterns.md#c98a78b0
 docs/table/columns/poll.md#465391df
@@ -99,7 +97,6 @@ docs/table/notifications.md#fc440bb5
 docs/table/notifications.md#9995c593
 docs/table/overview.md#96b99d03
 docs/table/overview.md#72eb44fa
-docs/table/overview.md#1f1f46d8
 docs/table/overview.md#c8747835
 docs/table/overview.md#7d49f882
 docs/table/sub-rows.md#32b88fdb

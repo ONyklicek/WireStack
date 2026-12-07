@@ -1788,7 +1788,8 @@ class OrderTable extends Component
                     ->searchable()
                     ->searchColumns(['customer.name', 'customer.email']),
 
-                TextColumn::make('items.count')
+                TextColumn::make('items_count')
+                    ->counts('items') // [tl! focus]
                     ->label('Items')
                     ->alignCenter()
                     ->sortable(),

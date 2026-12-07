@@ -980,10 +980,12 @@ $table->model(Invoice::class)
           TextColumn::make('client.company.name')  // vnořená relace
               ->label('Company')
               ->searchable(),
-          TextColumn::make('items.sum.amount')      // agregát
+          TextColumn::make('items_sum_amount')      // agregát
+              ->sums('items', 'amount') // [tl! focus]
               ->label('Total')
               ->money('CZK'),
-          TextColumn::make('payments.count')        // count agregát
+          TextColumn::make('payments_count')        // count agregát
+              ->counts('payments') // [tl! focus]
               ->label('Payments'),
           BadgeColumn::make('status')
               ->colors([...]),

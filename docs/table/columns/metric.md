@@ -13,10 +13,11 @@ use NyonCode\WireTable\Columns\MetricColumn;
 
 ## How It Works
 
-It aggregates nothing. Dot notation already turns a relation path into a
-`withCount` / `withSum` subquery, so `MetricColumn::make('orders.count')` is the
-same single query it always was — see [Relation Paths](relations.md#aggregates).
-What this type adds is presentation:
+It aggregates nothing itself. A rollup is declared on the column —
+`->counts('orders')`, `->sums('items', 'line_total')` — and becomes a `withCount` /
+`withSum` subquery on the table's one query, like on any other column; see
+[Relation Paths](relations.md#aggregates). A dotted name such as `orders.count` is
+read as a relation attribute, not counted. What this type adds is presentation:
 
 - the figure defaults it shares with [MoneyColumn](money.md) — right-aligned,
   tabular digits, no wrapping — so numbers line up down the column and the
@@ -102,13 +103,14 @@ The stroke follows the column's colour, or one stated for the trend alone:
 
 ```php
 MetricColumn::make('churn')->color('danger')             // both figure and line
-MetricColumn::make('orders.count')->trend($series, 'success')  // just the line
+MetricColumn::make('orders_count')->counts('orders')->trend($series, 'success')  // just the line
 ```
 
 ## Overriding the defaults
 
 ```php
-MetricColumn::make('orders.count')
+MetricColumn::make('orders_count')
+    ->counts('orders')
     ->alignment('left')     // …and it stops being the stacked card's metric
     ->textSize('lg')
 ```
