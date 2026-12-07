@@ -239,6 +239,9 @@ removed in 3.0.
 
 ### Fixed
 
+- **Escape closes the mobile menu from an empty filter field.** The field above the admin menu kept every
+  Escape for itself, so a keyboard user whose caret was in it could not close the drawer. A filter with text in
+  it is still cleared first; an empty one lets Escape through.
 - **Inline edits, row drags and board moves work on PostgreSQL over a joined table.** A table sorted or filtered
   by a relation reads through an outer join, and PostgreSQL refuses `FOR UPDATE` over one, so the write failed on
   that database only. The lock now names the model's own table there.
