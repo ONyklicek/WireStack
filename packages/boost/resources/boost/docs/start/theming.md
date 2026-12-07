@@ -81,8 +81,17 @@ Wire components are built on two Tailwind color scales: **`primary`** (accent �
 buttons, focus rings, active states) and **`gray`** (surfaces, borders, text).
 `primary` is **required** — without it, interactive elements render invisibly.
 
-Define it in your Tailwind config as shown in
+Define it in your Tailwind theme as shown in
 [Getting Started → Primary Color](getting-started.md#primary-color). In short:
+
+```css
+/* resources/css/app.css (Tailwind 4) */
+@theme {
+    --color-primary-50: var(--color-indigo-50);
+    /* …one line per step, 100 to 900… */
+    --color-primary-950: var(--color-indigo-950);
+}
+```
 
 ```js
 // tailwind.config.js (Tailwind 3)
@@ -98,7 +107,8 @@ module.exports = {
 ```
 
 To restyle neutrals (for example a warmer UI), point `gray` at another Tailwind
-scale such as `colors.zinc` or `colors.slate` the same way.
+scale the same way — `--color-gray-50: var(--color-zinc-50)` and so on for each
+step in `@theme`, or `gray: colors.zinc` in `tailwind.config.js`.
 
 > Because the palette is driven entirely by your Tailwind config, a custom theme
 > is a config change — you do not edit package CSS.
@@ -133,6 +143,22 @@ a typo costs you the change and not the colour.
 
 `primary` is deliberately not here: re-point `--color-primary-*` in your own
 `@theme` block, as [Colors](#colors) shows.
+
+**Tailwind has to see the classes.** A role resolves to class strings that live
+in the package's PHP source (`src/Foundation/Colors`), not in its views. If your
+`@source` lines or `content` paths name only `resources/views`, the shipped hues
+happen to compile because something else uses them, and a re-pointed one does
+not. Scan `src/` too, as [Getting Started](getting-started.md) lists.
+
+**`info` is the one informational colour.** A callout or alert asked for a hue it
+does not own — `purple`, `primary`, a typo — is drawn as the `info` role, so the
+default callout and that fallback move together when you change `info`.
+
+**What a role does not reach.** A field's validation error, the unread-count dot
+on the notification bell, the draft and impersonation banners and a handful of
+status lines are written as literal `red`/`amber`/`green` classes in their views.
+They do not follow `wire-core.colors` yet. The banners and the bell carry
+[styling hooks](#styling-hooks) you can restyle them by; a field error does not.
 
 ---
 

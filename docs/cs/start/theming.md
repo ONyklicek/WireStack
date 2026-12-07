@@ -82,8 +82,17 @@ Komponenty Wire stojí na dvou Tailwind škálách barev: **`primary`** (akcent 
 tlačítka, focus ringy, aktivní stavy) a **`gray`** (plochy, ohraničení, text).
 `primary` je **povinná** — bez ní se interaktivní prvky vykreslí neviditelně.
 
-Definujte ji v konfiguraci Tailwindu podle
+Definujte ji v tématu Tailwindu podle
 [Začínáme → Barva primary](getting-started.md#barva-primary). Stručně:
+
+```css
+/* resources/css/app.css (Tailwind 4) */
+@theme {
+    --color-primary-50: var(--color-indigo-50);
+    /* …jeden řádek na stupeň, 100 až 900… */
+    --color-primary-950: var(--color-indigo-950);
+}
+```
 
 ```js
 // tailwind.config.js (Tailwind 3)
@@ -99,7 +108,9 @@ module.exports = {
 ```
 
 Chcete-li přestylovat neutrály (například teplejší UI), nasměrujte `gray` na
-jinou Tailwind škálu jako `colors.zinc` nebo `colors.slate` stejným způsobem.
+jinou Tailwind škálu stejným způsobem — `--color-gray-50: var(--color-zinc-50)`
+a tak dál pro každý stupeň v `@theme`, nebo `gray: colors.zinc`
+v `tailwind.config.js`.
 
 > Protože je paleta řízena zcela vaší Tailwind konfigurací, vlastní téma je
 > změna konfigurace — neupravujete CSS balíčku.
@@ -135,6 +146,22 @@ takže překlep vás stojí tu změnu, ne barvu.
 
 `primary` tu záměrně není: přesměrujte `--color-primary-*` ve vlastním bloku
 `@theme`, jak ukazují [Barvy](#barvy).
+
+**Tailwind ty třídy musí vidět.** Role se překládá na řetězce tříd, které bydlí
+v PHP zdrojácích balíčku (`src/Foundation/Colors`), ne v jeho views. Pokud vaše
+řádky `@source` nebo cesty `content` jmenují jen `resources/views`, dodávané
+odstíny se zkompilují náhodou, protože je používá něco jiného, a přesměrovaný ne.
+Skenujte i `src/`, jak uvádí [Začínáme](getting-started.md).
+
+**`info` je jediná informační barva.** Callout nebo alert, který dostane odstín,
+jenž nevlastní — `purple`, `primary`, překlep — se vykreslí jako role `info`,
+takže výchozí callout a ten fallback se posunou spolu, když změníte `info`.
+
+**Kam role nedosáhne.** Validační chyba pole, tečka s počtem nepřečtených na
+zvonku notifikací, banner konceptu a impersonace a pár stavových řádků jsou ve
+svých views napsané jako literální třídy `red`/`amber`/`green`. Za
+`wire-core.colors` zatím nejdou. Bannery a zvonek nesou
+[styling hooky](#stylovaci-hooky), přes které je přestylujete; chyba pole ne.
 
 ---
 

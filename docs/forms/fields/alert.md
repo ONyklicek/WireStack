@@ -36,10 +36,13 @@ is for a sentence; markup belongs in [`Html`](html.md) or a
 
 **The colour vocabulary is shorter than it looks**, and this is the trap worth
 knowing. Colours resolve through the shared alert palette, a closed `match` over
-`success`/`emerald`, `green`, `warning`/`amber`, `yellow`, `danger`/`red`,
-`black` and `white`. **Everything else falls through to informational blue** —
-`->color('primary')` and `->color('purple')` both render blue, with no error. Use
-the four shortcuts and treat anything else as a request that may not be honoured.
+the four roles, `emerald`, `green`, `amber`, `yellow`, `red`, `cyan`, `gray`,
+`black` and `white`. **Everything else is drawn as the `info` role** —
+`->color('primary')` and `->color('purple')` both render as info, with no error.
+Info is cyan unless `wire-core.colors.info` says otherwise, so the default alert
+and the fallback are always one colour, and one setting moves both — see
+[Theming → Semantic roles](../../start/theming.md#semantic-roles). Use the four
+shortcuts and treat anything else as a request that may not be honoured.
 
 **Dismissing is Alpine and is not remembered.** The dismiss hides the box
 client-side with no round trip, and the alert is back on the next render — after
@@ -65,8 +68,9 @@ Alert::make('a')->warning();
 Alert::make('a')->danger();
 ```
 
-`->color()` also takes `emerald`, `green`, `yellow`, `red`, `amber`, `black` and
-`white`. Anything outside that list is info blue.
+`->color()` also takes `emerald`, `green`, `yellow`, `red`, `amber`, `cyan`,
+`gray`, `black` and `white`. Anything outside that list renders as the `info`
+role.
 
 ## Dismissible
 
@@ -158,7 +162,7 @@ suspended, rather than on the next round trip.
 ->message(string|Closure|null $message)   // the body — an alias of content(), and escaped
 ->content(string|Closure|null $content)   // the same thing, under the shared name
 ->title(string|Closure|null $title)       // bold line above the body
-->color(string|Color $color)              // 'info' (default)|'success'|'warning'|'danger'|'emerald'|'green'|'amber'|'yellow'|'red'|'black'|'white' — anything else is info blue
+->color(string|Color $color)              // 'info' (default)|'success'|'warning'|'danger'|'emerald'|'green'|'amber'|'yellow'|'red'|'cyan'|'gray'|'black'|'white' — anything else renders as the info role
 ->info()                                  // shortcut for color('info')
 ->success()                               // shortcut for color('success')
 ->warning()                               // shortcut for color('warning')
