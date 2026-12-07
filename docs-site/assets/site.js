@@ -214,6 +214,31 @@
   const copiedLabel = body.dataset.copiedLabel || 'Copied';
   const copyAriaLabel = body.dataset.copyAriaLabel || 'Copy code';
 
+  // The Clipboard API is missing on a non-secure origin and in older browsers,
+  // and writeText rejects without permission: fall back to execCommand then.
+  const copyToClipboard = async (text) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      let copied = false;
+      try {
+        copied = document.execCommand('copy');
+      } catch {
+        copied = false;
+      }
+      area.remove();
+      return copied;
+    }
+  };
+
   document.querySelectorAll('.docs-article pre').forEach((pre) => {
     const wrapper = document.createElement('div');
     wrapper.className = 'code-block';
@@ -230,17 +255,7 @@
 
     button.addEventListener('click', async () => {
       const code = pre.querySelector('code')?.innerText ?? pre.innerText;
-      try {
-        await navigator.clipboard.writeText(code);
-      } catch {
-        const range = document.createRange();
-        range.selectNodeContents(pre);
-        const sel = window.getSelection();
-        sel.removeAllRanges();
-        sel.addRange(range);
-        document.execCommand('copy');
-        sel.removeAllRanges();
-      }
+      await copyToClipboard(code);
       button.classList.add('is-copied');
       button.querySelector('span').textContent = copiedLabel;
       setTimeout(() => {
@@ -255,11 +270,7 @@
   document.querySelectorAll('[data-copy-text]').forEach((button) => {
     const label = button.querySelector('span');
     button.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(button.dataset.copyText);
-      } catch {
-        return;
-      }
+      if (!(await copyToClipboard(button.dataset.copyText))) return;
       button.classList.add('is-copied');
       if (label) label.textContent = copiedLabel;
       setTimeout(() => {
