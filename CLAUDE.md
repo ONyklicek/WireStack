@@ -371,6 +371,39 @@ npm run docs:examples
 npm run docs:verify-ui
 ```
 
+## A Red Browser Driver In CI
+
+`browser-drivers.yml` runs every `workbench/scripts/verify-*.mjs` on Linux; most
+were written on a Mac. Before changing a driver or the code, find out which of
+the two is wrong.
+
+1. **Read it.** `gh run view <run> --log-failed` gives each `FAIL` line with the
+   check's name and what it measured. A failed shard keeps an artifact
+   (`gh run download <run>`): the driver's whole run (`wire-driver-<name>.log`),
+   the preview server's log and the screenshots.
+2. **Reproduce it.** `npm run verify:drivers -- <name>`. Green on the Mac means
+   CI's conditions are missing locally: run Chrome through a wrapper adding
+   `--blink-settings=primaryHoverType=1,availableHoverTypes=1,primaryPointerType=1,availablePointerTypes=1`
+   (no mouse), or hold the page's Livewire answers back (wrap `fetch` and delay
+   the response 800ms) to play a slow runner.
+3. **Known causes:**
+   - *hover styles absent:* the runner has no pointing device; the workflow's
+     CHROME_BIN wrapper declares one. A driver run by hand on Linux needs it too;
+   - *a scrollbar measures 15px:* Linux draws classic scrollbars, macOS overlays
+     (0px). Compare with an unstyled element, never with a constant;
+   - *the server's answer lands over the driver's next step:* the driver acted
+     before Livewire was done. Wait for the message to finish
+     (`Livewire.interceptMessage(({ onFinish }) => …)`), not for `fetch`, whose
+     promise settles before the snapshot is merged and the page morphed;
+   - *`DevTools endpoint never came up`:* Chrome did not start. `lib/cdp.mjs`
+     starts it once more and puts its stderr in the error; inline drivers do not;
+   - *`… is not defined` from an Alpine binding after a navigation:* a late
+     answer morphed over a torn-down page; `support/dead-morph.js` owns that.
+4. **Then decide.** A driver that caught a real bug stays as it is and the code
+   is fixed, with the driver failing before and passing after. A driver is
+   changed only when it assumed a Mac or did not wait for the server, and the
+   commit says which.
+
 ## Deep Docs
 
 - `AI_CODING_STANDARD.md`
