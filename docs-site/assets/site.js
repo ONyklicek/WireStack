@@ -214,6 +214,31 @@
   const copiedLabel = body.dataset.copiedLabel || 'Copied';
   const copyAriaLabel = body.dataset.copyAriaLabel || 'Copy code';
 
+  // The Clipboard API is missing on a non-secure origin and in older browsers,
+  // and writeText rejects without permission: fall back to execCommand then.
+  const copyToClipboard = async (text) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      let copied = false;
+      try {
+        copied = document.execCommand('copy');
+      } catch {
+        copied = false;
+      }
+      area.remove();
+      return copied;
+    }
+  };
+
   document.querySelectorAll('.docs-article pre').forEach((pre) => {
     const wrapper = document.createElement('div');
     wrapper.className = 'code-block';
@@ -230,22 +255,27 @@
 
     button.addEventListener('click', async () => {
       const code = pre.querySelector('code')?.innerText ?? pre.innerText;
-      try {
-        await navigator.clipboard.writeText(code);
-      } catch {
-        const range = document.createRange();
-        range.selectNodeContents(pre);
-        const sel = window.getSelection();
-        sel.removeAllRanges();
-        sel.addRange(range);
-        document.execCommand('copy');
-        sel.removeAllRanges();
-      }
+      await copyToClipboard(code);
       button.classList.add('is-copied');
       button.querySelector('span').textContent = copiedLabel;
       setTimeout(() => {
         button.classList.remove('is-copied');
         button.querySelector('span').textContent = copyLabel;
+      }, 1600);
+    });
+  });
+
+  // A button that carries its own text to copy — the landing page's install
+  // snippet, which is not a <pre> in an article and so is not wrapped above.
+  document.querySelectorAll('[data-copy-text]').forEach((button) => {
+    const label = button.querySelector('span');
+    button.addEventListener('click', async () => {
+      if (!(await copyToClipboard(button.dataset.copyText))) return;
+      button.classList.add('is-copied');
+      if (label) label.textContent = copiedLabel;
+      setTimeout(() => {
+        button.classList.remove('is-copied');
+        if (label) label.textContent = copyLabel;
       }, 1600);
     });
   });
@@ -615,13 +645,15 @@
 
     // Home hero: a single entrance timeline on load.
     if (document.querySelector('.home-hero-inner')) {
-      const bits = ['.hero-badge', '.home-hero h1', '.home-hero .lead', '.hero-actions > *'];
+      const bits = ['.hero-badge', '.home-hero h1', '.home-hero .lead', '.home-hero .install-snippet', '.home-hero .hero-actions > *', '.hero-meta'];
       gsap.set(bits, { opacity: 0, y: 22 });
       gsap.timeline({ defaults: { ease: 'power3.out', duration: 0.85 } })
         .to('.hero-badge', { opacity: 1, y: 0 })
         .to('.home-hero h1', { opacity: 1, y: 0 }, '-=0.6')
         .to('.home-hero .lead', { opacity: 1, y: 0 }, '-=0.6')
-        .to('.hero-actions > *', { opacity: 1, y: 0, stagger: 0.09 }, '-=0.55');
+        .to('.home-hero .install-snippet', { opacity: 1, y: 0 }, '-=0.6')
+        .to('.home-hero .hero-actions > *', { opacity: 1, y: 0, stagger: 0.09 }, '-=0.55')
+        .to('.hero-meta', { opacity: 1, y: 0 }, '-=0.5');
     }
 
     // Home sections + card grids.
