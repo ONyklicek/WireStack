@@ -6,8 +6,8 @@ namespace NyonCode\WireTable\Concerns;
 
 use Closure;
 use Illuminate\Database\Eloquent\Model;
-use NyonCode\WireCore\Foundation\Concerns\HasColor;
 use NyonCode\WireCore\Foundation\Enums\Breakpoint;
+use NyonCode\WireCore\Foundation\View\Palette;
 use NyonCode\WireCore\Foundation\View\Skeleton;
 use NyonCode\WireTable\Columns\Column;
 use NyonCode\WireTable\Enums\TableLayout;
@@ -387,7 +387,7 @@ trait StacksOnMobile
     {
         $tint = $record === null ? null : $this->getRowColor($record);
         $background = $tint !== null
-            ? HasColor::getRowTintClasses($tint)
+            ? Palette::getRowTintClasses($tint)
             : 'bg-white dark:bg-gray-800';
 
         return trim(

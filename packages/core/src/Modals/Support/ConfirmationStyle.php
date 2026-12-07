@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace NyonCode\WireCore\Modals\Support;
 
-use NyonCode\WireCore\Foundation\Concerns\HasColor;
+use NyonCode\WireCore\Foundation\View\Palette;
 
 /**
  * Presentation resolver for the confirmation dialog shell.
@@ -110,12 +110,12 @@ final class ConfirmationStyle
 
     public function iconBgClass(): string
     {
-        return HasColor::getModalIconBgClass($this->iconColor);
+        return Palette::getModalIconBgClass($this->iconColor);
     }
 
     public function iconColorClass(): string
     {
-        return HasColor::getModalIconTextClass($this->iconColor);
+        return Palette::getModalIconTextClass($this->iconColor);
     }
 
     public function submitButtonClasses(): string
@@ -124,6 +124,6 @@ final class ConfirmationStyle
 
         // Delegate the hue map to the canonical owner so this footer stays in
         // sync with the table action modal footers instead of re-encoding it.
-        return "{$base} ".HasColor::getModalSubmitButtonClasses($this->color ?? 'primary');
+        return "{$base} ".Palette::getModalSubmitButtonClasses($this->color ?? 'primary');
     }
 }

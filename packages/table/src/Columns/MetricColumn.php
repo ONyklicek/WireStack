@@ -6,7 +6,7 @@ namespace NyonCode\WireTable\Columns;
 
 use Closure;
 use Illuminate\Database\Eloquent\Model;
-use NyonCode\WireCore\Foundation\Concerns\HasColor;
+use NyonCode\WireCore\Foundation\View\Palette;
 use NyonCode\WireCore\Foundation\View\Sparkline;
 use NyonCode\WireTable\Concerns\RendersAsFigure;
 
@@ -108,7 +108,7 @@ class MetricColumn extends TextColumn
      */
     public function getTrendColorClass(): string
     {
-        return HasColor::getFillTextClasses($this->trendColor ?? $this->getColor() ?? 'primary');
+        return Palette::getFillTextClasses($this->trendColor ?? $this->getColor() ?? 'primary');
     }
 
     public function renderCell(Model $record): string

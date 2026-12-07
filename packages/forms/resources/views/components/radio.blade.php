@@ -1,5 +1,5 @@
 @php
-    use NyonCode\WireCore\Foundation\Concerns\HasColor;
+    use NyonCode\WireCore\Foundation\View\Palette;
     use NyonCode\WireForms\Components\Radio;
 
     assert($field instanceof Radio);
@@ -32,7 +32,7 @@
             'opacity-60' => $disabled,
         ]) role="radiogroup">
         @foreach($options as $value => $label)
-            @php $cc = HasColor::getChoiceColorClasses($optionColors[$value] ?? $groupColor); $off = $disabled || isset($disabledKeys[(string) $value]); @endphp
+            @php $cc = Palette::getChoiceColorClasses($optionColors[$value] ?? $groupColor); $off = $disabled || isset($disabledKeys[(string) $value]); @endphp
             <label @class([
                     'group relative flex flex-1 items-center justify-center rounded-md font-medium transition-colors duration-150 sm:flex-none',
                     $sizeClasses,
@@ -75,7 +75,7 @@
             'opacity-60' => $disabled,
         ]) role="radiogroup">
         @foreach($options as $value => $label)
-            @php $cc = HasColor::getChoiceColorClasses($optionColors[$value] ?? $groupColor); $off = $disabled || isset($disabledKeys[(string) $value]); @endphp
+            @php $cc = Palette::getChoiceColorClasses($optionColors[$value] ?? $groupColor); $off = $disabled || isset($disabledKeys[(string) $value]); @endphp
             <label @class([
                     'relative',
                     'cursor-pointer' => !$off,
@@ -124,7 +124,7 @@
             'grid-cols-1 sm:grid-cols-none sm:grid-flow-col sm:auto-cols-fr' => $field->isInline(),
         ])>
         @foreach($options as $value => $label)
-            @php $cc = HasColor::getChoiceColorClasses($optionColors[$value] ?? $groupColor); $off = $disabled || isset($disabledKeys[(string) $value]); @endphp
+            @php $cc = Palette::getChoiceColorClasses($optionColors[$value] ?? $groupColor); $off = $disabled || isset($disabledKeys[(string) $value]); @endphp
             <label @class([
                     'relative block',
                     'cursor-pointer' => !$off,
@@ -172,7 +172,7 @@
             'flex flex-wrap gap-4' => $field->isInline(),
         ])>
         @foreach($options as $value => $label)
-            @php $cc = HasColor::getChoiceColorClasses($optionColors[$value] ?? $groupColor); $off = $disabled || isset($disabledKeys[(string) $value]); @endphp
+            @php $cc = Palette::getChoiceColorClasses($optionColors[$value] ?? $groupColor); $off = $disabled || isset($disabledKeys[(string) $value]); @endphp
             <div @class(['flex items-start gap-2', 'opacity-50' => $off && !$disabled])>
                 <input
                         type="radio"
