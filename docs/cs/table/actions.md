@@ -70,15 +70,25 @@ Hromadné akce se objeví, když má tabulka vybíratelné řádky.
 use NyonCode\WireCore\Actions\BulkAction;
 use NyonCode\WireCore\Actions\DeleteBulkAction;
 
+->selectable()
 ->bulkActions([
+    BulkAction::make('activate')
+        ->label('Activate')
+        ->icon('check')
+        ->color('success')
+        ->action(fn ($records) => $records->each->update(['is_active' => true])),
+
     BulkAction::make('export')
         ->label('Export selected')
-        ->icon('download')
-        ->action(fn (array $records) => $this->exportUsers($records)),
+        ->icon('outline:arrow-down-tray')
+        ->color('gray')
+        ->action(fn ($records) => $this->exportUsers($records)),
 
-    DeleteBulkAction::make(),
+    DeleteBulkAction::make(), // [tl! focus]
 ])
 ```
+
+<!-- preview: table-selection -->
 
 Hromadné akce používejte pro destruktivní nebo opakující se operace, které by se neměly opakovat řádek po řádku.
 
@@ -151,12 +161,18 @@ tímto uživatelem, a tlačítko v toastu nese jen token. *Zpět* obnoví každ�
 jednou.
 
 ```php
+->columns([
+    TextColumn::make('title')->label('Document'),
+    TagsColumn::make('tags')->label('Tags'),
+])
 ->bulkActions([
     DeleteBulkAction::make()
         ->undoable() // [tl! focus]
         ->action(fn ($records) => $records->each->delete()),
 ])
 ```
+
+<!-- preview: table-undoable-delete -->
 
 ### Úprava mnoha záznamů najednou — `BulkEditAction`
 
@@ -248,17 +264,27 @@ Hlavičkové akce žijí nad tabulkou a nejsou vázané na konkrétní záznam.
 use NyonCode\WireCore\Actions\HeaderAction;
 
 ->headerActions([
-    HeaderAction::make('create')
-        ->label('New user')
+    HeaderAction::make('invite')
+        ->label('Invite user')
         ->icon('plus')
-        ->url(route('users.create')),
+        ->color('primary')
+        ->form([/* … see Form Actions below */]),
 
-    HeaderAction::make('export')
-        ->label('Export all')
-        ->icon('download')
-        ->action(fn () => $this->exportAll()),
+    HeaderAction::make('timeReport')->label('Time report')->icon('outline:clock')->color('primary')       // [tl! focus:start]
+        ->action(fn () => $this->timeReport()),
+    HeaderAction::make('pieceReport')->label('Piecework report')->icon('outline:wrench-screwdriver')->color('primary')
+        ->action(fn () => $this->pieceworkReport()),
+    HeaderAction::make('doctor')->label('Doctor')->icon('outline:heart')->color('danger')
+        ->action(fn () => $this->logAbsence('doctor')),
+    HeaderAction::make('vacation')->label('Vacation')->icon('outline:sun')->color('success')
+        ->action(fn () => $this->logAbsence('vacation')),
+    HeaderAction::make('sick')->label('Sick leave')->icon('outline:face-frown')->color('purple')
+        ->action(fn () => $this->logAbsence('sick')),                                                    // [tl! focus:end]
 ])
+->collapseHeaderActionsOnMobile()
 ```
+
+<!-- preview: table-header-actions-many -->
 
 Hlavičková a hromadná tlačítka berou základ, velikost i barvu ze samotné akce
 (`->size()`), na stejné škále jako každé jiné tlačítko, takže toolbarové tlačítko
@@ -308,6 +334,40 @@ Action::make('edit')
 ```
 
 Kompletní API formuláře viz [Přehled formulářů](../forms/overview.md) a [Pole formulářů](../forms/fields/index.md).
+
+Akce v hlavičce přijímá formulář stejně — tady otevřené *Invite user* z nástrojové lišty:
+
+```php
+use NyonCode\WireCore\Actions\HeaderAction;
+use NyonCode\WireForms\Components\Select;
+use NyonCode\WireForms\Components\Textarea;
+use NyonCode\WireForms\Components\TextInput;
+use NyonCode\WireForms\Components\Toggle;
+
+->headerActions([
+    HeaderAction::make('invite')
+        ->label('Invite user')
+        ->icon('plus')
+        ->color('primary')
+        ->modalHeading('Invite user')
+        ->modalDescription('Send an invitation with a role and a personal note.')
+        ->form([                                                     // [tl! focus:start]
+            TextInput::make('name')->label('Name')->required(),
+            TextInput::make('email')->label('Email')->required(),
+            Select::make('role')->label('Role')->options([
+                'admin' => 'Administrator',
+                'manager' => 'Manager',
+                'editor' => 'Editor',
+                'viewer' => 'Viewer',
+            ]),
+            Textarea::make('note')->label('Personal note')->rows(4),
+            Toggle::make('send_copy')->label('Send me a copy'),
+        ])                                                           // [tl! focus:end]
+        ->action(fn (array $data) => $this->invite($data)),
+])
+```
+
+<!-- preview: table-modal-form -->
 
 ### Odmítnutí zastaralého záznamu — `optimisticLock()`
 
@@ -376,14 +436,19 @@ Skupiny akcí použijte, když máte pro jeden řádek příliš mnoho řádkov�
 use NyonCode\WireCore\Actions\ActionGroup;
 
 ->actions([
-    ActionGroup::make([
-        Action::make('view')->icon('eye')->url(fn (User $record) => route('users.show', $record)),
-        Action::make('edit')->icon('pencil')->url(fn (User $record) => route('users.edit', $record)),
-        Action::divider(),
+    ActionGroup::make([                                               // [tl! focus]
+        Action::make('view')->label('View')->icon('outline:eye')
+            ->url(fn (User $record) => route('users.show', $record)),
+        Action::make('edit')->label('Edit')->icon('pencil')->color('primary')
+            ->url(fn (User $record) => route('users.edit', $record)),
+        Action::make('duplicate')->label('Duplicate')->icon('outline:document-duplicate')
+            ->action(fn (User $record) => $record->replicate()->save()),
         DeleteAction::make(),
-    ])->tooltip('More actions'),
+    ]),
 ])
 ```
+
+<!-- preview: table-actions-group -->
 
 ## Jak sloupec udržet v zorném poli
 

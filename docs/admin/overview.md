@@ -196,6 +196,8 @@ config()->set('livewire.component_layout', 'components.layouts.admin');
 Every full-page component — including the pages `Route::wireResources()`
 registers — now renders inside the shell, with the menu beside it.
 
+<!-- preview: landing-dashboard -->
+
 ## What It Does Not Do
 
 | Not this | Because |

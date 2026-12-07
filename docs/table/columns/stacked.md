@@ -33,12 +33,13 @@ StackedColumn::make('details')
 ## Avatar from Name (Generated)
 
 ```php
-StackedColumn::make('user')
-    ->avatarUrl(fn ($record) => null)  // no URL → generates color from name
-    ->primary('name')
-    ->secondary('role')
-    ->circular()
+StackedColumn::make('customer_stack')
+    ->label('Customer')
+    ->primary('customer')       // no avatar given → initials on a colour from the name
+    ->secondary('number')
 ```
+
+<!-- preview: table-display-columns -->
 
 ## Custom Stack
 

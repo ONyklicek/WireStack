@@ -42,6 +42,16 @@ Když není zavoláno `toolbarButtons()` (a není přepsán config), výchozí t
 | `undo` | Zpět |
 | `redo` | Znovu |
 
+Pole, které panel nástrojů nechá být:
+
+```php
+RichEditor::make('bio')
+    ->label('Description')
+    ->helperText('Saved as HTML.')
+```
+
+<!-- preview: field-rich-editor -->
+
 Výchozí lze přepsat globálně přes `config('wire-forms.rich_editor.toolbar')`.
 
 ## Znepřístupnit konkrétní tlačítka

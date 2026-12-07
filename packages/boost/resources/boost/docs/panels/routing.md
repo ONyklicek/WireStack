@@ -287,6 +287,8 @@ fine. Read it once, keep it in a public property, and let Livewire carry it. The
 palette already does exactly this, so a palette in a zoned layout needs no
 configuration.
 
+<!-- preview: zones -->
+
 ## Describing the groups in config
 
 The panel's pages are one route group, `panel`, and every package's routes are

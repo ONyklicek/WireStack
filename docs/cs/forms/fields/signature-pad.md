@@ -54,7 +54,12 @@ barvou není, nevykreslí žádnou barvu, místo aby se dostala do konfigurace p
 
 ```php
 SignaturePad::make('signature')
+    ->label('Signature')
+    ->helperText('Draw with a pointer; the canvas answers with a PNG data URI.')
+    ->height(200)
 ```
+
+<!-- preview: field-signature-pad -->
 
 Průhledné PNG ve sloupci, kreslené barvou běžného textu.
 
@@ -67,12 +72,16 @@ SignaturePad::make('signature')
     ->penWidth(3)
 ```
 
+<!-- preview: field-signature-ink -->
+
 ## Podbarvené plátno
 
 ```php
 SignaturePad::make('signature')
     ->backgroundColor('#fffbeb')
 ```
+
+<!-- preview: field-signature-canvas -->
 
 Bez nastavení je PNG průhledné, což chce podpis tištěný do dokumentu. Barva je
 pro podpis, který se bude zobrazovat na neznámém pozadí.

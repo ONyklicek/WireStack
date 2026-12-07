@@ -226,11 +226,13 @@ pravidla viditelnosti i polling jednotlivých widgetů výše zůstávají beze 
 ```php
 use NyonCode\WirePanels\Resources\Pages\DashboardPage;
 
-class SalesDashboardPage extends DashboardPage
+class ShowOverview extends DashboardPage
 {
-    protected static ?string $dashboard = SalesDashboard::class;
+    protected static ?string $dashboard = OverviewDashboard::class;
 }
 ```
+
+<!-- preview: landing-dashboard -->
 
 Obě cesty zůstávají rovnocenné: stránka, která si deklaruje vlastní
 `getWidgets()` a žádný dashboard nejmenuje, funguje jako dřív. Stránka, která
@@ -285,6 +287,40 @@ Tu funkci tvarují `defaultLayout()`, `autosave()` a `maxWidgets()` — co uvid�
 nováček, jestli se změna uloží hned, kolik widgetů se vejde. Úložiště, zásobník,
 `group()`, `sizes()` i ty tři popisují
 [Widgety → Přizpůsobitelné dashboardy](index.md#prizpusobitelne-dashboardy).
+
+Čtyři widgety, každý s vlastním `key()`, na `DashboardPage`, která je kreslí — zde v režimu úprav:
+
+```php
+final class SalesDashboard extends Dashboard
+{
+    public function customisable(): bool // [tl! focus:start]
+    {
+        return true;
+    } // [tl! focus:end]
+
+    public function widgets(): array
+    {
+        return [
+            StatsOverviewWidget::make()->key('revenue')->heading('Revenue')
+                ->stats([Stat::make('This month', '84.2K')]),
+            StatsOverviewWidget::make()->key('orders')->heading('Orders')
+                ->stats([Stat::make('Open', '128')]),
+            StatsOverviewWidget::make()->key('churn')->heading('Churn')
+                ->stats([Stat::make('Rate', '1.8%')]),
+            StatsOverviewWidget::make()->key('capacity')->heading('Capacity')
+                ->stats([Stat::make('Seats used', '96%')]),
+        ];
+    }
+}
+
+// stránka, která ho kreslí, včetně tlačítka Upravit
+final class ShowSales extends DashboardPage
+{
+    protected static ?string $dashboard = SalesDashboard::class;
+}
+```
+
+<!-- preview: widgets-dashboard-page -->
 
 ### Filtry nad celým dashboardem
 

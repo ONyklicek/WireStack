@@ -49,11 +49,13 @@ at validation.
 ## Basic Usage
 
 ```php
-Textarea::make('description')
-    ->label('Description')
-    ->rows(5)
-    ->maxLength(1000)
+Textarea::make('bio')
+    ->label('Internal note')
+    ->helperText('Free-form notes shown to teammates.')
+    ->rows(4)
 ```
+
+<!-- preview: field-textarea -->
 
 ## Growing With The Text
 

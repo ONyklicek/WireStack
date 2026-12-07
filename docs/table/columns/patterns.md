@@ -24,7 +24,8 @@ $table->columns([
         ->sortable()
         ->searchable(),
 
-    TextColumn::make('posts.count')
+    TextColumn::make('posts_count')
+        ->counts('posts') // [tl! focus]
         ->label('Posts')
         ->sortable()
         ->alignCenter(),

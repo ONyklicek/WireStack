@@ -75,15 +75,17 @@ markup is one published partial rather than a string in your schema.
 ## Breaking A Long Form Up
 
 ```php
-Html::heading('Contact'),              // [tl! focus]
-TextInput::make('email')->email(),
-TextInput::make('phone'),
+Html::heading('Billing details'),                     // [tl! focus]
+Html::paragraph('We never store card numbers.'),
+TextInput::make('name')->label('Name on the invoice'),
 
-Html::divider(),                       // [tl! focus]
+Html::divider(),                                      // [tl! focus]
 
-Html::heading('Billing'),              // [tl! focus]
-TextInput::make('vat_number'),
+Html::heading('Contact', 3),                             // [tl! focus]
+TextInput::make('phone')->label('Contact phone'),
 ```
+
+<!-- preview: field-html -->
 
 A [`Section`](../../core/schema/layout/section.md) does this with a card, a fold
 and header actions; `Html::heading()` plus `Html::divider()` is the flat version,

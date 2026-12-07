@@ -13,9 +13,12 @@ use NyonCode\WireForms\Components\MarkdownEditor;
 ## Základní použití
 
 ```php
-MarkdownEditor::make('description')
-    ->minHeight(300)
+MarkdownEditor::make('bio')
+    ->label('Release notes')
+    ->helperText('Saved as Markdown; Preview renders it.')
 ```
+
+<!-- preview: field-markdown-editor -->
 
 ## S náhledovou záložkou
 
@@ -30,6 +33,8 @@ MarkdownEditor::make('content')
 MarkdownEditor::make('article')
     ->livePreview()    // editor a náhled vykreslené vedle sebe
 ```
+
+<!-- preview: field-markdown-live -->
 
 ## Bez náhledu
 

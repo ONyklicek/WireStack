@@ -155,6 +155,8 @@ is tabs. The column is laid out by a few lines of plain CSS keyed on the page's
 `data-cluster-frame` attribute rather than by utilities, so it does not depend on
 what the application's Tailwind build happens to contain.
 
+<!-- preview: cluster-setup -->
+
 ## Linking Into A Cluster
 
 Nothing about linking changes. A member keeps its key and its route name, so:

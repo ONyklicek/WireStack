@@ -43,11 +43,14 @@ array.
 
 ```php
 FileUpload::make('photo')
+    ->label('Cover image')
+    ->helperText('PNG or JPG up to 5 MB.')
     ->image()
-    ->imageResizeTargetWidth(1920)
-    ->imageResizeTargetHeight(1080)
     ->imageCropAspectRatio('16:9')
+    ->imageResizeTargetWidth(320)
 ```
+
+<!-- preview: field-file-upload -->
 
 Both run **in the browser, before the upload** — the point being that a 12 MP
 phone photo never travels in the first place. The crop is taken from the centre
@@ -74,6 +77,8 @@ SVG, still goes straight through the centre crop.
 FileUpload::make('avatar')
     ->avatar()             // round preview + 1:1 crop, single file
 ```
+
+<!-- preview: field-file-upload-avatar -->
 
 `avatar()` implies `image()` and a **1:1 crop**; an explicit
 `imageCropAspectRatio()` still wins, whichever order you call them in.
@@ -173,6 +178,17 @@ drops it from the form state by index. By default, removing a stored file only
 drops the *reference* — the physical file is left on disk (cleanup is the
 application's concern; see [Deleting from disk](#deleting-from-disk)); removing
 a pending upload simply discards it.
+
+A multiple field with nothing in it yet is the drop zone alone:
+
+```php
+FileUpload::make('attachment')
+    ->label('Attachment')
+    ->helperText('A contract, an export, an archive — anything but a picture.')
+    ->multiple()
+```
+
+<!-- preview: field-file-upload-document -->
 
 Pass `deletable(false)` to show files read-only, without the remove control:
 

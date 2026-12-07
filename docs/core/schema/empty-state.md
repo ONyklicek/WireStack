@@ -32,19 +32,17 @@ floating below a gap.
 
 **Actions are pre-rendered HTML, not action objects.** This is the part that
 surprises people, and it is worth being precise about: the setter is typed
-`Htmlable|string`, but the render path casts each entry with `(string) $action`.
-An object is therefore only accepted if it has `__toString()` — and the
-framework's `Action` implements `Htmlable` **without** being `Stringable`, so
-passing one directly throws:
+`Htmlable|string`, and the render path turns each entry into markup by calling
+`toHtml()` on an `Htmlable` and taking a string as it is. The framework's
+`Action` is `Htmlable`, but its `toHtml()` returns an **empty string** — the
+button is drawn by `render()`, not by `toHtml()` — so an action passed directly,
+or handed over as `$action->toHtml()`, leaves the button row empty without an
+error.
 
-```text
-Error: Object of class NyonCode\WireCore\Actions\Action could not be converted to string
-```
-
-Hand it over rendered instead — `->toHtml()`, or a Blade string of your own:
+Hand it over rendered with `->render()`, or as a Blade string of your own:
 
 ```php
-->actions([$action->toHtml()])
+->actions([$action->render()])
 ```
 
 The table's "no records" state and the standalone `<x-wire::empty-state>` tag
@@ -69,11 +67,13 @@ EmptyState::make()
     ->heading('No team members')
     ->description('Invite someone to collaborate on this project.')
     ->actions([
-        Action::make('invite')->label('Invite a teammate')->toHtml(),   // [tl! focus]
+        Action::make('invite')->label('Invite a teammate')->render(),   // [tl! focus]
     ])
 ```
 
-Note the `->toHtml()`. Buttons wrap onto more rows if you pass several, and the
+<!-- preview: core-empty-state -->
+
+Note the `->render()`. Buttons wrap onto more rows if you pass several, and the
 row is centred under the description.
 
 ## A Closure Instead Of A String
@@ -123,7 +123,7 @@ class ProjectOverview extends Component
                                 Action::make('invite')
                                     ->label('Invite a teammate')
                                     ->action(fn () => $this->invite())
-                                    ->toHtml(),
+                                    ->render(),
                             ])
                             ->visible(fn (): bool => $this->members->isEmpty()),
                     ]),                                                      // [tl! focus:end]

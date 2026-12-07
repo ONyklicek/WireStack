@@ -641,26 +641,31 @@ pre {
     line-height: 1.6;
 }
 
-.hero-preview {
-    margin: 28px 0 0;
-    overflow: hidden;
-    border-radius: var(--radius-lg);
+/* A screenshot placed inline, under the section it shows. Sized by the image
+   itself — never cropped, never padded out to a fixed ratio. */
+.docs-article .doc-preview {
+    margin: 22px 0 26px;
+}
+
+.docs-article .doc-preview img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: var(--radius-md);
     border: 1px solid var(--border);
     background: var(--surface-2);
 }
 
-.hero-preview img {
-    display: block;
-    width: 100%;
-    height: auto;
-}
+/* Each shot ships light and dark, and follows the site's theme switch. */
+.docs-article .doc-preview .shot-dark { display: none; }
+[data-theme="dark"] .docs-article .doc-preview .shot-light { display: none; }
+[data-theme="dark"] .docs-article .doc-preview .shot-dark { display: block; }
 
-/* Preview gallery */
-.preview-gallery {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 18px;
-    margin: 28px 0 0;
+.docs-article .doc-preview figcaption {
+    margin-top: 10px;
+    color: var(--text-muted);
+    font-size: 13.5px;
+    line-height: 1.55;
 }
 
 .preview-card {
@@ -1755,7 +1760,6 @@ a.locale-item:hover { background: var(--surface-2); color: var(--text); }
     .search-kbd { display: none; }
     .feature-grid,
     .preview-grid,
-    .preview-gallery,
     .overview-panels,
     .stats-row,
     .page-nav { grid-template-columns: 1fr; }

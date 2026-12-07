@@ -70,11 +70,13 @@ list read from the data:
 ```php
 SelectFilter::make('status')
     ->options([
-        'active' => 'Active',
-        'inactive' => 'Inactive',
-        'banned' => 'Banned',
+        'paid' => 'Paid',
+        'pending' => 'Pending',
+        'overdue' => 'Overdue',
     ])
 ```
+
+<!-- preview: table-filter-select -->
 
 ## With Placeholder
 

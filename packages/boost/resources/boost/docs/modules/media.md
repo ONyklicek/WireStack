@@ -178,6 +178,8 @@ a grid or list on the right, and a breadcrumb that walks back out.
   where you happen to be standing is how a file nobody remembers filing stays
   lost.
 
+<!-- preview: landing-media -->
+
 ## Private Files and Who May See Them
 
 A disk your application **publishes** — the one with a `url` in its

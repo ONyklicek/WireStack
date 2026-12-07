@@ -369,15 +369,23 @@ přejmenovaný sloupec nebo sloupec, který už nejde měnit, se ignoruje.
 
 ```php
 $table
-    ->rememberColumns('orders-index')
+    ->model(User::class)
+    ->selectable()
+    ->rememberColumns('users-index')
     ->resizableColumns() // [tl! focus:start]
     ->pinnableColumns()  // [tl! focus:end]
     ->columns([
-        TextColumn::make('number')->pinned(), // [tl! focus]
-        TextColumn::make('customer'),
-        TextColumn::make('total'),
-    ]);
+        TextColumn::make('name')->label('Name')->pinned(), // [tl! focus]
+        TextColumn::make('email')->label('Email')->width('320px'),
+        TextColumn::make('role')->label('Role')->width('260px'),
+        TextColumn::make('bio')->label('Bio')->width('480px'),
+        TextColumn::make('created_at')->label('Joined')->width('260px'),
+    ])
+    ->searchable(false)
+    ->paginated(false);
 ```
+
+<!-- preview: table-column-layout -->
 
 Všechny tři hodnoty šířky jsou volitelné a nezávislé. `width()` nastavuje
 preferovanou šířku; `minWidth()` a `maxWidth()` ji omezují při rozvržení tabulky

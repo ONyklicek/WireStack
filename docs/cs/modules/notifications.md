@@ -112,6 +112,8 @@ nepřečtené** a **smazat**. Nic z toho se znovu neomezuje: výběr vychází z
 stejného dotazu, který tabulka vypisuje, a ten už jsou vlastní řádky diváka —
 hromadná akce se tedy nedostane dál než obrazovka, ze které se spustila.
 
+<!-- preview: landing-notifications -->
+
 ## Související
 
 - [Notifikace](../core/notifications/index.md) — drivery, zvonek, živá půlka a toasty

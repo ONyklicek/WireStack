@@ -58,7 +58,12 @@ not read the default.
 
 ```php
 MoneyInput::make('price')
+    ->label('Unit price')
+    ->helperText('Grouped as it is typed; the column keeps a number.')
+    ->currency('CZK')
 ```
+
+<!-- preview: field-money-input -->
 
 Czech crowns with hellers, the currency trailing: `1 234,50 CZK`.
 
