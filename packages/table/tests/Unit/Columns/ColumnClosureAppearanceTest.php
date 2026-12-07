@@ -80,6 +80,8 @@ it('lets a color() Closure answer per row on the state-coloured columns', functi
         ->and($column->renderCell($open))->toContain('red-')->not->toContain('emerald')
         ->and($column->getColor())->toBeNull();
 })->with([
-    BadgeColumn::class,
-    TagsColumn::class,
+    // Keyed: an unkeyed pair of class-strings reads as a [class, method]
+    // callable to the Pest that runs with Laravel 12.
+    'badge' => [BadgeColumn::class],
+    'tags' => [TagsColumn::class],
 ]);

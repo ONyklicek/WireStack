@@ -69,7 +69,12 @@ it('gives Radio and Select one boolean() with optional labels and a condition', 
     expect($field->getOptions())->toBe([1 => 'On', 0 => 'Off'])
         ->and($class::make('active')->boolean()->getOptions())->toBe([1 => 'Yes', 0 => 'No'])
         ->and($class::make('active')->boolean(false)->getOptions())->toBe([]);
-})->with([Radio::class, Select::class]);
+})->with([
+    // Keyed: an unkeyed pair of class-strings reads as a [class, method]
+    // callable to the Pest that runs with Laravel 12.
+    'radio' => [Radio::class],
+    'select' => [Select::class],
+]);
 
 it('falls back to English boolean labels without a translator', function () {
     $translator = app('translator');
@@ -128,7 +133,7 @@ it('warns that a plain Select ignores relationship(), and keeps the value', func
 });
 
 it('evaluates a BelongsToSelect create callback by name, and still takes a positional one', function () {
-    $named = BelongsToSelect::make('company_id')->createOptionUsing(fn (array $data, ?Model $missing = null): string => 'named-'.$data['name']);
+    $named = BelongsToSelect::make('company_id')->createOptionUsing(fn (array $data, ?string $missing = null): string => 'named-'.$data['name']);
     $empty = BelongsToSelect::make('company_id')->createOptionUsing(fn (): string => 'none');
     $positional = BelongsToSelect::make('company_id')->createOptionUsing(fn (array $attributes): string => 'positional-'.$attributes['name']);
     $result = null;

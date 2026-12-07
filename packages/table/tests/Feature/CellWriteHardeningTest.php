@@ -135,7 +135,9 @@ it('rejects a toggle value that is not a boolean', function () {
         ->call('updateTableCell', '1', 'active', 'pwned')
         ->assertReturned(fn (array $r): bool => $r['success'] === false);
 
-    expect(DB::table('cwh_rows')->where('id', 1)->value('active'))->toBe(0);
+    // Read as an int: PostgreSQL hands a boolean column back as a bool, the
+    // others as 0/1 — what matters here is the value, not the driver's type.
+    expect((int) DB::table('cwh_rows')->where('id', 1)->value('active'))->toBe(0);
 });
 
 it('stores what a toggle posts as a boolean', function (mixed $posted, int $stored) {
@@ -143,7 +145,7 @@ it('stores what a toggle posts as a boolean', function (mixed $posted, int $stor
         ->call('updateTableCell', '1', 'active', $posted)
         ->assertReturned(fn (array $r): bool => $r['success'] === true);
 
-    expect(DB::table('cwh_rows')->where('id', 1)->value('active'))->toBe($stored);
+    expect((int) DB::table('cwh_rows')->where('id', 1)->value('active'))->toBe($stored);
 })->with([
     'true' => [true, 1],
     '"1"' => ['1', 1],
@@ -228,7 +230,10 @@ it('does not hand the database\'s error to the browser', function () {
 it('locks a paste\'s rows in one query, not one per cell', function () {
     $selects = 0;
     DB::listen(function ($query) use (&$selects): void {
-        if (str_starts_with($query->sql, 'select * from "cwh_rows"') && str_contains($query->sql, 'in (')) {
+        // Quotes stripped: MySQL and MariaDB quote with backticks, the others with ".
+        $sql = str_replace(['"', '`'], '', $query->sql);
+
+        if (str_starts_with($sql, 'select * from cwh_rows') && str_contains($sql, 'in (')) {
             $selects++;
         }
     });
