@@ -561,8 +561,10 @@ trait InteractsWithTableActions
      * after the halt's own form validated; code that must run it directly
      * calls the `*WithData()` method with `confirmed: true`. The parameter
      * stays for the signature.
+     *
+     * @return Response|null
      */
-    public function executeTableAction(string $recordKey, string $actionName, bool $confirmed = false): ?Response
+    public function executeTableAction(string $recordKey, string $actionName, bool $confirmed = false)
     {
         $action = $this->findRowAction($actionName, $recordKey);
 

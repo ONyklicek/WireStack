@@ -62,8 +62,9 @@ trait HostsPageActions
      * named none.
      *
      * @param  array<string, mixed>  $arguments
+     * @return Response|null
      */
-    public function mountAction(string $name, array $arguments = []): ?Response
+    public function mountAction(string $name, array $arguments = [])
     {
         if (! array_key_exists('record', $arguments) && ($record = $this->headerActionRecord()) !== null) {
             $arguments['record'] = $record;

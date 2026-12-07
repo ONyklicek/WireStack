@@ -182,7 +182,7 @@ trait InteractsWithHalt
      * @return Response|null The file the resumed action returned, handed back so
      *                       Livewire delivers it to the browser.
      */
-    public function submitHaltModal(array $formData = []): ?Response
+    public function submitHaltModal(array $formData = [])
     {
         if (! $this->hasPendingHalt()) {
             return null;
@@ -316,8 +316,9 @@ trait InteractsWithHalt
      *
      * @param  array<string, mixed>  $resume
      * @param  array<string, mixed>  $data
+     * @return Response|null
      */
-    protected function resumeHalt(array $resume, array $data): ?Response
+    protected function resumeHalt(array $resume, array $data)
     {
         $then = $resume['then'] ?? null;
 

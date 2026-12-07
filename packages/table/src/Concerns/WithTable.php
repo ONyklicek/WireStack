@@ -2585,8 +2585,10 @@ trait WithTable
     /**
      * Submit halt modal (confirm and re-execute action), returning a file the
      * re-executed action produced so Livewire sends it.
+     *
+     * @return Response|null
      */
-    public function submitHaltModal(array $formData = []): ?Response
+    public function submitHaltModal(array $formData = [])
     {
         $haltActionName = $this->tableState->get('modal.halt.actionName');
         if (! $haltActionName) {
@@ -2741,8 +2743,10 @@ trait WithTable
      *
      * Returns what the action returned for the browser — a file to download —
      * because Livewire sends one only from the method the browser called.
+     *
+     * @return Response|null
      */
-    public function executeHeaderAction(string $actionName, bool $confirmed = false): ?Response
+    public function executeHeaderAction(string $actionName, bool $confirmed = false)
     {
         return $this->executeHeaderActionWithData($actionName, []);
     }

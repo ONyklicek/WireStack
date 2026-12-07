@@ -192,7 +192,8 @@ trait WithActions
      * @param  array<string, mixed>  $arguments
      */
     #[On('wire-palette-action')]
-    public function mountPaletteAction(string $name, array $arguments = []): ?Response
+    /** @return Response|null */
+    public function mountPaletteAction(string $name, array $arguments = [])
     {
         return $this->mountAction($name, $this->hydratePaletteArguments($arguments));
     }
@@ -267,8 +268,9 @@ trait WithActions
      * which case a file its callback returned comes back for Livewire to send.
      *
      * @param  array<string, mixed>  $arguments
+     * @return Response|null
      */
-    public function mountAction(string $name, array $arguments = []): ?Response
+    public function mountAction(string $name, array $arguments = [])
     {
         $record = $arguments['record'] ?? null;
         $record = $record instanceof Model ? $record : null;
@@ -314,8 +316,10 @@ trait WithActions
     /**
      * Validate the active modal's form and run its callback with the form data,
      * returning a file the callback produced so Livewire sends it.
+     *
+     * @return Response|null
      */
-    public function callMountedAction(): ?Response
+    public function callMountedAction()
     {
         [$action, $record] = $this->resolveCurrentModalAction();
 
@@ -361,8 +365,9 @@ trait WithActions
      *
      * @param  array<string, mixed>  $data
      * @param  array<string, mixed>  $arguments
+     * @return Response|null
      */
-    protected function runStandaloneAction(Action $action, ?Model $record, array $data, array $arguments = [], bool $confirmed = false): ?Response
+    protected function runStandaloneAction(Action $action, ?Model $record, array $data, array $arguments = [], bool $confirmed = false)
     {
         if (! $action->canExecute($record)) {
             return null;
@@ -422,8 +427,9 @@ trait WithActions
      *
      * @param  array<string, mixed>  $resume
      * @param  array<string, mixed>  $data
+     * @return Response|null
      */
-    protected function resumeHalt(array $resume, array $data): ?Response
+    protected function resumeHalt(array $resume, array $data)
     {
         $name = $resume['actionName'] ?? null;
         $action = is_string($name) ? $this->resolveAction($name) : null;

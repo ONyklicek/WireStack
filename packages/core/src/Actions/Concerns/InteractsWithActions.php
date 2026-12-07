@@ -137,8 +137,9 @@ trait InteractsWithActions
      * hooks. Hosts call this instead of reaching for the flag themselves.
      *
      * @param  array<string, mixed>  $haltContext  The halt's stored `context` bag.
+     * @return mixed
      */
-    protected function withHaltConfirmContext(array $haltContext, Closure $execute): mixed
+    protected function withHaltConfirmContext(array $haltContext, Closure $execute)
     {
         $this->runBeforeCallbacksOnConfirm = ($haltContext['skipBeforeOnConfirm'] ?? true) === false;
 

@@ -35,8 +35,10 @@ trait InteractsWithTableModals
      * after the halt's own form validated; code that must run it directly
      * calls the `*WithData()` method with `confirmed: true`. The parameter
      * stays for the signature.
+     *
+     * @return Response|null
      */
-    public function executeBulkAction(string $actionName, bool $confirmed = false): ?Response
+    public function executeBulkAction(string $actionName, bool $confirmed = false)
     {
         $action = $this->findBulkAction($actionName);
 
@@ -64,8 +66,10 @@ trait InteractsWithTableModals
     /**
      * Submit action modal (execute action with form data). A file the action
      * returned comes back so Livewire sends it to the browser.
+     *
+     * @return Response|null
      */
-    public function submitActionModal(): ?Response
+    public function submitActionModal()
     {
         $isHeaderAction = (bool) $this->getMountedActionState('isHeaderAction');
         $isBulkAction = (bool) $this->getMountedActionState('isBulk');
@@ -273,7 +277,8 @@ trait InteractsWithTableModals
      * Execute header action with form data
      */
     #[ServerOnly]
-    public function executeHeaderActionWithData(string $actionName, array $data = [], bool $confirmed = false): ?Response
+    /** @return Response|null */
+    public function executeHeaderActionWithData(string $actionName, array $data = [], bool $confirmed = false)
     {
         $action = $this->findHeaderAction($actionName);
 
@@ -290,7 +295,8 @@ trait InteractsWithTableModals
      * Execute bulk action with form data
      */
     #[ServerOnly]
-    public function executeBulkActionWithData(string $actionName, array $data = [], bool $confirmed = false): ?Response
+    /** @return Response|null */
+    public function executeBulkActionWithData(string $actionName, array $data = [], bool $confirmed = false)
     {
         $action = $this->findBulkAction($actionName);
 
