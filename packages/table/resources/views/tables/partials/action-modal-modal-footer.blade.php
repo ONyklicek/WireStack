@@ -1,7 +1,7 @@
 {{-- Footer of the table action FORM MODAL: wizard navigation, or the
      cancel/submit buttons + footer actions (touch-friendly, full-width on mobile).
      Rendered via the Modal object's footerView (Rule 5). Expects $isWizard,
-     $wizardCurrentStep, $wizardTotalSteps, $modalData, $hasInfolist in scope
+     $wizardCurrentStep, $wizardTotalSteps, $modalData, $isReadOnly in scope
      (passed as footerData). --}}
 @if($isWizard)
     @include('wire-table::tables.partials.wizard-footer', [
@@ -24,7 +24,7 @@
     >
         {{ $modalData['cancelLabel'] }}
     </button>
-    @unless($hasInfolist)
+    @unless($isReadOnly)
     <button
         type="button"
         wire:click="submitActionModal" data-testid="modal-submit" @wireEl('modal-submit')

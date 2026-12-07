@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\HtmlString;
 use Livewire\Component;
 use Livewire\Livewire;
 use NyonCode\WireCore\Actions\Action;
@@ -69,6 +70,14 @@ class CoreActionsHost extends Component
                     ModalFooterAction::make('touch')->submitsForm()->action(fn ($set) => $set('touched', true)),
                 ])
                 ->action(fn () => null),
+            // Content of the action's own: read-only, in either shell.
+            'contentSlide' => Action::make('contentSlide')
+                ->modalHeading('History')
+                ->slideOver()
+                ->modalContent(fn () => new HtmlString('<p data-testid="own-content">three entries</p>')),
+            'contentDialog' => Action::make('contentDialog')
+                ->modalHeading('History')
+                ->modalContent(new HtmlString('<p data-testid="own-content">three entries</p>')),
             // A left-pinned slide-over that becomes a bottom-sheet below a custom
             // md breakpoint. Position comes from the SlideOver config object; the
             // core modal-host must carry BOTH the panel edge and the breakpoint
@@ -370,6 +379,20 @@ it('carries a custom mobileBreakpoint into the core modal-host slide-over (regre
         // The sheet→panel switch gates at md, not the default sm.
         ->assertSeeHtml('md:translate-y-0')
         ->assertDontSeeHtml('sm:translate-y-0');
+});
+
+it('draws an action\'s own content read-only: no question, no submit', function (string $name) {
+    Livewire::test(CoreActionsHost::class)
+        ->call('openModal', $name)
+        ->assertSeeHtml('data-testid="own-content"')
+        ->assertSee('three entries')
+        ->assertSeeHtml('data-testid="modal-cancel"')
+        ->assertDontSeeHtml('data-testid="modal-submit"')
+        ->assertDontSee(__('wire-core::actions.confirm_description'));
+})->with(['slide-over' => 'contentSlide', 'dialog' => 'contentDialog']);
+
+it('has no modal content to draw while no modal is open', function () {
+    expect(Livewire::test(CoreActionsHost::class)->instance()->getActionModalContent())->toBeNull();
 });
 
 it('carries a SlideOver config position into the core modal-host slide-over (regression: left was dropped)', function () {

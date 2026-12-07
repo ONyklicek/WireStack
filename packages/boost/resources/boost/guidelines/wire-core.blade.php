@@ -475,6 +475,12 @@ application-specific columns on top and accepts `*` (`'billing_*'`). Do not add 
 to it "to be safe"; do add your own (`salary`, `national_id`). The entries are rendered old-value
 beside new-value on the audit module's screen, so anything you leave in is on a page.
 
+To show one record's trail from a table row, add `Audit\Actions\AuditTrailAction::make()` to
+`->actions([...])`: a read-only slide-over of that row's entries, newest first, with only a Close
+button. Its body is `->modalContent()`, which any action can use for read-only markup of its own —
+an `Htmlable`, or a Closure given the record. A modal with only a heading is a confirmation, so
+read-only content goes through `modalContent()` or `infolist()`, never a bare `modalHeading()`.
+
 ### Tours
 
 A `Tour` is a guided walkthrough registered from a service provider's `boot()`:

@@ -1,6 +1,6 @@
 ---
 order: 20
-summary: "What an action asks before it runs — a sentence, a form, a read-only infolist or a wizard — and what happens when one modal opens another."
+summary: "What an action asks before it runs — a sentence, a form, a read-only infolist, content of its own or a wizard — and what happens when one modal opens another."
 ---
 
 # Action Modals
@@ -113,6 +113,35 @@ ViewAction::make()
         TextEntry::make('created_at')->dateTime()->since(),
     ]);
 ```
+
+## Content Modal
+
+Use `->modalContent()` when what the modal shows is neither a form nor an
+infolist — a timeline, a preview, a report the action looks up. It takes any
+`Htmlable` (a rendered `view()` is one), or a Closure that is handed the
+action's record (`null` on a header or bulk action) and returns one:
+
+```php
+Action::make('history')
+    ->slideOver()
+    ->modalHeading('History')
+    ->modalContent(fn (Order $record) => view('orders.timeline', [
+        'events' => $record->events()->latest()->get(),
+    ]))
+    ->modalCancelActionLabel('Close');
+```
+
+Content makes the modal **read-only**, the way an infolist does: it is not a
+confirmation, so no *Are you sure…?* sentence and no submit button, only the
+close button. The Closure runs on every render of the open modal, server-side,
+so the query inside it runs once per Livewire round trip while the modal is
+open. Content sits above a form or an infolist when the action has one too; a
+form beside it keeps its submit.
+
+A modal given only a heading is still a confirmation — `modalHeading()` opens a
+modal, and a modal with nothing in it asks before it runs. That is how
+`AuditTrailAction` once opened onto a Confirm button instead of the record's
+history.
 
 ## Multi-Step Wizard
 

@@ -85,7 +85,7 @@ function wcsInherited(): array
         'getPage', 'gotoPage', 'nextPage', 'previousPage', 'resetPage', 'queryStringHandlesPagination',
         'actionStackDepth', 'callInfolistAction', 'callModalFooterAction', 'cancelParentActions',
         'getActionModalData', 'getActionModalFormInstance', 'getActionModalFormInstanceForDepth',
-        'getActionModalInfolistInstance', 'getHaltModalFormInstance', 'getMountedActionModals',
+        'getActionModalContent', 'getActionModalInfolistInstance', 'getHaltModalFormInstance', 'getMountedActionModals',
         'getMountedActionStepIndex', 'isActionModalVisible', 'nextActionModalStep',
         'prevActionModalStep', 'replaceMountedAction', 'coverUpdatesWithPartials', 'renderPartial',
         'addBuilderItem', 'addRepeaterItem', 'cloneRepeaterItem', 'moveRepeaterItem',

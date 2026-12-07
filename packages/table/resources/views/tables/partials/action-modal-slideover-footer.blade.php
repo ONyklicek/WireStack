@@ -1,7 +1,7 @@
 {{-- Footer of the table action SLIDE-OVER: wizard navigation, or the
      cancel/submit buttons + footer actions. Rendered via the SlideOver object's
      footerView (Rule 5). Expects $isWizard, $wizardCurrentStep, $wizardTotalSteps,
-     $modalData, $hasInfolist in scope (passed as footerData). --}}
+     $modalData, $isReadOnly in scope (passed as footerData). --}}
 @if($isWizard)
     @include('wire-table::tables.partials.wizard-footer', [
         'currentStep' => $wizardCurrentStep,
@@ -23,7 +23,7 @@
     >
         {{ $modalData['cancelLabel'] }}
     </button>
-    @unless($hasInfolist)
+    @unless($isReadOnly)
     <button
         type="button"
         wire:click="submitActionModal" data-testid="modal-submit" @wireEl('modal-submit')

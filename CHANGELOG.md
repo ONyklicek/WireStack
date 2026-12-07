@@ -239,6 +239,13 @@ removed in 3.0.
 
 ### Fixed
 
+- **`AuditTrailAction` shows the record's history.** It opened an empty slide-over asking *Are you sure you want
+  to perform this action?* with a Confirm button, because nothing filled the modal and an empty modal is a
+  confirmation. It now draws the row's audit entries, newest first, read-only with only a *Close* button. The
+  body comes from the new `->modalContent()` on every action: any `Htmlable`, or a Closure given the record,
+  shown in a read-only modal (a form beside it keeps its submit). The trail names each actor the way the audit
+  log screen does, and no longer fails where `wire-core.audit.user_model` is not a class: it shows *Unknown
+  user* with the key instead of calling a deleted user *System*.
 - **Inline edits, row drags and board moves work on PostgreSQL over a joined table.** A table sorted or filtered
   by a relation reads through an outer join, and PostgreSQL refuses `FOR UPDATE` over one, so the write failed on
   that database only. The lock now names the model's own table there.

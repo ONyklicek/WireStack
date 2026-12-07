@@ -1,6 +1,6 @@
 ---
 order: 20
-summary: "Na co se akce zeptá, než se spustí — věta, formulář, read-only infolist nebo wizard — a co se stane, když jeden modal otevře další."
+summary: "Na co se akce zeptá, než se spustí — věta, formulář, read-only infolist, vlastní obsah nebo wizard — a co se stane, když jeden modal otevře další."
 ---
 
 # Modaly akcí
@@ -114,6 +114,34 @@ ViewAction::make()
         TextEntry::make('created_at')->dateTime()->since(),
     ]);
 ```
+
+## Modal s vlastním obsahem
+
+`->modalContent()` použijte, když to, co modal ukazuje, není formulář ani
+infolist — časová osa, náhled, přehled, který si akce dohledá. Přijímá
+libovolný `Htmlable` (vyrenderovaný `view()` jím je), nebo Closure, která
+dostane záznam akce (`null` u header a bulk akce) a jeden vrátí:
+
+```php
+Action::make('history')
+    ->slideOver()
+    ->modalHeading('History')
+    ->modalContent(fn (Order $record) => view('orders.timeline', [
+        'events' => $record->events()->latest()->get(),
+    ]))
+    ->modalCancelActionLabel('Close');
+```
+
+Obsah dělá modal **read-only**, stejně jako infolist: není to potvrzení, takže
+žádná věta *Opravdu…?* a žádné tlačítko submit, jen tlačítko zavření. Closure
+běží při každém renderu otevřeného modalu na serveru, takže dotaz v ní proběhne
+jednou za každý Livewire round trip, dokud je modal otevřený. Obsah stojí nad
+formulářem nebo infolistem, pokud je akce má také; formulář vedle něj si své
+submit tlačítko ponechá.
+
+Modal, který dostal jen nadpis, je pořád potvrzení — `modalHeading()` modal
+otevře a modal bez obsahu se před spuštěním zeptá. Právě tak se kdysi
+`AuditTrailAction` otevřela na tlačítko Potvrdit místo historie záznamu.
 
 ## Vícekrokový wizard
 

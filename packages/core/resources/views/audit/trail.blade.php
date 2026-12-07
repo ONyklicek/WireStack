@@ -1,5 +1,6 @@
 {{-- Audit Trail Timeline --}}
 @php
+    use NyonCode\WireCore\Audit\AuditActor;
     use NyonCode\WireCore\Audit\AuditEventStyle;
 @endphp
 @props([
@@ -38,10 +39,13 @@
             <div class="flex-auto">
                 <div class="flex items-baseline justify-between gap-x-4">
                     <p class="text-sm font-medium text-gray-900 dark:text-white">
-                        @if($entry->user)
-                            {{ $entry->user->name ?? __('wire-core::audit.unknown_user') }}
+                        {{-- Who, from the one owner of that answer: the
+                             relation is only touched where the user model
+                             exists, and a deleted actor keeps their key. --}}
+                        @if(AuditActor::isSystem($entry))
+                            <span class="text-gray-500 dark:text-gray-400">{{ AuditActor::label($entry) }}</span>
                         @else
-                            <span class="text-gray-500 dark:text-gray-400">{{ __('wire-core::audit.system') }}</span>
+                            {{ AuditActor::label($entry) }}
                         @endif
 
                         <span class="font-normal text-gray-500 dark:text-gray-400">

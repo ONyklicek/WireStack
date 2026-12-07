@@ -56,7 +56,29 @@ class ModuleDemoSeeder extends Seeder
                 'old_values' => $index === 0 ? [] : ['status' => 'draft', 'total' => 1200],
                 'new_values' => ['status' => 'sent', 'total' => 1450],
                 'metadata' => ['ip' => '10.0.0.4'],
-                'created_at' => now()->subDays($index)->subHours($index * 3),
+                'created_at' => now()->subDays($index)->subHours($index * 3 + 2),
+            ]);
+        }
+
+        // One record with a history rather than a single line, so the row
+        // action that opens a record's trail has a timeline to draw: the
+        // creation above, then two edits after it.
+        $first = Invoice::query()->first();
+
+        if ($first === null) {
+            return;
+        }
+
+        foreach ([[['status' => 'draft'], ['status' => 'sent'], 50], [['total' => 1450, 'paid' => false], ['total' => 1380, 'paid' => true], 20]] as [$old, $new, $minutesAgo]) {
+            AuditEntry::query()->create([
+                'event' => 'updated',
+                'auditable_type' => Invoice::class,
+                'auditable_id' => (string) $first->getKey(),
+                'user_id' => (string) $user->getKey(),
+                'old_values' => $old,
+                'new_values' => $new,
+                'metadata' => ['ip' => '10.0.0.4'],
+                'created_at' => now()->subMinutes($minutesAgo),
             ]);
         }
     }

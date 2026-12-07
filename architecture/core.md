@@ -481,6 +481,14 @@ resolves the closure/array and binds the record, `getModalConfig()` reports
 forms), and the action-modal partial renders it in slide-over and centered
 variants.
 
+`modalContent(Htmlable|Closure|null)` is the third body: markup of the action's own (a
+`view()`, an `HtmlString`), the Closure handed the record. `getModalContent()` returns it
+pre-rendered as an `HtmlString` — a `View` is `Renderable`, and Laravel renders Renderables in
+view data to plain strings, which the shell's partials would then escape. Content alone makes the
+modal read-only (`isReadOnlyModal()`, config `isReadOnly`): not a confirmation, no submit; a form
+beside it keeps its submit. Hosts resolve it per render via `getActionModalContent()`. A modal
+with only a heading is still a confirmation — the shape `AuditTrailAction` shipped in.
+
 ```php
 ViewAction::make()->slideOver()->infolist([
     TextEntry::make('name')->weight('bold'),
@@ -514,7 +522,11 @@ Model audit trail (gated by `wire-core.audit.enabled`).
 - `Events/` — `RecordCreated`, `RecordUpdated`, `RecordDeleted`, `BulkActionExecuted`, `InlineCellUpdated`
 - `Concerns/HasAuditable.php` — trait for models to opt into auditing
 - `Contracts/AuditableEvent.php` — marker for loggable events
-- `Actions/AuditTrailAction.php` — surface the trail in the UI
+- `Actions/AuditTrailAction.php` — surface the trail in the UI: a read-only slide-over whose body is
+  `HasModal::modalContent()` rendering `wire-core::audit.trail` over the record's entries
+- `AuditActor` — who made an entry (System / unknown user #key / a name); the trail view and
+  `wire-module-audit`'s `Support\Actors` both delegate to it, and it only touches the `user` relation
+  when `audit.user_model` is a real model class
 
 `exclude_columns` and `retention_days` tune what is stored and for how long. For full behavior see `architecture/audit.md`.
 

@@ -223,6 +223,8 @@ Shared across Action, BulkAction, HeaderAction:
 ->modalCancelActionLabel(string $label)
 ->slideOver()
 ->form(array $components)
+->infolist(array|Infolist|Closure $components)
+->modalContent(Htmlable|Closure|null $content)   // read-only body of your own
 ->fillFormUsing(Closure $fn)
 ->steps(array $steps)
 ->modal(ModalContract $modal)        // Modal | SlideOver | ConfirmationDialog | Wizard
@@ -254,7 +256,7 @@ Row-action (`Action`) presentation overrides, honored under `Table::actionsStyle
 
 | Page | What it covers |
 | --- | --- |
-| [Action Modals](modals.md) | Confirmation, slide-over, form and infolist modals, wizards, and stacking them |
+| [Action Modals](modals.md) | Confirmation, slide-over, form, infolist and content modals, wizards, and stacking them |
 | [Lifecycle And Queues](lifecycle.md) | The hooks around a run, halting it from inside one — or from a component with no actions at all — and handing the work to a queue |
 | [Buttons And Appearance](appearance.md) | Icon buttons, links, shortcuts, sizing, and the quiet row variant |
 | [Outside A Table](standalone.md) | `WithActions` on any Livewire component |
