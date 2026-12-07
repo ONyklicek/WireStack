@@ -99,7 +99,17 @@ try {
     };
   })()`);
 
-  let s = await state();
+  const settle = async (done, timeout = 12000) => {
+    const deadline = Date.now() + timeout;
+    let st = await state();
+    while (! done(st) && Date.now() < deadline) {
+      await sleep(150);
+      st = await state();
+    }
+    return st;
+  };
+
+  let s = await settle((st) => st.childRows > 0);
   check('the sub-row filter input binds to the sub-row slot, not columnFilters',
     s.hasSubRowInput && /rows\.subRowFilters/.test(s.inputModel ?? '') && !/columnFilters/.test(s.inputModel ?? ''),
     s.inputModel ?? 'no input found');
@@ -118,10 +128,11 @@ try {
     input.value = ${JSON.stringify(term)};
     input.dispatchEvent(new Event('input', { bubbles: true }));
   })()`);
-  await sleep(2500);
+  // Wait for the filtered answer, not for a clock: measured mid-morph, the
+  // table had neither parents nor children and every check below failed.
+  s = await settle((st) => st.childRows > 0 && st.childRows < childrenBefore && st.resetVisible);
   await shot('02-filtered');
 
-  s = await state();
   check('typing narrows the children', s.childRows < childrenBefore && s.childRows > 0,
     `${childrenBefore} → ${s.childRows}`);
   check('the parent rows are NOT filtered by a sub-row filter', s.parentRows === parentsBefore,
@@ -131,9 +142,8 @@ try {
   check('reset appears once a filter is active', s.resetVisible === true);
 
   // Reset brings the children back.
-  await evaluate(`document.querySelector('[data-testid="subrows-reset-filters"]').click()`);
-  await sleep(2000);
-  s = await state();
+  await evaluate(`document.querySelector('[data-testid="subrows-reset-filters"]')?.click()`);
+  s = await settle((st) => st.childRows === childrenBefore && ! st.resetVisible);
   check('reset restores every child', s.childRows === childrenBefore, `${s.childRows} / ${childrenBefore}`);
   check('reset hides itself again', s.resetVisible === false);
   await shot('03-reset');
