@@ -162,6 +162,8 @@ reports `false`. Driving it from a custom view is two methods on the component �
 `toggleGroup(string $group)` and `isGroupCollapsed(string $group)` — both keyed
 by the same group value the header shows.
 
+<!-- preview: table-collapsible-groups -->
+
 ## Limits
 
 - **Direct columns only.** `groupBy('customer.name')` throws — grouping must

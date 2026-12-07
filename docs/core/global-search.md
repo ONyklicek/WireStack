@@ -52,6 +52,8 @@ first guess.
 - Groups are headed by the resource's `pluralLabel()`, not by its key — the key
   is what routes and configures a resource, not what a user reads.
 
+<!-- preview: global-search -->
+
 ## Opting A Resource In
 
 Implement `GloballySearchable` — two static methods, static for the same reason

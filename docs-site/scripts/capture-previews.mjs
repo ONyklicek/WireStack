@@ -194,6 +194,64 @@ const captures = [
     selector: '[data-capture]',
     pad: 24,
   },
+  // Navigation, zones and long tables: the top of the page, framed by the viewport.
+  { slug: 'layout-tags', path: 'layout-tags', fullPage: true, viewport: { width: 1000, height: 880 } },
+  { slug: 'workspace', path: 'workspace', fullPage: true, viewport: { width: 1440, height: 820 } },
+  { slug: 'zones', path: 'zones', fullPage: true, viewport: { width: 1440, height: 900 } },
+  { slug: 'cluster-setup', path: 'zoned/admin/setup', fullPage: true, viewport: { width: 1440, height: 560 } },
+  // The charts animate in: let them finish.
+  { slug: 'menu-bar', path: 'zoned/bar', fullPage: true, viewport: { width: 1440, height: 780 }, action: 'void 0', wait: 2500 },
+  { slug: 'table-row-color', path: 'table-row-color', fullPage: true, viewport: { width: 1440, height: 620 } },
+  { slug: 'table-collapsible-groups', path: 'table-collapsible-groups', fullPage: true, viewport: { width: 1440, height: 620 } },
+  { slug: 'table-subrows-fixed', path: 'table-subrows-fixed', fullPage: true, viewport: { width: 1440, height: 640 } },
+  {
+    slug: 'table-filters-above',
+    path: 'table-filters-above',
+    fullPage: true,
+    viewport: { width: 1440, height: 760 },
+    action: `document.querySelector('[data-testid="table-filters-trigger"]')?.click();`,
+    wait: 900,
+  },
+  {
+    slug: 'global-search',
+    path: 'global-search',
+    fullPage: true,
+    viewport: { width: 1100, height: 620 },
+    // Open the palette with its shortcut and type, so the shot shows results.
+    action: `
+      (async () => {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, ctrlKey: true, bubbles: true }));
+        await new Promise((r) => setTimeout(r, 500));
+        const input = document.querySelector('[role="dialog"] input, [data-wire="global-search-input"], input[type="search"]');
+        if (input) {
+          input.focus();
+          input.value = 'INV';
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      })()
+    `,
+    wait: 1600,
+  },
+  {
+    slug: 'field-tiptap-mentions',
+    path: 'field-tiptap-mentions',
+    // Typed the way the suggestion plugin reads input, so the list opens.
+    action: `
+      (() => {
+        const view = document.querySelector('[data-testid="form-editor-data.bio"] .ProseMirror');
+        view.focus();
+        const range = document.createRange();
+        range.selectNodeContents(view);
+        range.collapse(false);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        document.execCommand('insertText', false, ' Follow up on #r');
+      })()
+    `,
+    alsoInclude: ['.wire-mention-suggestions'],
+    wait: 3000,
+  },
   // Frames that are a fixed height: shot at the height of their content.
   ...[
     'forms-repeater-table', 'forms-repeater-controls', 'forms-grid-spans',
@@ -271,6 +329,21 @@ const captures = [
     url: `${authBase}/previews/auth/verify-email`,
     selector: '[data-testid="admin-auth"]',
     pad: 24,
+  },
+  {
+    slug: 'auth-verify-email-code',
+    // The same unconfirmed state, answered by the code form instead of a link.
+    url: `${authBase}/previews/auth/verify-email-code`,
+    selector: '[data-testid="admin-auth"]',
+    pad: 24,
+  },
+  {
+    slug: 'profile-browser-sessions',
+    // The route puts a second device in the sessions table first, so the card
+    // shows a session that is not this one and the button that ends it.
+    url: `${authBase}/previews/profile/browser-sessions`,
+    selector: '[data-testid="profile-browser-sessions"]',
+    pad: 0,
   },
   {
     slug: 'auth-passkeys',

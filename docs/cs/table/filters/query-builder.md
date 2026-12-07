@@ -119,6 +119,8 @@ QueryBuilderFilter::make('conditions')
 Panel ukáže *Přidat podmínku* a *Přidat skupinu*. Nová podmínka začíná na prvním
 constraintu a na výchozím operátoru jeho filtru.
 
+<!-- preview: table-filters-above -->
+
 ## Výběr operátorů
 
 Každý constraint nabízí všechny operátory, které jeho typ podporuje, pokud je

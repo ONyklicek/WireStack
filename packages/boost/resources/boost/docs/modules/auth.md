@@ -510,6 +510,8 @@ happens, which is a middleware rather than a setting here:
 ]],
 ```
 
+<!-- preview: auth-verify-email-code -->
+
 ### A New Password From A Code
 
 The flow with the most moving parts and the least for you to do: turn

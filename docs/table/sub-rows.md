@@ -84,6 +84,8 @@ the condition for records that structurally cannot have any.
 The result is memoized per record for the request, so the callback may query —
 but prefer something already on the record.
 
+<!-- preview: table-subrows-fixed -->
+
 ### Hiding Rows That Simply Have None
 
 For the most common condition — "this record has no children right now" — use

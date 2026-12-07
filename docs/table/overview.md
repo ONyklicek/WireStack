@@ -623,6 +623,8 @@ opens it keep working unless you say otherwise:
 The whole state, including the two optional locks, is in
 [Inactive Records](inactive-records.md).
 
+<!-- preview: table-row-color -->
+
 ### Record URL (Clickable Rows)
 
 ```php

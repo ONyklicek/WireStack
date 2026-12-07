@@ -383,14 +383,14 @@ class FieldPreview extends Component
             // Two models under one trigger — the case a single ->model() could not
             // express, and the reason a mention stores a morph type beside its id.
             'tiptap-mentions' => TiptapEditor::make('bio')
-                ->label('Rich text with mentions')
+                ->label('Comment')
                 ->mentions(
                     Mention::make('@')->source(
-                        Source::make(User::class)->titleAttribute('name')->label('Lidé'),
+                        Source::make(User::class)->titleAttribute('name')->label('People'),
                     ),
                     Mention::make('#')->sources([
-                        Source::make(Task::class)->titleAttribute('title')->label('Úkoly'),
-                        Source::make(Invoice::class)->titleAttribute('number')->label('Faktury'),
+                        Source::make(Task::class)->titleAttribute('title')->label('Tasks'),
+                        Source::make(Invoice::class)->titleAttribute('number')->label('Invoices'),
                     ]),
                 )
                 ->helperText('Type @ for people, # for tasks and invoices.'),

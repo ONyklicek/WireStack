@@ -160,6 +160,8 @@ Sbalování dává smysl jen na seskupené tabulce: `collapsibleGroups()` bez
 na komponentě — `toggleGroup(string $group)` a `isGroupCollapsed(string $group)`
 — obě klíčované toutéž hodnotou skupiny, kterou ukazuje hlavička.
 
+<!-- preview: table-collapsible-groups -->
+
 ## Omezení
 
 - **Jen přímé sloupce.** `groupBy('customer.name')` vyhodí chybu — seskupení musí

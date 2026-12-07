@@ -120,6 +120,8 @@ QueryBuilderFilter::make('conditions')
 The panel shows *Add condition* and *Add group*. A new condition starts on the
 first constraint and that filter's default operator.
 
+<!-- preview: table-filters-above -->
+
 ## Choosing The Operators
 
 Each constraint offers every operator its type supports unless you narrow it.

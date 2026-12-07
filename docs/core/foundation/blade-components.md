@@ -140,6 +140,8 @@ The same layouts are also exposed as slot-based `wire::` tags for plain Blade vi
 For validated multi-step flows use action-modal wizards (`HasModal::steps()`) or the form schema `Wizard`
 instead — the standalone `<x-wire::tabs>` / `<x-wire::wizard>` only switch panels client-side.
 
+<!-- preview: layout-tags -->
+
 ## Related
 
 - [Schema](../schema/overview.md) — the same layouts as declarative components

@@ -638,6 +638,8 @@ after it "profile" would be looked up as a user's key and 404.
 
 <!-- preview: landing-profile -->
 
+<!-- preview: profile-browser-sessions -->
+
 ### Mounting a card on its own
 
 Each one is a plain Livewire component with no arguments, because the record it

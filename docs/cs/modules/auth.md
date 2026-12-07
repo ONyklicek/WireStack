@@ -507,6 +507,8 @@ tady middleware, ne nastavení:
 ]],
 ```
 
+<!-- preview: auth-verify-email-code -->
+
 ### Nové heslo z kódu
 
 Tok s nejvíc pohyblivými díly a nejmíň prací pro vás: zapněte

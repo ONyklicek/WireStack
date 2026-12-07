@@ -84,6 +84,8 @@ záznamy, které je mít strukturálně nemohou.
 Výsledek se memoizuje pro každý záznam na dobu requestu, takže callback smí sáhnout do
 databáze — lepší je ale číst něco, co už na záznamu je.
 
+<!-- preview: table-subrows-fixed -->
+
 ### Skrytí řádků, které prostě žádné nemají
 
 Na nejčastější podmínku — „tenhle záznam právě teď nemá děti“ — použijte

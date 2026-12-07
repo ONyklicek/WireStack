@@ -619,6 +619,8 @@ kliknutí, které záznam otevře, fungují dál, dokud neřeknete jinak:
 Celý stav včetně obou volitelných zámků je v
 [Neaktivní záznamy](inactive-records.md).
 
+<!-- preview: table-row-color -->
+
 ### URL záznamu (klikatelné řádky)
 
 ```php

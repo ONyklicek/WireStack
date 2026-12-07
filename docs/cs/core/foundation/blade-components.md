@@ -140,6 +140,8 @@ Stejné layouty jsou také vystaveny jako slot-based `wire::` tagy pro prosté B
 Pro validované vícekrokové toky použijte action-modal wizardy (`HasModal::steps()`) nebo form schema `Wizard`
 místo toho — samostatné `<x-wire::tabs>` / `<x-wire::wizard>` jen přepínají panely client-side.
 
+<!-- preview: layout-tags -->
+
 ## Související
 
 - [Schéma](../schema/overview.md) — tytéž layouty jako deklarativní komponenty

@@ -52,6 +52,8 @@ odhadem.
 - Skupiny mají v hlavičce `pluralLabel()` resource, ne jeho klíč — klíč je to, co
   resource routuje a konfiguruje, ne to, co čte uživatel.
 
+<!-- preview: global-search -->
+
 ## Přihlášení resource
 
 Implementujte `GloballySearchable` — dvě statické metody, statické ze stejného

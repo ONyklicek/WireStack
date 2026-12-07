@@ -145,6 +145,8 @@ mentioned it, and a link can never outlive the permission that granted it. The
 price is that stored content is no longer displayed by echoing it — see
 [Displaying content with mentions](#displaying-content-with-mentions) below.
 
+<!-- preview: field-tiptap-mentions -->
+
 ### One trigger, several models
 
 A trigger is not a model. `@` naming people and `#` naming anything the site

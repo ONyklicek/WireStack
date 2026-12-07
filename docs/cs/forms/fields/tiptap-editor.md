@@ -145,6 +145,8 @@ zmínily, a odkaz nemůže přežít oprávnění, které ho povolilo. Cenou je,
 obsah se už nezobrazuje vypsáním — viz
 [Zobrazení obsahu se zmínkami](#zobrazeni-obsahu-se-zminkami) níže.
 
+<!-- preview: field-tiptap-mentions -->
+
 ### Jeden trigger, více modelů
 
 Trigger není model. `@` pojmenovávající lidi a `#` pojmenovávající cokoli, co web

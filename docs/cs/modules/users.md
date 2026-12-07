@@ -625,6 +625,8 @@ a deklarovaná až za ním by se „profile“ hledalo jako klíč uživatele a 
 
 <!-- preview: landing-profile -->
 
+<!-- preview: profile-browser-sessions -->
+
 ### Karta na vlastní stránce
 
 Každá z nich je obyčejná Livewire komponenta bez argumentů, protože záznam, na
