@@ -23,16 +23,22 @@ TextColumn::make('order.customer.company.name') // 4 úrovně hluboko
 
 ## Agregáty
 
+Rollup přes relaci se deklaruje jednou z agregačních metod. Přidá do dotazu
+tabulky poddotaz `withCount` / `withSum` / … a sloupec čte atribut, který Eloquent
+zapíše — `{relace}_{funkce}[_{sloupec}]`; když se sloupec jmenuje stejně, řazení i
+export pracují se stejnou hodnotou. Tečkový název jako `orders.count` agregát
+není: čte se jako atribut relace.
+
 ```php
-TextColumn::make('orders.count')               // withCount
-TextColumn::make('items.sum.amount')           // withSum
-TextColumn::make('ratings.avg.score')          // withAvg
-TextColumn::make('bids.min.amount')            // withMin
-TextColumn::make('bids.max.amount')            // withMax
+TextColumn::make('orders_count')->counts('orders')                   // withCount
+TextColumn::make('items_sum_amount')->sums('items', 'amount')        // withSum
+TextColumn::make('ratings_avg_score')->averages('ratings', 'score')  // withAvg
+TextColumn::make('bids_min_amount')->mins('bids', 'amount')          // withMin
+TextColumn::make('bids_max_amount')->maxes('bids', 'amount')         // withMax
 ```
 
-Sloupec může rollup relace deklarovat i přímo, včetně případu, kdy zobrazený
-názvem sloupce není název agregačního atributu:
+Název sloupce se od agregačního atributu lišit smí; rollup se i tak čte z
+atributu. Metody:
 
 ```php
 ->counts(string $relationship): static

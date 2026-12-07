@@ -15,26 +15,22 @@ use NyonCode\WireTable\Columns\PollColumn;
 
 ```php
 PollColumn::make('status')
-    ->intervalSeconds(5)
+    ->label('Payment')
+    ->badge()
+    ->intervalSeconds(30)                        // [tl! focus]
     ->stateDisplays([
-        'pending' => 'Waiting...',
-        'processing' => 'In Progress',
-        'completed' => 'Done',
-        'failed' => 'Failed',
+        'pending' => 'Waiting for payment',
+        'paid' => 'Settled',
+        'overdue' => 'Reminder sent',
     ])
-    ->stateColors([
-        'pending' => 'gray',
-        'processing' => 'info',
-        'completed' => 'success',
-        'failed' => 'danger',
-    ])
-    ->stateIcons([
-        'pending' => 'clock',
-        'processing' => 'refresh',
-        'completed' => 'check',
-        'failed' => 'x',
+    ->colors([
+        'pending' => 'warning',
+        'paid' => 'success',
+        'overdue' => 'danger',
     ])
 ```
+
+<!-- preview: table-display-columns -->
 
 ## Job Status Preset
 
@@ -48,11 +44,17 @@ PollColumn::make('job_status')
 ## Progress Bar Preset
 
 ```php
-PollColumn::make('progress')
-    ->forProgress()            // progress bar UI (0-100)
-    ->intervalSeconds(2)
-    ->stopWhen(fn ($record) => $record->progress >= 100)
+->columns([
+    TextColumn::make('title')->label('Task'),
+    PollColumn::make('progress')
+        ->label('Progress')
+        ->forProgress()            // progress bar UI (0-100)
+        ->intervalSeconds(2)
+        ->stopWhen(fn ($record) => $record->progress >= 100),
+])
 ```
+
+<!-- preview: table-poll-progress -->
 
 ## Conditional Polling
 

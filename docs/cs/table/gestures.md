@@ -177,6 +177,53 @@ Tabulka, které zbyla jen deklarovaná klik akce, neoznačuje nic. Klik tam otev
 záznam a jde se dál; zvýrazněný řádek, který po něm zůstane, by byl aplikační
 afordance na stránce, která o žádnou nežádala.
 
+Níže byly řádky zaškrtnuty přes Shift+↓ a pravé tlačítko otevřelo menu aktivního řádku — značku nese ten orámovaný:
+
+```php
+return $table
+    ->gestures()                                                  // [tl! focus]
+    ->model(GestureRow::class)
+    ->columns([
+        TextColumn::make('name')->label('Name')->searchable()->sortable(),
+        BadgeColumn::make('status')
+            ->label('Status')
+            ->colors([
+                'new' => 'info',
+                'active' => 'success',
+                'paused' => 'warning',
+                'archived' => 'gray',
+            ]),
+        TextColumn::make('amount')->label('Amount')->sortable(),
+    ])
+    ->searchable()
+    ->selectable()
+    ->bulkActions([
+        BulkAction::make('activate')->label('Activate')->icon('check')->color('success'),
+        BulkAction::make('archive')->label('Archive')->icon('outline:archive-box')->color('warning'),
+        BulkAction::make('export')->label('Export selected')->icon('outline:arrow-down-tray')->color('gray'),
+        DeleteBulkAction::make(),
+    ])
+    ->defaultSort('name')
+    ->paginated(false)
+    ->recordActions([
+        RecordAction::make(
+            Action::make('open')->label('Open')->icon('outline:eye')
+                ->url(fn (GestureRow $record) => route('rows.show', $record))
+        )->onDoubleClick(),                                           // [tl! focus]
+        RecordAction::make(
+            Action::make('archive-one')->label('Archive')->icon('outline:archive-box')->color('danger')
+                ->requiresConfirmation()
+                ->action(fn (GestureRow $record) => $record->update(['status' => 'archived']))
+        )->onKey('Delete'),                                           // [tl! focus]
+        RecordAction::make(
+            Action::make('duplicate')->label('Duplicate')->icon('outline:document-duplicate')
+                ->action(fn (GestureRow $record) => $record->replicate()->save())
+        )->onContextMenu(),                                           // [tl! focus]
+    ]);
+```
+
+<!-- preview: landing-gestures -->
+
 ## Výchozí nastavení pro celý projekt
 
 Nastavte jednou pro všechny tabulky:

@@ -160,6 +160,8 @@ is missing: a group that brings its own `Section`, `Grid` or `Tabs` is rendered
 as it stands, because a card around a card is a border inside a border and the
 group already said where its own edges are.
 
+<!-- preview: landing-settings -->
+
 ## A Package Can Ship A Tab
 
 `groups` is the application's list and stays that way — a panel's owner says

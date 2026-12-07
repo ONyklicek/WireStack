@@ -22,6 +22,7 @@ Most common use — triggered from Actions:
 
 ```php
 Action::make('delete')
+    ->color('danger')
     ->requiresConfirmation()
     ->modalHeading('Delete this record?')
     ->modalDescription('This action cannot be undone.')
@@ -31,17 +32,39 @@ Action::make('delete')
     ->action(fn ($record) => $record->delete());
 ```
 
+<!-- preview: core-modal-confirmation -->
+
 ## Slide-Over
 
-Panel slides in from the right:
+Panel slides in from the right — here with a form, and a header and footer that stay on screen while the form scrolls:
 
 ```php
 Action::make('details')
-    ->slideOver()
-    ->stickyHeader()
-    ->stickyFooter()
-    ->modalMaxHeight('60vh');
+    ->label('Shipping details')
+    ->icon('truck')
+    ->slideOver() // [tl! focus:start]
+    ->stickyHeader()                 // the heading stays put while the form scrolls
+    ->stickyFooter() // and so do the buttons [tl! focus:end]
+    ->modalHeading('Shipping details')
+    ->modalDescription('Where order #1042 goes, and how it gets there.')
+    ->form([
+        TextInput::make('recipient')->label('Recipient')->default('Ada Lovelace'),
+        TextInput::make('street')->label('Street')->default('12 Analytical Row'),
+        TextInput::make('city')->label('City')->default('London'),
+        Select::make('carrier')->label('Carrier')->options([
+            'dhl' => 'DHL Express',
+            'ups' => 'UPS Standard',
+            'post' => 'Royal Mail',
+        ])->default('dhl'),
+        Textarea::make('instructions')->label('Delivery instructions')->rows(4),
+    ])
+    ->modalSubmitActionLabel('Save details');
 ```
+
+<!-- preview: core-modal-slide-over -->
+
+`->modalMaxHeight('60vh')` caps how tall the panel's body grows before it
+scrolls; with the sticky header and footer, only the form moves.
 
 ## Modal Configuration
 
@@ -103,14 +126,58 @@ itself.
 ```
 
 ```php
-Action::make('pickColour')
-    ->form([/* … */])
-    ->dialogOnMobile()               // a small dialog stays a card on a phone
-
-Action::make('composeEmail')
-    ->form([/* … */])
-    ->fullScreenOnMobile()           // a long form takes the whole screen
+HeaderAction::make('invite')
+    ->label('Invite user')
+    ->icon('plus')
+    ->color('primary')
+    ->modalHeading('Invite user')
+    ->modalDescription('Send an invitation with a role and a personal note.')
+    ->form([
+        TextInput::make('name')->label('Name')->required(),
+        TextInput::make('email')->label('Email')->required(),
+        Select::make('role')->label('Role')->options([
+            'admin' => 'Administrator',
+            'manager' => 'Manager',
+            'editor' => 'Editor',
+            'viewer' => 'Viewer',
+        ]),
+        Textarea::make('note')->label('Personal note')->rows(4),
+        Toggle::make('send_copy')->label('Send me a copy'),
+    ])
+    ->slideOverOnMobile();         // a bottom sheet on a phone [tl! focus]
 ```
+
+<!-- preview: table-modal-slideover-mobile -->
+
+The same form as `->fullScreenOnMobile()` takes the whole screen instead — the
+better fit for a long form:
+
+```php
+HeaderAction::make('invite')
+    ->label('Invite user')
+    ->icon('plus')
+    ->color('primary')
+    ->modalHeading('Invite user')
+    ->modalDescription('Send an invitation with a role and a personal note.')
+    ->form([
+        TextInput::make('name')->label('Name')->required(),
+        TextInput::make('email')->label('Email')->required(),
+        Select::make('role')->label('Role')->options([
+            'admin' => 'Administrator',
+            'manager' => 'Manager',
+            'editor' => 'Editor',
+            'viewer' => 'Viewer',
+        ]),
+        Textarea::make('note')->label('Personal note')->rows(4),
+        Toggle::make('send_copy')->label('Send me a copy'),
+    ])
+    ->fullScreenOnMobile();        // the whole screen on a phone [tl! focus]
+```
+
+<!-- preview: table-modal-fullscreen-mobile -->
+
+A small dialog — a colour picker, a yes/no — reads better left as the floating
+card it is on a desktop: `->dialogOnMobile()`.
 
 The breakpoint is `->mobileBreakpoint()`, else `wire-core.mobile.breakpoint`
 (`sm`, `< 640px`); `'md'` (`< 768px`) and `'lg'` (`< 1024px`) widen it. See
@@ -276,6 +343,33 @@ navigation; each step validates before advancing, data is shared across all
 steps, and the final submit re-validates every step.
 
 ```php
+use NyonCode\WireCore\Actions\HeaderAction;
+use NyonCode\WireCore\Actions\ModalStep;
+
+HeaderAction::make('invite')
+    ->label('Invite user')
+    ->icon('plus')
+    ->modalHeading('Invite user')
+    ->modalDescription('Send an invitation with a role and a personal note.')
+    ->steps([ // [tl! focus:start]
+        ModalStep::make('Account')->schema([
+            TextInput::make('name')->label('Name')->required(),
+            TextInput::make('email')->label('Email')->required(),
+        ]),
+        ModalStep::make('Role')->schema([
+            Select::make('role')->label('Role')->options(['admin' => 'Administrator', 'viewer' => 'Viewer']),
+        ]),
+        ModalStep::make('Note')->schema([
+            Textarea::make('note')->label('Personal note')->rows(3),
+        ]),
+    ]); // [tl! focus:end]
+```
+
+<!-- preview: table-modal-wizard -->
+
+A step can also carry a description and an icon, its own rules, and hooks that run after it validates or before it opens:
+
+```php
 use NyonCode\WireCore\Actions\ModalStep;
 
 Action::make('create')
@@ -419,3 +513,49 @@ pass, is in [Lifecycle And Queues](actions/lifecycle.md#the-halt-api).
 <x-wire-modals::modal />
 <x-wire-modals::confirmation />
 ```
+
+`<x-wire::modal>` is the same modal under the universal alias. Bind it to a boolean with `wire:model`, put the body in the slot and the buttons in the `footer` slot:
+
+```php
+$footerActions = [
+    Action::make('save')->label('Save changes')->icon('check')->color('primary'),
+    Action::make('cancel')->label('Cancel')->outlined()->color('gray'),
+];
+```
+
+```blade
+<x-wire::modal
+    wire:model="showPolicyModal"
+    heading="Edit automation policy"
+    description="Core modal primitives power confirmations, slide-overs, and table action forms."
+    width="2xl"
+    icon="pencil"
+    iconColor="primary"
+    closeAction="closePolicyModal"
+> {{-- [tl! focus:start] --}}
+    <div class="grid gap-4 md:grid-cols-2">
+        <div>
+            <label class="mb-2 block text-sm font-medium text-slate-900">Policy name</label>
+            <input type="text" value="Release approvals" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm">
+        </div>
+        <div>
+            <label class="mb-2 block text-sm font-medium text-slate-900">Escalation level</label>
+            <select class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm">
+                <option>Team lead</option>
+                <option selected>Ops manager</option>
+                <option>Admin</option>
+            </select>
+        </div>
+    </div> {{-- [tl! focus:end] --}}
+
+    <x-slot:footer>
+        <div class="flex items-center justify-end gap-3">
+            @foreach ($footerActions as $action)
+                {!! $action->render($record) !!}
+            @endforeach
+        </div>
+    </x-slot:footer>
+</x-wire::modal>
+```
+
+<!-- preview: core-modal -->

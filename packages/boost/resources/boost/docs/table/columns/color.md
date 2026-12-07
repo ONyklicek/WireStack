@@ -15,8 +15,10 @@ use NyonCode\WireTable\Columns\ColorColumn;
 ## Basic Usage
 
 ```php
-ColorColumn::make('brand_color')       // "#1a2b3c" → swatch + "#1a2b3c"
+ColorColumn::make('brand_color')->label('Brand')   // "#6366f1" → swatch + "#6366f1"
 ```
+
+<!-- preview: table-column-surfaces -->
 
 The state is a CSS color *stored on the record* — hex, `rgb()`, `hsl()`, or a
 keyword. It is not a palette name: for palette-driven coloring (a status pill,

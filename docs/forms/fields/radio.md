@@ -87,6 +87,8 @@ Radio::make('plan')
     ])
 ```
 
+<!-- preview: field-radio-descriptions -->
+
 Dynamic descriptions:
 
 ```php
@@ -102,6 +104,8 @@ Radio::make('size')
     ->options(['s' => 'S', 'm' => 'M', 'l' => 'L'])
     ->inline()
 ```
+
+<!-- preview: field-radio-inline -->
 
 ## Card Variant
 
@@ -126,10 +130,19 @@ Provide a `value => icon` map (or let a `HasIcon` enum supply them automatically
 
 ```php
 Radio::make('plan')
+    ->label('Billing plan')
+    ->helperText('Switch plans at any time.')
     ->options(['free' => 'Free', 'pro' => 'Pro', 'team' => 'Team'])
-    ->icons(['free' => 'gift', 'pro' => 'star', 'team' => 'user-group'])
+    ->descriptions([
+        'free' => 'For personal projects and quick trials.',
+        'pro' => 'For growing teams that need more room.',
+        'team' => 'Advanced controls, SSO, and audit logs.',
+    ])
+    ->icons(['free' => 'gift', 'pro' => 'star', 'team' => 'user-group'])   // [tl! focus]
     ->cards()
 ```
+
+<!-- preview: field-radio -->
 
 ### Cards Without Indicators
 
@@ -137,10 +150,12 @@ Hide the radio dot on each card — selection is shown by the highlighted border
 
 ```php
 Radio::make('plan')
-    ->options([...])
+    ->options(['free' => 'Free', 'pro' => 'Pro', 'team' => 'Team'])
     ->cards()
     ->hideIndicator()
 ```
+
+<!-- preview: field-radio-no-indicator -->
 
 ## Segmented Variant
 
@@ -153,9 +168,14 @@ shared track. Icons are supported here too.
 
 ```php
 Radio::make('range')
+    ->label('Date range')
+    ->helperText('Pick the reporting window.')
     ->options(['day' => 'Day', 'week' => 'Week', 'month' => 'Month'])
+    ->icons(['day' => 'sun', 'week' => 'calendar-days', 'month' => 'calendar'])
     ->segmented()
 ```
+
+<!-- preview: field-radio-segmented -->
 
 ## Buttons Variant
 
@@ -164,11 +184,15 @@ the primary color. Buttons stack vertically by default — add `->inline()` for 
 
 ```php
 Radio::make('alignment')
+    ->label('Text alignment')
+    ->helperText('Choose how the block is aligned.')
     ->options(['left' => 'Left', 'center' => 'Center', 'right' => 'Right'])
     ->icons(['left' => 'bars-3-bottom-left', 'center' => 'bars-3', 'right' => 'bars-3-bottom-right'])
     ->buttons()
     ->inline()   // side by side; omit for a vertical stack
 ```
+
+<!-- preview: field-radio-buttons -->
 
 > Icons work in **every** variant — the default list, `cards`, `segmented`, and `buttons` —
 > whether set via `->icons([...])` or derived from a `HasIcon` enum.
@@ -180,16 +204,18 @@ API: `->size('xs'|'sm'|'md'|'lg')` or the `->sm()`, `->md()`, `->lg()` shortcuts
 Padding, font size, and the option icons all scale together.
 
 ```php
-Radio::make('range')
-    ->options(['day' => 'Day', 'week' => 'Week', 'month' => 'Month'])
-    ->segmented()
-    ->sm()
-
-Radio::make('alignment')
-    ->options(['left' => 'Left', 'center' => 'Center', 'right' => 'Right'])
-    ->buttons()
-    ->lg()
+Radio::make('size_sm')->label('Small')->options(['a' => 'Left', 'b' => 'Center', 'c' => 'Right'])
+    ->icons(['a' => 'bars-3-bottom-left', 'b' => 'bars-3', 'c' => 'bars-3-bottom-right'])
+    ->buttons()->inline()->sm(),
+Radio::make('size_md')->label('Medium')->options(['a' => 'Left', 'b' => 'Center', 'c' => 'Right'])
+    ->icons(['a' => 'bars-3-bottom-left', 'b' => 'bars-3', 'c' => 'bars-3-bottom-right'])
+    ->buttons()->inline()->md(),
+Radio::make('size_lg')->label('Large')->options(['a' => 'Left', 'b' => 'Center', 'c' => 'Right'])
+    ->icons(['a' => 'bars-3-bottom-left', 'b' => 'bars-3', 'c' => 'bars-3-bottom-right'])
+    ->buttons()->inline()->lg(),
 ```
+
+<!-- preview: field-radio-sizes -->
 
 ## Color
 
@@ -198,9 +224,23 @@ variant — the native radio accent, the segmented label, the buttons fill, and 
 border/ring/icon/indicator. Default is `primary`.
 
 ```php
+Radio::make('priority')
+    ->label('Priority')
+    ->helperText('Sets the order on the support queue.')
+    ->options(['low' => 'Low', 'normal' => 'Normal', 'high' => 'High'])
+    ->icons(['low' => 'arrow-down', 'normal' => 'minus', 'high' => 'arrow-up'])
+    ->cards()
+    ->inline()
+    ->color('danger')
+```
+
+<!-- preview: field-radio-color -->
+
+The enum reads the same way:
+
+```php
 use NyonCode\WireCore\Foundation\Colors\Color;
 
-Radio::make('plan')->options([...])->cards()->color('success');
 Radio::make('align')->options([...])->buttons()->color(Color::Danger);
 ```
 
@@ -219,6 +259,8 @@ Radio::make('priority')
     ->cards()
 ```
 
+<!-- preview: field-radio-option-colors -->
+
 ## Boolean
 
 ```php
@@ -228,6 +270,8 @@ Radio::make('newsletter')
 Radio::make('consent')
     ->boolean(trueLabel: 'I agree', falseLabel: 'I do not agree')
 ```
+
+<!-- preview: field-radio-boolean -->
 
 The options are `1` and `0`, and only those pass validation. The signature —
 `boolean(bool $condition = true, ?string $trueLabel = null, ?string $falseLabel = null)` —

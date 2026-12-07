@@ -65,11 +65,13 @@ Callout::make()
 ## Barvy
 
 ```php
-Callout::make()->info();      // výchozí — totéž co ->color('info')
-Callout::make()->success();
-Callout::make()->warning();
-Callout::make()->danger();
+Callout::make()->info()->icon('outline:information-circle')->heading('A new version is available')->content('Version 2.4 brings faster exports.');
+Callout::make()->success()->icon('outline:check-circle')->heading('Changes saved')->content('Your profile is up to date.');
+Callout::make()->warning()->icon('outline:exclamation-triangle')->heading('Your trial ends in three days')->content('Add a card to keep your projects.');
+Callout::make()->danger()->icon('outline:x-circle')->heading('This cannot be undone')->content('Deleting the project removes every file in it.');
 ```
+
+<!-- preview: core-callout-colors -->
 
 Ty čtyři zkratky jsou celý praktický slovník. `->color()` bere ještě `emerald`,
 `green`, `yellow`, `red`, `amber`, `cyan`, `gray`, `black` a `white`; každá jiná
@@ -97,9 +99,11 @@ Pamatujte, že schéma, jakmile něco vykreslí, `content()` úplně nahradí.
 Callout::make()
     ->danger()
     ->dismissible()          // [tl! focus]
-    ->heading('Platba selhala')
-    ->content('Nepodařilo se nám strhnout částku z karty.')
+    ->heading('Payment failed')
+    ->content('We could not charge your card.')
 ```
+
+<!-- preview: core-callout-dismissible -->
 
 ## Rozšířený příklad
 

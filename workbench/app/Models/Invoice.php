@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Workbench\App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use NyonCode\WireModuleMedia\Concerns\HasMedia;
@@ -35,5 +36,29 @@ class Invoice extends Model
     public function items(): HasMany
     {
         return $this->hasMany(InvoiceItem::class);
+    }
+
+    /**
+     * What this invoice's customer was billed in each of the last twelve
+     * months, oldest first, a month without an invoice as 0 — the series behind
+     * the MetricColumn trend screenshot.
+     *
+     * @return Attribute<array<int, int>, never>
+     */
+    protected function monthlyTotals(): Attribute
+    {
+        return Attribute::get(function (): array {
+            $billed = static::query()
+                ->where('customer', $this->customer)
+                ->where('issued_at', '>=', now()->startOfMonth()->subMonths(11))
+                ->withSum('items', 'line_total')
+                ->get()
+                ->groupBy(fn (self $invoice): string => $invoice->issued_at->format('Y-m'))
+                ->map(fn ($invoices): int => (int) $invoices->sum('items_sum_line_total'));
+
+            return collect(range(11, 0))
+                ->map(fn (int $back): int => $billed[now()->startOfMonth()->subMonths($back)->format('Y-m')] ?? 0)
+                ->all();
+        });
     }
 }

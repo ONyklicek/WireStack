@@ -83,6 +83,23 @@ class CorePreview extends Component
             return view('livewire.previews.core-open-on');
         }
 
+        // The containers alone: the capture fires the toasts the docs fire.
+        if ($this->variant === 'toasts-only') {
+            return view('livewire.previews.core-toasts-only');
+        }
+
+        // Theming → Semantic Roles: the docs' config, then the roles it repaints.
+        if ($this->variant === 'semantic-roles') {
+            config()->set('wire-core.colors', [
+                'success' => 'teal',
+                'danger' => 'rose',
+                'warning' => 'amber',
+                'info' => 'cyan',
+            ]);
+
+            return view('livewire.previews.core-semantic-roles');
+        }
+
         $record = User::query()->firstOrFail();
 
         $stats = StatsOverviewWidget::make()

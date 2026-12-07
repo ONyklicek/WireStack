@@ -62,6 +62,30 @@ tam; pár příkladů:
 `document-text`, `envelope`, `funnel`, `magnifying-glass`, `pencil`, `qr-code`,
 `trash`, `user`, `wrench-screwdriver`, `x-mark`.
 
+Každý z těch názvů je i v sadě **outline** — 24×24 tahové variantě Heroicons,
+registrované pod prefixem `outline:`. Tentýž název s prefixem a bez něj vedle
+sebe:
+
+```blade
+@php
+    $icons = [
+        'envelope', 'pencil', 'trash', 'user', 'funnel', 'cog-6-tooth', 'document-text', 'magnifying-glass',
+        'outline:envelope', 'outline:pencil', 'outline:trash', 'outline:user', 'outline:funnel', 'outline:cog-6-tooth', 'outline:document-text', 'outline:magnifying-glass',
+    ];
+@endphp
+
+<div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+    @foreach ($icons as $name) {{-- [tl! focus:start] --}}
+        <div class="flex flex-col items-center gap-2 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
+            <x-wire::icon :name="$name" class="h-6 w-6 text-gray-700 dark:text-gray-200" />
+            <code class="text-xs text-gray-500 dark:text-gray-400">{{ $name }}</code>
+        </div>
+    @endforeach {{-- [tl! focus:end] --}}
+</div>
+```
+
+<!-- preview: core-icons -->
+
 Pro IDE autocompletion můžete na ikony odkazovat přes enum `Icon` místo
 surových řetězců:
 

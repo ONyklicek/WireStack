@@ -131,6 +131,24 @@ alerts, modal icons, toasts, table row tints and the audit timeline:
 ],
 ```
 
+With that config, every role a component names renders in the new hue — here
+one button and one badge per role, `primary` and `gray` beside them unchanged:
+
+```blade
+<div class="flex flex-wrap gap-2">
+    @foreach (['primary', 'success', 'danger', 'warning', 'info', 'gray'] as $role)
+        <x-wire::button :color="$role">{{ ucfirst($role) }}</x-wire::button>
+    @endforeach
+</div>
+<div class="flex flex-wrap gap-2">
+    @foreach (['primary', 'success', 'danger', 'warning', 'info', 'gray'] as $role)
+        <x-wire::badge :color="$role">{{ ucfirst($role) }}</x-wire::badge>
+    @endforeach
+</div>
+```
+
+<!-- preview: core-semantic-roles -->
+
 The value is a **hue this framework already ships classes for**, never a class
 name and never a CSS variable. A class named in a config file is not a file
 Tailwind scans, so it would silently never compile; a variable would need
@@ -161,6 +179,7 @@ They do not follow `wire-core.colors` yet. The banners and the bell carry
 [styling hooks](#styling-hooks) you can restyle them by; a field error does not.
 
 ---
+
 
 ## Shape
 

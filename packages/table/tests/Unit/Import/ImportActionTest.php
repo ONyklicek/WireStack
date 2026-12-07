@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use NyonCode\WireCore\Foundation\Icons\IconManager;
 use NyonCode\WireTable\Import\ImportAction;
 use NyonCode\WireTable\Import\TableImport;
 
@@ -11,7 +12,9 @@ it('can be created via makeImport()', function () {
     expect($action)->toBeInstanceOf(ImportAction::class)
         ->and($action->getName())->toBe('import')
         ->and($action->getLabel())->toBe('Import')
-        ->and($action->getIcon())->toBe('heroicon-o-arrow-up-tray');
+        ->and($action->getIcon())->toBe('outline:arrow-up-tray')
+        // A name the icon set does not know renders the "?" fallback.
+        ->and(app(IconManager::class)->resolve($action->getIcon()))->not->toBeNull();
 });
 
 it('returns a default TableImport config when none is set', function () {

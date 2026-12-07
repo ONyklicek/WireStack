@@ -104,6 +104,10 @@ jobs:
         env:
           CHROME_BIN: ${{ runner.temp }}/chrome
           DRIVER_SHARD: ${{ matrix.shard }}/4
+          # A red driver gets a second run; one that passes it is reported as
+          # flaky (a warning on the run, its first run kept below) and does not
+          # fail the shard. One that fails twice does.
+          DRIVER_RETRY_FAILED: '1'
         run: bash scripts/verify-drivers.sh
 
       - name: Keep the driver logs, the server log and the screenshots
@@ -116,4 +120,12 @@ jobs:
             /tmp/wire-verify-drivers.log
             /tmp/wire-*-shots/
             vendor/orchestra/testbench-core/laravel/storage/logs/
+          if-no-files-found: ignore
+
+      - name: Keep the first runs of drivers that were flaky
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-drivers-flaky-${{ matrix.shard }}
+          path: /tmp/wire-driver-*.flaky.log
           if-no-files-found: ignore

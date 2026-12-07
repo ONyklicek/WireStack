@@ -113,6 +113,8 @@ unread** and **delete**. Nothing there re-scopes: the selection comes out of the
 same query the table lists, which is already the viewer's own rows, so a bulk
 action cannot reach further than the screen it was started from.
 
+<!-- preview: landing-notifications -->
+
 ## Related
 
 - [Notifications](../core/notifications/index.md) — the drivers, the bell, the live half and the toasts

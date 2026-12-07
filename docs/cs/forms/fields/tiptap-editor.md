@@ -50,8 +50,12 @@ zapnutí tabulek nikdy neposílá druhou kopii jádra editoru. Script tagy
 ## Základní použití
 
 ```php
-TiptapEditor::make('content')
+TiptapEditor::make('bio')
+    ->label('Description')
+    ->helperText('Saved as HTML. Tables and images are opt-in extensions.')
 ```
+
+<!-- preview: field-tiptap-editor -->
 
 ## Výchozí obsah
 
@@ -60,9 +64,13 @@ které má každá komponenta; žádná metoda navíc jen pro editor. Je to **ma
 holý text**, takže šablona přichází předformátovaná:
 
 ```php
-TiptapEditor::make('minutes')
-    ->default('<h2>Zápis z porady</h2><p>Nějaký <strong>text</strong>.</p><ul><li>První bod</li></ul>')
+TiptapEditor::make('intro')
+    ->label('Meeting notes')
+    ->default('<h2>Weekly sync</h2><p>Release <strong>2.11</strong> moves to Thursday.</p><ul><li>Docs review on Tuesday</li></ul>')
+    ->helperText('Opens on the default document while the field is empty.')
 ```
+
+<!-- preview: field-tiptap-default -->
 
 Jak se to vyhodnotí, v tomto pořadí:
 
@@ -96,6 +104,8 @@ TiptapEditor::make('content')
     ])
 ```
 
+<!-- preview: field-tiptap-toolbar -->
+
 Použijte `'|'` jako vizuální oddělovač mezi skupinami.
 
 ## Znepřístupnit konkrétní tlačítka
@@ -112,6 +122,8 @@ TiptapEditor::make('content')
     ->disableAllToolbarButtons()
 ```
 
+<!-- preview: field-tiptap-no-toolbar -->
+
 ## Rozšíření
 
 Zapínejte volitelná rozšíření jednotlivě:
@@ -125,6 +137,18 @@ TiptapEditor::make('content')
 ```
 
 Když je rozšíření zapnuto, jeho toolbarové tlačítko se přidá automaticky.
+
+Se zapnutými tabulkami a obrázky:
+
+```php
+TiptapEditor::make('bio')
+    ->label('Article')
+    ->withTables()
+    ->withImages()
+    ->helperText('Tables and images switched on: two more buttons at the end of the toolbar.')
+```
+
+<!-- preview: field-tiptap-tables -->
 
 ## Zmínky
 
@@ -140,6 +164,28 @@ znovu, takže přejmenovaný článek se přejmenuje ve všech dokumentech, kter
 zmínily, a odkaz nemůže přežít oprávnění, které ho povolilo. Cenou je, že uložený
 obsah se už nezobrazuje vypsáním — viz
 [Zobrazení obsahu se zmínkami](#zobrazeni-obsahu-se-zminkami) níže.
+
+Lidé pod `@`, úkoly a faktury pod `#`:
+
+```php
+use NyonCode\WireForms\Components\Mention;
+use NyonCode\WireForms\Components\Mention\Source;
+
+TiptapEditor::make('bio')
+    ->label('Comment')
+    ->mentions(                                                          // [tl! focus:start]
+        Mention::make('@')->source(
+            Source::make(User::class)->titleAttribute('name')->label('People'),
+        ),
+        Mention::make('#')->sources([
+            Source::make(Task::class)->titleAttribute('title')->label('Tasks'),
+            Source::make(Invoice::class)->titleAttribute('number')->label('Invoices'),
+        ]),
+    )                                                                    // [tl! focus:end]
+    ->helperText('Type @ for people, # for tasks and invoices.')
+```
+
+<!-- preview: field-tiptap-mentions -->
 
 ### Jeden trigger, více modelů
 

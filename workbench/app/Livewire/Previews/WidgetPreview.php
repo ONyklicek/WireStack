@@ -10,6 +10,7 @@ use NyonCode\WireCore\Widgets\BarChartWidget;
 use NyonCode\WireCore\Widgets\ChartItem;
 use NyonCode\WireCore\Widgets\ChartWidget;
 use NyonCode\WireCore\Widgets\Concerns\WithWidgets;
+use NyonCode\WireCore\Widgets\CustomWidget;
 use NyonCode\WireCore\Widgets\DashboardFilter;
 use NyonCode\WireCore\Widgets\ListItem;
 use NyonCode\WireCore\Widgets\ListWidget;
@@ -18,6 +19,11 @@ use NyonCode\WireCore\Widgets\ProgressWidget;
 use NyonCode\WireCore\Widgets\Stat;
 use NyonCode\WireCore\Widgets\StatsOverviewWidget;
 use NyonCode\WireCore\Widgets\Widget;
+use NyonCode\WireTable\Columns\BadgeColumn;
+use NyonCode\WireTable\Columns\TextColumn;
+use NyonCode\WireTable\Table;
+use NyonCode\WireTable\Widgets\TableWidget;
+use Workbench\App\Models\Invoice;
 
 class WidgetPreview extends Component
 {
@@ -293,20 +299,56 @@ class WidgetPreview extends Component
             ->items([
                 ListItem::make('#1042 · Acme s.r.o.')
                     ->description('12 400 Kč — paid')
-                    ->meta('2 min ago')->icon('check-circle')->color('success')->url('#order-1042'),
+                    ->meta('2 min ago')->icon('check-circle')->color('success'),
                 ListItem::make('#1041 · Bravo a.s.')
                     ->description('4 900 Kč — card declined')
-                    ->meta('18 min ago')->icon('x-circle')->color('danger')->url('#order-1041'),
+                    ->meta('18 min ago')->icon('x-circle')->color('danger'),
                 ListItem::make('#1040 · Cirrus s.r.o.')
                     ->description('31 250 Kč — awaiting dispatch')
-                    ->meta('1 hour ago')->icon('truck')->color('warning')->url('#order-1040'),
+                    ->meta('1 hour ago')->icon('truck')->color('warning'),
                 ListItem::make('#1039 · Delta GmbH')
                     ->description('8 100 Kč — paid')
-                    ->meta('3 hours ago')->icon('check-circle')->color('success')->url('#order-1039'),
+                    ->meta('3 hours ago')->icon('check-circle')->color('success'),
                 ListItem::make('#1038 · Echo s.r.o.')
                     ->description('2 350 Kč — refunded')
-                    ->meta('yesterday')->icon('credit-card')->color('gray')->url('#order-1038'),
+                    ->meta('yesterday')->icon('credit-card')->color('gray'),
             ]);
+    }
+
+    /**
+     * The TableWidget docs example, on the workbench's real invoices: the
+     * newest five, through the same column classes a full table uses.
+     */
+    private function recentInvoicesWidget(): TableWidget
+    {
+        return TableWidget::make()
+            ->heading('Recent invoices')
+            ->limit(5)
+            ->table(fn (Table $table) => $table
+                ->query(Invoice::query()->latest('issued_at'))
+                ->columns([
+                    TextColumn::make('number')->label('Number'),
+                    TextColumn::make('customer')->label('Customer'),
+                    BadgeColumn::make('status')->label('Status')
+                        ->colors(['paid' => 'success', 'pending' => 'warning', 'overdue' => 'danger']),
+                    TextColumn::make('issued_at')->label('Issued')->date(),
+                ]));
+    }
+
+    /**
+     * The CustomWidget docs example: the widget is the Blade view it names.
+     */
+    private function quickLinksWidget(): CustomWidget
+    {
+        return CustomWidget::make()
+            ->heading('Quick links')
+            ->view('dashboard.quick-links')
+            ->viewData(['links' => [
+                ['label' => 'New invoice', 'icon' => 'outline:document-plus', 'url' => '#invoices/create'],
+                ['label' => 'Overdue invoices', 'icon' => 'outline:exclamation-triangle', 'url' => '#invoices?status=overdue'],
+                ['label' => 'Customers', 'icon' => 'outline:users', 'url' => '#customers'],
+                ['label' => 'Billing settings', 'icon' => 'outline:cog-6-tooth', 'url' => '#settings/billing'],
+            ]]);
     }
 
     private function emptyFeedWidget(): ListWidget
@@ -324,12 +366,23 @@ class WidgetPreview extends Component
             return view('livewire.previews.widget-editable', $this->widgetGridData(2));
         }
 
-        if ($this->variant === 'progress-list') {
+        // One view, five selections: `progress-list` keeps both types for
+        // the captures that already point at it, each docs page gets the half
+        // its own code declares, and `table` / `custom` are custom.md's two.
+        $pureCss = match ($this->variant) {
+            'progress-list' => [$this->quotaWidget(), $this->ordersWidget(), $this->capacityWidget(), $this->emptyFeedWidget()],
+            'progress' => [$this->quotaWidget(), $this->capacityWidget()],
+            'list' => [$this->ordersWidget(), $this->emptyFeedWidget()],
+            'table' => [$this->recentInvoicesWidget()],
+            'custom' => [$this->quickLinksWidget()],
+            default => null,
+        };
+
+        if ($pureCss !== null) {
             return view('livewire.previews.widget-progress-list', [
-                'quota' => $this->quotaWidget(),
-                'capacity' => $this->capacityWidget(),
-                'orders' => $this->ordersWidget(),
-                'escalations' => $this->emptyFeedWidget(),
+                'widgets' => $pureCss,
+                // A table reads best at full width, and one card has nothing to sit beside.
+                'grid' => count($pureCss) > 1 ? 'lg:grid-cols-2' : 'max-w-3xl',
             ]);
         }
 

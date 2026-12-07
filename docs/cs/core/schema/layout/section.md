@@ -61,8 +61,8 @@ to obaluje dva bloky, které už existují, místo aby je nahrazovalo.
 
 ```php
 Section::make('personal')
-    ->label('Osobní údaje')
-    ->description('Základní informace o uživateli.')
+    ->label('Personal information')
+    ->description('Basic details about the user.')
     ->icon('outline:user')
     ->columns(2)
     ->schema([
@@ -70,6 +70,8 @@ Section::make('personal')
         TextInput::make('email')->email()->required(),
     ])
 ```
+
+<!-- preview: core-section -->
 
 ## Skládání
 
@@ -159,7 +161,7 @@ class AccountSettings extends Component
             ->model(User::class)
             ->schema([
                 Section::make('profile')                         // [tl! focus:start]
-                    ->label('Profil')
+                    ->label('Profile')
                     ->icon('outline:user')
                     ->columns(2)
                     ->schema([
@@ -168,8 +170,8 @@ class AccountSettings extends Component
                     ]),
 
                 Section::make('notifications')
-                    ->label('Notifikace')
-                    ->description('Vyber, jak a kdy tě máme kontaktovat.')
+                    ->label('Notifications')
+                    ->description('Choose how and when we contact you.')
                     ->aside()
                     ->schema([
                         Toggle::make('email_notifications'),
@@ -177,13 +179,13 @@ class AccountSettings extends Component
                     ]),
 
                 Section::make('danger')
-                    ->label('Pokročilé')
+                    ->label('Advanced')
                     ->collapsed()
                     ->schema([
                         TextInput::make('webhook_url')->url(),
                     ]),                                           // [tl! focus:end]
             ])
-            ->successMessage('Nastavení uloženo');
+            ->successMessage('Settings saved');
     }
 
     public function save(): void
@@ -192,6 +194,8 @@ class AccountSettings extends Component
     }
 }
 ```
+
+<!-- preview: core-section-settings -->
 
 ## Section API
 
