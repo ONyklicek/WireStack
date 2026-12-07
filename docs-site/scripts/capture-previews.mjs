@@ -25,10 +25,11 @@ const devtoolsPort = Number(process.env.CHROME_PORT ?? 9333);
 const fieldSlugs = [
   'text-input', 'textarea', 'select', 'checkbox', 'checkbox-list', 'radio',
   'radio-color', 'radio-sizes', 'radio-segmented', 'radio-buttons', 'toggle',
-  'color-picker', 'slider', 'tags', 'rating', 'otp-input', 'key-value',
+  'slider', 'tags', 'rating', 'otp-input', 'key-value',
   'date-time-picker', 'file-upload',
   'code-editor', 'markdown-editor', 'rich-editor', 'money-input', 'phone-input',
   'alert', 'button', 'placeholder', 'html',
+  'radio-no-indicator', 'radio-inline', 'radio-descriptions', 'radio-option-colors', 'radio-boolean', 'toggle-colours', 'slider-color', 'slider-no-value', 'rating-half', 'rating-scale', 'rating-colour', 'otp-masked', 'markdown-live', 'code-no-lines', 'file-upload-avatar', 'select-multiple', 'tiptap-toolbar', 'tiptap-no-toolbar', 'color-picker-swatches',
 ];
 
 const captures = [
@@ -49,7 +50,7 @@ const captures = [
   { slug: 'table-subrows-limit', path: 'table-subrows-limit' },
   { slug: 'table-subrows-filter', path: 'table-subrows-filter' },
   { slug: 'sortable-overview', path: 'sortable-overview' },
-  { slug: 'sortable-detail', path: 'sortable-detail' },
+  { slug: 'sortable-detail', path: 'sortable-detail', fit: true },
   { slug: 'core-overview', path: 'core-overview' },
   { slug: 'palette', path: 'palette' },
   { slug: 'core-modal', path: 'core-modal', selector: '[role="dialog"] .transform', pad: 88 },
@@ -131,6 +132,52 @@ const captures = [
     `,
     wait: 400,
   },
+  {
+    slug: 'field-signature-ink',
+    path: 'field-signature-ink',
+    // An empty canvas shows nothing a reader can recognise: sign it first.
+    action: `
+      (() => {
+        const canvas = document.querySelector('canvas[data-testid$="-canvas"]');
+        const rect = canvas.getBoundingClientRect();
+        const at = (t) => ({
+          x: rect.left + rect.width * (0.18 + 0.6 * t),
+          y: rect.top + rect.height * (0.55 - 0.22 * Math.sin(t * Math.PI * 5) * (1 - t * 0.5)),
+        });
+        const fire = (type, p) => canvas.dispatchEvent(new PointerEvent(type, {
+          bubbles: true, pointerId: 1, pointerType: 'mouse', isPrimary: true,
+          buttons: type === 'pointerup' ? 0 : 1, clientX: p.x, clientY: p.y,
+        }));
+        fire('pointerdown', at(0));
+        for (let i = 1; i <= 80; i++) fire('pointermove', at(i / 80));
+        fire('pointerup', at(1));
+      })()
+    `,
+    wait: 400,
+  },
+  {
+    slug: 'field-signature-canvas',
+    path: 'field-signature-canvas',
+    // An empty canvas shows nothing a reader can recognise: sign it first.
+    action: `
+      (() => {
+        const canvas = document.querySelector('canvas[data-testid$="-canvas"]');
+        const rect = canvas.getBoundingClientRect();
+        const at = (t) => ({
+          x: rect.left + rect.width * (0.18 + 0.6 * t),
+          y: rect.top + rect.height * (0.55 - 0.22 * Math.sin(t * Math.PI * 5) * (1 - t * 0.5)),
+        });
+        const fire = (type, p) => canvas.dispatchEvent(new PointerEvent(type, {
+          bubbles: true, pointerId: 1, pointerType: 'mouse', isPrimary: true,
+          buttons: type === 'pointerup' ? 0 : 1, clientX: p.x, clientY: p.y,
+        }));
+        fire('pointerdown', at(0));
+        for (let i = 1; i <= 80; i++) fire('pointermove', at(i / 80));
+        fire('pointerup', at(1));
+      })()
+    `,
+    wait: 400,
+  },
   // Variants and features shown inline on their own docs sections. Each one is
   // a workbench preview captured as it renders, clipped to its frame.
   ...[
@@ -139,7 +186,7 @@ const captures = [
     'field-file-upload-document', 'table-column-surfaces',
     'table-select-cells', 'table-split-columns', 'table-editable-fill',
     'table-column-layout', 'table-column-filters', 'table-column-filters-row-operators',
-    'table-trashed-filter', 'table-paginated', 'table-empty-state',
+    'table-paginated', 'table-empty-state',
     'table-header-actions-many', 'table-list', 'widgets-progress-list',
     'infolists-order',
   ].map((slug) => ({ slug, path: slug })),
@@ -253,6 +300,13 @@ const captures = [
     wait: 3000,
   },
   { slug: 'table-display-columns', path: 'table-display-columns' },
+  {
+    slug: 'table-trashed-filter',
+    path: 'table-trashed-filter',
+    action: `document.querySelector('[data-testid="table-filters-trigger"]')?.click();`,
+    alsoInclude: ['[data-testid="table-filters-panel"]'],
+    wait: 900,
+  },
   {
     slug: 'table-ternary-range-filters',
     path: 'table-ternary-range-filters',
@@ -491,6 +545,11 @@ try {
   await page('Page.enable');
   await page('Runtime.enable');
 
+  // The calendars name months and days through Intl with the browser's own
+  // locale, and a headless Chrome takes the machine's: pin English, so the
+  // names match the English labels round them.
+  await page('Emulation.setLocaleOverride', { locale: 'en-US' });
+
   // Every preview on the site is a light one, and the panel follows the
   // browser's preference before anything else — so pin it rather than inherit
   // whatever headless Chrome defaults to this month. Two captures came back dark
@@ -499,132 +558,169 @@ try {
     features: [{ name: 'prefers-color-scheme', value: 'light' }],
   });
 
+  // Chrome allows one virtual authenticator per browser: add it once.
+  let webauthnReady = false;
+
   for (const capture of activeCaptures) {
-    const url = capture.url ?? `${previewBase}/${capture.path}`;
-    const selector = capture.selector ?? '[data-preview-root]';
+    // Light and dark, so the docs can follow their own theme switch. A capture
+    // pinned to one scheme (a dark-mode screenshot on purpose) is shot once.
+    const schemes = capture.colorScheme ? [capture.colorScheme] : capture.dark === false ? ['light'] : ['light', 'dark'];
 
-    // Per-capture viewport (fixed-corner content needs a tighter frame).
-    const viewport = capture.viewport ?? { width: 1600, height: 1600 };
+    for (const scheme of schemes) {
+      const outSlug = scheme === 'dark' && !capture.colorScheme ? `${capture.slug}-dark` : capture.slug;
 
-    // Light unless the capture asks otherwise; set every time, so a dark capture
-    // does not leave the next one dark.
-    await page('Emulation.setEmulatedMedia', {
-      features: [{ name: 'prefers-color-scheme', value: capture.colorScheme ?? 'light' }],
-    });
-    await page('Emulation.setDeviceMetricsOverride', {
-      width: viewport.width, height: viewport.height, deviceScaleFactor: 2, mobile: false,
-    });
+      const url = capture.url ?? `${previewBase}/${capture.path}`;
+      const selector = capture.selector ?? '[data-preview-root]';
 
-    // A software authenticator behind `navigator.credentials`, with presence and
-    // verification simulated — the only way a passkey ceremony completes in a
-    // browser nobody is sitting at.
-    if (capture.webauthn) {
-      await page('WebAuthn.enable', { enableUI: false });
-      await page('WebAuthn.addVirtualAuthenticator', {
-        options: {
-          protocol: 'ctap2',
-          transport: 'internal',
-          hasResidentKey: true,
-          hasUserVerification: true,
-          isUserVerified: true,
-          automaticPresenceSimulation: true,
-        },
+      // Per-capture viewport (fixed-corner content needs a tighter frame).
+      const viewport = capture.viewport ?? { width: 1600, height: 1600 };
+
+      // Light unless the capture asks otherwise; set every time, so a dark capture
+      // does not leave the next one dark.
+      await page('Emulation.setEmulatedMedia', {
+        features: [{ name: 'prefers-color-scheme', value: scheme }],
       });
-    }
+      await page('Emulation.setDeviceMetricsOverride', {
+        width: viewport.width, height: viewport.height, deviceScaleFactor: 2, mobile: false,
+      });
 
-    await page('Page.navigate', { url });
-    await waitForLoad(cdp, sessionId);
-    await sleep(2200);
+      // A software authenticator behind `navigator.credentials`, with presence and
+      // verification simulated — the only way a passkey ceremony completes in a
+      // browser nobody is sitting at.
+      if (capture.webauthn && !webauthnReady) {
+        webauthnReady = true;
+        await page('WebAuthn.enable', { enableUI: false });
+        await page('WebAuthn.addVirtualAuthenticator', {
+          options: {
+            protocol: 'ctap2',
+            transport: 'internal',
+            hasResidentKey: true,
+            hasUserVerification: true,
+            isUserVerified: true,
+            automaticPresenceSimulation: true,
+          },
+        });
+      }
 
-    // Optional pre-capture interaction (e.g. fire toasts before the shot).
-    if (capture.action) {
-      await page('Runtime.evaluate', { expression: capture.action, awaitPromise: true });
-      await sleep(capture.wait ?? 900);
-    }
+      await page('Page.navigate', { url });
+      await waitForLoad(cdp, sessionId);
+      await sleep(2200);
 
-    // Full-page captures skip the element clip (content lives in fixed corners).
-    if (capture.fullPage) {
+      // The docs draw their own frame round a shot: flatten the workbench's
+      // gradient card to the docs' surface colour, and put the page in the
+      // scheme being shot — the components read the .dark class, not the media query.
+      await page('Runtime.evaluate', {
+        expression: `(() => {
+          if (${JSON.stringify(scheme)} === 'dark') document.documentElement.classList.add('dark');
+          if (!document.querySelector('[data-preview-root]')) return;
+          const bg = ${JSON.stringify(scheme)} === 'dark' ? '#18181b' : '#f6f7f9';
+          const style = document.createElement('style');
+          style.textContent = \`
+            html, body, body > div { background: \${bg} !important; }
+            [data-preview-root] { background: \${bg} !important; border-color: transparent !important; box-shadow: none !important; border-radius: 0 !important; }
+            [data-preview-root] > [data-preview-focus] { background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
+            [data-preview-chrome] { display: none !important; }
+          \`;
+          document.head.appendChild(style);
+        })()`,
+      });
+
+      // Components fade their colours (transition-all): let the switch land.
+      await sleep(700);
+
+      // Optional pre-capture interaction (e.g. fire toasts before the shot).
+      if (capture.action) {
+        await page('Runtime.evaluate', { expression: capture.action, awaitPromise: true });
+        await sleep(capture.wait ?? 900);
+      }
+
+      // Full-page captures skip the element clip (content lives in fixed corners).
+      if (capture.fullPage) {
+        const { data } = await page('Page.captureScreenshot', {
+          format: 'png',
+          captureBeyondViewport: true,
+          clip: { x: 0, y: 0, width: viewport.width, height: viewport.height, scale: 1 },
+        });
+        await writeFile(new URL(`${outSlug}.png`, outputDir), Buffer.from(data, 'base64'));
+        console.log(`captured ${outSlug}`);
+        continue;
+      }
+
+      const { result } = await page('Runtime.evaluate', {
+        expression: `(() => {
+          const el = document.querySelector(${JSON.stringify(selector)});
+          if (!el) return null;
+          // Some preview frames are a fixed 800px tall; let the frame take the
+          // height of what it holds, so the shot carries no empty band.
+          if (${JSON.stringify(Boolean(capture.fit))}) el.style.height = 'auto';
+          el.scrollIntoView();
+          // An open panel (a picker, a dropdown) hangs outside the frame: grow
+          // the clip to take it in, so the shot shows what the field opens.
+          const rects = [el, ...${JSON.stringify(capture.alsoInclude ?? [])}
+            .map((s) => document.querySelector(s))
+            .filter((n) => n && n.offsetParent !== null)
+            // The floating panel the match sits in, not just the match itself.
+            .map((n) => {
+              for (let p = n; p && p !== el; p = p.parentElement) {
+                if (['absolute', 'fixed'].includes(getComputedStyle(p).position) && p.offsetHeight > 120) return p;
+              }
+              return n;
+            })]
+            .map((n) => n.getBoundingClientRect());
+          // A panel that hangs past the frame gets the same margin the frame
+          // gives its own content, on every side, so it never meets the edge.
+          const margin = rects.length > 1 ? 32 : 0;
+          const left = Math.min(...rects.map((b) => b.left)) - margin;
+          const top = Math.min(...rects.map((b) => b.top));
+          const r = {
+            x: left,
+            y: top,
+            width: Math.max(...rects.map((b) => b.right)) + margin - left,
+            height: Math.max(...rects.map((b) => b.bottom)) + margin - top,
+          };
+
+          // Page coordinates, not viewport ones: the screenshot clips against the
+          // document (captureBeyondViewport), so a target that had to be scrolled
+          // to — a card half-way down a profile page — was photographed one
+          // scroll-offset above itself, which read as a clipping bug in the card.
+          return JSON.stringify({
+            x: r.x + window.scrollX,
+            y: r.y + window.scrollY,
+            width: r.width,
+            height: r.height,
+          });
+        })()`,
+        returnByValue: true,
+      });
+
+      if (!result?.value) {
+        throw new Error(`Unable to find ${selector} for ${capture.path}.`);
+      }
+
+      const rect = JSON.parse(result.value);
+      const pad = capture.pad ?? 0;
       const { data } = await page('Page.captureScreenshot', {
         format: 'png',
         captureBeyondViewport: true,
-        clip: { x: 0, y: 0, width: viewport.width, height: viewport.height, scale: 1 },
+        clip: {
+          x: Math.max(0, rect.x - pad),
+          y: Math.max(0, rect.y - pad),
+          width: Math.ceil(rect.width + pad * 2),
+          height: Math.ceil(rect.height + pad * 2),
+          scale: 1,
+        },
       });
-      await writeFile(new URL(`${capture.slug}.png`, outputDir), Buffer.from(data, 'base64'));
-      console.log(`captured ${capture.slug}`);
-      continue;
-    }
 
-    const { result } = await page('Runtime.evaluate', {
-      expression: `(() => {
-        const el = document.querySelector(${JSON.stringify(selector)});
-        if (!el) return null;
-        // Some preview frames are a fixed 800px tall; let the frame take the
-        // height of what it holds, so the shot carries no empty band.
-        if (${JSON.stringify(Boolean(capture.fit))}) el.style.height = 'auto';
-        el.scrollIntoView();
-        // An open panel (a picker, a dropdown) hangs outside the frame: grow
-        // the clip to take it in, so the shot shows what the field opens.
-        const rects = [el, ...${JSON.stringify(capture.alsoInclude ?? [])}
-          .map((s) => document.querySelector(s))
-          .filter((n) => n && n.offsetParent !== null)
-          // The floating panel the match sits in, not just the match itself.
-          .map((n) => {
-            for (let p = n; p && p !== el; p = p.parentElement) {
-              if (['absolute', 'fixed'].includes(getComputedStyle(p).position) && p.offsetHeight > 120) return p;
-            }
-            return n;
-          })]
-          .map((n) => n.getBoundingClientRect());
-        const left = Math.min(...rects.map((b) => b.left));
-        const top = Math.min(...rects.map((b) => b.top));
-        const r = {
-          x: left,
-          y: top,
-          width: Math.max(...rects.map((b) => b.right)) - left,
-          height: Math.max(...rects.map((b) => b.bottom)) - top + (rects.length > 1 ? 32 : 0),
-        };
+      await writeFile(new URL(`${outSlug}.png`, outputDir), Buffer.from(data, 'base64'));
+      console.log(`captured ${outSlug}`);
 
-        // Page coordinates, not viewport ones: the screenshot clips against the
-        // document (captureBeyondViewport), so a target that had to be scrolled
-        // to — a card half-way down a profile page — was photographed one
-        // scroll-offset above itself, which read as a clipping bug in the card.
-        return JSON.stringify({
-          x: r.x + window.scrollX,
-          y: r.y + window.scrollY,
-          width: r.width,
-          height: r.height,
-        });
-      })()`,
-      returnByValue: true,
-    });
-
-    if (!result?.value) {
-      throw new Error(`Unable to find ${selector} for ${capture.path}.`);
-    }
-
-    const rect = JSON.parse(result.value);
-    const pad = capture.pad ?? 0;
-    const { data } = await page('Page.captureScreenshot', {
-      format: 'png',
-      captureBeyondViewport: true,
-      clip: {
-        x: Math.max(0, rect.x - pad),
-        y: Math.max(0, rect.y - pad),
-        width: Math.ceil(rect.width + pad * 2),
-        height: Math.ceil(rect.height + pad * 2),
-        scale: 1,
-      },
-    });
-
-    await writeFile(new URL(`${capture.slug}.png`, outputDir), Buffer.from(data, 'base64'));
-    console.log(`captured ${capture.slug}`);
-
-    // Put back whatever the capture wrote. The preview server's database is not
-    // rebuilt between runs, so a capture that only ever adds rows documents a
-    // longer list every time it is refreshed.
-    if (capture.cleanup) {
-      await page('Runtime.evaluate', { expression: capture.cleanup, awaitPromise: true });
-      await sleep(600);
+      // Put back whatever the capture wrote. The preview server's database is not
+      // rebuilt between runs, so a capture that only ever adds rows documents a
+      // longer list every time it is refreshed.
+      if (capture.cleanup) {
+        await page('Runtime.evaluate', { expression: capture.cleanup, awaitPromise: true });
+        await sleep(600);
+      }
     }
   }
 } finally {

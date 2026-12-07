@@ -14,10 +14,11 @@ use NyonCode\WireTable\Filters\NumberRangeFilter;
 ## Základní použití
 
 ```php
-NumberRangeFilter::make('price')
+NumberRangeFilter::make('score')
+    ->label('Score')
     ->min(0)
-    ->max(10000)
-    ->step(0.01)
+    ->max(5)
+    ->step(0.5)
 ```
 
 <!-- preview: table-ternary-range-filters -->

@@ -49,10 +49,33 @@ kolik jich je potřeba, je dotaz — tam limit patří.
 ```php
 ListWidget::make()
     ->heading('Recent orders')
-    ->items([
-        ListItem::make('#1042')->description('Acme s.r.o.')->meta('2 minutes ago'),
-        ListItem::make('#1041')->description('Bravo a.s.')->meta('18 minutes ago'),
+    ->description('The last five, newest first')
+    ->filter(['today' => 'Today', 'week' => 'This week'], 'today')
+    ->headerActions([
+        Action::make('open-all')->label('Open all')->url(route('orders.index')),
     ])
+    ->items([
+        ListItem::make('#1042 · Acme s.r.o.') // [tl! focus:start]
+            ->description('12 400 Kč — paid')
+            ->meta('2 min ago')->icon('check-circle')->color('success'), // [tl! focus:end]
+        ListItem::make('#1041 · Bravo a.s.')
+            ->description('4 900 Kč — card declined')
+            ->meta('18 min ago')->icon('x-circle')->color('danger'),
+        ListItem::make('#1040 · Cirrus s.r.o.')
+            ->description('31 250 Kč — awaiting dispatch')
+            ->meta('1 hour ago')->icon('truck')->color('warning'),
+        ListItem::make('#1039 · Delta GmbH')
+            ->description('8 100 Kč — paid')
+            ->meta('3 hours ago')->icon('check-circle')->color('success'),
+        ListItem::make('#1038 · Echo s.r.o.')
+            ->description('2 350 Kč — refunded')
+            ->meta('yesterday')->icon('credit-card')->color('gray'),
+    ]);
+
+ListWidget::make()
+    ->heading('Escalations')
+    ->items([])
+    ->emptyState('Nothing escalated today.');
 ```
 
 <!-- preview: widgets-progress-list -->

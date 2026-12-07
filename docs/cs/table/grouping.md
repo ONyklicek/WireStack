@@ -128,6 +128,7 @@ s [uloženým pohledem](advanced.md#ulozene-pohledy).
 
 ```php
 use Livewire\Component;
+use NyonCode\WireTable\Columns\BadgeColumn;
 use NyonCode\WireTable\Columns\TextColumn;
 use NyonCode\WireTable\Concerns\WithTable;
 use NyonCode\WireTable\Table;
@@ -140,13 +141,11 @@ class ListInvoices extends Component
     {
         return $table
             ->model(Invoice::class)
-            ->perPage(100)
+            ->paginated(false)
+            ->defaultSort('number')
             ->columns([
-                TextColumn::make('number')->label('Invoice'),
-                TextColumn::make('issued_at')->date(),
-                TextColumn::make('total')
-                    ->summaryDecimals(0)
-                    ->summarizeSum('Sum'),
+                TextColumn::make('number')->label('Number')->sortable(),
+                BadgeColumn::make('status')->label('Status'),
             ])
             ->groupBy('customer')      // [tl! focus:start]
             ->collapsibleGroups();     // [tl! focus:end]
@@ -154,13 +153,13 @@ class ListInvoices extends Component
 }
 ```
 
+<!-- preview: table-collapsible-groups -->
+
 Sbalování dává smysl jen na seskupené tabulce: `collapsibleGroups()` bez
 `groupBy()` nevykreslí žádné přepínače, místo aby chybovalo, a
 `hasCollapsibleGroups()` vrací `false`. Řízení z vlastního view jsou dvě metody
 na komponentě — `toggleGroup(string $group)` a `isGroupCollapsed(string $group)`
 — obě klíčované toutéž hodnotou skupiny, kterou ukazuje hlavička.
-
-<!-- preview: table-collapsible-groups -->
 
 ## Omezení
 

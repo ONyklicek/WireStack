@@ -42,12 +42,14 @@ ním. Vlastní děti kroku se rozkládají do gridu, jehož int varianta rozumí
 
 ```php
 Wizard::make()->schema([
-    Step::make('Account')->schema([
-        TextInput::make('name')->required(),
-        TextInput::make('email')->email()->required(),
+    Step::make('Account')->description('Login details')->icon('user')->schema([  // [tl! focus]
+        TextInput::make('name')->label('Full name')->required(),
     ]),
-    Step::make('Company')->schema([
-        TextInput::make('company_name'),
+    Step::make('Contact')->description('How to reach you')->schema([  // [tl! focus]
+        TextInput::make('email')->label('Email address')->required(),
+    ]),
+    Step::make('Review & confirm')->schema([  // [tl! focus]
+        Textarea::make('bio')->label('Summary')->rows(3),
     ]),
 ])
 ```

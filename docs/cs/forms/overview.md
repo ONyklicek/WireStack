@@ -33,6 +33,53 @@ export default {
 
 Definujte schéma `Form` na své Livewire komponentě, navažte ho na state path a vykreslete pomocí `{{ $this->form }}`.
 
+```php
+public function form(Form $form): Form
+{
+    return $form
+        ->statePath('data')                                              // [tl! focus]
+        ->schema([
+            Section::make('Workspace profile')                           // [tl! focus]
+                ->description('Standalone form rendering with layout components, validation-ready inputs, and repeaters.')
+                ->icon('user')
+                ->schema([
+                    Grid::make()->columns(2)->schema([
+                        TextInput::make('name')->label('Full name')->placeholder('John Doe')->required(),
+                        TextInput::make('email')->label('Email address')->email()->required(),
+                        Select::make('role')
+                            ->label('Role')
+                            ->options([
+                                'admin' => 'Administrator',
+                                'manager' => 'Manager',
+                                'editor' => 'Editor',
+                                'viewer' => 'Viewer',
+                            ])
+                            ->required(),
+                        Toggle::make('is_active')->label('Account active')->onLabel('Enabled')->offLabel('Paused'),
+                    ]),
+                    Textarea::make('bio')->label('Internal note')->rows(3),
+                ]),
+            Section::make('Contacts')                                    // [tl! focus]
+                ->description('Nested array state with add, remove, and reorder controls.')
+                ->compact()
+                ->schema([
+                    Repeater::make('contacts')
+                        ->schema([
+                            Grid::make()->columns(2)->schema([
+                                TextInput::make('label')->label('Label')->required(),
+                                TextInput::make('value')->label('Value')->required(),
+                            ]),
+                        ])
+                        ->reorderable()
+                        ->minItems(1)
+                        ->addButtonLabel('Add contact'),
+                ]),
+        ]);
+}
+```
+
+<!-- preview: forms-overview -->
+
 ---
 
 ## Jeden formulář

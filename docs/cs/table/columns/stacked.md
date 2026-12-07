@@ -33,11 +33,10 @@ StackedColumn::make('details')
 ## Avatar ze jména (generovaný)
 
 ```php
-StackedColumn::make('user')
-    ->avatarUrl(fn ($record) => null)  // žádná URL → vygeneruje barvu ze jména
-    ->primary('name')
-    ->secondary('role')
-    ->circular()
+StackedColumn::make('customer_stack')
+    ->label('Customer')
+    ->primary('customer')       // bez avataru → iniciály na barvě odvozené ze jména
+    ->secondary('number')
 ```
 
 <!-- preview: table-display-columns -->

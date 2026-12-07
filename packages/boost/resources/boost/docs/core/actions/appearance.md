@@ -105,6 +105,8 @@ $table
     ->actionsStyle('quiet');
 ```
 
+<!-- preview: table-actions-quiet -->
+
 The quiet style is opt-in; existing tables are unaffected. `->solid()` and
 `->outlined()` remain available as per-action overrides.
 

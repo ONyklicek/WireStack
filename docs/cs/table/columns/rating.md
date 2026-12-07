@@ -21,16 +21,17 @@ RatingColumn::make('score')            // 3 → ★★★☆☆
 Nečíselný nebo prázdný stav vykreslí prázdný text sloupce, ne řadu prázdných
 hvězdiček.
 
-<!-- preview: table-column-surfaces -->
-
 ## Škála, poloviny a hodnota
 
 ```php
 RatingColumn::make('score')
-    ->max(10)                          // výchozí: 5
+    ->label('Score')
+    ->max(5)                           // výchozí; ->max(10) pro řadu deseti hvězdiček
     ->allowHalf()                      // 2,5 vykreslí poloviční hvězdičku
     ->showValue()                      // vypíše číslo vedle hvězdiček
 ```
+
+<!-- preview: table-column-surfaces -->
 
 Bez `allowHalf()` se desetinná hodnota jen zaokrouhlí dolů na počet plných
 hvězdiček.

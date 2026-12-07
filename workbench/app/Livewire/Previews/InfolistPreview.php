@@ -237,21 +237,21 @@ class InfolistPreview extends Component
                 ],
             ])
             ->schema([
-                Section::make('Entry types')
+                Section::make('Product')
                     ->icon('squares-2x2')
-                    ->description('Every built-in infolist entry, bound to one record')
+                    ->description('The catalogue record as the shop sees it')
                     ->columns(2)
                     ->schema([
                         BadgeEntry::make('status')
-                            ->label('Badge entry')
+                            ->label('Status')
                             ->color(fn ($state) => $state === 'published' ? Color::Success : Color::Warning),
-                        ListEntry::make('tags')->label('List entry')->badge()->color(Color::Info),
-                        BooleanEntry::make('is_featured')->label('Boolean — true'),
-                        BooleanEntry::make('is_archived')->label('Boolean — false'),
-                        ColorEntry::make('brand_color')->label('Color entry')->copyable(),
-                        KeyValueEntry::make('meta')->label('Key-value entry'),
+                        ListEntry::make('tags')->label('Tags')->badge()->color(Color::Info),
+                        BooleanEntry::make('is_featured')->label('Featured'),
+                        BooleanEntry::make('is_archived')->label('Archived'),
+                        ColorEntry::make('brand_color')->label('Brand colour')->copyable(),
+                        KeyValueEntry::make('meta')->label('Metadata'),
                         RepeatableEntry::make('items')
-                            ->label('Repeatable entry')
+                            ->label('Line items')
                             ->columnSpan('full')
                             ->columns(3)
                             ->schema([

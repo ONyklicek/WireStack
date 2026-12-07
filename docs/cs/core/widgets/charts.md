@@ -26,16 +26,24 @@ use NyonCode\WireCore\Widgets\ChartWidget;
 
 ```php
 ChartWidget::make()
-    ->heading('Revenue Over Time')
-    ->type('line')
-    ->labels(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'])
+    ->heading('Orders by channel')
+    ->description('Filtered by quarter')
+    ->type('bar')
+    ->filter([
+        'q1' => 'Q1 2026',
+        'q2' => 'Q2 2026',
+    ], 'q2')
+    ->labels(['Direct', 'Marketplace', 'Partner', 'Referral', 'Social']) // [tl! focus:start]
     ->datasets([
         [
-            'label' => 'Revenue',
-            'data' => [1200, 1900, 3000, 5000, 2300, 3200],
-            'borderColor' => '#3B82F6',
+            'label' => 'Orders',
+            'data' => [1820, 1340, 980, 640, 520],
+            'backgroundColor' => ['#3b82f6', '#6366f1', '#0ea5e9', '#14b8a6', '#f59e0b'],
+            'borderRadius' => 8,
+            'borderSkipped' => false,
+            'maxBarThickness' => 56,
         ],
-    ])
+    ]) // [tl! focus:end]
 ```
 
 <!-- preview: widgets-chart -->
@@ -173,32 +181,42 @@ Widget má tři vizuální režimy, vybrané z `type()` + `variant()`:
 ```php
 BarChartWidget::make()
     ->heading('Přehled tržeb')
+    ->description('Měsíční tržby za poslední půlrok')
     ->type('vertical')
     ->variant('finance')
-    ->items([
-        ChartItem::make('01 / 2024')->value(125000)->formattedValue('125 000 Kč')->color('blue')->percentage(70),
-        ChartItem::make('02 / 2024')->value(98500)->formattedValue('98 500 Kč')->color('green')->percentage(55),
-    ])
+    ->height(220)
+    ->items([ // [tl! focus:start]
+        ChartItem::make('01 / 2024')->value(125000)->formattedValue('125 000 Kč')->color('blue')->percentage(78),
+        ChartItem::make('02 / 2024')->value(98500)->formattedValue('98 500 Kč')->color('green')->percentage(61),
+        ChartItem::make('03 / 2024')->value(142300)->formattedValue('142 300 Kč')->color('purple')->percentage(89),
+        ChartItem::make('04 / 2024')->value(76400)->formattedValue('76 400 Kč')->color('orange')->percentage(48),
+        ChartItem::make('05 / 2024')->value(118900)->formattedValue('118 900 Kč')->color('blue')->percentage(74),
+        ChartItem::make('06 / 2024')->value(160500)->formattedValue('160 500 Kč')->color('green')->percentage(100),
+    ]) // [tl! focus:end]
 ```
 
 ### Systémové metriky (vertikální, s mřížkovými čárami)
 
 ```php
+$metrics = [
+    ChartItem::make('CPU')->value(72)->formattedValue('72 %')->icon('cpu-chip')->color('blue')->percentage(72),
+    ChartItem::make('RAM')->value(54)->formattedValue('54 %')->icon('circle-stack')->color('green')->percentage(54),
+    ChartItem::make('Disk')->value(81)->formattedValue('81 %')->icon('server')->color('orange')->percentage(81),
+    ChartItem::make('GPU')->value(36)->formattedValue('36 %')->icon('bolt')->color('purple')->percentage(36),
+];
+
 BarChartWidget::make()
     ->heading('Přehled systému')
     ->type('vertical')
     ->variant('system')
-    ->showGrid()           // 0% / 25% / 50% / 75% / 100% vodicí čáry
-    ->showMenu()           // "⋯" prvek options v hlavičce karty
-    ->maxValue(100)        // procentní režim (0–100 dráha)
-    ->verticalLabels()     // popisek každého sloupce otočený svisle vedle něj (vejdou se dlouhé názvy)
-    ->items([
-        ChartItem::make('CPU')->value(72)->formattedValue('72 %')->icon('cpu-chip')->color('blue')->percentage(72),
-        ChartItem::make('RAM')->value(54)->formattedValue('54 %')->icon('circle-stack')->color('green')->percentage(54),
-        ChartItem::make('Disk')->value(81)->formattedValue('81 %')->icon('server')->color('orange')->percentage(81),
-        ChartItem::make('GPU')->value(36)->formattedValue('36 %')->icon('bolt')->color('purple')->percentage(36),
-    ])
+    ->showGrid()           // 0% / 25% / 50% / 75% / 100% vodicí čáry [tl! focus]
+    ->showMenu()           // "⋯" prvek options v hlavičce karty [tl! focus]
+    ->maxValue(100)        // procentní režim (0–100 dráha) [tl! focus]
+    ->height(220)
+    ->items($metrics)
 ```
+
+`->verticalLabels()` otočí popisek každého sloupce svisle vedle něj — tak se vejdou dlouhé názvy.
 
 ### Systémové metriky (horizontální)
 
@@ -206,10 +224,11 @@ Stejné položky, přepněte `type('horizontal')`:
 
 ```php
 BarChartWidget::make()
+    ->heading('Vytížení zdrojů')
     ->type('horizontal')
     ->variant('system')
     ->maxValue(100)
-    ->items([ /* ChartItem… */ ])
+    ->items($metrics)
 ```
 
 <!-- preview: widgets-bar-chart -->

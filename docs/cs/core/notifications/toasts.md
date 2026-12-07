@@ -14,6 +14,32 @@ kód, který se PHP nikdy nedotkl.
 
 Vše níže vykresluje `<x-wire-notifications::toast-container />` — drivery jen odesílají payloady; kontejner rozhoduje, jak toast vypadá a jak se chová.
 
+Tři kontejnery — výchozí vpravo nahoře, skládaný stack vpravo dole a hromádka omezená na tři vlevo dole — a toasty do nich vyslané:
+
+```blade
+<x-wire-notifications::toast-container /> {{-- vpravo nahoře, výchozí --}}
+<x-wire-notifications::toast-container position="bottom-right" event-name="demo-stack" stack :duration="6000" />
+<x-wire-notifications::toast-container position="bottom-left" event-name="demo-max" :max="3" :duration="6000" />
+```
+
+```js
+wireToast.success('Item deleted', {
+    title: 'Deleted',
+    actions: [{ label: 'Undo', event: 'demo-undo', color: 'primary', close: true }],
+});
+wireToast.warning('Payment needs review before it can settle.', {
+    title: 'Action required',
+    duration: 0, // persistentní: bez odpočtu
+    actions: [{ label: 'Review now', event: 'demo-undo', close: true }],
+});
+
+const fire = (event, detail) => window.dispatchEvent(new CustomEvent(event, { detail }));
+['success', 'error', 'warning', 'info', 'info'].forEach((type, i) => fire('demo-stack', { type, message: 'Stacked ' + (i + 1) }));
+for (let i = 1; i <= 8; i++) fire('demo-max', { type: ['success', 'error', 'warning', 'info'][i % 4], message: 'Queued ' + i });
+```
+
+<!-- preview: core-toasts -->
+
 ### Odpočtová lišta
 
 Každý automaticky se zavírající toast má u spodní hrany tenkou **odpočtovou lištu**, která ubývá, jak toast stárne — uživatel tak vidí, za jak dlouho se zavře. **Najetí na jakýkoli toast pauzuje lištu i automatické zavření** (a po odjetí pokračuje). Lišta je defaultně zapnutá a obarvená podle typu notifikace.

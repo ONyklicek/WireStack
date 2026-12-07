@@ -52,8 +52,6 @@ odhadem.
 - Skupiny mají v hlavičce `pluralLabel()` resource, ne jeho klíč — klíč je to, co
   resource routuje a konfiguruje, ne to, co čte uživatel.
 
-<!-- preview: global-search -->
-
 ## Přihlášení resource
 
 Implementujte `GloballySearchable` — dvě statické metody, statické ze stejného
@@ -66,13 +64,13 @@ use NyonCode\WireCore\Core\Resources\Contracts\DescribesResource;
 use NyonCode\WireCore\GlobalSearch\Contracts\GloballySearchable;
 use NyonCode\WireCore\GlobalSearch\GlobalSearchResult;
 
-final class OrderResource implements DescribesResource, GloballySearchable
+final class InvoiceResource implements DescribesResource, GloballySearchable
 {
     use DescribesRecords;
 
     public static function modelClass(): ?string
     {
-        return Order::class;
+        return Invoice::class;
     }
 
     public static function globallySearchableAttributes(): array   // [tl! focus:start]
@@ -94,6 +92,8 @@ final class OrderResource implements DescribesResource, GloballySearchable
     }                                                              // [tl! focus:end]
 }
 ```
+
+<!-- preview: global-search -->
 
 `GlobalSearchResult` je záměrně plochý a už vyřešený — paleta vykresluje spoustu
 řádků najednou a nesmí kvůli žádnému z nich volat zpátky do resource:

@@ -26,19 +26,27 @@ class TaskTable extends Component
     {
         return $table
             ->model(Task::class)
-            ->reorderable('position')
-            ->columnReorderable()
-            ->selectable()
-            ->defaultSort('position')
+            ->reorderable('sort_order')              // [tl! focus:start]
+            ->paginatedWhileReordering()
+            ->columnReorderable()                    // [tl! focus:end]
+            ->defaultSort('sort_order')
             ->columns([
-                TextColumn::make('name', 'Task')
-                    ->searchable()
-                    ->sortable(),
-                BadgeColumn::make('status', 'Status')
-                    ->sortable(),
-                TextColumn::make('priority', 'Priority')
-                    ->sortable(),
-            ]);
+                TextColumn::make('title')->label('Task')->searchable(),
+                TextColumn::make('owner_name')->label('Owner')->searchable(),
+                BadgeColumn::make('status')
+                    ->label('Status')
+                    ->colors([
+                        'todo' => 'gray',
+                        'in_progress' => 'info',
+                        'review' => 'warning',
+                        'blocked' => 'danger',
+                        'done' => 'success',
+                    ]),
+                TextColumn::make('due_at')->label('Due')->date('M j'),
+            ])
+            ->paginated()
+            ->perPage(3)
+            ->poll('3s');
     }
 
     protected function beforeReorder(array $items): void
@@ -59,6 +67,8 @@ class TaskTable extends Component
 }
 ```
 
+<!-- preview: sortable-everything -->
+
 ```blade
 {{-- resources/views/livewire/task-table.blade.php --}}
 
@@ -74,8 +84,6 @@ class TaskTable extends Component
 ```
 
 > **Note:** The "Reorder" / "Done reordering" toggle button is rendered automatically by the sortable view. You do not need to add it manually.
-
-<!-- preview: sortable-everything -->
 
 ## Row reordering only
 

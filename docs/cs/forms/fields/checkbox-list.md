@@ -14,16 +14,18 @@ use NyonCode\WireForms\Components\CheckboxList;
 
 ```php
 CheckboxList::make('permissions')
+    ->label('Permissions')
+    ->helperText('Pick everything this role is allowed to do.')
     ->options([
-        'create' => 'Create',
-        'read'   => 'Read',
-        'update' => 'Update',
-        'delete' => 'Delete',
+        'view' => 'View records',
+        'create' => 'Create records',
+        'edit' => 'Edit records',
+        'delete' => 'Delete records',
     ])
     ->columns(2)
-    ->searchable()
-    ->bulkToggleable()
 ```
+
+<!-- preview: field-checkbox-list -->
 
 ## Dynamické možnosti
 
@@ -44,15 +46,64 @@ CheckboxList::make('permissions')->options(Permission::class)
 
 ## Vícesloupcový layout
 
+`columns()` bere číslo, nebo počet sloupců pro každý breakpoint:
+
 ```php
-CheckboxList::make('features')
-    ->options([...])
-    ->columns(3)
+CheckboxList::make('permissions')
+    ->label('Permissions')
+    ->helperText('What members of this role may do.')
+    ->options([
+        'view' => 'View records',
+        'create' => 'Create records',
+        'edit' => 'Edit records',
+        'delete' => 'Delete records',
+        'export' => 'Export records',
+        'import' => 'Import records',
+        'share' => 'Share records',
+        'archive' => 'Archive records',
+    ])
+    ->columns(['default' => 1, 'md' => 2, 'xl' => 4])   // [tl! focus]
 ```
 
 <!-- preview: field-checkbox-list-responsive -->
 
 ## Hledání
+
+Seznam oprávnění: s hledáním, seskupený podle zdroje, s hromadným přepínáním.
+
+```php
+CheckboxList::make('permissions')
+    ->label('Permissions')
+    ->helperText('Search, group by resource, and see what is granted above the list.')
+    ->options([
+        'invoices.view' => 'invoices.view',
+        'invoices.create' => 'invoices.create',
+        'invoices.*' => 'invoices.*',
+        'users.view' => 'users.view',
+        'users.create' => 'users.create',
+        'impersonate' => 'impersonate',
+    ])
+    ->groups([
+        'invoices' => [
+            'invoices.view' => 'invoices.view',
+            'invoices.create' => 'invoices.create',
+            'invoices.*' => 'invoices.*',
+        ],
+        'users' => [
+            'users.view' => 'users.view',
+            'users.create' => 'users.create',
+        ],
+        'Other' => ['impersonate' => 'impersonate'],
+    ])
+    ->searchable()                 // [tl! focus]
+    ->bulkToggleable()
+    ->showSelected()
+    ->columns(['default' => 1, 'sm' => 2])
+```
+
+<!-- preview: field-checkbox-list-permissions -->
+
+`searchPrompt()` nahradí zástupný text *Search...*:
 
 ```php
 CheckboxList::make('permissions')
@@ -60,8 +111,6 @@ CheckboxList::make('permissions')
     ->searchable()
     ->searchPrompt('Filter permissions...')
 ```
-
-<!-- preview: field-checkbox-list-permissions -->
 
 ## Co je vybrané
 
@@ -138,22 +187,25 @@ polovinu téhož sdíleného slovníku, takže jednovýběrový a vícevýběrov
 prvek vypadají stejně:
 
 ```php
-CheckboxList::make('days')
-    ->options(['mon' => 'Po', 'tue' => 'Út', 'wed' => 'St'])
-    ->segmented()
+CheckboxList::make('permissions')
+    ->label('Permissions')
+    ->helperText('Several can be active at once.')
+    ->options(['view' => 'View', 'create' => 'Create', 'edit' => 'Edit', 'delete' => 'Delete'])
+    ->segmented(),                 // [tl! focus]
 
-CheckboxList::make('roles')
-    ->options(['admin' => 'Admin', 'editor' => 'Editor'])
-    ->buttons()
-    ->inline()
-    ->icons(['admin' => 'shield-check'])
-    ->colors(['admin' => 'danger'])
+CheckboxList::make('skills_choice')
+    ->label('Skills')
+    ->options(['php' => 'PHP', 'js' => 'JavaScript', 'css' => 'CSS'])
+    ->icons(['php' => 'code-bracket'])
+    ->colors(['php' => 'danger'])
+    ->buttons()                    // [tl! focus]
+    ->inline(),
 ```
+
+<!-- preview: field-checkbox-list-choices -->
 
 Tyto varianty zobrazují jen volby: hledání, hromadné přepnutí, seskupení a
 sloupce jsou výbava seznamu a neuplatní se.
-
-<!-- preview: field-checkbox-list-choices -->
 
 ## Metody
 

@@ -14,16 +14,18 @@ use NyonCode\WireForms\Components\CheckboxList;
 
 ```php
 CheckboxList::make('permissions')
+    ->label('Permissions')
+    ->helperText('Pick everything this role is allowed to do.')
     ->options([
-        'create' => 'Create',
-        'read'   => 'Read',
-        'update' => 'Update',
-        'delete' => 'Delete',
+        'view' => 'View records',
+        'create' => 'Create records',
+        'edit' => 'Edit records',
+        'delete' => 'Delete records',
     ])
     ->columns(2)
-    ->searchable()
-    ->bulkToggleable()
 ```
+
+<!-- preview: field-checkbox-list -->
 
 ## Dynamic Options
 
@@ -44,15 +46,64 @@ CheckboxList::make('permissions')->options(Permission::class)
 
 ## Multi-Column Layout
 
+`columns()` takes a number, or a column count per breakpoint:
+
 ```php
-CheckboxList::make('features')
-    ->options([...])
-    ->columns(3)
+CheckboxList::make('permissions')
+    ->label('Permissions')
+    ->helperText('What members of this role may do.')
+    ->options([
+        'view' => 'View records',
+        'create' => 'Create records',
+        'edit' => 'Edit records',
+        'delete' => 'Delete records',
+        'export' => 'Export records',
+        'import' => 'Import records',
+        'share' => 'Share records',
+        'archive' => 'Archive records',
+    ])
+    ->columns(['default' => 1, 'md' => 2, 'xl' => 4])   // [tl! focus]
 ```
 
 <!-- preview: field-checkbox-list-responsive -->
 
 ## Search
+
+A permission list: searchable, grouped by resource, with the bulk toggles.
+
+```php
+CheckboxList::make('permissions')
+    ->label('Permissions')
+    ->helperText('Search, group by resource, and see what is granted above the list.')
+    ->options([
+        'invoices.view' => 'invoices.view',
+        'invoices.create' => 'invoices.create',
+        'invoices.*' => 'invoices.*',
+        'users.view' => 'users.view',
+        'users.create' => 'users.create',
+        'impersonate' => 'impersonate',
+    ])
+    ->groups([
+        'invoices' => [
+            'invoices.view' => 'invoices.view',
+            'invoices.create' => 'invoices.create',
+            'invoices.*' => 'invoices.*',
+        ],
+        'users' => [
+            'users.view' => 'users.view',
+            'users.create' => 'users.create',
+        ],
+        'Other' => ['impersonate' => 'impersonate'],
+    ])
+    ->searchable()                 // [tl! focus]
+    ->bulkToggleable()
+    ->showSelected()
+    ->columns(['default' => 1, 'sm' => 2])
+```
+
+<!-- preview: field-checkbox-list-permissions -->
+
+`searchPrompt()` replaces the *Search...* placeholder:
 
 ```php
 CheckboxList::make('permissions')
@@ -60,8 +111,6 @@ CheckboxList::make('permissions')
     ->searchable()
     ->searchPrompt('Filter permissions...')
 ```
-
-<!-- preview: field-checkbox-list-permissions -->
 
 ## What Is Selected
 
@@ -137,22 +186,25 @@ half of that shared vocabulary, so a single-choice and a multi-choice control
 look alike:
 
 ```php
-CheckboxList::make('days')
-    ->options(['mon' => 'Mon', 'tue' => 'Tue', 'wed' => 'Wed'])
-    ->segmented()
+CheckboxList::make('permissions')
+    ->label('Permissions')
+    ->helperText('Several can be active at once.')
+    ->options(['view' => 'View', 'create' => 'Create', 'edit' => 'Edit', 'delete' => 'Delete'])
+    ->segmented(),                 // [tl! focus]
 
-CheckboxList::make('roles')
-    ->options(['admin' => 'Admin', 'editor' => 'Editor'])
-    ->buttons()
-    ->inline()
-    ->icons(['admin' => 'shield-check'])
-    ->colors(['admin' => 'danger'])
+CheckboxList::make('skills_choice')
+    ->label('Skills')
+    ->options(['php' => 'PHP', 'js' => 'JavaScript', 'css' => 'CSS'])
+    ->icons(['php' => 'code-bracket'])
+    ->colors(['php' => 'danger'])
+    ->buttons()                    // [tl! focus]
+    ->inline(),
 ```
+
+<!-- preview: field-checkbox-list-choices -->
 
 These variants show the options alone: search, bulk toggle, grouping and columns
 are list chrome and do not apply.
-
-<!-- preview: field-checkbox-list-choices -->
 
 ## Methods
 

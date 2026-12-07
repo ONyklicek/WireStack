@@ -56,41 +56,54 @@ Editable entries commit through the shared `wireEditableCell` Alpine engine, whi
 A panel needs a Livewire host so its edits have somewhere to commit. The quickest path is to extend `PanelComponent`: hold your record, return the schema from `panel()`, and you're done — the base component renders it and provides the write endpoint.
 
 ```php
+use NyonCode\WireCore\Foundation\Schema\Section;
+use NyonCode\WireCore\Infolists\Components\TextEntry;
 use NyonCode\WireCore\Panels\Panel;
 use NyonCode\WireCore\Panels\PanelComponent;
 use NyonCode\WireCore\Panels\Components\ToggleEntry;
 use NyonCode\WireCore\Panels\Components\SelectEntry;
 use NyonCode\WireCore\Panels\Components\TextInputEntry;
 
-class EditOrderPanel extends PanelComponent // [tl! focus:start]
+class EditUserPanel extends PanelComponent
 {
-    public Order $order;                    // Livewire re-hydrates this from the DB each request
+    public User $user;                      // Livewire re-hydrates this from the DB each request
 
     public function panel(): Panel
     {
         return Panel::make()
-            ->record($this->order)          // 1. the record every entry reads & writes
-            ->columns(2)
+            ->record($this->user)           // 1. the record every entry reads & writes
             ->schema([                       // 2. what to show / edit
-                TextInputEntry::make('reference')->rules(['required']),
-                SelectEntry::make('status')->options(OrderStatus::class),
-                ToggleEntry::make('is_paid')->label('Paid'),
+                Section::make('Account') // [tl! focus:start]
+                    ->icon('user')
+                    ->description('Edits below write straight to the record — no Save button.')
+                    ->columns(2)
+                    ->schema([
+                        TextInputEntry::make('name')->label('Name')->rules(['required', 'min:2']),
+                        SelectEntry::make('role')->label('Role')->options([
+                            'viewer' => 'Viewer',
+                            'editor' => 'Editor',
+                            'manager' => 'Manager',
+                            'admin' => 'Admin',
+                        ]),
+                        ToggleEntry::make('is_active')->label('Active')->onColor('success'),
+                        TextEntry::make('email')->label('Email')->icon('envelope'), // read-only, mixed in with the editable ones
+                    ]), // [tl! focus:end]
             ]);
     }
-} // [tl! focus:end]
+}
 ```
 
 Drop it on a page like any Livewire component:
 
 ```blade
-<livewire:edit-order-panel :order="$order" />
+<livewire:edit-user-panel :user="$user" />
 ```
 
-That's the whole thing. Flip the `is_paid` switch and the `orders.is_paid` column updates immediately; no form, no submit.
+<!-- preview: panels-editable -->
+
+That's the whole thing. Flip the **Active** switch and the `users.is_active` column updates immediately; no form, no submit. The email is a plain `TextEntry` — read-only entries mix into the same schema.
 
 > **Why a component, not just `{{ $panel }}`?** Read-only infolists are stateless, so you can echo them anywhere. A panel writes, so it needs a Livewire host to receive the commit. `PanelComponent` is that host; if you already have a component, use the [`WithEditablePanel`](#using-the-trait-directly) trait instead of extending.
-
-<!-- preview: panels-editable -->
 
 ## Editable entries
 

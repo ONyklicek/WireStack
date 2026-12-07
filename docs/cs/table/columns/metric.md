@@ -26,9 +26,9 @@ přidává, je prezentace:
 ## Základní použití
 
 ```php
-MetricColumn::make('orders.count')->label('Objednávky')  // withCount, doprava
-MetricColumn::make('items.sum.amount')->label('Objem')   // withSum
-MetricColumn::make('open_tickets')                       // obyčejný sloupec taky funguje
+MetricColumn::make('items_count')->counts('items')->label('Lines')             // withCount, doprava
+MetricColumn::make('items_total')->sums('items', 'line_total')->label('Volume') // withSum
+MetricColumn::make('open_tickets')                                               // obyčejný sloupec taky funguje
 ```
 
 <!-- preview: table-display-columns -->

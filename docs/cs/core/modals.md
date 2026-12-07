@@ -273,6 +273,33 @@ každý krok validuje před postupem, data jsou sdílená napříč všemi
 kroky a finální odeslání znovu zvaliduje každý krok.
 
 ```php
+use NyonCode\WireCore\Actions\HeaderAction;
+use NyonCode\WireCore\Actions\ModalStep;
+
+HeaderAction::make('invite')
+    ->label('Invite user')
+    ->icon('plus')
+    ->modalHeading('Invite user')
+    ->modalDescription('Send an invitation with a role and a personal note.')
+    ->steps([ // [tl! focus:start]
+        ModalStep::make('Account')->schema([
+            TextInput::make('name')->label('Name')->required(),
+            TextInput::make('email')->label('Email')->required(),
+        ]),
+        ModalStep::make('Role')->schema([
+            Select::make('role')->label('Role')->options(['admin' => 'Administrator', 'viewer' => 'Viewer']),
+        ]),
+        ModalStep::make('Note')->schema([
+            Textarea::make('note')->label('Personal note')->rows(3),
+        ]),
+    ]); // [tl! focus:end]
+```
+
+<!-- preview: table-modal-wizard -->
+
+Krok může nést i popis a ikonu, vlastní pravidla a hooky, které běží po jeho validaci nebo před jeho otevřením:
+
+```php
 use NyonCode\WireCore\Actions\ModalStep;
 
 Action::make('create')
@@ -309,8 +336,6 @@ jak se uživatel pohybuje tam a zpět. Validace na **Next** spustí field pravid
 hook `afterValidation`; hook `before` dalšího kroku může vrátit pole, aby ho
 předvyplnil. **Submit** znovu zvaliduje každý krok kumulativně (hooky
 `afterValidation` se nespouští znovu, takže nikdy nevystřelí dvakrát).
-
-<!-- preview: table-modal-wizard -->
 
 ### Přizpůsobení popisků navigace
 
@@ -418,3 +443,49 @@ v [Životním cyklu a frontách](actions/lifecycle.md#api-haltu).
 <x-wire-modals::modal />
 <x-wire-modals::confirmation />
 ```
+
+`<x-wire::modal>` je tentýž modal pod univerzálním aliasem. Navažte ho na boolean přes `wire:model`, obsah dejte do slotu a tlačítka do slotu `footer`:
+
+```php
+$footerActions = [
+    Action::make('save')->label('Save changes')->icon('check')->color('primary'),
+    Action::make('cancel')->label('Cancel')->outlined()->color('gray'),
+];
+```
+
+```blade
+<x-wire::modal
+    wire:model="showPolicyModal"
+    heading="Edit automation policy"
+    description="Core modal primitives power confirmations, slide-overs, and table action forms."
+    width="2xl"
+    icon="pencil"
+    iconColor="primary"
+    closeAction="closePolicyModal"
+> {{-- [tl! focus:start] --}}
+    <div class="grid gap-4 md:grid-cols-2">
+        <div>
+            <label class="mb-2 block text-sm font-medium text-slate-900">Policy name</label>
+            <input type="text" value="Release approvals" class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm">
+        </div>
+        <div>
+            <label class="mb-2 block text-sm font-medium text-slate-900">Escalation level</label>
+            <select class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm">
+                <option>Team lead</option>
+                <option selected>Ops manager</option>
+                <option>Admin</option>
+            </select>
+        </div>
+    </div> {{-- [tl! focus:end] --}}
+
+    <x-slot:footer>
+        <div class="flex items-center justify-end gap-3">
+            @foreach ($footerActions as $action)
+                {!! $action->render($record) !!}
+            @endforeach
+        </div>
+    </x-slot:footer>
+</x-wire::modal>
+```
+
+<!-- preview: core-modal -->

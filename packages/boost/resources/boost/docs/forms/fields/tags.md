@@ -22,8 +22,12 @@ State is an array of strings: `['php', 'laravel', 'vue']`.
 
 ```php
 Tags::make('skills')
+    ->label('Skills')
+    ->helperText('Type and press Enter to add a tag.')
     ->suggestions(['PHP', 'Laravel', 'Vue', 'React', 'TypeScript'])
 ```
+
+<!-- preview: field-tags -->
 
 When `allowNew(false)` only suggestions can be picked:
 

@@ -14,8 +14,7 @@ use NyonCode\WireTable\Columns\ToggleColumn;
 ## Basic Usage
 
 ```php
-ToggleColumn::make('is_active')
-ToggleColumn::make('is_featured')
+ToggleColumn::make('is_active')->label('Active')
 ```
 
 <!-- preview: table-editable-fill -->

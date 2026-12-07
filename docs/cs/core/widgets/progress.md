@@ -53,10 +53,44 @@ nedostane do názvu třídy, takže nic, co volající dodá, nemůže žádnou 
 ```php
 ProgressWidget::make()
     ->heading('Quarterly targets')
-    ->items([
-        ProgressItem::make('New MRR')->value(84_000)->target(120_000)->color('success'),
-        ProgressItem::make('Churn budget')->value(31)->target(40)->color('warning'),
+    ->description('Closed-won against plan, this quarter')
+    ->headerActions([
+        Action::make('recalculate')->label('Recalculate')->icon('arrow-path'),
     ])
+    ->items([
+        ProgressItem::make('New MRR') // [tl! focus:start]
+            ->value(84_200)->target(120_000)
+            ->formattedValue('84.2K / 120K')
+            ->description('12 deals closed, 4 in review')
+            ->icon('arrow-trending-up')
+            ->color('success'), // [tl! focus:end]
+        ProgressItem::make('Expansion')
+            ->value(31_500)->target(45_000)
+            ->formattedValue('31.5K / 45K')
+            ->icon('banknotes')
+            ->color('primary'),
+        ProgressItem::make('Churn budget')
+            ->value(37)->target(40)
+            ->formattedValue('37 / 40 accounts')
+            ->description('3 left before the quarter target slips')
+            ->icon('exclamation-triangle')
+            ->color('warning'),
+        ProgressItem::make('Onboarding backlog')
+            ->value(9)->target(60)
+            ->formattedValue('9 / 60')
+            ->icon('clock')
+            ->color('danger'),
+    ]);
+
+ProgressWidget::make()
+    ->heading('Capacity')
+    ->description('Bars only — the comparison is the fill, not the number')
+    ->showValues(false)
+    ->items([
+        ProgressItem::make('Support queue')->value(72)->color('warning'),
+        ProgressItem::make('Storage')->value(41)->color('primary'),
+        ProgressItem::make('Seats used')->value(96)->color('danger'),
+    ]);
 ```
 
 <!-- preview: widgets-progress-list -->

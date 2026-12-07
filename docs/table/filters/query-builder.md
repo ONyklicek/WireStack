@@ -120,8 +120,6 @@ QueryBuilderFilter::make('conditions')
 The panel shows *Add condition* and *Add group*. A new condition starts on the
 first constraint and that filter's default operator.
 
-<!-- preview: table-filters-above -->
-
 ## Choosing The Operators
 
 Each constraint offers every operator its type supports unless you narrow it.
@@ -215,13 +213,18 @@ class ListInvoices extends Component
             ->columns([
                 TextColumn::make('number')->label('Invoice')->sortable(),
                 TextColumn::make('customer')->label('Customer'),
-                BadgeColumn::make('status')->label('Status'),
+                BadgeColumn::make('status')->label('Status')->colors([
+                    'paid' => 'success',
+                    'pending' => 'warning',
+                    'overdue' => 'danger',
+                ]),
                 TextColumn::make('issued_at')->label('Issued')->date(),
             ])
             ->filters([
                 TextFilter::make('customer')->label('Customer')->operators(),
                 SelectFilter::make('status')->label('Status')->multiple()
                     ->options(['paid' => 'Paid', 'pending' => 'Pending', 'overdue' => 'Overdue'])
+                    ->operators()
                     ->withCounts(),
                 DateFilter::make('issued_at')->label('Issued')->presets(),
                 QueryBuilderFilter::make('conditions') // [tl! focus:start]
@@ -236,7 +239,10 @@ class ListInvoices extends Component
             ])
             ->filtersLayout(FiltersLayout::AboveContentCollapsible)
             ->filtersFormColumns(3)
-            ->deferFilters();
+            ->deferFilters()
+            ->defaultSort('number', 'asc')
+            ->searchable()
+            ->paginated(false);
     }
 
     public function render()
@@ -245,6 +251,8 @@ class ListInvoices extends Component
     }
 }
 ```
+
+<!-- preview: table-filters-above -->
 
 The builder spans the full width of the three-column grid. Its constraints are
 new instances, not the panel filters above it, so the two never share state.

@@ -83,6 +83,36 @@ Grid::make()
 Ve výchozím případě sahej po `columnSpanFull()`. Znamená „kolik je sloupců, tolik
 si vezměte“, takže funguje dál, když grid ze dvou sloupců předěláte na tři.
 
+Každé dítě níže říká, kolik sloupců zabere, v rozvržení o dvou, třech a čtyřech sloupcích:
+
+```php
+$form->schema([
+    Section::make('Two columns')
+        ->columns(2)
+        ->schema([
+            TextInput::make('two_a')->label('One column'),
+            TextInput::make('two_b')->label('Spans two')->columnSpan(2), // [tl! focus]
+        ]),
+
+    Grid::make()
+        ->columns(3)
+        ->schema([
+            TextInput::make('three_a')->label('One column'),
+            TextInput::make('three_b')->label('Spans two')->columnSpan(2),   // [tl! focus]
+            TextInput::make('three_c')->label('Spans three')->columnSpan(3), // [tl! focus]
+        ]),
+
+    Fieldset::make('Four columns')
+        ->columns(4)
+        ->schema([
+            TextInput::make('four_a')->label('One column'),
+            TextInput::make('four_b')->label('Spans two')->columnSpan(2),   // [tl! focus]
+            TextInput::make('four_c')->label('Spans three')->columnSpan(3), // [tl! focus]
+            TextInput::make('four_d')->label('Spans four')->columnSpan(4),  // [tl! focus]
+        ]),
+]);
+```
+
 <!-- preview: forms-grid-spans -->
 
 ## Responzivní sloupce

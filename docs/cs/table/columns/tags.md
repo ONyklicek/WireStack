@@ -25,8 +25,6 @@ načtené přes tečkovou cestu:
 TagsColumn::make('skills.name')
 ```
 
-<!-- preview: table-column-surfaces -->
-
 ## Řetězce s oddělovačem
 
 Prostý řetězec je jeden štítek, dokud neřeknete, jak ho rozdělit:
@@ -53,8 +51,16 @@ BadgeColumn, včetně samobarvicích enumů (viz [Casty](casts.md)):
 
 ```php
 TagsColumn::make('tags')
-    ->colors(['urgent' => 'danger', 'later' => 'gray'])
+    ->label('Tags')
+    ->limitList(3)
+    ->colors([
+        'design' => 'primary',
+        'sales' => 'success',
+        'archive' => 'gray',
+    ])
 ```
+
+<!-- preview: table-column-surfaces -->
 
 ## TagsColumn API
 

@@ -60,6 +60,7 @@ class FieldPreview extends Component
         $this->field = $variant;
         $this->data = [
             'name' => 'Amelia Stone',
+            'title' => 'Quarterly report 2026',
             'snippet' => "public function handle(): void\n{\n    // Tab indents here.\n}",
             'subject_type' => null,
             'subject_id' => null,
@@ -114,7 +115,28 @@ class FieldPreview extends Component
             'touch_tags' => [],
             'due_on' => null,
         ];
+
+        // State a variant needs that the shared seed would contradict.
+        $this->data = array_replace($this->data, self::VARIANT_STATE[$variant] ?? []);
     }
+
+    /** @var array<string, array<string, mixed>> */
+    private const VARIANT_STATE = [
+        'radio-inline' => ['size' => 'm'],
+        'radio-boolean' => ['newsletter' => true],
+        'toggle-colours' => ['notifications_enabled' => true],
+        'slider-color' => ['volume' => 65, 'health' => 80],
+        'slider-no-value' => ['threshold' => 40],
+        'rating-half' => ['rating' => 3.5],
+        'rating-scale' => ['priority' => 2],
+        'rating-colour' => ['satisfaction' => 4],
+        'otp-masked' => ['pin' => '2846'],
+        'markdown-live' => ['article' => "## Release 2.11\n\nThe table remembers **column widths** per user.\n\n- Faster exports\n- Undo for bulk delete"],
+        'code-no-lines' => ['query' => "select id, number, total\nfrom invoices\nwhere status = 'overdue'\norder by issued_at desc;"],
+        'select-multiple' => ['tags' => ['laravel', 'livewire']],
+        'tiptap-toolbar' => ['content' => '<h2>Onboarding</h2><p>Every new member gets <strong>edit</strong> access for the first week.</p>'],
+        'tiptap-no-toolbar' => ['content' => '<p>Thanks for the quick turnaround on the March invoices.</p>'],
+    ];
 
     public function form(Form $form): Form
     {
@@ -263,12 +285,22 @@ class FieldPreview extends Component
             ];
         }
 
+        if ($field === 'slider-color') {
+            return [
+                Slider::make('volume')
+                    ->color('#f59e0b'),
+
+                Slider::make('health')
+                    ->color('rgb(16 185 129)'),
+            ];
+        }
+
         if ($field === 'radio-sizes') {
             return [
                 Radio::make('size_sm')->label('Small')->options(['a' => 'Left', 'b' => 'Center', 'c' => 'Right'])
                     ->icons(['a' => 'bars-3-bottom-left', 'b' => 'bars-3', 'c' => 'bars-3-bottom-right'])
                     ->buttons()->inline()->sm(),
-                Radio::make('size_md')->label('Medium (default)')->options(['a' => 'Left', 'b' => 'Center', 'c' => 'Right'])
+                Radio::make('size_md')->label('Medium')->options(['a' => 'Left', 'b' => 'Center', 'c' => 'Right'])
                     ->icons(['a' => 'bars-3-bottom-left', 'b' => 'bars-3', 'c' => 'bars-3-bottom-right'])
                     ->buttons()->inline()->md(),
                 Radio::make('size_lg')->label('Large')->options(['a' => 'Left', 'b' => 'Center', 'c' => 'Right'])
@@ -282,12 +314,12 @@ class FieldPreview extends Component
         if ($field === 'checkbox-list-choices') {
             return [
                 CheckboxList::make('permissions')
-                    ->label('Segmented')
-                    ->helperText('Several options can be active at once.')
+                    ->label('Permissions')
+                    ->helperText('Several can be active at once.')
                     ->options(['view' => 'View', 'create' => 'Create', 'edit' => 'Edit', 'delete' => 'Delete'])
                     ->segmented(),
                 CheckboxList::make('skills_choice')
-                    ->label('Buttons')
+                    ->label('Skills')
                     ->options(['php' => 'PHP', 'js' => 'JavaScript', 'css' => 'CSS'])
                     ->icons(['php' => 'code-bracket'])
                     ->colors(['php' => 'danger'])
@@ -318,7 +350,7 @@ class FieldPreview extends Component
 
         if ($field === 'button') {
             return [
-                TextInput::make('name')->label('Title'),
+                TextInput::make('title')->label('Title'),
                 Button::make('generate_slug')
                     ->label('Generate slug')
                     ->icon('outline:sparkles')
@@ -340,7 +372,7 @@ class FieldPreview extends Component
                 Placeholder::make('total')
                     ->label('Total')
                     ->content('1 234,50 CZK')
-                    ->helperText('Computed from the lines; not submitted with the form.'),
+                    ->helperText('Shown for reference; not submitted with the form.'),
             ];
         }
 
@@ -350,7 +382,7 @@ class FieldPreview extends Component
                 Html::paragraph('We never store card numbers.'),
                 TextInput::make('name')->label('Name on the invoice'),
                 Html::divider(),
-                Html::heading('Card', 3),
+                Html::heading('Contact', 3),
                 TextInput::make('phone')->label('Contact phone'),
             ];
         }
@@ -513,7 +545,7 @@ class FieldPreview extends Component
             // Filament-style per-breakpoint columns: 1 on phones, 2 from md, 4 from xl.
             'checkbox-list-responsive' => CheckboxList::make('permissions')
                 ->label('Permissions')
-                ->helperText('Per-breakpoint columns: 1 / md:2 / xl:4.')
+                ->helperText('What members of this role may do.')
                 ->options([
                     'view' => 'View records',
                     'create' => 'Create records',
@@ -548,7 +580,7 @@ class FieldPreview extends Component
 
             'radio-color' => Radio::make('priority')
                 ->label('Priority')
-                ->helperText('Any accent color via ->color().')
+                ->helperText('Sets the order on the support queue.')
                 ->options([
                     'low' => 'Low',
                     'normal' => 'Normal',
@@ -604,6 +636,13 @@ class FieldPreview extends Component
                 ->label('Brand color')
                 ->helperText('Used across buttons, links, and highlights.')
                 ->rgb()
+                ->swatches(['#ef4444', '#f97316', '#f59e0b', '#22c55e', '#3b82f6', '#a855f7']),
+
+            // The docs' shot of the same field in its default notation; the one
+            // above stays rgb() for the driver that checks the conversion.
+            'color-picker-swatches' => ColorPicker::make('brand_color')
+                ->label('Brand color')
+                ->helperText('Used across buttons, links, and highlights.')
                 ->swatches(['#ef4444', '#f97316', '#f59e0b', '#22c55e', '#3b82f6', '#a855f7']),
 
             'slider' => Slider::make('volume')
@@ -736,6 +775,96 @@ class FieldPreview extends Component
                 ->label('Attachment')
                 ->helperText('A contract, an export, an archive — anything but a picture.')
                 ->multiple(),
+
+            // Variants the docs show one section each, written exactly as the
+            // section's code so the shot is what the code draws.
+            'radio-no-indicator' => Radio::make('plan')
+                ->options(['free' => 'Free', 'pro' => 'Pro', 'team' => 'Team'])
+                ->cards()
+                ->hideIndicator(),
+
+            'radio-inline' => Radio::make('size')
+                ->options(['s' => 'S', 'm' => 'M', 'l' => 'L'])
+                ->inline(),
+
+            'radio-descriptions' => Radio::make('plan')
+                ->options([
+                    'free' => 'Free',
+                    'pro' => 'Professional',
+                ])
+                ->descriptions([
+                    'free' => 'Limited features, no support',
+                    'pro' => 'All features, priority support',
+                ]),
+
+            'radio-option-colors' => Radio::make('priority')
+                ->options(['low' => 'Low', 'normal' => 'Normal', 'high' => 'High'])
+                ->colors(['low' => 'gray', 'normal' => 'info', 'high' => 'danger'])
+                ->cards(),
+
+            'radio-boolean' => Radio::make('newsletter')
+                ->boolean(),
+
+            'toggle-colours' => Toggle::make('notifications_enabled')
+                ->label('Notifications')
+                ->onColor('success')
+                ->offColor('danger')
+                ->onIcon('outline:check')
+                ->offIcon('outline:x-mark'),
+
+            'slider-no-value' => Slider::make('threshold')
+                ->showValue(false),
+
+            'rating-half' => Rating::make('rating')
+                ->allowHalf(),
+
+            'rating-scale' => Rating::make('priority')
+                ->max(3),
+
+            'rating-colour' => Rating::make('satisfaction')
+                ->color('success'),
+
+            'otp-masked' => OtpInput::make('pin')
+                ->length(4)
+                ->masked(),
+
+            'signature-ink' => SignaturePad::make('signature')
+                ->height(240)
+                ->penColor('#1d4ed8')
+                ->penWidth(3),
+
+            'signature-canvas' => SignaturePad::make('signature')
+                ->backgroundColor('#fffbeb'),
+
+            'markdown-live' => MarkdownEditor::make('article')
+                ->livePreview(),
+
+            'code-no-lines' => CodeEditor::make('query')
+                ->language('sql')
+                ->withLineNumbers(false),
+
+            'file-upload-avatar' => FileUpload::make('avatar')
+                ->avatar(),
+
+            'select-multiple' => Select::make('tags')
+                ->multiple()
+                ->maxItems(5)
+                ->minItems(1)
+                ->options(['laravel' => 'Laravel', 'livewire' => 'Livewire', 'alpine' => 'Alpine.js', 'tailwind' => 'Tailwind CSS']),
+
+            'tiptap-toolbar' => TiptapEditor::make('content')
+                ->toolbarButtons([
+                    'bold', 'italic', 'underline',
+                    '|',
+                    'h2', 'h3',
+                    '|',
+                    'bulletList', 'orderedList',
+                    '|',
+                    'link', 'undo', 'redo',
+                ]),
+
+            'tiptap-no-toolbar' => TiptapEditor::make('content')
+                ->disableAllToolbarButtons(),
 
             default => TextInput::make('name')
                 ->label('Full name')

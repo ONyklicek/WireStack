@@ -139,7 +139,7 @@ $nextPage = ($activeIndex !== null && isset($flatNav[$activeIndex + 1])) ? $flat
                                 <span><?= htmlspecialchars($t("This page hasn't been translated yet — showing the English version."), ENT_QUOTES) ?></span>
                             </div>
                         <?php } ?>
-                        <div class="page-hero<?= $page['previewUrl'] ? ' has-preview' : '' ?>">
+                        <div class="page-hero">
                             <nav class="breadcrumb" aria-label="<?= htmlspecialchars($t('Breadcrumb'), ENT_QUOTES) ?>">
                                 <a href="<?= htmlspecialchars($homeUrl, ENT_QUOTES) ?>"><?= htmlspecialchars($t('Docs'), ENT_QUOTES) ?></a>
                                 <span class="sep">/</span>
@@ -149,12 +149,6 @@ $nextPage = ($activeIndex !== null && isset($flatNav[$activeIndex + 1])) ? $flat
                             <h1><?= htmlspecialchars($page['title'], ENT_QUOTES) ?></h1>
                             <?php if ($page['excerpt'] !== '') { ?>
                                 <p class="lead"><?= htmlspecialchars($page['excerpt'], ENT_QUOTES) ?></p>
-                            <?php } ?>
-
-                            <?php if ($page['previewUrl']) { ?>
-                                <figure class="hero-preview">
-                                    <img src="<?= htmlspecialchars($page['previewUrl'], ENT_QUOTES) ?>" alt="<?= htmlspecialchars($page['title'].' preview', ENT_QUOTES) ?>" loading="lazy">
-                                </figure>
                             <?php } ?>
 
                         </div>

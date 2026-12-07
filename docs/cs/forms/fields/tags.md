@@ -22,8 +22,12 @@ Stav je pole řetězců: `['php', 'laravel', 'vue']`.
 
 ```php
 Tags::make('skills')
+    ->label('Skills')
+    ->helperText('Type and press Enter to add a tag.')
     ->suggestions(['PHP', 'Laravel', 'Vue', 'React', 'TypeScript'])
 ```
+
+<!-- preview: field-tags -->
 
 Při `allowNew(false)` lze vybrat jen návrhy:
 

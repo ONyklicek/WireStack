@@ -41,8 +41,11 @@ hodnota neodpovídá žádné dráze, se nevykreslí. Velkou tabuli zužte přes
 ## Základní použití
 
 ```php
+use Illuminate\Database\Eloquent\Builder;
+use NyonCode\WireCore\Actions\Action;
 use NyonCode\WirePanels\Pages\Page;
 use NyonCode\WireSortable\Board\Board;
+use NyonCode\WireSortable\Board\Lane;
 use NyonCode\WireSortable\Concerns\WithBoard;
 
 final class TaskBoard extends Page
@@ -51,10 +54,31 @@ final class TaskBoard extends Page
 
     protected static string $view = 'wire-sortable::board.content';   // [tl! focus]
 
+    protected ?string $title = 'Task board';
+
     public function board(Board $board): Board                         // [tl! focus:start]
     {
-        return $board->model(Task::class)->groupBy('status')->lanes(TaskStatus::class);
+        return $board
+            ->model(Task::class)
+            ->query(fn (Builder $query) => $query->orderBy('sort_order'))
+            ->groupBy('status')
+            ->lanes([
+                Lane::make('todo')->label('To do'),
+                Lane::make('in_progress')->label('In progress')->color('info'),
+                Lane::make('review')->color('warning'),
+                Lane::make('blocked')->color('danger'),
+                Lane::make('done')->color('success'),
+            ])
+            ->cardTitle('title')
+            ->cardDescription('owner_name');
     }                                                                   // [tl! focus:end]
+
+    protected function headerActions(): array
+    {
+        return [
+            Action::make('refresh')->label('Refresh')->icon('outline:arrow-path')->action(fn () => null),
+        ];
+    }
 }
 ```
 

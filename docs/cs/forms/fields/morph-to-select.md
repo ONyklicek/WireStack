@@ -9,17 +9,21 @@ summary: "Polymorfní vztah jako dva selecty: nejdřív typ, pak záznam uvnitř
 ## Základní použití
 
 ```php
-use App\Models\Post;
-use App\Models\Video;
+use App\Models\Document;
+use App\Models\Task;
 use NyonCode\WireForms\Components\MorphToSelect;
 use NyonCode\WireForms\Components\MorphToSelect\Type;
 
-MorphToSelect::make('commentable')
-    ->types([
-        Type::make(Post::class)->titleAttribute('title'),
-        Type::make(Video::class)->titleAttribute('name'),
-    ])
+MorphToSelect::make('subject')
+    ->label('Related record')
+    ->helperText('The record list follows the type.')
+    ->types([                                                            // [tl! focus:start]
+        Type::make(Task::class)->titleAttribute('title')->label('Tasks'),
+        Type::make(Document::class)->titleAttribute('title')->label('Documents'),
+    ])                                                                   // [tl! focus:end]
 ```
+
+<!-- preview: field-morph-to-select -->
 
 To se hodí, když může pole formuláře mířit na více než jeden typ modelu.
 
@@ -27,8 +31,8 @@ To se hodí, když může pole formuláře mířit na více než jeden typ model
 
 Ve výchozím stavu komponenta zapisuje dvě hodnoty:
 
-- `commentable_type`
-- `commentable_id`
+- `subject_type`
+- `subject_id`
 
 Suffixy můžete přizpůsobit, pokud vaše schéma používá jiné názvy sloupců.
 

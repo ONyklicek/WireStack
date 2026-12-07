@@ -641,20 +641,6 @@ pre {
     line-height: 1.6;
 }
 
-.hero-preview {
-    margin: 28px 0 0;
-    overflow: hidden;
-    border-radius: var(--radius-lg);
-    border: 1px solid var(--border);
-    background: var(--surface-2);
-}
-
-.hero-preview img {
-    display: block;
-    width: 100%;
-    height: auto;
-}
-
 /* A screenshot placed inline, under the section it shows. Sized by the image
    itself — never cropped, never padded out to a fixed ratio. */
 .docs-article .doc-preview {
@@ -665,10 +651,15 @@ pre {
     display: block;
     width: 100%;
     height: auto;
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius-md);
     border: 1px solid var(--border);
     background: var(--surface-2);
 }
+
+/* Each shot ships light and dark, and follows the site's theme switch. */
+.docs-article .doc-preview .shot-dark { display: none; }
+[data-theme="dark"] .docs-article .doc-preview .shot-light { display: none; }
+[data-theme="dark"] .docs-article .doc-preview .shot-dark { display: block; }
 
 .docs-article .doc-preview figcaption {
     margin-top: 10px;

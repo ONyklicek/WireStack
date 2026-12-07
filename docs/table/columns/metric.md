@@ -26,9 +26,9 @@ What this type adds is presentation:
 ## Basic Usage
 
 ```php
-MetricColumn::make('orders.count')->label('Orders')      // withCount, right-aligned
-MetricColumn::make('items.sum.amount')->label('Volume')  // withSum
-MetricColumn::make('open_tickets')                       // an ordinary column works too
+MetricColumn::make('items_count')->counts('items')->label('Lines')             // withCount, right-aligned
+MetricColumn::make('items_total')->sums('items', 'line_total')->label('Volume') // withSum
+MetricColumn::make('open_tickets')                                               // an ordinary column works too
 ```
 
 <!-- preview: table-display-columns -->

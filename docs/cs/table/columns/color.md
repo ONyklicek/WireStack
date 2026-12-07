@@ -15,14 +15,14 @@ use NyonCode\WireTable\Columns\ColorColumn;
 ## Základní použití
 
 ```php
-ColorColumn::make('brand_color')       // "#1a2b3c" → vzorník + "#1a2b3c"
+ColorColumn::make('brand_color')->label('Brand')   // "#6366f1" → vzorník + "#6366f1"
 ```
+
+<!-- preview: table-column-surfaces -->
 
 Stavem je CSS barva *uložená u záznamu* — hex, `rgb()`, `hsl()` nebo klíčové
 slovo. Není to název z palety: pro barvy řízené paletou (stavová pilulka, ikona
 podle stavu) použijte [BadgeColumn](badge.md) nebo [IconColumn](icon.md).
-
-<!-- preview: table-column-surfaces -->
 
 ## Jen vzorník
 

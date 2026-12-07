@@ -327,7 +327,8 @@ class TablePreview extends Component
                 $this->invoiceTotalColumn(),
             ])
             ->defaultSort('number', 'asc')
-            ->paginated(false)
+            ->paginated()
+            ->perPage(4)
             ->stackedOnMobile()
             ->subRows('items')
             ->subRowColumns($this->invoiceItemColumns($filterable))
@@ -394,7 +395,8 @@ class TablePreview extends Component
             ])
             ->defaultSort('number', 'asc')
             ->searchable()
-            ->paginated(false);
+            ->paginated()
+            ->perPage(4);
     }
 
     /**

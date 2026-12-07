@@ -105,6 +105,8 @@ $table
     ->actionsStyle('quiet');
 ```
 
+<!-- preview: table-actions-quiet -->
+
 Tichý styl je opt-in; existující tabulky zůstávají beze změny. `->solid()` a
 `->outlined()` zůstávají dostupné jako override u jednotlivých akcí.
 

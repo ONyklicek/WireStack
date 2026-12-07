@@ -131,6 +131,40 @@ tabulce dovolí tónovat podle stavu *a zároveň* označit stornované řádky:
 asistivní technologie se to dozví a aplikace si může stylovat podle
 `[data-inactive]`, aniž by publikovala view.
 
+Deaktivovaný uživatel, přeškrtnutý a tónovaný `danger`: jeho tři editory se neotevřou, zaškrtávací políčko je odebrané a *Reactivate* pořád funguje:
+
+```php
+return $table
+    ->model(User::class)
+    ->columns([
+        TextColumn::make('name')->label('Name'),
+        TextInputColumn::make('email')->label('Email'),
+        SelectColumn::make('role')
+            ->label('Role')
+            ->options(['admin' => 'Administrator', 'editor' => 'Editor', 'viewer' => 'Viewer']),
+        ToggleColumn::make('is_active')->label('Active'),
+    ])
+    ->actions([
+        Action::make('reactivate')
+            ->label('Reactivate')
+            ->icon('check')
+            ->color('success')
+            ->visible(fn (User $record) => ! $record->is_active)
+            ->action(fn (User $record) => $record->update(['is_active' => true])),
+    ])
+    ->selectable()
+    ->rowInactive(                                                // [tl! focus:start]
+        fn (User $record) => ! $record->is_active,
+        fn (InactiveRow $row) => $row
+            ->strikethrough()
+            ->color('danger')
+            ->selectable(false),
+    )                                                             // [tl! focus:end]
+    ->searchable(false)
+    ->defaultSort('id', 'asc')
+    ->paginated(false);
+```
+
 <!-- preview: landing-inline-edit -->
 
 ## Co zůstává živé a jak to vzít pryč

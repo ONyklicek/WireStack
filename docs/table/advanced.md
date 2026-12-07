@@ -971,6 +971,47 @@ Selection is the one worth thinking about rather than copying: what it buys is
 acting on the rows ticked *on this page*, and a header action over the whole
 filtered set is usually both stronger and quieter.
 
+A users table drawn as a list — no header row, and sorting moves into the toolbar as its own control:
+
+```php
+$table
+    ->model(User::class)
+    ->layout('list')                                    // [tl! focus:start]
+    ->selectable(false)
+    ->bulkActions([])
+    ->collapseActionsOnMobile(threshold: 1)             // [tl! focus:end]
+    ->columns([
+        TextColumn::make('name')->label('Name')->searchable()->sortable(),
+        TextColumn::make('email')->label('Email')->searchable()->sortable(),
+        BadgeColumn::make('role')->label('Role')->colors([
+            'admin' => 'primary',
+            'manager' => 'info',
+            'editor' => 'warning',
+            'viewer' => 'gray',
+        ]),
+        BooleanColumn::make('is_active')->label('Active')->sortable(),
+        TextColumn::make('created_at')->label('Created')->date('M j')->sortable(),
+    ])
+    ->filters([
+        SelectFilter::make('role')->label('Role')->options([
+            'admin' => 'Administrator',
+            'manager' => 'Manager',
+            'editor' => 'Editor',
+            'viewer' => 'Viewer',
+        ]),
+    ])
+    ->actions([
+        Action::make('edit')->label(fn (User $record) => "Edit {$record->name}")->icon('pencil')->color('primary'),
+        DeleteAction::make(),
+    ])
+    ->headerActions([
+        HeaderAction::make('invite')->label('Invite user')->icon('plus')->color('primary'),
+    ])
+    ->defaultSort('created_at', 'desc')
+    ->searchable()
+    ->paginated(false);
+```
+
 <!-- preview: table-list -->
 
 ### Stacked on Mobile

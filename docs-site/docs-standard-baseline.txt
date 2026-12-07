@@ -1,10 +1,7 @@
-docs/core/actions/index.md#fafe2b5f
 docs/core/actions/modals.md#76b57ab2
-docs/core/actions/modals.md#ed28d1cd
 docs/core/actions/modals.md#dc12aa92
 docs/core/actions/standalone.md#398d6e9a
 docs/core/foundation/blade-components.md#622a7d2f
-docs/core/foundation/blade-components.md#46d9651a
 docs/core/foundation/enums.md#afa1502e
 docs/core/foundation/enums.md#b209a6d5
 docs/core/foundation/icons.md#ce14e93f
@@ -39,7 +36,6 @@ docs/core/plugins/registration.md#83a3d216
 docs/core/record-panels.md#81343db3
 docs/core/record-panels.md#dd000e9a
 docs/core/widgets/charts.md#c7e117f8
-docs/core/widgets/charts.md#11120dfb
 docs/core/widgets/charts.md#eac7e696
 docs/core/widgets/stats.md#6e774d48
 docs/core/widgets/stats.md#2c73a10d
@@ -49,7 +45,6 @@ docs/forms/custom-fields.md#f4e877bb
 docs/forms/custom-fields.md#12577b9d
 docs/forms/custom-fields.md#556634b1
 docs/forms/custom-fields.md#8a2cbda1
-docs/forms/fields/builder.md#26ad7ae0
 docs/forms/fields/date-time-picker.md#483016d8
 docs/forms/fields/index.md#a204cdb0
 docs/forms/fields/radio.md#323e903e
@@ -58,10 +53,7 @@ docs/forms/overview.md#1688a1d1
 docs/forms/reactive-fields.md#999e3a6d
 docs/forms/save-lifecycle.md#48ac6343
 docs/forms/validation.md#4e8f0dc5
-docs/sortable/advanced.md#6a13725a
 docs/sortable/advanced.md#486e5867
-docs/sortable/column-sorting.md#a07eec1a
-docs/sortable/overview.md#68e94737
 docs/sortable/row-sorting.md#ce18d507
 docs/sortable/row-sorting.md#90dda02b
 docs/start/configuration.md#f86e97ff
@@ -72,7 +64,6 @@ docs/start/testing.md#6b6b5c47
 docs/start/testing.md#252cf703
 docs/start/testing.md#ca3c1810
 docs/start/testing.md#38146381
-docs/table/actions.md#e7221c5f
 docs/table/actions.md#7ec2e6ce
 docs/table/advanced.md#1c6b27c1
 docs/table/advanced.md#e84363e5
@@ -88,11 +79,9 @@ docs/table/columns/button.md#e1071dce
 docs/table/columns/casts.md#95b1ecc3
 docs/table/columns/casts.md#e0f4a1d0
 docs/table/columns/editing.md#51ad2350
-docs/table/columns/icon.md#9720c33f
 docs/table/columns/patterns.md#ca5badb8
 docs/table/columns/patterns.md#c87baab9
 docs/table/columns/patterns.md#c98a78b0
-docs/table/columns/poll.md#cefd107b
 docs/table/columns/poll.md#465391df
 docs/table/columns/relations.md#1c495c2e
 docs/table/columns/text-input.md#4a6de408
@@ -116,9 +105,6 @@ docs/table/overview.md#72eb44fa
 docs/table/overview.md#1f1f46d8
 docs/table/overview.md#c8747835
 docs/table/overview.md#7d49f882
-docs/table/relation-managers.md#16a0d424
-docs/table/sub-rows.md#a2cfc33a
 docs/table/sub-rows.md#32b88fdb
 docs/table/sub-rows.md#0f0db832
-docs/table/summaries.md#fe8aad5d
 docs/table/summaries.md#c5a6a69e

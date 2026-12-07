@@ -75,12 +75,24 @@ který provede skutečné gesto ukazatelem a ověří stav po round tripu.
 ## Základní použití
 
 ```php
-Repeater::make('contacts')
+Section::make('Contacts')
+    ->description('Nested array state with add, remove, and reorder controls.')
     ->schema([
-        TextInput::make('name')->required(),
-        TextInput::make('email')->email(),
+        Repeater::make('contacts')                                       // [tl! focus:start]
+            ->schema([
+                Grid::make()->columns(2)->schema([
+                    TextInput::make('label')->label('Label')->required(),
+                    TextInput::make('value')->label('Value')->required(),
+                ]),
+            ])
+            ->reorderable()
+            ->collapsible()
+            ->minItems(1)
+            ->addButtonLabel('Add contact'),                             // [tl! focus:end]
     ])
 ```
+
+<!-- preview: forms-repeater -->
 
 ## Režim relace
 
@@ -189,7 +201,43 @@ Repeater::make('contacts')
 V [tabulkovém rozvržení](#tabulkove-rozvrzeni) dostane jméno vlastní sloupec
 nadepsaný jednou — a jen tehdy, když bylo `itemLabel()` vůbec nastaveno, aby
 closure, která se pro jeden řádek nevyhodnotí, nezpůsobila mizení a objevování
-záhlaví.
+záhlaví. Obě rozvržení, se všemi ovládacími prvky řádku a otevřenou jen poslední
+kartou:
+
+```php
+Section::make('Contacts')
+    ->description('Named rows, duplication, keyboard moves, and only the last row open.')
+    ->compact()
+    ->schema([
+        Repeater::make('contacts')
+            ->schema([
+                Grid::make()->columns(2)->schema([
+                    TextInput::make('label')->label('Label')->required(),
+                    TextInput::make('value')->label('Value')->required(),
+                ]),
+            ])
+            ->reorderable()
+            ->cloneable()
+            ->expandLast()
+            ->itemLabel(fn (array $state) => $state['label'] ?? null)          // [tl! focus]
+            ->addButtonLabel('Add contact'),
+    ]),
+Section::make('Invoice lines')
+    ->description('The same controls in the table layout, where the name gets its own column.')
+    ->schema([
+        Repeater::make('lines')
+            ->table()
+            ->reorderable()
+            ->cloneable()
+            ->itemLabel(fn (array $state) => $state['description'] ?? null)    // [tl! focus]
+            ->addButtonLabel('Add line')
+            ->schema([
+                TextInput::make('description')->label('Description'),
+                TextInput::make('quantity')->label('Qty'),
+                TextInput::make('amount')->label('Amount'),
+            ]),
+    ]),
+```
 
 <!-- preview: forms-repeater-controls -->
 
@@ -211,21 +259,26 @@ stejné stavové cesty, stejné napojení přidání/odebrání/duplikace/přeus
 liší se jen uspořádání.
 
 ```php
-Repeater::make('lines')
-    ->table()
-    ->reorderable()
-    ->cloneable()
+Section::make('Invoice lines')
+    ->description('Short uniform rows, laid out as a table instead of a card per item.')
     ->schema([
-        TextInput::make('description')->label('Co'),
-        TextInput::make('amount')->label('Za kolik'),
+        Repeater::make('lines')
+            ->table()                                                    // [tl! focus]
+            ->reorderable()
+            ->addButtonLabel('Add line')
+            ->schema([
+                TextInput::make('description')->label('Description'),
+                TextInput::make('quantity')->label('Qty'),
+                TextInput::make('amount')->label('Amount'),
+            ]),
     ])
 ```
+
+<!-- preview: forms-repeater-table -->
 
 Z každého pole schématu se stane sloupec nadepsaný vlastním popiskem a popisek
 u buňky je skrytý, aby se neopakoval na každém řádku. Skládání po položkách se
 na řádek nevztahuje, takže `collapsible()` se v tomto rozvržení ignoruje.
-
-<!-- preview: forms-repeater-table -->
 
 ## Rozšířený příklad
 

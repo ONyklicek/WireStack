@@ -16,14 +16,14 @@ use NyonCode\WireTable\Columns\CheckboxColumn;
 ## Basic Usage
 
 ```php
-CheckboxColumn::make('is_active')
+CheckboxColumn::make('is_published')->label('Published')
 ```
+
+<!-- preview: table-column-surfaces -->
 
 Clicking commits immediately and rolls back with an inline error if the write is
 rejected (including an optimistic-lock conflict — see
 [Editing](editing.md)).
-
-<!-- preview: table-column-surfaces -->
 
 ## Accent Color
 

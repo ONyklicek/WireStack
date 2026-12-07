@@ -41,10 +41,14 @@ use NyonCode\WireTable\Concerns\WithTable;
 use NyonCode\WireTable\Table;
 use NyonCode\WireTable\Columns\TextColumn;
 use NyonCode\WireTable\Columns\BadgeColumn;
+use NyonCode\WireTable\Columns\BooleanColumn;
 use NyonCode\WireTable\Filters\SelectFilter;
 use NyonCode\WireCore\Actions\Action;
+use NyonCode\WireCore\Actions\BulkAction;
 use NyonCode\WireCore\Actions\DeleteAction;
 use NyonCode\WireCore\Actions\DeleteBulkAction;
+use NyonCode\WireCore\Actions\HeaderAction;
+use NyonCode\WireForms\Components\TextInput;
 
 class UserTable extends Component
 {
@@ -55,51 +59,56 @@ class UserTable extends Component
         return $table // [tl! focus:start]
             ->model(User::class)
             ->columns([
-                TextColumn::make('name')
-                    ->sortable()
-                    ->searchable()
-                    ->weight('bold'),
-
-                TextColumn::make('email')
-                    ->searchable()
-                    ->copyable()
-                    ->copyMessage('Email copied!'),
-
+                TextColumn::make('name')->label('Name')->searchable()->sortable(),
+                TextColumn::make('email')->label('Email')->searchable()->sortable(),
                 BadgeColumn::make('role')
+                    ->label('Role')
                     ->colors([
                         'admin' => 'primary',
-                        'editor' => 'success',
+                        'manager' => 'info',
+                        'editor' => 'warning',
                         'viewer' => 'gray',
                     ]),
-
-                TextColumn::make('created_at')
-                    ->dateTime('d.m.Y')
-                    ->sortable()
-                    ->size('sm')
-                    ->textColor('gray'),
+                BooleanColumn::make('is_active')->label('Active')->sortable(),
+                TextColumn::make('created_at')->label('Created')->date('M j')->sortable(),
             ])
             ->filters([
                 SelectFilter::make('role')
+                    ->label('Role')
                     ->options([
-                        'admin' => 'Admin',
+                        'admin' => 'Administrator',
+                        'manager' => 'Manager',
                         'editor' => 'Editor',
                         'viewer' => 'Viewer',
                     ]),
             ])
             ->actions([
                 Action::make('edit')
+                    ->label(fn (User $record) => "Edit {$record->name}")
                     ->icon('pencil')
-                    ->url(fn (User $r) => route('users.edit', $r)),
+                    ->color('primary')
+                    ->url(fn (User $record) => route('users.edit', $record)),
                 DeleteAction::make(),
             ])
             ->bulkActions([
+                BulkAction::make('activate')->label('Activate')->icon('check')->color('success'),
+                BulkAction::make('export')->label('Export selected')->icon('outline:arrow-down-tray')->color('gray'),
                 DeleteBulkAction::make(),
             ])
-            ->defaultSort('name')
+            ->headerActions([
+                HeaderAction::make('invite')
+                    ->label('Invite user')
+                    ->icon('plus')
+                    ->color('primary')
+                    ->form([
+                        TextInput::make('name')->label('Name')->required(),
+                        TextInput::make('email')->label('Email')->required(),
+                    ]),
+            ])
+            ->defaultSort('created_at', 'desc')
             ->searchable()
-            ->paginated()
-            ->striped()
-            ->hoverable(); // [tl! focus:end]
+            ->selectable()
+            ->paginated(false); // [tl! focus:end]
     }
 
     public function render()
@@ -108,6 +117,8 @@ class UserTable extends Component
     }
 }
 ```
+
+<!-- preview: table-overview -->
 
 ```blade
 {{-- resources/views/livewire/user-table.blade.php --}}
@@ -471,6 +482,14 @@ někým jiným — takže neexistující stránka se nikdy nevykreslí jako prá
 tabulka. Jednoduché a kurzorové stránkování nemá celkový počet, ke kterému by
 šlo oříznout, a zůstává beze změny.
 
+Tabulka z [Rychlého startu](#rychly-start), tři záznamy na stránku:
+
+```php
+// The Quick Start table, its last line swapped for three records a page
+->paginated()
+->perPage(3)
+```
+
 <!-- preview: table-paginated -->
 
 ### Výběr (hromadné akce)
@@ -487,6 +506,18 @@ a lišta výběru reagují okamžitě bez roundtripu na server. Stav se synchron
 s dalším requestem, takže hromadné akce vždy vidí aktuální výběr; tabulky se
 souhrnnou patičkou commitují změny výběru automaticky (debounced), aby součty
 v rozsahu výběru zůstaly živé.
+
+Tabulka z [Rychlého startu](#rychly-start) se třemi zaškrtnutými záznamy — pruh nad řádky převezmou hromadné akce:
+
+```php
+// The Quick Start table: the checkbox column and its three bulk actions
+->selectable()
+->bulkActions([
+    BulkAction::make('activate')->label('Activate')->icon('check')->color('success'),
+    BulkAction::make('export')->label('Export selected')->icon('outline:arrow-down-tray')->color('gray'),
+    DeleteBulkAction::make(),
+])
+```
 
 <!-- preview: table-selection -->
 
@@ -599,9 +630,31 @@ libovolné utility (tučné písmo, ring, průhlednost) místo tónu pozadí; ob
 kombinovat na téže tabulce:
 
 ```php
-->rowColor(fn (Invoice $r) => $r->isOverdue() ? 'danger' : null)
-->rowClass(fn (Invoice $r) => $r->isOverdue() ? 'font-semibold' : null)
+return $table
+    ->model(Invoice::class)
+    ->columns([
+        TextColumn::make('number')->label('Invoice')->sortable(),
+        TextColumn::make('customer')->label('Customer'),
+        BadgeColumn::make('status')->label('Status')->colors([
+            'paid' => 'success',
+            'pending' => 'warning',
+            'overdue' => 'danger',
+        ]),
+        TextColumn::make('items_total')->label('Total')
+            ->sums('items', 'line_total')->numeric(0)->suffix(' Kč')->alignment('right'),
+    ])
+    ->rowColor(fn (Invoice $record) => match ($record->status) {                    // [tl! focus:start]
+        'overdue' => 'danger',
+        'pending' => 'warning',
+        'paid' => 'success',
+        default => null,
+    })
+    ->rowClass(fn (Invoice $record) => $record->status === 'overdue' ? 'font-semibold' : null) // [tl! focus:end]
+    ->defaultSort('number', 'asc')
+    ->striped();
 ```
+
+<!-- preview: table-row-color -->
 
 **Neaktivní záznamy.** Stornovaný, zrušený nebo archivovaný záznam zůstává v
 seznamu a přestává být zapisovatelný: `rowInactive()` řádek ztlumí, zamkne na
@@ -618,8 +671,6 @@ kliknutí, které záznam otevře, fungují dál, dokud neřeknete jinak:
 
 Celý stav včetně obou volitelných zámků je v
 [Neaktivní záznamy](inactive-records.md).
-
-<!-- preview: table-row-color -->
 
 ### URL záznamu (klikatelné řádky)
 
@@ -672,8 +723,6 @@ $table->emptyState(
 )
 ```
 
-<!-- preview: table-empty-state -->
-
 #### Akce prázdného stavu
 
 Nabídněte z prázdného stavu cestu ven — obvykle „vytvořit první záznam“:
@@ -684,17 +733,36 @@ Nabídněte z prázdného stavu cestu ven — obvykle „vytvořit první zázna
 
 ```php
 $table
+    ->model(User::class)
+    ->columns([
+        TextColumn::make('name')->label('Name'),
+        TextColumn::make('email')->label('Email'),
+    ])
+    ->searchable(false)
     ->emptyState(
-        heading: 'No posts yet',
-        description: 'Write the first one.',
-        icon: 'document-text',
+        heading: 'No users yet',
+        description: 'Invite the first one to get started.',
+        icon: 'outline:users',
     )
-    ->emptyStateActions([
-        Action::make('create')
-            ->label('Create post')
-            ->url(route('posts.create')),
-    ]);
+    ->emptyStateActions([                                  // [tl! focus:start]
+        Action::make('docs')
+            ->label('Read the guide')
+            ->icon('outline:book-open')
+            ->outlined()
+            ->url('/docs'),
+        Action::make('inviteFirst')
+            ->label('Invite a user')
+            ->icon('outline:plus')
+            ->form(fn () => [
+                TextInput::make('name')->label('Name')->required(),
+                TextInput::make('email')->label('Email')->email()->required(),
+            ])
+            ->modalHeading('Invite a user')
+            ->action(fn (array $data) => User::create($data)),
+    ]);                                                    // [tl! focus:end]
 ```
+
+<!-- preview: table-empty-state -->
 
 Přijímá se `Action` i `HeaderAction`. Prázdný stav nemá žádné řádky, takže jeho
 akce běží bez záznamu — stejně jako akce v hlavičce, včetně modalu, formuláře

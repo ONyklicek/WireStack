@@ -25,8 +25,6 @@ relation collection loaded through a dot path:
 TagsColumn::make('skills.name')
 ```
 
-<!-- preview: table-column-surfaces -->
-
 ## Delimited Strings
 
 A plain string is one tag unless you say how to split it:
@@ -53,8 +51,16 @@ BadgeColumn, including enum self-coloring (see [Casts](casts.md)):
 
 ```php
 TagsColumn::make('tags')
-    ->colors(['urgent' => 'danger', 'later' => 'gray'])
+    ->label('Tags')
+    ->limitList(3)
+    ->colors([
+        'design' => 'primary',
+        'sales' => 'success',
+        'archive' => 'gray',
+    ])
 ```
+
+<!-- preview: table-column-surfaces -->
 
 ## TagsColumn API
 

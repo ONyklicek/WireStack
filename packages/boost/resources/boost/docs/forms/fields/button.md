@@ -18,11 +18,19 @@ The `action()` closure runs with the form's reactive `$get` / `$set` / `$state` 
 button can read and write other fields:
 
 ```php
+TextInput::make('title')->label('Title'),
 Button::make('generate_slug')
     ->label('Generate slug')
     ->icon('outline:sparkles')
-    ->action(fn ($get, $set) => $set('slug', Str::slug((string) $get('title'))))
+    ->action(fn ($get, $set) => $set('slug', Str::slug((string) $get('title')))),
+Button::make('verify')
+    ->label('Verify now')
+    ->icon('outline:check', 'after')
+    ->color('success')
+    ->action(fn () => $this->verify()),
 ```
+
+<!-- preview: field-button -->
 
 ## Appearance
 

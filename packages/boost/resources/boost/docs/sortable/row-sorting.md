@@ -97,9 +97,32 @@ With a custom column:
 ```php
 return $table
     ->model(Task::class)
-    ->alwaysReorderable('position')
-    ->columns([...]);
+    ->alwaysReorderable('sort_order')    // [tl! focus]
+    ->selectable()
+    ->defaultSort('sort_order')
+    ->columns([
+        TextColumn::make('title')->label('Task')->searchable(),
+        BadgeColumn::make('status')
+            ->label('Status')
+            ->colors([
+                'todo' => 'gray',
+                'in_progress' => 'info',
+                'review' => 'warning',
+                'blocked' => 'danger',
+                'done' => 'success',
+            ]),
+        BadgeColumn::make('priority')
+            ->label('Priority')
+            ->colors([
+                'high' => 'danger',
+                'medium' => 'warning',
+                'low' => 'success',
+            ]),
+    ])
+    ->paginated(false);
 ```
+
+<!-- preview: sortable-detail -->
 
 In this mode the table is always in reorder mode -- no toggle button is rendered and `$isReordering` is set to `true` on mount. There is no way back to a plain table, which is exactly why reorder mode keeps search and filters working: the search box on an always-reorderable table would otherwise never do anything.
 

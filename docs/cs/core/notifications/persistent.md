@@ -293,6 +293,29 @@ Všechno je scopované na resolvovaného příjemce, `markAsRead()` včetně —
 přichází z Livewire akce, tedy je to uživatelský vstup, a nescopované vyhledání
 by nechalo jednoho uživatele označit notifikaci jiného.
 
+Čtyři notifikace za schránkou níže — dvě s odkazem, třetí s tlačítkem akce:
+
+```php
+use NyonCode\WireCore\Notifications\Notification;
+use NyonCode\WireCore\Notifications\NotificationAction;
+use NyonCode\WireCore\Notifications\NotificationManager;
+
+NotificationManager::sendTo($user, Notification::success('Northwind Traders paid €4,180.00.')
+    ->title('Invoice INV-2026-003')
+    ->url(route('invoices.index')));
+
+NotificationManager::sendTo($user, Notification::warning('The task is two days overdue and still unassigned.')
+    ->title('Quarterly close'));
+
+NotificationManager::sendTo($user, Notification::info('Finished in 41s — 12,480 rows.')
+    ->title('Weekly export')
+    ->action(NotificationAction::link('Download', route('invoices.index')))); // [tl! focus]
+
+NotificationManager::sendTo($user, Notification::error('Globex Corporation — the card issuer refused the charge.')
+    ->title('Payment declined')
+    ->url(route('invoices.index'))); // tu uživatel otevřel, proto je jako jediná přečtená
+```
+
 <!-- preview: landing-notifications -->
 
 ### Tabulka

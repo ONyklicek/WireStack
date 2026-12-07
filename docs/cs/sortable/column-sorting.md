@@ -14,6 +14,7 @@ summary: Uživatelé mohou měnit pořadí sloupců tažením za hlavičky. Nast
 ```php
 use Livewire\Component;
 use NyonCode\WireTable\Table;
+use NyonCode\WireTable\Columns\BadgeColumn;
 use NyonCode\WireTable\Columns\TextColumn;
 use NyonCode\WireTable\Concerns\WithTable;
 use NyonCode\WireSortable\Concerns\WithSortable;
@@ -26,19 +27,39 @@ class TaskTable extends Component
     {
         return $table
             ->model(Task::class)
-            ->columnReorderable()
+            ->columnReorderable()                    // [tl! focus]
+            ->alwaysReorderable('sort_order')
+            ->selectable()
+            ->defaultSort('sort_order')
             ->columns([
-                TextColumn::make('name', 'Name'),
-                TextColumn::make('status', 'Status'),
-                TextColumn::make('priority', 'Priority'),
-            ]);
+                TextColumn::make('title')->label('Task')->searchable(),
+                BadgeColumn::make('status')
+                    ->label('Status')
+                    ->colors([
+                        'todo' => 'gray',
+                        'in_progress' => 'info',
+                        'review' => 'warning',
+                        'blocked' => 'danger',
+                        'done' => 'success',
+                    ]),
+                BadgeColumn::make('priority')
+                    ->label('Priority')
+                    ->colors([
+                        'high' => 'danger',
+                        'medium' => 'warning',
+                        'low' => 'success',
+                    ]),
+                TextColumn::make('owner_name')->label('Owner'),
+                TextColumn::make('due_at')->label('Due')->date('M j'),
+            ])
+            ->paginated(false);
     }
 }
 ```
 
-Uživatelé mohou táhnout hlavičky sloupců pro jejich přeuspořádání. Buňky těla se přeřadí automaticky, aby odpovídaly.
-
 <!-- preview: sortable-columns -->
+
+Uživatelé mohou táhnout hlavičky sloupců pro jejich přeuspořádání. Buňky těla se přeřadí automaticky, aby odpovídaly.
 
 ## Databázová perzistence
 

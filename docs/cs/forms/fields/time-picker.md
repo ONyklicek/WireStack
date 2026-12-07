@@ -48,6 +48,19 @@ Desktopový panel se drží time pickeru z Fiori:
   zašedlé, <kbd>Enter</kbd> přejde na minuty a pak potvrdí. Čas jde do pole vždy
   i napsat.
 
+Pole omezené na pracovní dobu, otevřené na ciferníku hodin:
+
+```php
+TimePicker::make('opens_at')
+    ->label('Opening time')
+    ->helperText('Between 08:00 and 17:00, in 15-minute steps.')
+    ->minDate('08:00')
+    ->maxDate('17:00')
+    ->minutesStep(15)
+```
+
+<!-- preview: field-time-picker -->
+
 ## TimePicker vs. DateTimePicker::asTime()
 
 Obojí ukládá tutéž hodnotu ve stejném formátu. Liší se jen panelem:

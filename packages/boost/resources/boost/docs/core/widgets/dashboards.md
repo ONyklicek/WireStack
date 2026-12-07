@@ -227,18 +227,18 @@ visibility rules and the per-widget polling above are unchanged:
 ```php
 use NyonCode\WirePanels\Resources\Pages\DashboardPage;
 
-class SalesDashboardPage extends DashboardPage
+class ShowOverview extends DashboardPage
 {
-    protected static ?string $dashboard = SalesDashboard::class;
+    protected static ?string $dashboard = OverviewDashboard::class;
 }
 ```
+
+<!-- preview: landing-dashboard -->
 
 Both paths stay first class: a page that declares its own `getWidgets()` and
 names no dashboard works exactly as before. A page that declares neither refuses
 to render rather than showing an empty grid, because empty reads as "no widgets"
 rather than as a mistake.
-
-<!-- preview: landing-dashboard -->
 
 ### Putting it in the menu
 
@@ -287,6 +287,32 @@ needs no view of its own. Every widget on one needs its own `key()`.
 newcomer sees, whether a change is stored at once, how many widgets fit. See
 [Widgets → Customisable dashboards](index.md#customisable-dashboards) for the
 store, the tray, `group()`, `sizes()` and those three.
+
+Four widgets, each with its own `key()`, on a dashboard in edit mode:
+
+```php
+final class SalesDashboard extends Dashboard
+{
+    public function customisable(): bool // [tl! focus:start]
+    {
+        return true;
+    } // [tl! focus:end]
+
+    public function widgets(): array
+    {
+        return [
+            StatsOverviewWidget::make()->key('revenue')->heading('Revenue')
+                ->stats([Stat::make('This month', '84.2K')]),
+            StatsOverviewWidget::make()->key('orders')->heading('Orders')
+                ->stats([Stat::make('Open', '128')]),
+            StatsOverviewWidget::make()->key('churn')->heading('Churn')
+                ->stats([Stat::make('Rate', '1.8%')]),
+            StatsOverviewWidget::make()->key('capacity')->heading('Capacity')
+                ->stats([Stat::make('Seats used', '96%')]),
+        ];
+    }
+}
+```
 
 <!-- preview: widgets-editable -->
 

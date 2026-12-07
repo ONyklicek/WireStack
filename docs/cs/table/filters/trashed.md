@@ -17,11 +17,14 @@ platí — mapuje se na `withTrashed()` / `onlyTrashed()`, ne na klauzuli where.
 ## Základní použití
 
 ```php
-Table::make()
+$table
+    ->model(Document::class)   // model se SoftDeletes
     ->filters([
-        TrashedFilter::make('trashed'),
+        TrashedFilter::make('trashed')->label('Records'),
     ])
 ```
+
+<!-- preview: table-trashed-filter -->
 
 Tři stavy, z nichž jen dva jsou volbami — „bez smazaných“ je placeholder, tedy
 zrušení filtru:
@@ -31,8 +34,6 @@ zrušení filtru:
 | *(prázdný)* | jen živé záznamy — platí výchozí scope |
 | `with` | `withTrashed()` — živé i smazané dohromady |
 | `only` | `onlyTrashed()` — jen smazané záznamy |
-
-<!-- preview: table-trashed-filter -->
 
 ## Popisky
 

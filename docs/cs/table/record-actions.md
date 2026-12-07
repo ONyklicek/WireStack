@@ -71,6 +71,26 @@ pravé tlačítko na textu buňky otevře menu řádku, ne nabídku prohlížeč
 odkaz, a klik ho dál následuje (⌘+klik i prostřední tlačítko dál otevřou novou
 kartu).
 
+Všechny tři spouštěče na jedné tabulce — dvojklik otevře, klávesa Delete archivuje aktivní řádek a pravé tlačítko otevře menu s položkou *Duplicate*:
+
+```php
+->recordActions([
+    RecordAction::make(
+        Action::make('open')->label('Open')->icon('outline:eye')
+            ->url(fn (GestureRow $record) => route('rows.show', $record))
+    )->onDoubleClick(),                                           // [tl! focus]
+    RecordAction::make(
+        Action::make('archive-one')->label('Archive')->icon('outline:archive-box')->color('danger')
+            ->requiresConfirmation()
+            ->action(fn (GestureRow $record) => $record->update(['status' => 'archived']))
+    )->onKey('Delete'),                                           // [tl! focus]
+    RecordAction::make(
+        Action::make('duplicate')->label('Duplicate')->icon('outline:document-duplicate')
+            ->action(fn (GestureRow $record) => $record->replicate()->save())
+    )->onContextMenu(),                                           // [tl! focus]
+])
+```
+
 <!-- preview: landing-gestures -->
 
 ## Jen chování vs. i tlačítko

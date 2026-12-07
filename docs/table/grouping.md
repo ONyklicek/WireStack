@@ -130,6 +130,7 @@ carries.
 
 ```php
 use Livewire\Component;
+use NyonCode\WireTable\Columns\BadgeColumn;
 use NyonCode\WireTable\Columns\TextColumn;
 use NyonCode\WireTable\Concerns\WithTable;
 use NyonCode\WireTable\Table;
@@ -142,13 +143,11 @@ class ListInvoices extends Component
     {
         return $table
             ->model(Invoice::class)
-            ->perPage(100)
+            ->paginated(false)
+            ->defaultSort('number')
             ->columns([
-                TextColumn::make('number')->label('Invoice'),
-                TextColumn::make('issued_at')->date(),
-                TextColumn::make('total')
-                    ->summaryDecimals(0)
-                    ->summarizeSum('Sum'),
+                TextColumn::make('number')->label('Number')->sortable(),
+                BadgeColumn::make('status')->label('Status'),
             ])
             ->groupBy('customer')      // [tl! focus:start]
             ->collapsibleGroups();     // [tl! focus:end]
@@ -156,13 +155,13 @@ class ListInvoices extends Component
 }
 ```
 
+<!-- preview: table-collapsible-groups -->
+
 Collapsing is only meaningful on a grouped table: `collapsibleGroups()` without
 `groupBy()` renders no toggles rather than erroring, and `hasCollapsibleGroups()`
 reports `false`. Driving it from a custom view is two methods on the component —
 `toggleGroup(string $group)` and `isGroupCollapsed(string $group)` — both keyed
 by the same group value the header shows.
-
-<!-- preview: table-collapsible-groups -->
 
 ## Limits
 

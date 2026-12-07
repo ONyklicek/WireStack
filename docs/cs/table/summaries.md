@@ -15,7 +15,9 @@ Zavolejte `->summarize()` (nebo zkratku jako `->summarizeSum()`) na libovolném
 sloupci. Řádek patičky se objeví automaticky s výsledkem:
 
 ```php
+use NyonCode\WireTable\Columns\BadgeColumn;
 use NyonCode\WireTable\Columns\TextColumn;
+use NyonCode\WireTable\Filters\SelectFilter;
 use NyonCode\WireTable\Table;
 
 public function table(Table $table): Table
@@ -23,25 +25,41 @@ public function table(Table $table): Table
     return $table
         ->model(Invoice::class)
         ->columns([
-            TextColumn::make('number')->label('Invoice'),
-            TextColumn::make('total')
-                ->money()
-                ->summarizeSum(),        // patička: Σ každé filtrované faktury
-        ]);
+            TextColumn::make('number')->label('Invoice')->sortable(),
+            TextColumn::make('customer')->label('Customer'),
+            BadgeColumn::make('status')->label('Status')->colors([
+                'paid' => 'success',
+                'pending' => 'warning',
+                'overdue' => 'danger',
+            ]),
+            TextColumn::make('items_count')
+                ->label('Items')
+                ->counts('items')
+                ->numeric(0)
+                ->alignment('right')
+                ->summarizeSum('Total items'),     // patička: Σ počtů položek [tl! focus]
+            TextColumn::make('items_total')
+                ->label('Total')
+                ->sums('items', 'line_total')
+                ->numeric(0)
+                ->suffix(' Kč')
+                ->alignment('right')
+                ->summaryDecimals(0)
+                ->summarizeSum('Grand total')      // patička: Σ každé filtrované faktury [tl! focus:start]
+                ->summarizeAvg('Average'),         // druhá agregace pod týmž sloupcem [tl! focus:end]
+        ])
+        ->filters([
+            SelectFilter::make('status')->label('Status')
+                ->options(['paid' => 'Paid', 'pending' => 'Pending', 'overdue' => 'Overdue']),
+        ])
+        ->defaultSort('number', 'asc')
+        ->searchable()
+        ->paginated()
+        ->perPage(4);
 }
 ```
 
-```text
-┌────────────┬──────────────┐
-│ Invoice    │       Total  │
-├────────────┼──────────────┤
-│ INV-1001   │    9 350 Kč  │
-│ INV-1002   │   18 100 Kč  │
-│ INV-1003   │    8 450 Kč  │
-├────────────┼──────────────┤
-│ Sum:       │   35 900 Kč  │
-└────────────┴──────────────┘
-```
+<!-- preview: table-summary -->
 
 ## Typy agregací
 

@@ -253,34 +253,6 @@ $previewMeta = [
     'infolists-entries' => ['title' => 'Infolist Entries', 'caption' => 'Every built-in entry — text, badge, list, boolean icon, color, key-value, and repeatable — bound to one record.'],
 ];
 
-// The one overview shot a page opens with, under its title. Every other
-// screenshot is placed inline in the markdown, under the section it shows.
-$pagePreviews = [
-    'docs/forms/overview.md' => ['forms-overview'],
-    'docs/forms/fields/repeater.md' => ['forms-repeater'],
-    'docs/forms/fields/builder.md' => ['forms-builder'],
-    'docs/table/overview.md' => ['table-overview'],
-    'docs/table/actions.md' => ['table-selection'],
-    'docs/table/columns/image.md' => ['table-image-gallery'],
-    'docs/table/summaries.md' => ['table-summary'],
-    'docs/table/sub-rows.md' => ['table-subrows'],
-    'docs/sortable/overview.md' => ['sortable-overview'],
-    'docs/sortable/row-sorting.md' => ['sortable-detail'],
-    'docs/core/actions/index.md' => ['core-overview'],
-    'docs/core/actions/appearance.md' => ['table-actions-quiet'],
-    'docs/core/foundation/colors.md' => ['palette'],
-    'docs/core/modals.md' => ['core-modal'],
-    'docs/core/notifications/toasts.md' => ['core-toasts'],
-    'docs/core/widgets/index.md' => ['widgets-overview'],
-    'docs/core/infolists/index.md' => ['infolists-overview'],
-    'docs/core/infolists/entries.md' => ['infolists-entries'],
-    // The screens on the way in, and the card that manages a passkey. Captured
-    // from the running workbench like every other preview here — the passkey one
-    // through a virtual authenticator, because the platform's own dialog cannot
-    // be scripted and an empty card documents the state a reader is leaving.
-    'docs/modules/auth.md' => ['auth-login'],
-];
-
 // Field variant shots. A field page's first screenshot (field-<slug>.png) is its
 // hero; these are placed inline, under the section they show, through
 // `<!-- preview: slug -->` in the page's markdown (see placeInlinePreviews()).
@@ -316,22 +288,22 @@ $previewMeta += [
     'table-editable-fill' => ['title' => 'Inline Editing', 'caption' => 'Text, select and toggle cells edited in place, saved per cell.'],
     'table-column-layout' => ['title' => 'Widths And Pinning', 'caption' => 'Columns the user can resize, with long text cut at the column edge.'],
     'table-column-filters' => ['title' => 'Filters In A Row', 'caption' => 'A filter under every column header: an operator, then the value.'],
-    'table-column-filters-popover' => ['title' => 'Filters In A Popover', 'caption' => 'The funnel in the header opens the column’s filter.'],
+    'table-column-filters-popover' => ['title' => 'Filters In A Popover', 'caption' => 'The funnel in the header opens the column’s filter.', 'note' => true],
     'table-column-filters-row-operators' => ['title' => 'Operators On A Column', 'caption' => 'Each column offers the operators that fit its type.'],
     'table-trashed-filter' => ['title' => 'The Trashed Filter', 'caption' => 'The filter button in the toolbar holds the with / only / without trashed choice.'],
     'table-paginated' => ['title' => 'Pagination', 'caption' => 'The per-page select, the record count and the page links under the table.'],
     'table-empty-state' => ['title' => 'The Empty State', 'caption' => 'An icon, a heading, a line of help and two actions where the rows would be.'],
     'table-header-actions-many' => ['title' => 'Header Actions', 'caption' => 'Several header actions beside the search, each with its own colour and icon.'],
-    'table-actions-group' => ['title' => 'Action Groups', 'caption' => 'The row actions folded into one menu.'],
+    'table-actions-group' => ['title' => 'Action Groups', 'caption' => 'The row actions folded into one menu.', 'note' => true],
     'table-list' => ['title' => 'A List Instead Of A Table', 'caption' => 'Every record as an entry: its fields stacked, its actions in the corner.'],
     'widgets-progress-list' => ['title' => 'Progress And List Widgets', 'caption' => 'Targets with their fills, a feed of recent records, and an empty state.'],
-    'widgets-editable' => ['title' => 'Arranging A Dashboard', 'caption' => 'Edit mode: each widget gets move, resize and remove controls, and the tray lists what is left to add.'],
+    'widgets-editable' => ['title' => 'Arranging A Dashboard', 'caption' => 'Edit mode: each widget gets move, resize and remove controls, and the tray lists what is left to add.', 'note' => true],
     'infolists-order' => ['title' => 'An Infolist In Flex', 'caption' => 'A record page built from an infolist: sections side by side, entries with icons, badges and actions.'],
     'sortable-columns' => ['title' => 'Reordering Columns', 'caption' => 'Columns the user drags into their own order, saved per user.'],
     'sortable-everything' => ['title' => 'Rows And Columns Together', 'caption' => 'Reordering with everything else switched on: search, live polling and pagination on the same table.'],
     'table-modal-form' => ['title' => 'A Form In A Modal', 'caption' => 'A header action opens its form in a modal over the table: fields, a toggle, Cancel and Confirm.'],
     'table-modal-wizard' => ['title' => 'A Wizard In A Modal', 'caption' => 'The same action split into numbered steps, with Next moving on.'],
-    'table-modal-nested' => ['title' => 'A Modal On Top Of A Modal', 'caption' => 'A second modal opened from the first one’s footer; the first waits underneath.'],
+    'table-modal-nested' => ['title' => 'A Modal On Top Of A Modal', 'caption' => 'A second modal opened from the first one’s footer; the first waits underneath.', 'note' => true],
     'task-board' => ['title' => 'A Board', 'caption' => 'Lanes by status with a count each, and cards that are dragged between them.'],
     'resource-manage' => ['title' => 'A Resource On One Page', 'caption' => 'The list, with create and edit opening in modals instead of pages of their own.'],
     'panels-editable' => ['title' => 'An Editable Record Panel', 'caption' => 'Entries that save the moment they change: a text input, a select and a toggle, with no Save button.'],
@@ -343,14 +315,18 @@ $previewMeta += [
     'table-row-color' => ['title' => 'Row Colours', 'caption' => 'Each row tinted by its record’s state, and overdue rows set in bold.'],
     'table-collapsible-groups' => ['title' => 'Collapsible Groups', 'caption' => 'Rows grouped by customer under headers that fold.'],
     'table-subrows-fixed' => ['title' => 'Only Some Rows Have Children', 'caption' => 'An invoice with lines shows them under its row; an invoice without any shows nothing extra.'],
-    'table-filters-above' => ['title' => 'The Query Builder', 'caption' => 'Field filters on top, then the condition builder with Add condition and Add group, applied with one button.'],
-    'global-search' => ['title' => 'The Search Palette', 'caption' => 'Opened with ⌘K: results grouped by resource, each with its details under the title.'],
+    'table-filters-above' => ['title' => 'The Query Builder', 'caption' => 'Field filters on top, then the condition builder with Add condition and Add group, applied with one button.', 'note' => true],
+    'global-search' => ['title' => 'The Search Palette', 'caption' => 'Opened with ⌘K: results grouped by resource, each with its details under the title.', 'note' => true],
     'layout-tags' => ['title' => 'Standalone Tags', 'caption' => 'A callout, a section with a grid, flex panels, a fieldset and an empty state — the Blade tags on their own.'],
-    'field-tiptap-mentions' => ['title' => 'Mentions', 'caption' => 'Typing # opens the suggestion list, grouped by model and searched as you type.'],
+    'field-tiptap-mentions' => ['title' => 'Mentions', 'caption' => 'Typing # opens the suggestion list, grouped by model and searched as you type.', 'note' => true],
     'auth-verify-email-code' => ['title' => 'Confirming An Address By Code', 'caption' => 'Six boxes for the code that was mailed, with a way to send it again.'],
-    'profile-browser-sessions' => ['title' => 'Browser Sessions', 'caption' => 'Every device this account is signed in on, this one marked, and one button that signs out the rest.'],
+    'profile-browser-sessions' => ['title' => 'Browser Sessions', 'caption' => 'Every device this account is signed in on, this one marked, and one button that signs out the rest.', 'note' => true],
     'table-display-columns' => ['title' => 'Display Columns', 'caption' => 'A stacked customer over the invoice number with a generated avatar, an icon per state, a line count, a polled payment state and a button per row.'],
-    'table-ternary-range-filters' => ['title' => 'Yes/No And Range Filters', 'caption' => 'The filter panel with a ternary Published filter and a From–To score range.'],
+    'table-ternary-range-filters' => ['title' => 'Yes/No And Range Filters', 'caption' => 'The filter panel with a ternary Published filter and a From–To score range.', 'note' => true],
+    'field-time-picker' => ['title' => 'Time Picker', 'caption' => 'Shown open: the clock dial, hours first.', 'note' => true],
+    'field-date-range-picker' => ['title' => 'Date Range Picker', 'caption' => 'Shown open: preset periods beside two months, the chosen range filled in.', 'note' => true],
+    'field-signature-pad' => ['title' => 'Signature Pad', 'caption' => 'Shown signed, with the pad’s clear button.', 'note' => true],
+    'field-morph-to-select' => ['title' => 'Morph-To Select', 'caption' => 'Shown filled: the type chosen first, then a record of that type.', 'note' => true],
     'field-radio' => ['title' => 'Card Variant', 'caption' => 'Cards with an icon and a description; the selected card carries the accent ring.'],
     'field-radio-segmented' => ['title' => 'Segmented Variant', 'caption' => 'A compact segmented control — a pill highlight slides over a shared track.'],
     'field-radio-buttons' => ['title' => 'Buttons Variant', 'caption' => 'Separate buttons; the selected one is filled with the accent color.'],
@@ -389,9 +365,8 @@ foreach ($pages as $page) {
     $currentFile = $versionRoot.'/'.$page['output'];
     $renderedPages[] = array_merge($page, $content);
 
-    // Screenshots sit next to the text that explains them. A page places each
-    // one inline with `<!-- preview: slug -->`; the hero takes only the page's
-    // overview shot, and only when the page has not placed that shot itself.
+    // Screenshots sit next to the text that explains them: a page places each
+    // one inline with `<!-- preview: slug -->`, under the code that draws it.
     [$content['contentHtml'], $placedPreviews] = placeInlinePreviews(
         $content['contentHtml'],
         $page['sourceRelative'],
@@ -401,40 +376,13 @@ foreach ($pages as $page) {
         $t,
     );
 
-    $heroCandidates = [];
-    $fieldPreviewImage = fieldPreviewImage($page['sourceRelative'], $versionRoot);
-
-    if ($fieldPreviewImage !== null) {
-        $heroCandidates[] = basename($fieldPreviewImage, '.png');
-    }
-
-    foreach ($pagePreviews[$page['sourceRelative']] ?? [] as $slug) {
-        $heroCandidates[] = $slug;
-    }
-
-    $previewItems = [];
-
-    foreach (array_diff($heroCandidates, $placedPreviews) as $slug) {
-        $image = 'assets/previews/'.$slug.'.png';
-
-        if (! is_file($versionRoot.'/'.$image)) {
-            continue;
-        }
-
-        $previewItems[] = [
-            'image' => relativeAssetPath($currentFile, $versionRoot.'/'.$image),
-            'title' => $content['title'],
-        ];
-
-        break;
-    }
-
-    $previewUrl = $previewItems[0]['image'] ?? null;
+    // A shared link previews with the page's first screenshot.
+    $ogPreview = $placedPreviews !== [] ? 'assets/previews/'.$placedPreviews[0].'.png' : null;
 
     $html = renderTemplate($siteRoot.'/templates/page.php', [
         'siteTitle' => 'WireStack Docs',
         't' => $t,
-        'page' => array_merge($page, $content, ['previewUrl' => $previewUrl, 'previewItems' => $previewItems]),
+        'page' => array_merge($page, $content),
         'navSections' => buildNavSections($pages, $page['source'], $versionRoot),
         'versionMenu' => buildVersionMenu($siteVersions, $page['output'], $outputSubdir, $localeSubdir, $activeVersionLabel),
         'localeMenu' => buildLocaleMenu($locales, $page['output'], $localeSubdir, $activeLocaleCode),
@@ -445,8 +393,8 @@ foreach ($pages as $page) {
         'alternateUrls' => $alternatesFor($page['output']),
         'ogTitle' => $content['title'].' | '.'WireStack Docs',
         'ogDescription' => $content['excerpt'],
-        'ogImage' => $previewUrl !== null && $siteBaseUrl !== ''
-            ? $absoluteUrl('index.html', $localeSubdir).ltrim(preg_replace('#^(\.\./)+#', '', $previewUrl) ?? '', '/')
+        'ogImage' => $ogPreview !== null && $siteBaseUrl !== ''
+            ? $absoluteUrl('index.html', $localeSubdir).$ogPreview
             : $brandCardUrl,
         'searchIndexUrl' => relativeAssetPath($currentFile, $versionRoot.'/search-index.json'),
         'cssUrl' => relativeAssetPath($currentFile, $versionRoot.'/assets/site.css'),
@@ -1028,16 +976,18 @@ function placeInlinePreviews(string $html, string $sourceRelative, string $curre
 
             $placed[] = $slug;
             $meta = $previewMeta[$slug] ?? null;
-            $alt = $meta !== null ? $t($meta['title']) : $slug;
-            [$width, $height] = getimagesize($image) ?: [0, 0];
+            $alt = $meta !== null ? $t($meta['caption'] ?? $meta['title']) : ucfirst(str_replace('-', ' ', $slug));
 
+            // A dark twin, when one was captured, swaps in with the site's theme.
+            $dark = $versionRoot.'/assets/previews/'.$slug.'-dark.png';
             $figure = '<figure class="doc-preview">'
-                .'<img src="'.htmlspecialchars(relativeAssetPath($currentFile, $image), ENT_QUOTES).'"'
-                .' alt="'.htmlspecialchars($alt, ENT_QUOTES).'"'
-                .($width > 0 ? ' width="'.$width.'" height="'.$height.'"' : '')
-                .' loading="lazy" decoding="async">';
+                .previewImageTag($image, $currentFile, $alt, is_file($dark) ? 'shot-light' : null)
+                .(is_file($dark) ? previewImageTag($dark, $currentFile, $alt, 'shot-dark') : '');
 
-            if ($meta !== null) {
+            // The shot sits under the code that draws it, so it needs no words.
+            // A caption stays only where it says what the code cannot: a panel
+            // opened, a second device signed in.
+            if ($meta !== null && ($meta['note'] ?? false) === true) {
                 $figure .= '<figcaption>'.htmlspecialchars($t($meta['caption']), ENT_QUOTES).'</figcaption>';
             }
 
@@ -1049,15 +999,15 @@ function placeInlinePreviews(string $html, string $sourceRelative, string $curre
     return [$html, $placed];
 }
 
-function fieldPreviewImage(string $sourceRelative, string $distRoot): ?string
+function previewImageTag(string $image, string $currentFile, string $alt, ?string $class): string
 {
-    if (preg_match('#^docs/forms/fields/([a-z0-9-]+)\.md$#', $sourceRelative, $matches) !== 1) {
-        return null;
-    }
+    [$width, $height] = getimagesize($image) ?: [0, 0];
 
-    $relative = 'assets/previews/field-'.$matches[1].'.png';
-
-    return is_file($distRoot.'/'.$relative) ? $relative : null;
+    return '<img src="'.htmlspecialchars(relativeAssetPath($currentFile, $image), ENT_QUOTES).'"'
+        .($class !== null ? ' class="'.$class.'"' : '')
+        .' alt="'.htmlspecialchars($alt, ENT_QUOTES).'"'
+        .($width > 0 ? ' width="'.$width.'" height="'.$height.'"' : '')
+        .' loading="lazy" decoding="async">';
 }
 
 /**

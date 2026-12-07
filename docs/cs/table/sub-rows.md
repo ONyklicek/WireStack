@@ -26,6 +26,9 @@ položky faktury, zásilky objednávky, úkoly projektu — bez opuštění tabu
 ## Základní nastavení
 
 ```php
+use NyonCode\WireCore\Actions\Action;
+use NyonCode\WireCore\Actions\DeleteAction;
+use NyonCode\WireTable\Columns\BadgeColumn;
 use NyonCode\WireTable\Columns\TextColumn;
 use NyonCode\WireTable\Table;
 
@@ -36,19 +39,40 @@ public function table(Table $table): Table
         ->columns([
             TextColumn::make('number')->label('Invoice')->sortable(),
             TextColumn::make('customer')->label('Customer'),
-            TextColumn::make('total')->money(),
+            BadgeColumn::make('status')->label('Status')->colors([
+                'paid' => 'success',
+                'pending' => 'warning',
+                'overdue' => 'danger',
+            ]),
+            TextColumn::make('items_total')->label('Total')
+                ->sums('items', 'line_total')->numeric(0)->suffix(' Kč')->alignment('right')
+                ->summaryDecimals(0)->summarizeSum('Grand total'),
         ])
-        ->subRows('items')                      // metoda Eloquent relace
-        ->subRowColumns([                       // sloupce pro dětskou tabulku
+        ->defaultSort('number', 'asc')
+        ->paginated()
+        ->perPage(4)
+        ->stackedOnMobile()
+        ->subRows('items')                      // metoda Eloquent relace [tl! focus:start]
+        ->subRowColumns([                       // sloupce podřízené tabulky
             TextColumn::make('product')->label('Product'),
-            TextColumn::make('quantity')->numeric()->label('Qty'),
-            TextColumn::make('unit_price')->money()->label('Unit'),
+            TextColumn::make('quantity')->label('Qty')->numeric(0)->alignment('right'),
+            TextColumn::make('unit_price')->label('Unit')->numeric(0)->suffix(' Kč')->alignment('right'),
+            TextColumn::make('line_total')->label('Line total')
+                ->numeric(0)->suffix(' Kč')->alignment('right')
+                ->summaryDecimals(0)->summarizeSum('Subtotal', scope: 'subRows'),
+        ])                                      // [tl! focus:end]
+        ->subRowsSortable(default: 'line_total', direction: 'desc')
+        ->subRowActions([
+            Action::make('edit')->label('Edit')->icon('pencil')->color('primary'),
+            DeleteAction::make(),
         ]);
 }
 ```
 
 `subRows('items')` očekává metodu relace (`items()`) na rodičovském modelu.
 Dětské sloupce jsou nezávislé na rodičovských — mohou to být úplně jiná pole.
+
+<!-- preview: table-subrows -->
 
 ## Kdy je použít
 
@@ -69,9 +93,14 @@ slibuje děti i řádku, který je mít nikdy nemůže. `subRowsVisible()` to ro
 per záznam:
 
 ```php
+// Tabulka faktur výše: vždy otevřená a bez šipky u faktury po splatnosti
 ->subRows('items')
-->subRowsVisible(fn (Order $record) => $record->isPiecework());
+->subRowsVisible(fn (Invoice $invoice) => $invoice->status !== 'overdue')
+->subRowsExpandable(false)
+->subRowsHideWhenEmpty();
 ```
+
+<!-- preview: table-subrows-fixed -->
 
 Záznamy, které podmínka odmítne, přijdou o chevron, o dětský panel i o svůj podíl
 na eager loadu. **Buňka** s chevronem se pořád vykreslí — prázdná — protože její
@@ -83,8 +112,6 @@ záznamy, které je mít strukturálně nemohou.
 
 Výsledek se memoizuje pro každý záznam na dobu requestu, takže callback smí sáhnout do
 databáze — lepší je ale číst něco, co už na záznamu je.
-
-<!-- preview: table-subrows-fixed -->
 
 ### Skrytí řádků, které prostě žádné nemají
 
@@ -211,8 +238,10 @@ všemi rozbalenými rodiči.
 ## Limit a „Zobrazit více“
 
 ```php
-->subRowsLimit(5)
+->subRowsLimit(2)
 ```
+
+<!-- preview: table-subrows-limit -->
 
 Když je nastaven limit a existuje více dětí, na konci dětské tabulky se vykreslí
 tlačítko **„Zobrazit N dalších“**. Kliknutí odhalí celou sadu pro daného rodiče
@@ -229,8 +258,6 @@ Keyboard         2     2 400 Kč
 Wireless mouse   3     1 350 Kč
        Show 1 more                 ← objeví se, protože limit (2) < total (3)
 ```
-
-<!-- preview: table-subrows-limit -->
 
 ## Filtrování dětského dotazu
 
@@ -250,8 +277,17 @@ se vykreslí nad dětskou tabulkou pro každý filtrovatelný sloupec podřádku
 **děti** — rodičovské řádky zůstanou nedotčené:
 
 ```php
-->subRowsFilterable()
+->subRowColumns([
+    TextColumn::make('product')->label('Product')->filterable(),   // [tl! focus]
+    TextColumn::make('quantity')->label('Qty')->numeric(0)->alignment('right'),
+    TextColumn::make('unit_price')->label('Unit')->numeric(0)->suffix(' Kč')->alignment('right'),
+    TextColumn::make('line_total')->label('Line total')->numeric(0)->suffix(' Kč')->alignment('right')
+        ->summaryDecimals(0)->summarizeSum('Subtotal', scope: 'subRows'),
+])
+->subRowsFilterable()                                              // [tl! focus]
 ```
+
+<!-- preview: table-subrows-filter -->
 
 ```text
 Filter:  [ Product…    ]  [ price from – to ]   ✕ Reset
@@ -259,8 +295,6 @@ Filter:  [ Product…    ]  [ price from – to ]   ✕ Reset
 Product        Qty   Line total
 Keyboard         2     2 400 Kč     ← jen řádky odpovídající filtru
 ```
-
-<!-- preview: table-subrows-filter -->
 
 ## Filtrování podle hodnot podřádků z filtrů tabulky
 

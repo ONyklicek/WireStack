@@ -10,20 +10,23 @@ Správce relací je tabulka zúžená na relaci vykreslená jako samostatná Liv
 ## Definice správce
 
 ```php
+use NyonCode\WireTable\Columns\MoneyColumn;
 use NyonCode\WireTable\Columns\TextColumn;
 use NyonCode\WireTable\RelationManagers\RelationManager;
 use NyonCode\WireTable\Table;
 
-class PostsRelationManager extends RelationManager
+class InvoiceItemsRelationManager extends RelationManager
 {
-    protected string $relationship = 'posts';
+    protected string $relationship = 'items';   // [tl! focus]
 
-    protected ?string $title = 'Posts';
+    protected ?string $title = 'Line items';
 
     public function table(Table $table): Table
     {
         return $table->columns([
-            TextColumn::make('title')->searchable()->sortable(),
+            TextColumn::make('product'),
+            TextColumn::make('quantity'),
+            MoneyColumn::make('unit_price', 'Kč'),
         ]);
     }
 }
@@ -36,12 +39,12 @@ Vše, co umí `WithTable` komponenta, funguje i zde — sloupce, filtry, akce, e
 Předejte vlastnický záznam z rodičovského pohledu:
 
 ```blade
-@livewire(App\Livewire\PostsRelationManager::class, ['ownerRecord' => $author])
+@livewire(App\Livewire\InvoiceItemsRelationManager::class, ['ownerRecord' => $invoice])
 ```
 
-Komponenta vykreslí volitelný nadpis (`$title`) nad zúženou tabulkou.
-
 <!-- preview: resource-relation-manager -->
+
+Komponenta vykreslí volitelný nadpis (`$title`) nad zúženou tabulkou.
 
 ## Podporované relace
 

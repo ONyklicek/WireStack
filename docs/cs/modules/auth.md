@@ -85,6 +85,8 @@ kterou z těch dvou věcí aplikace má: čte `middleware` každého panelového
 v `wire-core.routes.groups` a upozorní, když v něm `auth` chybí. Routy psané ručně dostanou tutéž
 připomínku — nic tady nedokáže přečíst, v jaké skupině jsou.
 
+<!-- preview: auth-login -->
+
 ## Konfigurace
 
 ```php

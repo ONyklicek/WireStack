@@ -131,9 +131,14 @@ nesmí konec nikdy předběhnout začátek.
 ## Období na jedno kliknutí
 
 ```php
-DateRangePicker::make('period')
+DateRangePicker::make('validity')
+    ->label('Validity')
+    ->from('valid_from')
+    ->until('valid_to')
     ->presets()                // dnes, tento týden, tento měsíc, posledních 30 dní, tento rok
 ```
+
+<!-- preview: field-date-range-picker -->
 
 ```php
 DateRangePicker::make('period')

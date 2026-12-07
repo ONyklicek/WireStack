@@ -970,6 +970,47 @@ Výběr je ten, nad kterým stojí za to přemýšlet, ne ho jen opsat: kupuje a
 řádky zaškrtnutými *na téhle stránce*, a hlavičková akce nad celou filtrovanou
 množinou bývá silnější i tišší.
 
+Tabulka uživatelů vykreslená jako seznam — bez řádku záhlaví, s řazením přesunutým do nástrojové lišty jako samostatný ovládací prvek:
+
+```php
+$table
+    ->model(User::class)
+    ->layout('list')                                    // [tl! focus:start]
+    ->selectable(false)
+    ->bulkActions([])
+    ->collapseActionsOnMobile(threshold: 1)             // [tl! focus:end]
+    ->columns([
+        TextColumn::make('name')->label('Name')->searchable()->sortable(),
+        TextColumn::make('email')->label('Email')->searchable()->sortable(),
+        BadgeColumn::make('role')->label('Role')->colors([
+            'admin' => 'primary',
+            'manager' => 'info',
+            'editor' => 'warning',
+            'viewer' => 'gray',
+        ]),
+        BooleanColumn::make('is_active')->label('Active')->sortable(),
+        TextColumn::make('created_at')->label('Created')->date('M j')->sortable(),
+    ])
+    ->filters([
+        SelectFilter::make('role')->label('Role')->options([
+            'admin' => 'Administrator',
+            'manager' => 'Manager',
+            'editor' => 'Editor',
+            'viewer' => 'Viewer',
+        ]),
+    ])
+    ->actions([
+        Action::make('edit')->label(fn (User $record) => "Edit {$record->name}")->icon('pencil')->color('primary'),
+        DeleteAction::make(),
+    ])
+    ->headerActions([
+        HeaderAction::make('invite')->label('Invite user')->icon('plus')->color('primary'),
+    ])
+    ->defaultSort('created_at', 'desc')
+    ->searchable()
+    ->paginated(false);
+```
+
 <!-- preview: table-list -->
 
 ### Naskládané na mobilu

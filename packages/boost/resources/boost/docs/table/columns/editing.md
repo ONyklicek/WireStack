@@ -52,6 +52,37 @@ TextColumn::make('age')
     ->filterOperator('>=')
 ```
 
+Four of them on one users table — a text filter on two columns, a multi-select on the role and a boolean on the active flag, each in its own header cell:
+
+```php
+return $table
+    ->model(User::class)
+    ->columns([
+        TextColumn::make('name')->label('Name')->sortable()
+            ->filterable(),                                   // [tl! focus:start]
+        TextColumn::make('email')->label('Email')
+            ->filterable(),
+        BadgeColumn::make('role')
+            ->label('Role')
+            ->colors([
+                'admin' => 'primary',
+                'manager' => 'info',
+                'editor' => 'warning',
+                'viewer' => 'gray',
+            ])
+            ->filterAsMultiSelect([
+                'admin' => 'Administrator',
+                'manager' => 'Manager',
+                'editor' => 'Editor',
+                'viewer' => 'Viewer',
+            ], 'Any role'),
+        BooleanColumn::make('is_active')->label('Active')
+            ->filterAsBoolean('Active', 'Inactive'),          // [tl! focus:end]
+    ])
+    ->searchable(false)
+    ->paginated(false);
+```
+
 <!-- preview: table-column-filters -->
 
 ### Column-Level Filter API
@@ -107,6 +138,25 @@ ever read one, so it would silently do nothing. Use `SelectColumn` instead.
 The `options` argument of `filterable()` / `filterAsSelect()` accepts a PHP enum
 class — it expands to `value => label` exactly like the dedicated
 `SelectColumn`/`SelectFilter`. See [Enum Options](select.md#enum-options).
+
+Three editors on one users table — a text input, a select and a toggle, with the fill handle on and the e-mail column kept out of it:
+
+```php
+return $table
+    ->model(User::class)
+    ->gestures()
+    ->fillHandle()
+    ->columns([
+        TextColumn::make('name')->label('Name'),
+        TextInputColumn::make('email')->label('Email (not fillable)')->fillable(false), // [tl! focus:start]
+        SelectColumn::make('role')
+            ->label('Role')
+            ->options(['admin' => 'Administrator', 'editor' => 'Editor', 'viewer' => 'Viewer']),
+        ToggleColumn::make('is_active')->label('Active'),                              // [tl! focus:end]
+    ])
+    ->searchable(false)
+    ->paginated(false);
+```
 
 <!-- preview: table-editable-fill -->
 

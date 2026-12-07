@@ -87,7 +87,77 @@ Obě rozvržení vykreslí stejný prvek navázaný na stejný stav
 `columnFilters.<sloupec>`, takže chipy, URL a uložené pohledy nepoznají, které z
 nich ho vykreslilo.
 
+Výchozí řádek na tabulce uživatelů — všechny filtry otevřené najednou pod svými popisky:
+
+```php
+return $table
+    ->model(User::class)
+    ->columns([
+        TextColumn::make('name')->label('Name')->sortable()
+            ->filterable(),                                   // [tl! focus:start]
+        TextColumn::make('email')->label('Email')
+            ->filterable(),
+        BadgeColumn::make('role')
+            ->label('Role')
+            ->colors([
+                'admin' => 'primary',
+                'manager' => 'info',
+                'editor' => 'warning',
+                'viewer' => 'gray',
+            ])
+            ->filterAsMultiSelect([
+                'admin' => 'Administrator',
+                'manager' => 'Manager',
+                'editor' => 'Editor',
+                'viewer' => 'Viewer',
+            ], 'Any role'),
+        BooleanColumn::make('is_active')->label('Active')
+            ->filterAsBoolean('Active', 'Inactive'),          // [tl! focus:end]
+    ])
+    ->searchable(false)
+    ->paginated(false);
+```
+
 <!-- preview: table-column-filters -->
+
+Stejný druh tabulky v popoverech, s výběrem operátoru u textových filtrů a role a s předvolbami data u *Joined* — tady s otevřeným trychtýřem role:
+
+```php
+return $table
+    ->model(User::class)
+    ->columnFilterLayout(ColumnFilterLayout::Popover)                  // [tl! focus]
+    ->columns([
+        TextColumn::make('name')->label('Name')->sortable()
+            ->filterable()
+            ->filterOperators(),
+        TextColumn::make('email')->label('Email')
+            ->filterable()
+            ->filterOperators(['contains', 'not_contains', 'ends_with', 'is_empty', 'is_not_empty']),
+        BadgeColumn::make('role')
+            ->label('Role')
+            ->colors([
+                'admin' => 'primary',
+                'manager' => 'info',
+                'editor' => 'warning',
+                'viewer' => 'gray',
+            ])
+            ->filterAsMultiSelect([
+                'admin' => 'Administrator',
+                'manager' => 'Manager',
+                'editor' => 'Editor',
+                'viewer' => 'Viewer',
+            ], 'Any role')
+            ->filterOperators()
+            ->filterWithCounts(),
+        BooleanColumn::make('is_active')->label('Active')
+            ->filterAsBoolean('Active', 'Inactive'),
+        TextColumn::make('created_at')->label('Joined')
+            ->date()
+            ->filterPresets(),
+    ])
+    ->searchable(false)
+    ->paginated(false);
+```
 
 <!-- preview: table-column-filters-popover -->
 
@@ -112,6 +182,13 @@ BadgeColumn::make('role')
 
 S výběrem se stav sloupce stane `{value, operator}` a URL nese operátor jako
 `col_<sloupec>_op`.
+
+Tatáž popoverová tabulka přepnutá na řádek filtrů — každý výběr operátoru stojí nad svou hodnotou:
+
+```php
+// The popover table above, with one line changed
+->columnFilterLayout(ColumnFilterLayout::Row)
+```
 
 <!-- preview: table-column-filters-row-operators -->
 

@@ -85,6 +85,8 @@ panel entry in `wire-core.routes.groups` and warns when `auth` is not in it. Rou
 write yourself get the same reminder, because nothing here can read which group
 they are in.
 
+<!-- preview: auth-login -->
+
 ## Configuration
 
 ```php

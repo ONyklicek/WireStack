@@ -42,11 +42,14 @@ nemůžou: `max:` znamená u souboru kilobajty, ale u pole počet položek.
 
 ```php
 FileUpload::make('photo')
+    ->label('Cover image')
+    ->helperText('PNG or JPG up to 5 MB.')
     ->image()
-    ->imageResizeTargetWidth(1920)
-    ->imageResizeTargetHeight(1080)
     ->imageCropAspectRatio('16:9')
+    ->imageResizeTargetWidth(320)
 ```
+
+<!-- preview: field-file-upload -->
 
 Obojí běží **v prohlížeči, ještě před uploadem** — smysl je v tom, aby 12Mpx
 fotka z mobilu vůbec neputovala po drátě. Ořez se bere ze středu obrázku,
@@ -72,6 +75,8 @@ pro jeden rastrový obrázek: hromadný výběr nebo SVG projdou dál ořezem ze
 FileUpload::make('avatar')
     ->avatar()             // kulatý náhled + ořez 1:1, jeden soubor
 ```
+
+<!-- preview: field-file-upload-avatar -->
 
 `avatar()` implikuje `image()` a **ořez 1:1**; explicitní `imageCropAspectRatio()`
 má přednost, nezávisle na pořadí volání.
@@ -147,6 +152,17 @@ stavu odebrání uloženého souboru jen zahodí *referenci* — fyzický soubor
 na disku (úklid je věcí aplikace; viz [Mazání z disku](#mazani-z-disku)); odebrání
 pending uploadu ho jen zahodí.
 
+Pole `multiple()`, ve kterém ještě nic není, je jen drop zóna:
+
+```php
+FileUpload::make('attachment')
+    ->label('Attachment')
+    ->helperText('A contract, an export, an archive — anything but a picture.')
+    ->multiple()
+```
+
+<!-- preview: field-file-upload-document -->
+
 `deletable(false)` zobrazí soubory read-only, bez tlačítka odebrat:
 
 ```php
@@ -156,8 +172,6 @@ FileUpload::make('gallery')
     ->disk('public')
     ->deletable(false)   // zobrazit soubory read-only
 ```
-
-<!-- preview: field-file-upload-document -->
 
 ## Privátní disky & náhledy
 

@@ -15,24 +15,18 @@ use NyonCode\WireTable\Columns\PollColumn;
 
 ```php
 PollColumn::make('status')
-    ->intervalSeconds(5)
+    ->label('Payment')
+    ->badge()
+    ->intervalSeconds(30)                        // [tl! focus]
     ->stateDisplays([
-        'pending' => 'Waiting...',
-        'processing' => 'In Progress',
-        'completed' => 'Done',
-        'failed' => 'Failed',
+        'pending' => 'Waiting for payment',
+        'paid' => 'Settled',
+        'overdue' => 'Reminder sent',
     ])
-    ->stateColors([
-        'pending' => 'gray',
-        'processing' => 'info',
-        'completed' => 'success',
-        'failed' => 'danger',
-    ])
-    ->stateIcons([
-        'pending' => 'clock',
-        'processing' => 'refresh',
-        'completed' => 'check',
-        'failed' => 'x',
+    ->colors([
+        'pending' => 'warning',
+        'paid' => 'success',
+        'overdue' => 'danger',
     ])
 ```
 

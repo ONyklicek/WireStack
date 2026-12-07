@@ -10,6 +10,63 @@ Entry je jeden fakt o záznamu. Po které třídě sáhnete, rozhoduje to, co ho
 slovník popisku, ikony, barvy, velikosti a viditelnosti z
 [Foundation](../foundation/index.md).
 
+Jeden záznam, zobrazený přes šest typů entries z této stránky:
+
+```php
+use NyonCode\WireCore\Foundation\Colors\Color;
+use NyonCode\WireCore\Foundation\Schema\Section;
+use NyonCode\WireCore\Infolists\Components\BadgeEntry;
+use NyonCode\WireCore\Infolists\Components\BooleanEntry;
+use NyonCode\WireCore\Infolists\Components\ColorEntry;
+use NyonCode\WireCore\Infolists\Components\KeyValueEntry;
+use NyonCode\WireCore\Infolists\Components\ListEntry;
+use NyonCode\WireCore\Infolists\Components\RepeatableEntry;
+use NyonCode\WireCore\Infolists\Components\TextEntry;
+use NyonCode\WireCore\Infolists\Infolist;
+
+Infolist::make()
+    ->record([
+        'status' => 'published',
+        'is_featured' => true,
+        'is_archived' => false,
+        'brand_color' => '#6366f1',
+        'tags' => ['laravel', 'livewire', 'tailwind'],
+        'meta' => ['SKU' => 'WIRE-001', 'Weight' => '1.2 kg', 'Origin' => 'CZ'],
+        'items' => [
+            ['label' => 'Wire Forms license', 'price' => 4900, 'qty' => 2],
+            ['label' => 'Wire Table license', 'price' => 6900, 'qty' => 1],
+            ['label' => 'Priority support', 'price' => 2400, 'qty' => 1],
+        ],
+    ])
+    ->schema([
+        Section::make('Product')
+            ->icon('squares-2x2')
+            ->description('The catalogue record as the shop sees it')
+            ->columns(2)
+            ->schema([
+                BadgeEntry::make('status') // [tl! focus:start]
+                    ->label('Status')
+                    ->color(fn ($state) => $state === 'published' ? Color::Success : Color::Warning),
+                ListEntry::make('tags')->label('Tags')->badge()->color(Color::Info),
+                BooleanEntry::make('is_featured')->label('Featured'),
+                BooleanEntry::make('is_archived')->label('Archived'),
+                ColorEntry::make('brand_color')->label('Brand colour')->copyable(),
+                KeyValueEntry::make('meta')->label('Metadata'),
+                RepeatableEntry::make('items')
+                    ->label('Line items')
+                    ->columnSpan('full')
+                    ->columns(3)
+                    ->schema([
+                        TextEntry::make('label')->weight('medium'),
+                        TextEntry::make('price')->money('Kč'),
+                        TextEntry::make('qty')->label('Qty')->numeric(),
+                    ]), // [tl! focus:end]
+            ]),
+    ]);
+```
+
+<!-- preview: infolists-entries -->
+
 ## TextEntry
 
 Výchozí entry. Sdílí kanonický concern `FormatsState` se sloupci tabulek, takže `money()`, `numeric()`, `date()`, `dateTime()` a `since()` formátují hodnotu přesně jako odpovídající `TextColumn`.

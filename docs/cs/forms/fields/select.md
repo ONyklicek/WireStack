@@ -19,12 +19,17 @@ use NyonCode\WireForms\Components\Select;
 
 ```php
 Select::make('role')
+    ->label('Workspace role')
+    ->helperText('Controls what this member can access.')
     ->options([
         'admin' => 'Administrator',
+        'manager' => 'Manager',
         'editor' => 'Editor',
-        'user' => 'User',
+        'viewer' => 'Viewer',
     ])
 ```
+
+<!-- preview: field-select -->
 
 ## Dynamické možnosti
 
@@ -263,8 +268,10 @@ Select::make('tags')
     ->multiple()
     ->maxItems(5)
     ->minItems(1)
-    ->options([...])
+    ->options(['laravel' => 'Laravel', 'livewire' => 'Livewire', 'alpine' => 'Alpine.js', 'tailwind' => 'Tailwind CSS'])
 ```
+
+<!-- preview: field-select-multiple -->
 
 ## Relace
 

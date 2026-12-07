@@ -59,6 +59,21 @@ The type-safe `Foundation\Colors\Color` enum has a case for every one of these
 for bg, text, border, ring, and hover variants — the same value renders identically
 on a badge, a solid/outlined/link button, a modal, a choice card, and a chart bar.
 
+Every row of the gallery below asks the same name of five resolvers, one per surface:
+
+```blade
+@foreach (['primary', 'slate', 'gray', 'zinc', 'neutral', 'stone', 'red', 'orange', 'amber', 'lime',
+           'emerald', 'teal', 'cyan', 'sky', 'indigo', 'violet', 'purple', 'fuchsia', 'pink', 'rose'] as $hue)
+    <span class="h-6 w-10 rounded {{ Action::getSolidBgClass($hue) }}"></span>             {{-- solid --}}
+    <span class="h-6 w-10 rounded {{ Action::getSoftBgClass($hue) }}"></span>              {{-- soft --}}
+    <span class="rounded-full px-2.5 {{ Action::getBadgeColorClasses($hue) }}">{{ $hue }}</span>
+    <button class="rounded-lg px-3 {{ Action::getModalSubmitButtonClasses($hue) }}">Action</button>
+    <span class="font-medium {{ Action::getTextColorClasses($hue) }}">Sample</span>
+@endforeach
+```
+
+<!-- preview: palette -->
+
 ### Canonical color resolvers (`HasColor`)
 
 `Foundation\Concerns\HasColor` is the **door** every surface asks through. Ask it

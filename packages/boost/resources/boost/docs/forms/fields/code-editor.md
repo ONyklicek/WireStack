@@ -13,9 +13,14 @@ use NyonCode\WireForms\Components\CodeEditor;
 ## Basic Usage
 
 ```php
-CodeEditor::make('script')
+CodeEditor::make('snippet')
+    ->label('Snippet')
+    ->helperText('Tab indents by four spaces instead of leaving the field.')
     ->language('php')
+    ->withLineNumbers()
 ```
+
+<!-- preview: field-code-editor -->
 
 ## Configuration
 
@@ -34,6 +39,8 @@ CodeEditor::make('query')
     ->language('sql')
     ->withLineNumbers(false)
 ```
+
+<!-- preview: field-code-no-lines -->
 
 ## Supported Language Labels
 

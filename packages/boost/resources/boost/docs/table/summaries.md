@@ -15,7 +15,9 @@ Call `->summarize()` (or a shortcut like `->summarizeSum()`) on any column. A
 footer row appears automatically with the result:
 
 ```php
+use NyonCode\WireTable\Columns\BadgeColumn;
 use NyonCode\WireTable\Columns\TextColumn;
+use NyonCode\WireTable\Filters\SelectFilter;
 use NyonCode\WireTable\Table;
 
 public function table(Table $table): Table
@@ -23,25 +25,41 @@ public function table(Table $table): Table
     return $table
         ->model(Invoice::class)
         ->columns([
-            TextColumn::make('number')->label('Invoice'),
-            TextColumn::make('total')
-                ->money()
-                ->summarizeSum(),        // footer: Σ of every filtered invoice
-        ]);
+            TextColumn::make('number')->label('Invoice')->sortable(),
+            TextColumn::make('customer')->label('Customer'),
+            BadgeColumn::make('status')->label('Status')->colors([
+                'paid' => 'success',
+                'pending' => 'warning',
+                'overdue' => 'danger',
+            ]),
+            TextColumn::make('items_count')
+                ->label('Items')
+                ->counts('items')
+                ->numeric(0)
+                ->alignment('right')
+                ->summarizeSum('Total items'),     // footer: Σ of the item counts [tl! focus]
+            TextColumn::make('items_total')
+                ->label('Total')
+                ->sums('items', 'line_total')
+                ->numeric(0)
+                ->suffix(' Kč')
+                ->alignment('right')
+                ->summaryDecimals(0)
+                ->summarizeSum('Grand total')      // footer: Σ of every filtered invoice [tl! focus:start]
+                ->summarizeAvg('Average'),         // a second aggregate under the same column [tl! focus:end]
+        ])
+        ->filters([
+            SelectFilter::make('status')->label('Status')
+                ->options(['paid' => 'Paid', 'pending' => 'Pending', 'overdue' => 'Overdue']),
+        ])
+        ->defaultSort('number', 'asc')
+        ->searchable()
+        ->paginated()
+        ->perPage(4);
 }
 ```
 
-```text
-┌────────────┬──────────────┐
-│ Invoice    │       Total  │
-├────────────┼──────────────┤
-│ INV-1001   │    9 350 Kč  │
-│ INV-1002   │   18 100 Kč  │
-│ INV-1003   │    8 450 Kč  │
-├────────────┼──────────────┤
-│ Sum:       │   35 900 Kč  │
-└────────────┴──────────────┘
-```
+<!-- preview: table-summary -->
 
 ## Aggregate Types
 
