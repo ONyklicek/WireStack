@@ -339,6 +339,10 @@ bash scripts/verify-clean-install.sh --tenancy   # then a tenant zone over it (C
 # with it. Starts its own preview server, or reuses one already running.
 npm run verify:drivers                # all of them
 npm run verify:drivers -- selection   # only those matching a name
+DRIVER_SHARD=2/4 npm run verify:drivers   # one of the four parts CI runs
+# CI: .github/workflows/browser-drivers.yml, four shards on every PR that touches
+# packages/ or workbench/, and nightly. The sweep restores the preview database
+# before every driver, so a driver may write; it may not depend on another's writes.
 
 php docs-site/build.php
 npm run docs:changed -- --dry-run

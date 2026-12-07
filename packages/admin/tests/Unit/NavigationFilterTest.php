@@ -105,3 +105,16 @@ it('marks every row the keyboard moves between, and ships the controllers', func
         ->and(file_get_contents(WireAdminServiceProvider::ASSETS_PATH.'/wire-admin-navigation.js'))
         ->toContain('wireNavKeys')->toContain('wireTopNav');
 });
+
+it('lets Escape through to the drawer once the field is empty', function () {
+    // Escape clears a filter that has text and stops there; over an empty one it
+    // goes on to close the mobile drawer like every other control in it. A bare
+    // `.stop` kept every Escape, and a keyboard user in the field had no way out
+    // of the drawer but Tab. verify-nav-keys drives both branches.
+    config()->set('wire-admin.navigation.filter', 'always');
+
+    expect(nfMenu(2))->toMatch('/id="wire-admin-nav-filter"[^>]*x-on:keydown\.escape="escape\(\$event\)"/');
+
+    expect(file_get_contents(WireAdminServiceProvider::ASSETS_PATH.'/wire-admin-navigation.js'))
+        ->toMatch('/escape\((\w)\)\{this\.query!==""&&\(\1\.preventDefault\(\),\1\.stopPropagation\(\),this\.clear\(\)\)/');
+});
