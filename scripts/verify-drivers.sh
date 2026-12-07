@@ -22,6 +22,7 @@
 #   CHROME_PORT_BASE=9700 bash scripts/verify-drivers.sh   # if 9600+ is busy
 #   DRIVER_TIMEOUT=300 bash scripts/verify-drivers.sh
 #   DRIVER_RESET_DB=0 bash scripts/verify-drivers.sh   # let one driver's writes reach the next
+#   DRIVER_SHARD=2/4 bash scripts/verify-drivers.sh     # the second of four equal parts
 #
 # Exit 0 = every driver passed; 1 = at least one failed.
 
@@ -43,12 +44,27 @@ PREVIEW_PORT="${PREVIEW_PORT:-8085}"
 export PREVIEW_ORIGIN="http://127.0.0.1:${PREVIEW_PORT}"
 FILTER="${1:-}"
 
+# DRIVER_SHARD=i/n runs every n-th driver starting at the i-th, so n jobs split a
+# sweep between them; CI runs four. Counted over the drivers the filter left, in
+# the order the files sort in, which every job sees the same way.
+SHARD="${DRIVER_SHARD:-1/1}"
+if [[ ! "$SHARD" =~ ^([0-9]+)/([0-9]+)$ ]] || (( BASH_REMATCH[1] < 1 || BASH_REMATCH[1] > BASH_REMATCH[2] )); then
+    echo "DRIVER_SHARD must be i/n with 1 <= i <= n, not '${SHARD}'." >&2
+    exit 1
+fi
+shard_index=$(( BASH_REMATCH[1] - 1 ))
+shard_count=${BASH_REMATCH[2]}
+
 drivers=()
+matched=0
 for f in workbench/scripts/verify-*.mjs; do
     name="$(basename "$f" .mjs)"
     name="${name#verify-}"
     if [[ -z "$FILTER" || "$name" == *"$FILTER"* ]]; then
-        drivers+=("$f")
+        if (( matched % shard_count == shard_index )); then
+            drivers+=("$f")
+        fi
+        matched=$((matched + 1))
     fi
 done
 
