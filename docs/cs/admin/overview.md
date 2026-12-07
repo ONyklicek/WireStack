@@ -196,6 +196,8 @@ config()->set('livewire.component_layout', 'components.layouts.admin');
 Každá full-page komponenta — včetně stránek, které registruje
 `Route::wireResources()` — se teď vykresluje uvnitř shellu, s menu vedle sebe.
 
+<!-- preview: landing-dashboard -->
+
 ## Co nedělá
 
 | Tohle ne | Protože |

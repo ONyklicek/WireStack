@@ -22,6 +22,22 @@ v infolistu, na stránce i ve vlastní komponentě.
 
 Všechny rozšiřují `BaseAction` a sdílejí stejné fluent API pro popisek, ikonu, barvu, velikost, modal, životní cyklus.
 
+Obyčejná akce, předpřipravená akce a předpřipravená akce se změněným popiskem a barvou vedle sebe:
+
+```php
+use NyonCode\WireCore\Actions\Action;
+use NyonCode\WireCore\Actions\DeleteAction;
+use NyonCode\WireCore\Actions\ViewAction;
+
+$actions = [
+    Action::make('create')->label('New action')->icon('plus')->color('primary'),
+    ViewAction::make()->label('Inspect')->outlined(),
+    DeleteAction::make()->label('Archive')->color('danger'),
+];
+```
+
+<!-- preview: core-overview -->
+
 ## Předpřipravené akce
 
 | Třída | Popis |
@@ -153,22 +169,39 @@ viz [mobilní prezentace](../../start/configuration.md#mobil).
 use NyonCode\WireCore\Actions\ActionGroup;
 
 $table->actions([
+    ActionGroup::make([
+        Action::make('view')->icon('outline:eye'),
+        Action::make('edit')->icon('pencil')->color('primary'),
+        Action::make('duplicate')->icon('outline:document-duplicate'),
+        DeleteAction::make(),
+    ]),
+]);
+```
+
+<!-- preview: table-actions-group -->
+
+Položky oddělují oddělovače — ručně přes `Action::divider()`, nebo mezi každou dvojicí přes `->divided()`:
+
+```php
+use NyonCode\WireCore\Actions\ActionGroup;
+
+$table->actions([
     Action::make('edit')->icon('pencil'),
 
-    ActionGroup::make('more', [
+    ActionGroup::make([
         Action::make('duplicate')
             ->icon('copy')
             ->action(fn ($record) => $record->replicate()->save()),
         Action::make('archive')
             ->icon('archive')
             ->action(fn ($record) => $record->archive()),
-        Action::divider(),                    // vizuální oddělovač
+        Action::divider(),                    // vizuální oddělovač [tl! focus]
         Action::make('delete')
             ->icon('trash')
             ->color('danger')
             ->requiresConfirmation()
             ->action(fn ($record) => $record->delete()),
-    ])->divided(),                            // automaticky vložit oddělovače mezi položky
+    ])->divided(),                            // automaticky vložit oddělovače mezi položky [tl! focus]
 ]);
 ```
 

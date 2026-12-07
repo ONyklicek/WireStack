@@ -62,9 +62,11 @@ operator — use `->defaultOperator()` with one of the listed ones instead.
 ## Basic Usage
 
 ```php
-TextFilter::make('name')
-// WHERE name LIKE '%value%'
+TextFilter::make('customer')
+// WHERE customer LIKE '%value%'
 ```
+
+<!-- preview: table-filter-text -->
 
 ## A Fixed Comparison
 

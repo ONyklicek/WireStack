@@ -74,13 +74,20 @@ OtpInput::make('pin')
     ->masked()      // znaky se vykreslí jako u pole s heslem
 ```
 
+<!-- preview: field-otp-masked -->
+
 ## Vizuální oddělovač
 
 ```php
 OtpInput::make('code')
+    ->label('Verification code')
+    ->helperText('Enter the 6-digit code we sent you.')
     ->length(6)
+    ->numericOnly()
     ->separator(3)  // [x][x][x] — [x][x][x]
 ```
+
+<!-- preview: field-otp-input -->
 
 ## Rozšířený příklad
 

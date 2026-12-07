@@ -64,6 +64,21 @@ Type-safe enum `Foundation\Colors\Color` má case pro každou z těchto
 pro bg, text, border, ring a hover varianty — stejná hodnota se vykreslí identicky
 na badge, solid/outlined/link tlačítku, modalu, choice kartě a chart baru.
 
+Každý řádek galerie níže se na totéž jméno ptá pěti resolverů, jednoho na povrch:
+
+```blade
+@foreach (['primary', 'slate', 'gray', 'zinc', 'neutral', 'stone', 'red', 'orange', 'amber', 'lime',
+           'emerald', 'teal', 'cyan', 'sky', 'indigo', 'violet', 'purple', 'fuchsia', 'pink', 'rose'] as $hue)
+    <span class="h-6 w-10 rounded {{ Action::getSolidBgClass($hue) }}"></span>             {{-- plná výplň --}}
+    <span class="h-6 w-10 rounded {{ Action::getSoftBgClass($hue) }}"></span>              {{-- jemná výplň --}}
+    <span class="rounded-full px-2.5 {{ Action::getBadgeColorClasses($hue) }}">{{ $hue }}</span>
+    <button class="rounded-lg px-3 {{ Action::getModalSubmitButtonClasses($hue) }}">Action</button>
+    <span class="font-medium {{ Action::getTextColorClasses($hue) }}">Sample</span>
+@endforeach
+```
+
+<!-- preview: palette -->
+
 <a id="how-a-colour-becomes-classes"></a>
 ### Jak se z barvy stanou třídy
 
@@ -106,6 +121,7 @@ Action::make('export')
 ```
 
 <a id="canonical-color-resolvers-hascolor"></a>
+
 ### Kanonické color resolvery (`HasColor`)
 
 `Foundation\Concerns\HasColor` jsou **dveře**, kterými se ptá každý povrch. Ptejte

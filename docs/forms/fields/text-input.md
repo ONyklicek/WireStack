@@ -14,6 +14,17 @@ use NyonCode\WireForms\Components\TextInput;
 
 ```php
 TextInput::make('name')
+    ->label('Full name')
+    ->helperText('Shown on the member profile.')
+    ->placeholder('e.g. Amelia Stone')
+```
+
+<!-- preview: field-text-input -->
+
+One method switches the input type:
+
+```php
+TextInput::make('name')
 TextInput::make('email')->email()
 TextInput::make('password')->password()
 TextInput::make('phone')->tel()
@@ -115,11 +126,11 @@ use NyonCode\WireCore\Actions\Action;
 TextInput::make('company')
     ->suffixAction(
         Action::make('lookup')
-            ->icon('heroicon-o-magnifying-glass')
+            ->icon('outline:magnifying-glass')
             ->action(fn ($get, $set) => $set('company', lookupCompany($get('company')))),
     )
     ->hintAction(
-        Action::make('help')->icon('heroicon-o-question-mark-circle'),
+        Action::make('help')->icon('outline:question-mark-circle'),
     );
 ```
 

@@ -11,7 +11,9 @@ use NyonCode\WireCore\Foundation\Schema\Flex;
 use NyonCode\WireCore\Foundation\Schema\Section;
 use NyonCode\WireCore\Infolists\Components\BadgeEntry;
 use NyonCode\WireCore\Infolists\Components\BooleanEntry;
+use NyonCode\WireCore\Infolists\Components\ChangesEntry;
 use NyonCode\WireCore\Infolists\Components\ColorEntry;
+use NyonCode\WireCore\Infolists\Components\HtmlEntry;
 use NyonCode\WireCore\Infolists\Components\IconEntry;
 use NyonCode\WireCore\Infolists\Components\KeyValueEntry;
 use NyonCode\WireCore\Infolists\Components\ListEntry;
@@ -59,6 +61,15 @@ class InfolistPreview extends Component
             'overview' => $this->overviewInfolist(),
             'entries' => $this->entriesInfolist(),
             'order' => $this->orderInfolist(),
+            // One infolist per section of the entries page, each exactly the
+            // code that section shows above its screenshot.
+            'single' => match ($this->variant) {
+                'text' => $this->textEntriesInfolist(),
+                'icon' => $this->iconEntriesInfolist(),
+                'html' => $this->htmlEntryInfolist(),
+                'changes' => $this->changesEntryInfolist(),
+                default => null,
+            },
         ]);
     }
 
@@ -179,6 +190,88 @@ class InfolistPreview extends Component
             ]);
     }
 
+    private function textEntriesInfolist(): Infolist
+    {
+        return Infolist::make()
+            ->record([
+                'total' => 1234,
+                'weight' => 1234.5,
+                'created_at' => '2026-06-20 09:15:00',
+                'updated_at' => now()->subHours(3),
+                'status' => 'Published',
+                'email' => 'ada@analytical.co',
+                'bio' => 'Mathematician and writer, known for her work on the Analytical Engine and for the first algorithm meant to be carried out by a machine.',
+                'name' => 'Ada Lovelace',
+                'notes' => 'She saw that the engine could act on things other than numbers — music, for one — if their relations could be expressed in its notation.',
+                'tags' => ['Mathematics', 'Computing', 'Poetry'],
+                'aliases' => ['Augusta Ada King', 'Countess of Lovelace'],
+            ])
+            ->columns(3)
+            ->schema([
+                TextEntry::make('total')->money('Kč'),
+                TextEntry::make('weight')->numeric(2),
+                TextEntry::make('created_at')->date(),
+                TextEntry::make('updated_at')->dateTime()->since(),
+                TextEntry::make('status')->badge()->color(Color::Success),
+                TextEntry::make('email')->icon('envelope')->copyable(),
+                TextEntry::make('bio')->limit(120),
+                TextEntry::make('name')->weight('bold'),
+                TextEntry::make('notes')->prose(),
+                TextEntry::make('tags')->bulleted(),
+                TextEntry::make('aliases')->listWithLineBreaks(),
+            ]);
+    }
+
+    private function iconEntriesInfolist(): Infolist
+    {
+        return Infolist::make()
+            ->record([
+                'is_verified' => true,
+                'is_active' => false,
+                'status' => 'published',
+            ])
+            ->columns(3)
+            ->schema([
+                IconEntry::make('is_verified')->boolean(),
+                IconEntry::make('is_active')
+                    ->boolean()
+                    ->trueIcon('check-badge')->trueColor('success')
+                    ->falseIcon('no-symbol')->falseColor('gray'),
+                IconEntry::make('status')
+                    ->icons(['draft' => 'pencil', 'published' => 'check', 'archived' => 'archive-box'])
+                    ->colors(['draft' => 'gray', 'published' => 'success', 'archived' => 'warning']),
+            ]);
+    }
+
+    private function htmlEntryInfolist(): Infolist
+    {
+        return Infolist::make()
+            ->record([
+                'body' => '<h3>Release notes</h3>'
+                    .'<p>The invoice list now remembers your <strong>filters</strong> and <em>sort order</em> between visits.</p>'
+                    .'<ul><li>Overdue invoices are flagged in red</li><li>Exports include the line items</li></ul>',
+            ])
+            ->schema([
+                HtmlEntry::make('body'),
+            ]);
+    }
+
+    private function changesEntryInfolist(): Infolist
+    {
+        return Infolist::make()
+            ->record([
+                'changes' => [
+                    'status' => ['old' => 'draft', 'new' => 'sent'],
+                    'total' => ['old' => 12400, 'new' => 13900],
+                    'is_paid' => ['old' => false, 'new' => true],
+                    'notes' => ['old' => null, 'new' => 'Net 14 days'],
+                ],
+            ])
+            ->schema([
+                ChangesEntry::make('changes'),
+            ]);
+    }
+
     private function overviewInfolist(): Infolist
     {
         return Infolist::make()
@@ -237,21 +330,21 @@ class InfolistPreview extends Component
                 ],
             ])
             ->schema([
-                Section::make('Entry types')
+                Section::make('Product')
                     ->icon('squares-2x2')
-                    ->description('Every built-in infolist entry, bound to one record')
+                    ->description('The catalogue record as the shop sees it')
                     ->columns(2)
                     ->schema([
                         BadgeEntry::make('status')
-                            ->label('Badge entry')
+                            ->label('Status')
                             ->color(fn ($state) => $state === 'published' ? Color::Success : Color::Warning),
-                        ListEntry::make('tags')->label('List entry')->badge()->color(Color::Info),
-                        BooleanEntry::make('is_featured')->label('Boolean — true'),
-                        BooleanEntry::make('is_archived')->label('Boolean — false'),
-                        ColorEntry::make('brand_color')->label('Color entry')->copyable(),
-                        KeyValueEntry::make('meta')->label('Key-value entry'),
+                        ListEntry::make('tags')->label('Tags')->badge()->color(Color::Info),
+                        BooleanEntry::make('is_featured')->label('Featured'),
+                        BooleanEntry::make('is_archived')->label('Archived'),
+                        ColorEntry::make('brand_color')->label('Brand colour')->copyable(),
+                        KeyValueEntry::make('meta')->label('Metadata'),
                         RepeatableEntry::make('items')
-                            ->label('Repeatable entry')
+                            ->label('Line items')
                             ->columnSpan('full')
                             ->columns(3)
                             ->schema([

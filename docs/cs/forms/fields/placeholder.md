@@ -50,8 +50,15 @@ ve kterém se zobrazuje. `content(fn ($get) => …)` a `visible(fn ($get) => …
 ```php
 Placeholder::make('reference')
     ->label('Reference')
-    ->content('INV-2026-0184')
+    ->content('INV-2026-0184'),
+TextInput::make('name')->label('Customer'),
+Placeholder::make('total')
+    ->label('Total')
+    ->content('1 234,50 CZK')
+    ->helperText('Shown for reference; not submitted with the form.'),
 ```
+
+<!-- preview: field-placeholder -->
 
 ## Hodnota spočítaná z formuláře
 

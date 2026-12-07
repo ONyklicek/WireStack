@@ -49,8 +49,15 @@ way a field's `visible()` does. The other display components (`Html`, `Alert`,
 ```php
 Placeholder::make('reference')
     ->label('Reference')
-    ->content('INV-2026-0184')
+    ->content('INV-2026-0184'),
+TextInput::make('name')->label('Customer'),
+Placeholder::make('total')
+    ->label('Total')
+    ->content('1 234,50 CZK')
+    ->helperText('Shown for reference; not submitted with the form.'),
 ```
+
+<!-- preview: field-placeholder -->
 
 ## A Value Computed From The Form
 

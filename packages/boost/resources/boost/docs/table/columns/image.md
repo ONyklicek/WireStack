@@ -30,11 +30,21 @@ renders every image. `stacked()` overlaps them like avatars; `stackLimit()` caps
 how many are drawn and summarises the rest as a `+N` chip.
 
 ```php
-ImageColumn::make('members')
+ImageColumn::make('avatar_url')
+    ->label('Single')
+    ->circular(),
+
+ImageColumn::make('photos')                 // an array of three URLs
+    ->label('Gallery'),
+
+ImageColumn::make('team_avatars')           // an array of six URLs // [tl! focus:start]
+    ->label('Stacked (limit 3)')
     ->circular()
     ->stacked()                 // overlap, with a separating ring
-    ->stackLimit(3)             // draw 3, then "+N" for the rest (default 3)
+    ->stackLimit(3),            // draw 3, then "+N" for the rest (default 3) // [tl! focus:end]
 ```
+
+<!-- preview: table-image-gallery -->
 
 `stackLimit()` only applies to a stack — an unstacked gallery wraps and shows
 everything.

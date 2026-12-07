@@ -39,10 +39,12 @@ nerozbije; jen to na tomhle poli dneska není volba, kterou byste měli.
 ## Základní použití
 
 ```php
-Checkbox::make('agree_terms')
-    ->label('Souhlasím s podmínkami')
-    ->required()
+Checkbox::make('agree')
+    ->label('I agree to the terms of service')
+    ->helperText('Required before the workspace can be created.')
 ```
+
+<!-- preview: field-checkbox -->
 
 ## Druhý řádek vysvětlení
 

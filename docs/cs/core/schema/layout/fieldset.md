@@ -58,7 +58,7 @@ Fieldset::make('address')
 
 ```php
 Fieldset::make('address')
-    ->label('Adresa')
+    ->label('Address')
     ->columns(3)                       // [tl! focus]
     ->schema([
         TextInput::make('street')->columnSpanFull(),
@@ -66,6 +66,8 @@ Fieldset::make('address')
         TextInput::make('zip'),
     ])
 ```
+
+<!-- preview: core-fieldset -->
 
 Ulice zabere celý řádek, město a PSČ si rozdělí další. Na cokoli přes čtyři
 sloupce nebo na jiný bod přeskládání použijte tvar s mapou:

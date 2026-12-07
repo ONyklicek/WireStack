@@ -93,9 +93,14 @@ Jedno jméno hooku může být na mnoha prvcích naráz. Každá položka sideba
 `admin-nav-item`. `where()` přidá druhý atribut, který jednu z nich vybere:
 
 ```php
-TourStep::make('admin-nav-item')->where('resource', 'orders');
-// [data-wire="admin-nav-item"][data-resource="orders"]
+TourStep::make('admin-nav-item')
+    ->where('resource', 'overview')  // [data-wire="admin-nav-item"][data-resource="overview"]
+    ->heading('Your overview')
+    ->text('A dashboard is a page in the menu like any other. This one is the admin\'s landing page, so it sits first.')
+    ->placement('right-start');
 ```
+
+<!-- preview: core-tour-step -->
 
 Jméno atributu se píše bez předpony `data-` a musí mít tvar jména hooku, jinak
 `where()` vyhodí výjimku. Hodnota se escapuje, takže klíč s uvozovkou selektor

@@ -177,6 +177,53 @@ A table left with nothing but a declared click action marks nothing. A click
 there opens the record and moves on; a highlighted row left behind would be an
 application affordance on a page that asked for none.
 
+Below, rows were ticked with Shift+↓ and a right-click opened the menu of the active row — the outlined one carries the marker:
+
+```php
+return $table
+    ->gestures()                                                  // [tl! focus]
+    ->model(GestureRow::class)
+    ->columns([
+        TextColumn::make('name')->label('Name')->searchable()->sortable(),
+        BadgeColumn::make('status')
+            ->label('Status')
+            ->colors([
+                'new' => 'info',
+                'active' => 'success',
+                'paused' => 'warning',
+                'archived' => 'gray',
+            ]),
+        TextColumn::make('amount')->label('Amount')->sortable(),
+    ])
+    ->searchable()
+    ->selectable()
+    ->bulkActions([
+        BulkAction::make('activate')->label('Activate')->icon('check')->color('success'),
+        BulkAction::make('archive')->label('Archive')->icon('outline:archive-box')->color('warning'),
+        BulkAction::make('export')->label('Export selected')->icon('outline:arrow-down-tray')->color('gray'),
+        DeleteBulkAction::make(),
+    ])
+    ->defaultSort('name')
+    ->paginated(false)
+    ->recordActions([
+        RecordAction::make(
+            Action::make('open')->label('Open')->icon('outline:eye')
+                ->url(fn (GestureRow $record) => route('rows.show', $record))
+        )->onDoubleClick(),                                           // [tl! focus]
+        RecordAction::make(
+            Action::make('archive-one')->label('Archive')->icon('outline:archive-box')->color('danger')
+                ->requiresConfirmation()
+                ->action(fn (GestureRow $record) => $record->update(['status' => 'archived']))
+        )->onKey('Delete'),                                           // [tl! focus]
+        RecordAction::make(
+            Action::make('duplicate')->label('Duplicate')->icon('outline:document-duplicate')
+                ->action(fn (GestureRow $record) => $record->replicate()->save())
+        )->onContextMenu(),                                           // [tl! focus]
+    ]);
+```
+
+<!-- preview: landing-gestures -->
+
 ## A project-wide default
 
 Set it once for every table:

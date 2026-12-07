@@ -135,6 +135,8 @@ return $table
 
 The action opens a slide-over with the record history.
 
+<!-- preview: landing-audit -->
+
 ## Manual Audit Events
 
 You can dispatch audit events manually for operations that do not go through an audited model event.

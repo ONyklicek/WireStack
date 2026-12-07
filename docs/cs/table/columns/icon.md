@@ -15,23 +15,24 @@ use NyonCode\WireTable\Columns\IconColumn;
 
 ```php
 IconColumn::make('status')
-    ->icons([
-        'active' => 'check-circle',
+    ->label('Paid')
+    ->icons([                       // [tl! focus:start]
+        'paid' => 'check-circle',
         'pending' => 'clock',
-        'inactive' => 'x-circle',
-        'error' => 'exclamation',
-    ])
+        'overdue' => 'exclamation-triangle',
+    ])                              // [tl! focus:end]
     ->colors([
-        'active' => 'success',
+        'paid' => 'success',
         'pending' => 'warning',
-        'inactive' => 'danger',     // jeden záznam na každý stav
-        'error' => 'danger',
+        'overdue' => 'danger',      // jeden záznam na každý stav
     ])
 ```
 
 Obě mapy jsou klíčované **stavem**. Stav, který mapa neuvádí, spadne zpět na
 vlastní `->icon()` / `->color()` sloupce — bez nastavené barvy na `gray`, bez
 nastavené ikony se ikona nezobrazí.
+
+<!-- preview: table-display-columns -->
 
 ## Dynamické resolvování
 

@@ -66,6 +66,37 @@ presentation is resolved in, are in [Modals → On A Phone](../modals.md#on-a-ph
 When `wire-forms` is installed, actions can display form modals:
 
 ```php
+use NyonCode\WireCore\Actions\HeaderAction;
+use NyonCode\WireForms\Components\Select;
+use NyonCode\WireForms\Components\Textarea;
+use NyonCode\WireForms\Components\TextInput;
+use NyonCode\WireForms\Components\Toggle;
+
+HeaderAction::make('invite')
+    ->label('Invite user')
+    ->icon('plus')
+    ->color('primary')
+    ->modalHeading('Invite user')
+    ->modalDescription('Send an invitation with a role and a personal note.')
+    ->form([ // [tl! focus:start]
+        TextInput::make('name')->label('Name')->required(),
+        TextInput::make('email')->label('Email')->required(),
+        Select::make('role')->label('Role')->options([
+            'admin' => 'Administrator',
+            'manager' => 'Manager',
+            'editor' => 'Editor',
+            'viewer' => 'Viewer',
+        ]),
+        Textarea::make('note')->label('Personal note')->rows(4),
+        Toggle::make('send_copy')->label('Send me a copy'),
+    ]); // [tl! focus:end]
+```
+
+<!-- preview: table-modal-form -->
+
+On a row action, `fillFormUsing()` seeds the form from the record:
+
+```php
 use NyonCode\WireForms\Components\TextInput;
 use NyonCode\WireForms\Components\Select;
 
@@ -107,40 +138,49 @@ use NyonCode\WireCore\Infolists\Components\TextEntry;
 
 ViewAction::make()
     ->slideOver()
-    ->infolist([
+    ->modalHeading('Customer details')
+    ->infolist([ // [tl! focus:start]
         TextEntry::make('name')->weight('bold'),
         TextEntry::make('email')->copyable(),
         TextEntry::make('created_at')->dateTime()->since(),
-    ]);
+    ]); // [tl! focus:end]
 ```
+
+<!-- preview: core-modal-infolist -->
 
 ## Multi-Step Wizard
 
 ```php
 use NyonCode\WireCore\Actions\ModalStep;
 
-Action::make('create')
-    ->steps([
-        ModalStep::make('Basic Info')
-            ->description('Enter user details')
-            ->icon('user')
-            ->schema([
-                TextInput::make('name')->required(),
-                TextInput::make('email')->email()->required(),
-            ]),
+HeaderAction::make('invite')
+    ->label('Invite user')
+    ->icon('plus')
+    ->modalHeading('Invite user')
+    ->modalDescription('Send an invitation with a role and a personal note.')
+    ->steps([ // [tl! focus:start]
+        ModalStep::make('Account')->schema([
+            TextInput::make('name')->label('Name')->required(),
+            TextInput::make('email')->label('Email')->required(),
+        ]),
+        ModalStep::make('Role')->schema([
+            Select::make('role')->label('Role')->options(['admin' => 'Administrator', 'viewer' => 'Viewer']),
+        ]),
+        ModalStep::make('Note')->schema([
+            Textarea::make('note')->label('Personal note')->rows(3),
+        ]),
+    ]); // [tl! focus:end]
+```
 
-        ModalStep::make('Settings')
-            ->schema([
-                Select::make('role')->options([...]),
-                Toggle::make('active'),
-            ]),
+<!-- preview: table-modal-wizard -->
 
-        ModalStep::make('Review')
-            ->schema([
-                Placeholder::make('summary'),
-            ]),
-    ])
-    ->action(fn ($record, $data) => $record->update($data));
+Each step also takes a description and an icon, drawn in the step indicator:
+
+```php
+ModalStep::make('Account')
+    ->description('Who is being invited')
+    ->icon('user')
+    ->schema([...]);
 ```
 
 A step's `->schema()` accepts a Closure to build its fields from data entered in
@@ -154,8 +194,15 @@ form-data bag even for `HeaderAction` (which has no record). See
 use NyonCode\WireCore\Actions\ModalFooterAction;
 
 Action::make('edit')
-    ->form([...])
-    ->modalFooterActions([
+    ->label('Edit product')
+    ->icon('pencil')
+    ->modalHeading('Edit product')
+    ->form([
+        TextInput::make('name')->label('Name')->default('Aurora desk lamp'),
+        TextInput::make('sku')->label('SKU')->default('LMP-2041'),
+        Textarea::make('description')->label('Description')->rows(3)->default('Warm, dimmable light for a long evening of reading.'),
+    ])
+    ->modalFooterActions([ // [tl! focus:start]
         ModalFooterAction::make('save')
             ->label('Save')
             ->color('primary')
@@ -163,8 +210,12 @@ Action::make('edit')
         ModalFooterAction::make('save-and-close')
             ->label('Save & Close')
             ->action(fn () => $this->saveAndClose()),
-    ]);
+    ]); // [tl! focus:end]
 ```
+
+<!-- preview: core-modal-footer-actions -->
+
+The footer actions sit before the modal's own Cancel and submit buttons (`->position()` moves one after them).
 
 **A footer action is gray unless it says otherwise**, and gray draws the neutral
 footer button — white with a gray border, filled or `outlined()` alike — so
@@ -232,8 +283,39 @@ Action::make('createCustomer')
     ->action(fn (array $data) => Customer::create($data));
 ```
 
-Inside a table, open a nested modal from within an action the same way — the host
-is passed as `$component`:
+In a table, a header action's footer opens another header action with
+`openHeaderActionModal()`:
+
+```php
+$table->headerActions([
+    HeaderAction::make('invite')
+        ->label('Invite user')
+        ->icon('plus')
+        ->modalHeading('Invite user')
+        ->form([...])                       // the invite form from Form Modal, above
+        ->modalFooterActions([
+            ModalFooterAction::make('quickRole')
+                ->label('Add a role first')
+                ->icon('plus')
+                ->color('gray')
+                ->action(fn ($component) => $component->openHeaderActionModal('quickRole')), // [tl! focus]
+        ]),
+
+    HeaderAction::make('quickRole')
+        ->label('Quick role')
+        ->modalHeading('New role')
+        ->modalDescription('This modal is stacked on top of "Invite user".')
+        ->form([
+            TextInput::make('role_name')->label('Role name')->required(),
+            Textarea::make('role_desc')->label('Description')->rows(3),
+        ]),
+]);
+```
+
+<!-- preview: table-modal-nested -->
+
+A row action opens one the same way — the host is passed as `$component`, and
+`openActionModal()` takes the record's key:
 
 ```php
 Action::make('review')

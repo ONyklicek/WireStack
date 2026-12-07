@@ -301,6 +301,31 @@ Every one is scoped to the resolved recipient, `markAsRead()` included — an id
 arriving from a Livewire action is user input, and an unscoped lookup would let
 one user mark another's notification read.
 
+The four notifications behind the inbox below — a link on two of them, an action button on the third:
+
+```php
+use NyonCode\WireCore\Notifications\Notification;
+use NyonCode\WireCore\Notifications\NotificationAction;
+use NyonCode\WireCore\Notifications\NotificationManager;
+
+NotificationManager::sendTo($user, Notification::success('Northwind Traders paid €4,180.00.')
+    ->title('Invoice INV-2026-003')
+    ->url(route('invoices.index')));
+
+NotificationManager::sendTo($user, Notification::warning('The task is two days overdue and still unassigned.')
+    ->title('Quarterly close'));
+
+NotificationManager::sendTo($user, Notification::info('Finished in 41s — 12,480 rows.')
+    ->title('Weekly export')
+    ->action(NotificationAction::link('Download', route('invoices.index')))); // [tl! focus]
+
+NotificationManager::sendTo($user, Notification::error('Globex Corporation — the card issuer refused the charge.')
+    ->title('Payment declined')
+    ->url(route('invoices.index'))); // the one the user has opened, so the only read row
+```
+
+<!-- preview: landing-notifications -->
+
 ### The table
 
 The migration matches Laravel's own `notifications` shape (id / type /

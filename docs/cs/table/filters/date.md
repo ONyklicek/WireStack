@@ -110,9 +110,12 @@ DateFilter::make('created_at')
 ## Předvolby
 
 ```php
-DateFilter::make('created_at')
+DateFilter::make('issued_at')
+    ->label('Issued')
     ->presets()                                  // všechny předvolby; zapne range()
 ```
+
+<!-- preview: table-filter-date -->
 
 Vedle obou dat se objeví výběr pojmenovaných rozsahů. Nabídněte jen některé, jako
 case `DatePreset` nebo jejich hodnoty:

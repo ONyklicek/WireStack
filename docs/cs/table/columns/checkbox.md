@@ -16,8 +16,10 @@ use NyonCode\WireTable\Columns\CheckboxColumn;
 ## Základní použití
 
 ```php
-CheckboxColumn::make('is_active')
+CheckboxColumn::make('is_published')->label('Published')
 ```
+
+<!-- preview: table-column-surfaces -->
 
 Kliknutí se ukládá okamžitě a při odmítnutí zápisu se vrátí zpět s inline chybou
 (včetně konfliktu optimistického zámku — viz [Editace](editing.md)).

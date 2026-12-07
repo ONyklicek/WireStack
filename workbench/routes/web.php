@@ -14,6 +14,7 @@ use Workbench\App\Http\Middleware\SignInDemoUser;
 use Workbench\App\Http\Middleware\UseBarNavigation;
 use Workbench\App\Livewire\Dashboards\ShowOverview;
 use Workbench\App\Livewire\Pages\TaskBoard;
+use Workbench\App\Livewire\Previews\ActionPreview;
 use Workbench\App\Livewire\Previews\CorePreview;
 use Workbench\App\Livewire\Previews\FieldPreview;
 use Workbench\App\Livewire\Previews\FormPreview;
@@ -22,6 +23,8 @@ use Workbench\App\Livewire\Previews\InfolistPreview;
 use Workbench\App\Livewire\Previews\LayoutPreview;
 use Workbench\App\Livewire\Previews\ModalStackingPreview;
 use Workbench\App\Livewire\Previews\PanelPreview;
+use Workbench\App\Livewire\Previews\SalesDashboardPreview;
+use Workbench\App\Livewire\Previews\SchemaPreview;
 use Workbench\App\Livewire\Previews\SortablePreview;
 use Workbench\App\Livewire\Previews\SpaPlainPreview;
 use Workbench\App\Livewire\Previews\SpaTablePreview;
@@ -100,6 +103,25 @@ $screens = [
     'table-column-filters-value-list' => ['title' => 'Wire Table Column Filters · value list', 'subtitle' => 'filterAsValueList(): the role options read from the data, most common first, each with its count.', 'component' => TablePreview::class, 'variant' => 'column-filters-value-list'],
     'table-filters-above' => ['title' => 'Wire Table Filters · above the rows', 'subtitle' => 'FiltersLayout::AboveContentCollapsible in three columns, deferred behind Apply: an operator picker, a counted status list and date presets.', 'component' => TablePreview::class, 'variant' => 'filters-above'],
     'table-empty-state' => ['title' => 'Wire Table Empty State', 'subtitle' => 'The empty state with a way out of it: a link action, and one that opens a modal form — record-less, and repeated in the stacked card layout.', 'component' => TablePreview::class, 'variant' => 'empty-state'],
+    'table-display-columns' => ['title' => 'Wire Table Display Columns', 'subtitle' => 'StackedColumn, IconColumn per state, MetricColumn over a relation count, PollColumn and ButtonColumn.', 'component' => TablePreview::class, 'variant' => 'display-columns'],
+    'table-phone-column' => ['title' => 'Wire Table Phone Column', 'subtitle' => 'PhoneColumn: numbers from four countries, each grouped after its own prefix and linked for a dialler.', 'component' => TablePreview::class, 'variant' => 'phone-column'],
+    'table-badge-colors' => ['title' => 'Wire Table Badge Colors', 'subtitle' => 'BadgeColumn with one colour per task status.', 'component' => TablePreview::class, 'variant' => 'badge-colors'],
+    'table-badge-icons' => ['title' => 'Wire Table Badge Icons', 'subtitle' => 'BadgeColumn with a colour and an icon per priority.', 'component' => TablePreview::class, 'variant' => 'badge-icons'],
+    'table-badge-size' => ['title' => 'Wire Table Badge Size', 'subtitle' => 'BadgeColumn at xs beside one at lg.', 'component' => TablePreview::class, 'variant' => 'badge-size'],
+    'table-boolean-basic' => ['title' => 'Wire Table Boolean Column', 'subtitle' => 'BooleanColumn over a boolean and over a nullable timestamp.', 'component' => TablePreview::class, 'variant' => 'boolean-basic'],
+    'table-boolean-icons' => ['title' => 'Wire Table Boolean Icons', 'subtitle' => 'BooleanColumn with its own icons and colours for each side.', 'component' => TablePreview::class, 'variant' => 'boolean-icons'],
+    'table-boolean-labels' => ['title' => 'Wire Table Boolean Labels', 'subtitle' => 'BooleanColumn with a word beside each icon.', 'component' => TablePreview::class, 'variant' => 'boolean-labels'],
+    'table-money-column' => ['title' => 'Wire Table Money Column', 'subtitle' => 'MoneyColumn in the default currency, and without one under a heading that names it.', 'component' => TablePreview::class, 'variant' => 'money-column'],
+    'table-text-column' => ['title' => 'Wire Table Text Column', 'subtitle' => 'TextColumn sortable and searchable, and one copyable with an icon.', 'component' => TablePreview::class, 'variant' => 'text-column'],
+    'table-metric-trend' => ['title' => 'Wire Table Metric Trend', 'subtitle' => 'MetricColumn with a sparkline of what the customer has been billed, invoice by invoice.', 'component' => TablePreview::class, 'variant' => 'metric-trend'],
+    'table-poll-progress' => ['title' => 'Wire Table Poll Progress', 'subtitle' => 'PollColumn::forProgress(): a bar per task that polls until it reaches 100.', 'component' => TablePreview::class, 'variant' => 'poll-progress'],
+    'table-filter-select' => ['title' => 'Wire Table Select Filter', 'subtitle' => 'SelectFilter over invoice status.', 'component' => TablePreview::class, 'variant' => 'filter-select'],
+    'table-filter-text' => ['title' => 'Wire Table Text Filter', 'subtitle' => 'TextFilter over the customer name.', 'component' => TablePreview::class, 'variant' => 'filter-text'],
+    'table-filter-date' => ['title' => 'Wire Table Date Filter', 'subtitle' => 'DateFilter with presets over the issue date.', 'component' => TablePreview::class, 'variant' => 'filter-date'],
+    'table-undoable-delete' => ['title' => 'Wire Table Undoable Delete', 'subtitle' => 'DeleteBulkAction::undoable(): a soft delete whose notice offers Undo. Every load restores what the last delete took.', 'component' => TablePreview::class, 'variant' => 'undoable-delete'],
+    'table-export-defaults' => ['title' => 'Wire Table Export Defaults', 'subtitle' => 'ExportAction in the header, carrying the export configuration.', 'component' => TablePreview::class, 'variant' => 'export-defaults'],
+    'table-subrows-grand-total' => ['title' => 'Wire Table Sub-row Grand Total', 'subtitle' => 'A grand total in the main footer summed from a sub-row column, beside the per-invoice subtotal.', 'component' => TablePreview::class, 'variant' => 'subrows-grand-total'],
+    'table-ternary-range-filters' => ['title' => 'Wire Table Ternary And Range Filters', 'subtitle' => 'TernaryFilter with its own labels and NumberRangeFilter with bounds and a step.', 'component' => TablePreview::class, 'variant' => 'ternary-range-filters'],
     'table-column-surfaces' => ['title' => 'Wire Table Column Surfaces', 'subtitle' => 'ColorColumn (swatch, and a value it refuses to draw), RatingColumn with halves, TagsColumn with a "+N" overflow chip, and an inline-editable CheckboxColumn.', 'component' => TablePreview::class, 'variant' => 'column-surfaces'],
     'table-trashed-filter' => ['title' => 'Wire Table Trashed Filter', 'subtitle' => 'The soft-delete scope switch: live records, live + deleted, or deleted only.', 'component' => TablePreview::class, 'variant' => 'trashed-filter'],
     'table-image-gallery' => ['title' => 'Wire Table Image Gallery', 'subtitle' => 'ImageColumn: single image, an array as a gallery, and a stacked one capped with a "+N" chip.', 'component' => TablePreview::class, 'variant' => 'image-gallery'],
@@ -158,6 +180,14 @@ $screens = [
     'core-dropdown' => ['title' => 'Wire Core Dropdown', 'subtitle' => 'Generic dropdown that becomes a bottom sheet on mobile.', 'component' => CorePreview::class, 'variant' => 'dropdown'],
     'core-toasts' => ['title' => 'Wire Core Toasts', 'subtitle' => 'Toast countdown bar, actions, collapsible stack, max-visible cap, and a11y support.', 'component' => CorePreview::class, 'variant' => 'toasts'],
     'core-open-on' => ['title' => 'Wire Core openOn Modals', 'subtitle' => 'Modal, confirmation, and slide-over opened by a window event — no wire:model binding.', 'component' => CorePreview::class, 'variant' => 'open-on'],
+    'core-action-icon-button' => ['title' => 'Wire Core Action · icon button', 'subtitle' => 'iconButton() with a tooltip beside hideLabel(): the square icon button and the label-less one.', 'component' => ActionPreview::class, 'variant' => 'icon-button'],
+    'core-action-sizes' => ['title' => 'Wire Core Action · outlined & sizes', 'subtitle' => 'An outlined gray action, then the size scale xs → lg.', 'component' => ActionPreview::class, 'variant' => 'sizes'],
+    'core-modal-confirmation' => ['title' => 'Wire Core Modal · confirmation', 'subtitle' => 'requiresConfirmation() with a heading, description, icon and submit label — open.', 'component' => ActionPreview::class, 'variant' => 'confirmation'],
+    'core-modal-slide-over' => ['title' => 'Wire Core Modal · slide-over', 'subtitle' => 'A slide-over with a form, sticky header and footer — open.', 'component' => ActionPreview::class, 'variant' => 'slide-over'],
+    'core-modal-infolist' => ['title' => 'Wire Core Modal · infolist', 'subtitle' => 'ViewAction as a slide-over showing the record through an infolist — open.', 'component' => ActionPreview::class, 'variant' => 'infolist'],
+    'core-modal-footer-actions' => ['title' => 'Wire Core Modal · footer actions', 'subtitle' => 'modalFooterActions(): Save and Save & Close beside the modal\'s own buttons — open.', 'component' => ActionPreview::class, 'variant' => 'footer-actions'],
+    'core-toasts-only' => ['title' => 'Wire Core Toasts · containers only', 'subtitle' => 'The three toast containers and nothing else: the toasts are fired by the capture.', 'component' => CorePreview::class, 'variant' => 'toasts-only'],
+    'core-semantic-roles' => ['title' => 'Wire Core Semantic Roles', 'subtitle' => 'Buttons and badges in every role, with wire-core.colors re-pointed to teal / rose / amber / cyan.', 'component' => CorePreview::class, 'variant' => 'semantic-roles'],
     'widgets-polling' => ['title' => 'Wire Core Widgets', 'subtitle' => 'A four-widget dashboard where one widget polls: the tick must answer with that widget alone, not with the grid around it.', 'component' => WidgetPreview::class, 'variant' => 'polling'],
     'widgets-progress-list' => ['title' => 'Wire Core Progress &amp; List Widgets', 'subtitle' => 'The two pure-CSS widget types: a fill against a target and a short feed of records, with header actions, a filter and an empty state.', 'component' => WidgetPreview::class, 'variant' => 'progress-list'],
     'widgets-editable' => ['title' => 'Wire Core Widgets · Customisable', 'subtitle' => 'A dashboard the user rearranges: an explicit edit mode, drag to reorder through Livewire\'s own x-sort, size steppers, and save / cancel / reset.', 'component' => WidgetPreview::class, 'variant' => 'editable'],
@@ -166,9 +196,28 @@ $screens = [
     'widgets-overview' => ['title' => 'Wire Core Widgets', 'subtitle' => 'Stats overview and a chart widget composed into a dashboard grid.', 'component' => WidgetPreview::class, 'variant' => 'overview'],
     'widgets-chart' => ['title' => 'Wire Core Chart Widget', 'subtitle' => 'A single interactive Chart.js widget with heading and filter.', 'component' => WidgetPreview::class, 'variant' => 'chart'],
     'widgets-bar-chart' => ['title' => 'Wire Core Bar Chart Widget', 'subtitle' => 'Pure-CSS bar chart with finance, system, and horizontal progress modes.', 'component' => WidgetPreview::class, 'variant' => 'bar-chart'],
+    'widgets-progress' => ['title' => 'Wire Core Progress Widget', 'subtitle' => 'Two progress widgets: values against targets with a header action, and bars only.', 'component' => WidgetPreview::class, 'variant' => 'progress'],
+    'widgets-list' => ['title' => 'Wire Core List Widget', 'subtitle' => 'A short feed of records with a filter and a header action, beside an empty one.', 'component' => WidgetPreview::class, 'variant' => 'list'],
+    'widgets-table' => ['title' => 'Wire Core Table Widget', 'subtitle' => 'A TableWidget over the real invoices: the newest five, through the same column classes a full table uses.', 'component' => WidgetPreview::class, 'variant' => 'table'],
+    'widgets-custom' => ['title' => 'Wire Core Custom Widget', 'subtitle' => 'A CustomWidget that is its own Blade view.', 'component' => WidgetPreview::class, 'variant' => 'custom'],
+    'widgets-dashboard-page' => ['title' => 'Wire Core Customisable Dashboard Page', 'subtitle' => 'A real DashboardPage over a customisable() dashboard: the page draws its own Customise / Save / Cancel / Reset controls.', 'component' => SalesDashboardPreview::class, 'variant' => 'sales'],
+    'infolists-text' => ['title' => 'Wire Core Infolist · TextEntry', 'subtitle' => 'Every TextEntry format on one record: money, numeric, date, since, badge, copyable, limit, weight, prose and the two list forms.', 'component' => InfolistPreview::class, 'variant' => 'text'],
+    'infolists-icon' => ['title' => 'Wire Core Infolist · IconEntry', 'subtitle' => 'Boolean icons, overridden boolean icons, and a value-to-icon map.', 'component' => InfolistPreview::class, 'variant' => 'icon'],
+    'infolists-html' => ['title' => 'Wire Core Infolist · HtmlEntry', 'subtitle' => 'Stored editor markup printed as markup.', 'component' => InfolistPreview::class, 'variant' => 'html'],
+    'infolists-changes' => ['title' => 'Wire Core Infolist · ChangesEntry', 'subtitle' => 'A before-and-after diff as one table.', 'component' => InfolistPreview::class, 'variant' => 'changes'],
     'infolists-overview' => ['title' => 'Wire Core Infolist', 'subtitle' => 'Read-only record display with sections, a column grid, and formatted entries.', 'component' => InfolistPreview::class, 'variant' => 'overview'],
     'infolists-entries' => ['title' => 'Wire Core Infolist Entries', 'subtitle' => 'Gallery of every built-in infolist entry type bound to one record.', 'component' => InfolistPreview::class, 'variant' => 'entries'],
     'infolists-order' => ['title' => 'Wire Core Infolist Order Detail', 'subtitle' => 'A real order detail: Flex layout, badge/boolean/list entries, and header/entry/per-row actions.', 'component' => InfolistPreview::class, 'variant' => 'order'],
+    'core-callout-colors' => ['title' => 'Wire Core Callout · colours', 'subtitle' => 'One callout per shortcut: info, success, warning, danger.', 'component' => SchemaPreview::class, 'variant' => 'callout-colors'],
+    'core-callout-dismissible' => ['title' => 'Wire Core Callout · dismissible', 'subtitle' => 'A danger callout the user can close, client-side.', 'component' => SchemaPreview::class, 'variant' => 'callout-dismissible'],
+    'core-empty-state' => ['title' => 'Wire Core Empty State', 'subtitle' => 'Icon, heading, description and the action that gets the user out of it.', 'component' => SchemaPreview::class, 'variant' => 'empty-state'],
+    'core-section' => ['title' => 'Wire Core Section', 'subtitle' => 'A section with a label, a description, an icon and two columns.', 'component' => SchemaPreview::class, 'variant' => 'section'],
+    'core-section-settings' => ['title' => 'Wire Core Section · settings page', 'subtitle' => 'A plain section, an aside section and one that starts folded.', 'component' => SchemaPreview::class, 'variant' => 'section-settings'],
+    'core-fieldset' => ['title' => 'Wire Core Fieldset', 'subtitle' => 'A fieldset with a legend and three columns, the first field spanning the row.', 'component' => SchemaPreview::class, 'variant' => 'fieldset'],
+    'core-flex' => ['title' => 'Wire Core Flex', 'subtitle' => 'A filter bar: three controls sharing one row, bottom edges aligned.', 'component' => SchemaPreview::class, 'variant' => 'flex'],
+    'core-blade-tabs' => ['title' => 'Wire Core Tabs tag', 'subtitle' => 'The standalone tabs tag in a plain Blade view.', 'component' => LayoutPreview::class, 'variant' => 'blade-tabs'],
+    'core-blade-wizard' => ['title' => 'Wire Core Wizard tag', 'subtitle' => 'The standalone wizard tag in a plain Blade view.', 'component' => LayoutPreview::class, 'variant' => 'blade-wizard'],
+    'core-icons' => ['title' => 'Wire Core Icons', 'subtitle' => 'The same names from the default solid set and the outline: set.', 'component' => LayoutPreview::class, 'variant' => 'icons'],
     'panels-editable' => ['title' => 'Wire Core Editable Panel', 'subtitle' => 'A Model-backed record panel: toggle, select, and text edits write straight to the row with optimistic UI. Read-only email entry mixed in.', 'component' => PanelPreview::class, 'variant' => 'default'],
 ];
 
@@ -204,6 +253,27 @@ $fieldPreviews = [
     'radio-buttons' => 'Radio Buttons',
     'toggle' => 'Toggle',
     'color-picker' => 'Color Picker',
+    'radio-no-indicator' => 'Radio · cards without indicators',
+    'radio-inline' => 'Radio · inline',
+    'radio-descriptions' => 'Radio · descriptions',
+    'radio-option-colors' => 'Radio · per-option colours',
+    'radio-boolean' => 'Radio · boolean',
+    'toggle-colours' => 'Toggle · colours and icons',
+    'slider-color' => 'Slider · colour',
+    'slider-no-value' => 'Slider · no value badge',
+    'rating-half' => 'Rating · half stars',
+    'rating-scale' => 'Rating · three stars',
+    'rating-colour' => 'Rating · colour',
+    'otp-masked' => 'OTP · masked',
+    'signature-ink' => 'Signature · size and ink',
+    'signature-canvas' => 'Signature · painted canvas',
+    'markdown-live' => 'Markdown · live preview',
+    'code-no-lines' => 'Code editor · no line numbers',
+    'file-upload-avatar' => 'File upload · avatar',
+    'select-multiple' => 'Select · multiple',
+    'tiptap-toolbar' => 'TipTap · custom toolbar',
+    'tiptap-no-toolbar' => 'TipTap · no toolbar',
+    'color-picker-swatches' => 'Color Picker · swatches',
     'slider' => 'Slider',
     'tags' => 'Tags',
     'rating' => 'Rating',
@@ -225,6 +295,10 @@ $fieldPreviews = [
     'file-upload' => 'File Upload',
     'file-upload-auto' => 'File Upload (centre crop)',
     'file-upload-document' => 'File Upload · documents',
+    'alert' => 'Alert',
+    'button' => 'Button',
+    'placeholder' => 'Placeholder',
+    'html' => 'Html',
 ];
 
 // Pages that are not a captured component preview but still belong on the index.

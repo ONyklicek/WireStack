@@ -7,12 +7,16 @@ namespace Workbench\App\Livewire\Previews;
 use Livewire\Component;
 use NyonCode\WireCore\Actions\Action;
 use NyonCode\WireCore\Foundation\Components\LayoutComponent;
+use NyonCode\WireForms\Components\Button;
 use NyonCode\WireForms\Components\Checkbox;
 use NyonCode\WireForms\Components\CheckboxList;
 use NyonCode\WireForms\Components\CodeEditor;
 use NyonCode\WireForms\Components\ColorPicker;
 use NyonCode\WireForms\Components\DateRangePicker;
 use NyonCode\WireForms\Components\DateTimePicker;
+use NyonCode\WireForms\Components\Display\Alert;
+use NyonCode\WireForms\Components\Display\Html;
+use NyonCode\WireForms\Components\Display\Placeholder;
 use NyonCode\WireForms\Components\Field;
 use NyonCode\WireForms\Components\FileUpload;
 use NyonCode\WireForms\Components\KeyValue;
@@ -56,6 +60,7 @@ class FieldPreview extends Component
         $this->field = $variant;
         $this->data = [
             'name' => 'Amelia Stone',
+            'title' => 'Quarterly report 2026',
             'snippet' => "public function handle(): void\n{\n    // Tab indents here.\n}",
             'subject_type' => null,
             'subject_id' => null,
@@ -111,7 +116,28 @@ class FieldPreview extends Component
             'touch_tags' => [],
             'due_on' => null,
         ];
+
+        // State a variant needs that the shared seed would contradict.
+        $this->data = array_replace($this->data, self::VARIANT_STATE[$variant] ?? []);
     }
+
+    /** @var array<string, array<string, mixed>> */
+    private const VARIANT_STATE = [
+        'radio-inline' => ['size' => 'm'],
+        'radio-boolean' => ['newsletter' => true],
+        'toggle-colours' => ['notifications_enabled' => true],
+        'slider-color' => ['volume' => 65, 'health' => 80],
+        'slider-no-value' => ['threshold' => 40],
+        'rating-half' => ['rating' => 3.5],
+        'rating-scale' => ['priority' => 2],
+        'rating-colour' => ['satisfaction' => 4],
+        'otp-masked' => ['pin' => '2846'],
+        'markdown-live' => ['article' => "## Release 2.11\n\nThe table remembers **column widths** per user.\n\n- Faster exports\n- Undo for bulk delete"],
+        'code-no-lines' => ['query' => "select id, number, total\nfrom invoices\nwhere status = 'overdue'\norder by issued_at desc;"],
+        'select-multiple' => ['tags' => ['laravel', 'livewire']],
+        'tiptap-toolbar' => ['content' => '<h2>Onboarding</h2><p>Every new member gets <strong>edit</strong> access for the first week.</p>'],
+        'tiptap-no-toolbar' => ['content' => '<p>Thanks for the quick turnaround on the March invoices.</p>'],
+    ];
 
     public function form(Form $form): Form
     {
@@ -260,12 +286,22 @@ class FieldPreview extends Component
             ];
         }
 
+        if ($field === 'slider-color') {
+            return [
+                Slider::make('volume')
+                    ->color('#f59e0b'),
+
+                Slider::make('health')
+                    ->color('rgb(16 185 129)'),
+            ];
+        }
+
         if ($field === 'radio-sizes') {
             return [
                 Radio::make('size_sm')->label('Small')->options(['a' => 'Left', 'b' => 'Center', 'c' => 'Right'])
                     ->icons(['a' => 'bars-3-bottom-left', 'b' => 'bars-3', 'c' => 'bars-3-bottom-right'])
                     ->buttons()->inline()->sm(),
-                Radio::make('size_md')->label('Medium (default)')->options(['a' => 'Left', 'b' => 'Center', 'c' => 'Right'])
+                Radio::make('size_md')->label('Medium')->options(['a' => 'Left', 'b' => 'Center', 'c' => 'Right'])
                     ->icons(['a' => 'bars-3-bottom-left', 'b' => 'bars-3', 'c' => 'bars-3-bottom-right'])
                     ->buttons()->inline()->md(),
                 Radio::make('size_lg')->label('Large')->options(['a' => 'Left', 'b' => 'Center', 'c' => 'Right'])
@@ -279,17 +315,76 @@ class FieldPreview extends Component
         if ($field === 'checkbox-list-choices') {
             return [
                 CheckboxList::make('permissions')
-                    ->label('Segmented')
-                    ->helperText('Several options can be active at once.')
+                    ->label('Permissions')
+                    ->helperText('Several can be active at once.')
                     ->options(['view' => 'View', 'create' => 'Create', 'edit' => 'Edit', 'delete' => 'Delete'])
                     ->segmented(),
                 CheckboxList::make('skills_choice')
-                    ->label('Buttons')
+                    ->label('Skills')
                     ->options(['php' => 'PHP', 'js' => 'JavaScript', 'css' => 'CSS'])
                     ->icons(['php' => 'code-bracket'])
                     ->colors(['php' => 'danger'])
                     ->buttons()
                     ->inline(),
+            ];
+        }
+
+        // The display components: none binds to state, so each preview shows
+        // one in the company it keeps — beside the inputs it explains.
+        if ($field === 'alert') {
+            return [
+                Alert::make('alert_info')->info()->icon('outline:information-circle')
+                    ->title('Changes apply to every user')
+                    ->message('The new role takes effect at the next sign-in.'),
+                Alert::make('alert_success')->success()->icon('outline:check-circle')
+                    ->title('Domain verified')
+                    ->message('Mail from this domain is now delivered.'),
+                Alert::make('alert_warning')->warning()->icon('outline:exclamation-triangle')
+                    ->title('This cannot be undone')
+                    ->message('Deleting the project removes every task in it.')
+                    ->dismissible(),
+                Alert::make('alert_danger')->danger()->icon('outline:x-circle')
+                    ->title('Account suspended')
+                    ->message('Billing failed three times. Update the card to restore access.'),
+            ];
+        }
+
+        if ($field === 'button') {
+            return [
+                TextInput::make('title')->label('Title'),
+                Button::make('generate_slug')
+                    ->label('Generate slug')
+                    ->icon('outline:sparkles')
+                    ->action(fn () => null),
+                Button::make('verify')
+                    ->label('Verify now')
+                    ->icon('outline:check', 'after')
+                    ->color('success')
+                    ->action(fn () => null),
+            ];
+        }
+
+        if ($field === 'placeholder') {
+            return [
+                Placeholder::make('reference')
+                    ->label('Reference')
+                    ->content('INV-2026-0184'),
+                TextInput::make('name')->label('Customer'),
+                Placeholder::make('total')
+                    ->label('Total')
+                    ->content('1 234,50 CZK')
+                    ->helperText('Shown for reference; not submitted with the form.'),
+            ];
+        }
+
+        if ($field === 'html') {
+            return [
+                Html::heading('Billing details'),
+                Html::paragraph('We never store card numbers.'),
+                TextInput::make('name')->label('Name on the invoice'),
+                Html::divider(),
+                Html::heading('Contact', 3),
+                TextInput::make('phone')->label('Contact phone'),
             ];
         }
 
@@ -307,48 +402,48 @@ class FieldPreview extends Component
             // Core editor: no opt-in extensions, so only the base ESM entry + the
             // shared core chunk load (the addon chunk is never injected).
             'tiptap' => TiptapEditor::make('bio')
-                ->label('Rich text (core only)')
-                ->helperText('Core editor — the tables/images addon chunk is not loaded.'),
+                ->label('Description')
+                ->helperText('Saved as HTML. Tables and images are opt-in extensions.'),
 
             // A pre-formatted starting document. `intro` is deliberately absent
             // from $data, so nothing seeded it server-side — the editor itself
             // has to open on ->default() and push it back into Livewire.
             'tiptap-default' => TiptapEditor::make('intro')
-                ->label('Rich text with a default document')
-                ->default('<h2>Zápis z porady</h2><p>Nějaký <strong>text</strong>.</p><ul><li>První bod</li></ul>')
-                ->helperText('Opens on the ->default() markup when the bound state is empty.'),
+                ->label('Meeting notes')
+                ->default('<h2>Weekly sync</h2><p>Release <strong>2.11</strong> moves to Thursday.</p><ul><li>Docs review on Tuesday</li></ul>')
+                ->helperText('Opens on the default document while the field is empty.'),
 
             // Two models under one trigger — the case a single ->model() could not
             // express, and the reason a mention stores a morph type beside its id.
             'tiptap-mentions' => TiptapEditor::make('bio')
-                ->label('Rich text with mentions')
+                ->label('Comment')
                 ->mentions(
                     Mention::make('@')->source(
-                        Source::make(User::class)->titleAttribute('name')->label('Lidé'),
+                        Source::make(User::class)->titleAttribute('name')->label('People'),
                     ),
                     Mention::make('#')->sources([
-                        Source::make(Task::class)->titleAttribute('title')->label('Úkoly'),
-                        Source::make(Invoice::class)->titleAttribute('number')->label('Faktury'),
+                        Source::make(Task::class)->titleAttribute('title')->label('Tasks'),
+                        Source::make(Invoice::class)->titleAttribute('number')->label('Invoices'),
                     ]),
                 )
                 ->helperText('Type @ for people, # for tasks and invoices.'),
 
             'tiptap-tables' => TiptapEditor::make('bio')
-                ->label('Rich text with tables')
+                ->label('Article')
                 ->withTables()
                 ->withImages()
-                ->helperText('Enables the opt-in extension addon chunk.'),
+                ->helperText('Tables and images switched on: two more buttons at the end of the toolbar.'),
 
             // The two older editors: both title their toolbars from the same
             // shared vocabulary as TipTap, and RichEditor's link prompt is
             // rendered into its x-data — which only a browser can vouch for.
             'rich-editor' => RichEditor::make('bio')
-                ->label('Rich text (execCommand)')
-                ->helperText('Toolbar titles and the link prompt come from wire-forms::fields.editor.*.'),
+                ->label('Description')
+                ->helperText('Saved as HTML.'),
 
             'markdown-editor' => MarkdownEditor::make('bio')
-                ->label('Markdown')
-                ->helperText('Toolbar titles and the Write/Preview tabs share the same vocabulary.'),
+                ->label('Release notes')
+                ->helperText('Saved as Markdown; Preview renders it.'),
 
             'select' => Select::make('role')
                 ->label('Workspace role')
@@ -472,7 +567,7 @@ class FieldPreview extends Component
             // Filament-style per-breakpoint columns: 1 on phones, 2 from md, 4 from xl.
             'checkbox-list-responsive' => CheckboxList::make('permissions')
                 ->label('Permissions')
-                ->helperText('Per-breakpoint columns: 1 / md:2 / xl:4.')
+                ->helperText('What members of this role may do.')
                 ->options([
                     'view' => 'View records',
                     'create' => 'Create records',
@@ -537,7 +632,7 @@ class FieldPreview extends Component
 
             'radio-color' => Radio::make('priority')
                 ->label('Priority')
-                ->helperText('Any accent color via ->color().')
+                ->helperText('Sets the order on the support queue.')
                 ->options([
                     'low' => 'Low',
                     'normal' => 'Normal',
@@ -593,6 +688,13 @@ class FieldPreview extends Component
                 ->label('Brand color')
                 ->helperText('Used across buttons, links, and highlights.')
                 ->rgb()
+                ->swatches(['#ef4444', '#f97316', '#f59e0b', '#22c55e', '#3b82f6', '#a855f7']),
+
+            // The docs' shot of the same field in its default notation; the one
+            // above stays rgb() for the driver that checks the conversion.
+            'color-picker-swatches' => ColorPicker::make('brand_color')
+                ->label('Brand color')
+                ->helperText('Used across buttons, links, and highlights.')
                 ->swatches(['#ef4444', '#f97316', '#f59e0b', '#22c55e', '#3b82f6', '#a855f7']),
 
             'slider' => Slider::make('volume')
@@ -725,6 +827,96 @@ class FieldPreview extends Component
                 ->label('Attachment')
                 ->helperText('A contract, an export, an archive — anything but a picture.')
                 ->multiple(),
+
+            // Variants the docs show one section each, written exactly as the
+            // section's code so the shot is what the code draws.
+            'radio-no-indicator' => Radio::make('plan')
+                ->options(['free' => 'Free', 'pro' => 'Pro', 'team' => 'Team'])
+                ->cards()
+                ->hideIndicator(),
+
+            'radio-inline' => Radio::make('size')
+                ->options(['s' => 'S', 'm' => 'M', 'l' => 'L'])
+                ->inline(),
+
+            'radio-descriptions' => Radio::make('plan')
+                ->options([
+                    'free' => 'Free',
+                    'pro' => 'Professional',
+                ])
+                ->descriptions([
+                    'free' => 'Limited features, no support',
+                    'pro' => 'All features, priority support',
+                ]),
+
+            'radio-option-colors' => Radio::make('priority')
+                ->options(['low' => 'Low', 'normal' => 'Normal', 'high' => 'High'])
+                ->colors(['low' => 'gray', 'normal' => 'info', 'high' => 'danger'])
+                ->cards(),
+
+            'radio-boolean' => Radio::make('newsletter')
+                ->boolean(),
+
+            'toggle-colours' => Toggle::make('notifications_enabled')
+                ->label('Notifications')
+                ->onColor('success')
+                ->offColor('danger')
+                ->onIcon('outline:check')
+                ->offIcon('outline:x-mark'),
+
+            'slider-no-value' => Slider::make('threshold')
+                ->showValue(false),
+
+            'rating-half' => Rating::make('rating')
+                ->allowHalf(),
+
+            'rating-scale' => Rating::make('priority')
+                ->max(3),
+
+            'rating-colour' => Rating::make('satisfaction')
+                ->color('success'),
+
+            'otp-masked' => OtpInput::make('pin')
+                ->length(4)
+                ->masked(),
+
+            'signature-ink' => SignaturePad::make('signature')
+                ->height(240)
+                ->penColor('#1d4ed8')
+                ->penWidth(3),
+
+            'signature-canvas' => SignaturePad::make('signature')
+                ->backgroundColor('#fffbeb'),
+
+            'markdown-live' => MarkdownEditor::make('article')
+                ->livePreview(),
+
+            'code-no-lines' => CodeEditor::make('query')
+                ->language('sql')
+                ->withLineNumbers(false),
+
+            'file-upload-avatar' => FileUpload::make('avatar')
+                ->avatar(),
+
+            'select-multiple' => Select::make('tags')
+                ->multiple()
+                ->maxItems(5)
+                ->minItems(1)
+                ->options(['laravel' => 'Laravel', 'livewire' => 'Livewire', 'alpine' => 'Alpine.js', 'tailwind' => 'Tailwind CSS']),
+
+            'tiptap-toolbar' => TiptapEditor::make('content')
+                ->toolbarButtons([
+                    'bold', 'italic', 'underline',
+                    '|',
+                    'h2', 'h3',
+                    '|',
+                    'bulletList', 'orderedList',
+                    '|',
+                    'link', 'undo', 'redo',
+                ]),
+
+            'tiptap-no-toolbar' => TiptapEditor::make('content')
+                ->disableAllToolbarButtons(),
 
             default => TextInput::make('name')
                 ->label('Full name')
