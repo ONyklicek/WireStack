@@ -20,7 +20,7 @@ button can read and write other fields:
 ```php
 Button::make('generate_slug')
     ->label('Generate slug')
-    ->icon('heroicon-o-sparkles')
+    ->icon('outline:sparkles')
     ->action(fn ($get, $set) => $set('slug', Str::slug((string) $get('title'))))
 ```
 
@@ -32,7 +32,7 @@ palette as table and modal actions:
 ```php
 Button::make('verify')
     ->label('Verify now')
-    ->icon('heroicon-o-check', 'after')  // icon position: 'before' (default) or 'after'
+    ->icon('outline:check', 'after')  // icon position: 'before' (default) or 'after'
     ->color('success')                   // any palette colour
     ->size('lg')                         // 'xs' | 'sm' | 'md' | 'lg'
     ->outlined()

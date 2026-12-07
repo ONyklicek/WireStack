@@ -20,7 +20,7 @@ tlačítko může číst a zapisovat jiná pole:
 ```php
 Button::make('generate_slug')
     ->label('Generate slug')
-    ->icon('heroicon-o-sparkles')
+    ->icon('outline:sparkles')
     ->action(fn ($get, $set) => $set('slug', Str::slug((string) $get('title'))))
 ```
 
@@ -32,7 +32,7 @@ barev jako akce tabulky a modalu:
 ```php
 Button::make('verify')
     ->label('Verify now')
-    ->icon('heroicon-o-check', 'after')  // pozice ikony: 'before' (výchozí) nebo 'after'
+    ->icon('outline:check', 'after')  // pozice ikony: 'before' (výchozí) nebo 'after'
     ->color('success')                   // libovolná barva palety
     ->size('lg')                         // 'xs' | 'sm' | 'md' | 'lg'
     ->outlined()

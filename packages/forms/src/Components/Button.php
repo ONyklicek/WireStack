@@ -27,7 +27,7 @@ use NyonCode\WireForms\Concerns\InteractsWithFieldActions;
  *
  *     Button::make('generate_slug')
  *         ->label('Generate')
- *         ->icon('heroicon-o-sparkles')
+ *         ->icon('outline:sparkles')
  *         ->action(fn ($get, $set) => $set('slug', Str::slug($get('title') ?? '')));
  */
 class Button extends Field

@@ -115,11 +115,11 @@ use NyonCode\WireCore\Actions\Action;
 TextInput::make('company')
     ->suffixAction(
         Action::make('lookup')
-            ->icon('heroicon-o-magnifying-glass')
+            ->icon('outline:magnifying-glass')
             ->action(fn ($get, $set) => $set('company', lookupCompany($get('company')))),
     )
     ->hintAction(
-        Action::make('help')->icon('heroicon-o-question-mark-circle'),
+        Action::make('help')->icon('outline:question-mark-circle'),
     );
 ```
 
