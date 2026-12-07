@@ -11,6 +11,7 @@ use NyonCode\WireCore\Core\Plugin\PluginManager;
 use NyonCode\WireCore\Foundation\Setup\SetupRegistry;
 use NyonCode\WireModuleAudit\Install\RecordAuditTrail;
 use NyonCode\WireModuleAudit\Support\AuditLog;
+use NyonCode\WireModuleAudit\Support\LogTables;
 
 /**
  * A module that arrives as a package — the same shape wire-module-users has.
@@ -40,6 +41,10 @@ class WireModuleAuditServiceProvider extends PackageServiceProvider
                 // Recording lives in another package's config, so this module can be
                 // installed, work perfectly, and show an empty table for ever.
                 SetupRegistry::instance()->register(RecordAuditTrail::class);
+
+                // Whether the log table is there, asked of the schema once a
+                // request rather than once a question.
+                $this->app->scoped(LogTables::class);
             })
             ->hasConfig()
             ->hasTranslations()

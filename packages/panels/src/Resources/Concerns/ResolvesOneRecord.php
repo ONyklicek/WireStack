@@ -6,7 +6,9 @@ namespace NyonCode\WirePanels\Resources\Concerns;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Livewire\Attributes\Locked;
 use NyonCode\WireCore\Core\Data\RecordContract;
+use NyonCode\WireCore\Foundation\Attributes\ServerOnly;
 use NyonCode\WirePanels\Exceptions\ResourcePageException;
 use NyonCode\WirePanels\Resources\Support\TrashedRecords;
 
@@ -25,7 +27,14 @@ use NyonCode\WirePanels\Resources\Support\TrashedRecords;
  */
 trait ResolvesOneRecord
 {
-    /** The record's key. Public because Livewire carries it across requests. */
+    /**
+     * The record's key. Public because Livewire carries it across requests.
+     *
+     * Locked: the page was opened, and authorized, for this key. One written back
+     * from the browser would point every later round trip at a record nobody
+     * opened.
+     */
+    #[Locked]
     public mixed $record = null;
 
     public function mount(mixed $record = null): void
@@ -34,7 +43,37 @@ trait ResolvesOneRecord
 
         $this->abortUnlessRecordExists();
 
+        $this->authorizeRecordAccess();
+
         $this->mountedRecord();
+    }
+
+    /**
+     * Hook for asking whether the signed-in user may open this record, once it
+     * is known to exist — the view page asks the policy's `view`, the edit page
+     * its `update`. Nothing by default, for a page of your own.
+     */
+    protected function authorizeRecordAccess(): void {}
+
+    /**
+     * The record this page would find for `$key`, without opening the page.
+     *
+     * How a page that depends on this one's record — a nested resource's page,
+     * finding its parent — asks this page's own question, scope and all, rather
+     * than looking the key up bare. Server-only: the browser does not get to
+     * look records up by key through a page it has open.
+     */
+    #[ServerOnly]
+    public function recordForKey(mixed $key): Model|RecordContract|null
+    {
+        $previous = $this->record;
+        $this->record = $key;
+
+        try {
+            return $this->resolveRecord();
+        } finally {
+            $this->record = $previous;
+        }
     }
 
     /**

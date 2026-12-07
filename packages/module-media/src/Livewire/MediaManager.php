@@ -151,12 +151,17 @@ class MediaManager extends Component
 
     public bool $creatingFolder = false;
 
-    /** The file whose name is being edited, if any. */
+    /**
+     * The file whose name is being edited, if any. Locked, like the two below:
+     * only the methods that asked the policy set it.
+     */
+    #[Locked]
     public ?int $renamingId = null;
 
     public string $renamingName = '';
 
     /** The file whose details are open in the side panel. */
+    #[Locked]
     public ?int $detailId = null;
 
     public string $detailAlt = '';
@@ -408,9 +413,13 @@ class MediaManager extends Component
      */
     public function confirmPick(): void
     {
+        // The selection is bound to checkboxes, so it is whatever the browser
+        // sent: each file is asked about before its URL is handed over.
         $chosen = Media::query()
             ->whereIn('id', $this->selected)
             ->get()
+            ->filter(static fn (Media $media): bool => MediaAccess::allows('view', $media))
+            ->values()
             ->map(static fn (Media $media): array => [
                 'id' => $media->getKey(),
                 'url' => $media->url(),
@@ -674,6 +683,13 @@ class MediaManager extends Component
     public function startRenaming(int $id): void
     {
         $media = Media::findOrFail($id);
+
+        // Its name is in the answer, so an id is not enough here either.
+        if (MediaAccess::denies('view', $media)) {
+            $this->notifyError(__('wire-module-media::messages.not_allowed'));
+
+            return;
+        }
 
         $this->renamingId = $id;
         $this->renamingName = (string) $media->name;
@@ -977,7 +993,10 @@ class MediaManager extends Component
 
         // Loaded once and passed to both the panel and its usage list: two
         // lookups of the same row is one more than the panel needs.
+        // Asked again on every render: the panel stays open while what the user
+        // may see changes under it.
         $detail = $this->detailId === null ? null : Media::find($this->detailId);
+        $detail = $detail !== null && MediaAccess::allows('view', $detail) ? $detail : null;
 
         return view('wire-module-media::manager', [
             'files' => $files,

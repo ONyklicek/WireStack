@@ -108,12 +108,13 @@ Each item: `['value' => string|int, 'order' => int]`
 
 Only the rows that moved are sent — the range between the first and last position that changed, not the whole page. That is safe for the same reason the redistribution below is: rows the write is not told about keep the slots they had. A drag that moves one row three places costs four writes whether the table shows twenty rows or twenty thousand.
 
-`order` is the row's new position on screen, not the value written. The dragged rows keep the set of order values they already held, redistributed in the new visual sequence, so a drag over a searched, filtered or paginated subset cannot move the rows it does not show — see [Reordering a narrowed list](row-sorting.md#reordering-a-narrowed-list). The positions are written verbatim only when the order column is null or constant and has nothing to redistribute.
+`order` is the row's new position on screen, not the value written. The dragged rows keep the set of order values they already held, redistributed in the new visual sequence, so a drag over a searched, filtered or paginated subset cannot move the rows it does not show — see [Reordering a narrowed list](row-sorting.md#reordering-a-narrowed-list). When the dragged rows hold no usable slots (a `null`, a shared value, a value a row outside the slice also holds), the whole scoped set is renumbered `1..n` in the order it is shown, with the dragged rows placed among it; the slice's own positions are never written on their own.
 
 No-op if:
 - The table is not reorderable
 - The table is not in reorder mode (`$isReordering === false`)
 - A row's key falls outside the table's base query (it is dropped from the write)
+- The payload is not a list of `{value, order}` items with a non-empty string or integer `value` (refused whole, before `beforeReorder()` runs)
 
 #### `reorderColumns(array $columnOrder): void`
 
@@ -248,6 +249,7 @@ Delete the column order record for a user + model + table combination.
 | `animation` | `int` | `150` | Drag animation duration in milliseconds |
 | `user_model` | `string` | `'App\\Models\\User'` | User model class for column order relationships |
 | `user_key_type` | `string` | `'id'` | Primary key type of the user model, used by the migration to type the `user_id` column. Use `'uuid'` or `'ulid'` for non-integer auth keys |
+| `reorder_limit` | `?int` | `1000` | The most rows reorder mode loads when it drops pagination, in order-column order. `0` or `null` loads them all |
 
 ---
 
@@ -272,9 +274,11 @@ Alpine has already started — a `wire:navigate` visit, a lazily rendered table,
 
 - `isReordering` is entangled with the Livewire `$isReordering` property via `@entangle`
 - When `isReordering` changes, the component automatically initializes or destroys SortableJS on the `<tbody>`
-- Drag handles are dynamically added/removed from the DOM
-- Column sorting is always active when `columnReorderable` is `true` (independent of reorder mode)
-- After Livewire updates the table, SortableJS is re-initialized
+- Drag handles are dynamically added/removed from the DOM, on the direct `tr[data-row-key]` rows of the table's own `<tbody>` only; other body rows (a sub-row panel) get a spacer cell
+- A focused handle moves its row with `ArrowUp` / `ArrowDown` and sends the same payload as a drag
+- Every `wire:poll…` attribute on the component is paused for the length of a drag
+- Column sorting is always active when `columnReorderable` is `true` (independent of reorder mode); a pointerdown on a column's resize grip does not start a column drag
+- The SortableJS instance is kept across Livewire morphs that keep the `<tbody>`, and re-initialized when it is replaced
 
 ---
 

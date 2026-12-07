@@ -63,6 +63,10 @@ const wireSearchableSelect = (config = {}) => ({
     initialOptions: {},
     options: {},
     order: [],
+    // value => { description, group }: the optional third and fourth element of
+    // a pair. Only what the seed brought; a remote result or a created option
+    // has neither, and lists as a plain row.
+    details: {},
     // Remote search: the values the server answered for the current term, in
     // its order. `options` stays the label map (seed + every result), so the
     // trigger keeps reading a selection the term no longer matches, while the
@@ -159,6 +163,11 @@ const wireSearchableSelect = (config = {}) => ({
      * value it had, and an unchanged value wakes no watcher.
      */
     commitSelection(value) {
+        // Only an editable table cell hands its selection on (`commit`). A select
+        // entangled with a Livewire property already holds it in `selected`;
+        // calling a commit it never had threw on every pick and every clear.
+        if (typeof config.commit !== 'function') return
+
         config.commit(value)
 
         const held = window.Alpine.evaluate(this.$el, config.stateKey)
@@ -167,8 +176,13 @@ const wireSearchableSelect = (config = {}) => ({
 
     seed(pairs) {
         this.order = pairs.map(([value]) => String(value))
-        this.initialOptions = Object.fromEntries(pairs)
+        this.initialOptions = Object.fromEntries(pairs.map(([value, label]) => [value, label]))
         this.options = this.initialOptions
+        this.details = Object.fromEntries(
+            pairs
+                .filter((pair) => pair.length > 2)
+                .map(([value, , description, group]) => [String(value), { description: description ?? null, group: group ?? null }])
+        )
     },
 
     /** The column's shared list, looked up inside this component only: two tables may share a column name. */
@@ -262,7 +276,37 @@ const wireSearchableSelect = (config = {}) => ({
         }
         if (this.remote || ! this.search) return this.orderedOptions
         const matches = searchMatcher(this.search)
-        return this.orderedOptions.filter(([, label]) => matches(label))
+        // The label, the line under it and the heading over it: `invoices`
+        // finds the Invoices group, `invoices view` the one row in it.
+        return this.orderedOptions.filter(([value, label]) => {
+            const detail = this.details[value]
+
+            return matches(detail ? [label, detail.description, detail.group].filter(Boolean).join(' ') : label)
+        })
+    },
+
+    /**
+     * What the list draws: the filtered options, with a heading row wherever
+     * the group changes. `index` is the option's place among the options alone
+     * — the one `activeIndex` and the keyboard count — and a heading has none.
+     */
+    get filteredRows() {
+        const rows = []
+        let group = null
+
+        this.filteredOptions.forEach(([value, label], index) => {
+            const detail = this.details[value] ?? null
+            const next = detail?.group ?? null
+
+            if (next !== group && next !== null) {
+                rows.push({ key: 'group:' + next + ':' + index, heading: next })
+            }
+
+            group = next
+            rows.push({ key: value, heading: null, value, label, description: detail?.description ?? null, index })
+        })
+
+        return rows
     },
 
     get filteredKeys() {

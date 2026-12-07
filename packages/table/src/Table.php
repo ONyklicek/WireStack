@@ -19,11 +19,14 @@ use NyonCode\WireCore\Core\Plugin\PluginManager;
 use NyonCode\WireCore\Core\Query\Search\SearchConfig;
 use NyonCode\WireCore\Core\Support\Trans;
 use NyonCode\WireCore\Foundation\Concerns\HasColor;
+use NyonCode\WireCore\Foundation\Concerns\HasEmptyStateHeading;
 use NyonCode\WireCore\Foundation\Concerns\HasSheetOnMobile;
+use NyonCode\WireCore\Foundation\Contracts\Polls;
 use NyonCode\WireCore\Foundation\Icons\Icon;
 use NyonCode\WireCore\Foundation\Icons\IconManager;
 use NyonCode\WireCore\Foundation\Preferences\Contracts\PreferenceDriver;
 use NyonCode\WireCore\Foundation\Routing\ClientNavigation;
+use NyonCode\WireCore\Foundation\Support\EvaluatesClosures;
 use NyonCode\WireCore\Foundation\Support\IslandViewScope;
 use NyonCode\WireCore\Foundation\ValueObjects\ShortcutHint;
 use NyonCode\WireCore\Foundation\View\Skeleton;
@@ -33,6 +36,7 @@ use NyonCode\WireTable\Columns\Column;
 use NyonCode\WireTable\Concerns\CanSelectRecords;
 use NyonCode\WireTable\Concerns\HasSqlDebug;
 use NyonCode\WireTable\Concerns\WithTable;
+use NyonCode\WireTable\Data\OrderedChunks;
 use NyonCode\WireTable\Exceptions\TableConfigurationException;
 use NyonCode\WireTable\Exceptions\TableHasNoHostException;
 use NyonCode\WireTable\Exceptions\TableIntrospectionException;
@@ -46,7 +50,7 @@ use Throwable;
 
 /** @phpstan-consistent-constructor */
 #[\AllowDynamicProperties]
-class Table implements Htmlable
+class Table implements Htmlable, Polls
 {
     use Concerns\CollapsesActionsOnMobile;
     use Concerns\HasColumnFilterLayout;
@@ -61,6 +65,8 @@ class Table implements Htmlable
     use Concerns\HasSubRows;
     use Concerns\HasTableActions;
     use Concerns\StacksOnMobile;
+    use EvaluatesClosures;
+    use HasEmptyStateHeading;
     use HasSheetOnMobile;
     use HasSqlDebug;
     use Macroable;
@@ -154,11 +160,11 @@ class Table implements Htmlable
 
     protected string $defaultSortDirection = 'asc';
 
-    protected ?string $emptyStateHeading = null;
+    // $emptyStateHeading comes from Foundation\Concerns\HasEmptyStateHeading.
 
-    protected ?string $emptyStateDescription = null;
+    protected string|Closure|null $emptyStateDescription = null;
 
-    protected ?string $emptyStateIcon = null;
+    protected string|Closure|null $emptyStateIcon = null;
 
     /** Resolved lazily from `config('wire-table.defaults.striped')`. */
     protected ?bool $striped = null;
@@ -451,6 +457,23 @@ class Table implements Htmlable
      */
     public function getColumns(): array
     {
+        return array_filter(
+            $this->columnSet()->all(),
+            static fn (Column $column): bool => ! $column->isFullyHidden(),
+        );
+    }
+
+    /**
+     * Every declared column, including those `hidden()` took out of the table.
+     *
+     * For tooling that describes the declaration; everything that renders,
+     * queries, exports or restores state reads {@see getColumns()}, where a
+     * fully hidden column does not exist.
+     *
+     * @return array<int, Column>
+     */
+    public function getDeclaredColumns(): array
+    {
         return $this->columnSet()->all();
     }
 
@@ -461,7 +484,9 @@ class Table implements Htmlable
      */
     public function findColumn(string $name): ?Column
     {
-        return $this->columnSet()->find($name);
+        $column = $this->columnSet()->find($name);
+
+        return $column === null || $column->isFullyHidden() ? null : $column;
     }
 
     /** This table's columns as a set, empty until {@see columns()} says otherwise. */
@@ -1030,28 +1055,45 @@ class Table implements Htmlable
         return $this->defaultSortDirection;
     }
 
-    public function emptyState(?string $heading = null, ?string $description = null, string|Icon|null $icon = null): static
+    /** Set the empty state's heading, description and icon at once (each a value or a Closure). */
+    public function emptyState(string|Closure|null $heading = null, string|Closure|null $description = null, string|Icon|Closure|null $icon = null): static
     {
-        $this->emptyStateHeading = $heading;
+        return $this->emptyStateHeading($heading)
+            ->emptyStateDescription($description)
+            ->emptyStateIcon($icon);
+    }
+
+    /** Set the line under the empty state's heading (a string or a Closure; null restores the default). */
+    public function emptyStateDescription(string|Closure|null $description): static
+    {
         $this->emptyStateDescription = $description;
+
+        return $this;
+    }
+
+    /** Set the empty state's icon (an `Icon` enum, an icon name, or a Closure). */
+    public function emptyStateIcon(string|Icon|Closure|null $icon): static
+    {
         $this->emptyStateIcon = $icon instanceof Icon ? $icon->value() : $icon;
 
         return $this;
     }
 
-    public function getEmptyStateHeading(): ?string
+    protected function getDefaultEmptyStateHeading(): ?string
     {
-        return $this->emptyStateHeading ?? Trans::get('wire-table::messages.empty_heading');
+        return Trans::get('wire-table::messages.empty_heading');
     }
 
     public function getEmptyStateDescription(): ?string
     {
-        return $this->emptyStateDescription ?? Trans::get('wire-table::messages.empty_description');
+        return $this->evaluate($this->emptyStateDescription) ?? Trans::get('wire-table::messages.empty_description');
     }
 
     public function getEmptyStateIcon(): ?string
     {
-        return $this->emptyStateIcon;
+        $icon = $this->evaluate($this->emptyStateIcon);
+
+        return $icon instanceof Icon ? $icon->value() : $icon;
     }
 
     public function striped(bool $striped = true): static
@@ -2055,7 +2097,11 @@ class Table implements Htmlable
      */
     public function chunk(int $chunkSize, Closure $callback): bool
     {
-        return $this->getQuery()->chunkById($chunkSize, $callback);
+        // In the query's order, every row once: chunkById() over a sorted query
+        // skips and repeats rows.
+        app(OrderedChunks::class)->each($this->getQuery(), $chunkSize, $callback);
+
+        return true;
     }
 
     // ==========================================

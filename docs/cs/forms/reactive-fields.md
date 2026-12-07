@@ -90,6 +90,17 @@ Button::make('generate_slug')
 Obojí funguje v samostatném `WithForms` formuláři i uvnitř action modalu tabulky — hostitelův
 endpoint `callFieldAction()` znovu vyresolvuje pole z živého schématu a spustí closuru.
 
+Prohlížeč v tom volání jmenuje pole i akci, takže endpoint spustí jen to, na co uživatel mohl
+kliknout. Pole musí být zobrazené — ne skryté, ne uvnitř skryté sekce nebo repeateru — a akce
+musí jít na záznamu formuláře spustit: nesmí být skrytá, odmítnutá přes `authorize()` /
+`permission()` / `authorizeUsing()` ani `disabled()`. Disabled `Button` nespustí nic. Akce
+v affixu disabled pole se spustí pořád, protože se tam vykresluje jako zapnutá; když nemá, dejte
+jí vlastní `disabled()`. Cokoli jiného se tiše odmítne.
+
+Hodnota, kterou akce zapíše přes `$set` do disabled nebo read-only pole, se při uložení zahodí,
+pokud to pole neřekne `->dehydrated()` — viz
+[Pole, která uživatel nemohl upravit](save-lifecycle.md#pole-ktera-uzivatel-nemohl-upravit).
+
 ## `afterStateUpdated()`
 
 Spustit callback po změně hodnoty pole. Registrace callbacku **automaticky zapne

@@ -19,6 +19,7 @@ use NyonCode\WirePanels\Pages\Contracts\HasHeaderActions;
 use NyonCode\WirePanels\Resources\Concerns\BelongsToResource;
 use NyonCode\WirePanels\Resources\Concerns\CanDeleteRecord;
 use NyonCode\WirePanels\Resources\Concerns\EmbedsRelationManagers;
+use NyonCode\WirePanels\Resources\Concerns\InteractsWithModelPolicy;
 use NyonCode\WirePanels\Resources\Concerns\InteractsWithUnsavedChanges;
 use NyonCode\WirePanels\Resources\Concerns\LinksToRecordPages;
 use NyonCode\WirePanels\Resources\Concerns\RedirectsAfterSave;
@@ -49,6 +50,7 @@ abstract class EditPage extends Component implements HasHeaderActions, Identifie
     use CanDeleteRecord;
     use EmbedsRelationManagers;
     use HostsPageActions;
+    use InteractsWithModelPolicy;
     use InteractsWithPageWidgets;
     use InteractsWithUnsavedChanges;
     use LinksToRecordPages;
@@ -89,6 +91,25 @@ abstract class EditPage extends Component implements HasHeaderActions, Identifie
         $form = $form->statePath('data');
 
         return $resource->form($model !== null ? $form->model($model) : $form);
+    }
+
+    /** Opening the edit page of a record is updating it: the policy's `update`. */
+    protected function authorizeRecordAccess(): void
+    {
+        $this->authorizeSave();
+    }
+
+    /**
+     * Asked again on save, not only on the way in: a page stays open while what
+     * the user may do changes under it.
+     */
+    protected function authorizeSave(): void
+    {
+        $record = $this->headerActionRecord();
+
+        if ($record !== null) {
+            $this->authorizeModelAbility('update', $record);
+        }
     }
 
     /** An edit page is titled by the singular, like the create page. */

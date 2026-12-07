@@ -24,7 +24,7 @@ class Slider extends Field
 
     protected bool $showValue = true;
 
-    protected ?string $color = null;
+    protected string|Closure|null $color = null;
 
     /**
      * Set the minimum selectable value.
@@ -96,8 +96,11 @@ class Slider extends Field
     /**
      * Set the fill/thumb color (any CSS color, e.g. '#f59e0b' or 'rgb(16 185 129)').
      * Defaults to the theme primary when not set.
+     *
+     * A CSS colour rather than a palette hue, which is why it takes no `Color`
+     * enum: the value lands in an inline style, not in a class map.
      */
-    public function color(?string $color): static
+    public function color(string|Closure|null $color): static
     {
         $this->color = $color;
 
@@ -129,7 +132,7 @@ class Slider extends Field
     /** CSS color used for the filled track and thumb. */
     public function getColor(): string
     {
-        return $this->color ?? 'var(--color-primary-600, #2563eb)';
+        return $this->evaluate($this->color) ?? 'var(--color-primary-600, #2563eb)';
     }
 
     public function getStateType(): string

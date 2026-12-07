@@ -28,6 +28,7 @@ const wireSignaturePad = (config = {}) => ({
     drawing: false,
     empty: true,
     width: 0,
+    _onResize: null,
 
     init() {
         this.resize()
@@ -36,7 +37,16 @@ const wireSignaturePad = (config = {}) => ({
         // from what is already stored rather than from a blank pad.
         if (this.imageUrl) this.load(this.imageUrl)
 
-        window.addEventListener('resize', () => this.resize())
+        this._onResize = () => this.resize()
+        window.addEventListener('resize', this._onResize)
+    },
+
+    // Alpine calls this when the field leaves the DOM (a removed repeater row,
+    // a closed modal, a wire:navigate away); without it every pad ever mounted
+    // keeps resizing a detached canvas on each window resize.
+    destroy() {
+        if (this._onResize) window.removeEventListener('resize', this._onResize)
+        this._onResize = null
     },
 
     canvas() {

@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace NyonCode\WireAdmin\Livewire;
 
 use Illuminate\Contracts\View\View;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use NyonCode\WireAdmin\Support\MenuMemory;
+use NyonCode\WireAdmin\Support\RequestNavigation;
 use NyonCode\WireCore\Core\Resources\Navigation\ActiveNavigation;
 use NyonCode\WireCore\Core\Resources\Navigation\NavigationItem;
 use NyonCode\WireCore\Core\Resources\Navigation\NavigationMemory;
-use NyonCode\WireCore\Core\Resources\Workspace;
 
 /**
  * The menu's "Pinned" and "Recent" section — the one part of the menu that
@@ -30,11 +31,13 @@ use NyonCode\WireCore\Core\Resources\Workspace;
 class NavigationPins extends Component
 {
     /** The zone the menu was drawn for — read by the sidebar on the page render, and carried. */
+    #[Locked]
     public ?string $zone = null;
 
     /** The registered key of the page being shown, left out of "Recent". */
     public ?string $current = null;
 
+    #[Locked]
     public bool $linkedOnly = false;
 
     public function toggle(string $key): void
@@ -96,7 +99,7 @@ class NavigationPins extends Component
     {
         $items = [];
 
-        foreach (app(Workspace::class)->navigation($this->zone, $this->linkedOnly) as $group) {
+        foreach (app(RequestNavigation::class)->groups($this->zone, $this->linkedOnly) as $group) {
             foreach ($group->getItems() as $key => $item) {
                 if ($item->getUrl() !== null && ! $item->hasChildren()) {
                     $items[$key] ??= $item;

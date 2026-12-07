@@ -11,6 +11,9 @@ use NyonCode\WireCore\Actions\Action;
 use NyonCode\WireTable\Columns\TextColumn;
 use NyonCode\WireTable\Concerns\WithTable;
 use NyonCode\WireTable\Table;
+use NyonCode\WireTable\Tests\Support\ServerSideCall;
+
+ServerSideCall::register();
 
 /*
  * What the confirmed pass does with the action's before() hooks.
@@ -83,7 +86,7 @@ afterEach(function () {
 
 it('skips the before hooks on the confirmed pass by default', function () {
     Livewire::test(HbhComponent::class)
-        ->call('executeTableActionWithData', '1', 'archive')
+        ->callServerSide('executeTableActionWithData', '1', 'archive')
         ->assertSet('tableState.modal.halt.show', true)
         ->call('submitHaltModal')
         ->assertSet('log', ['before:first', 'action']);
@@ -94,7 +97,7 @@ it('runs them again when the halt asked for it with skipBeforeOnConfirm(false)',
     // the action rather than halting into the same modal for ever.
     Livewire::test(HbhComponent::class)
         ->set('rerunBefore', true)
-        ->call('executeTableActionWithData', '1', 'archive')
+        ->callServerSide('executeTableActionWithData', '1', 'archive')
         ->assertSet('tableState.modal.halt.show', true)
         ->call('submitHaltModal')
         ->assertSet('log', ['before:first', 'before:confirmed', 'action']);
@@ -105,9 +108,9 @@ it('leaves the flag off for the next action in the same request', function () {
     // must go back to the default.
     Livewire::test(HbhComponent::class)
         ->set('rerunBefore', true)
-        ->call('executeTableActionWithData', '1', 'archive')
+        ->callServerSide('executeTableActionWithData', '1', 'archive')
         ->call('submitHaltModal')
         ->set('log', [])
-        ->call('executeTableActionWithData', '1', 'archive')
+        ->callServerSide('executeTableActionWithData', '1', 'archive')
         ->assertSet('log', ['before:first']);
 });

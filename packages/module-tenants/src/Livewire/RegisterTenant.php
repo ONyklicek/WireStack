@@ -6,13 +6,11 @@ namespace NyonCode\WireModuleTenants\Livewire;
 
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Validation\Rule;
 use Livewire\Component;
 use NyonCode\WireForms\Components\TextInput;
 use NyonCode\WireForms\Forms\Form;
 use NyonCode\WireForms\Forms\WithForms;
 use NyonCode\WireModuleTenants\Actions\RegisterTenant as Register;
-use NyonCode\WireModuleTenants\Support\Membership;
 use NyonCode\WireModuleTenants\Support\Registration;
 
 /**
@@ -37,8 +35,6 @@ class RegisterTenant extends Component
 
     public function form(Form $form): Form
     {
-        $model = Membership::tenantModel();
-
         return $form
             ->statePath('data')
             ->schema([
@@ -58,11 +54,7 @@ class RegisterTenant extends Component
                     ->helperText(__('wire-module-tenants::messages.company_slug_help'))
                     ->required()
                     ->maxLength(60)
-                    ->rules(['alpha_dash', Rule::unique((new $model)->getTable(), 'slug'), Rule::notIn(Registration::reserved())])
-                    ->validationMessages([
-                        'not_in' => __('wire-module-tenants::messages.slug_reserved'),
-                        'unique' => __('wire-module-tenants::messages.slug_taken'),
-                    ]),
+                    ->rules(Registration::slugRules()),
             ])
             ->using(function (array $data): array {
                 $user = auth()->user();

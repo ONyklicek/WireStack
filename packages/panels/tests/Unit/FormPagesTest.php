@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Component;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 use NyonCode\WireCore\Core\Resources\Concerns\DescribesRecords;
 use NyonCode\WireCore\Core\Resources\Contracts\DescribesResource;
@@ -517,4 +518,19 @@ it('takes the toast back when the save stayed put', function () {
         ->call('save');
 
     expect(session('table-notification'))->toBeNull();
+});
+
+// ─── The key is the server's ─────────────────────────────────────────────────
+
+it('refuses a record key the browser rewrites after mount', function () {
+    // The page was opened — and authorized — for #1. A key written back from the
+    // browser would point the save at a record nobody opened.
+    FpOrder::insert([['id' => 2, 'number' => 'A-2', 'customer' => 'Globex']]);
+
+    expect(fn () => Livewire::test(FpEditOrder::class, ['record' => 1])
+        ->set('record', 2)
+        ->set('data.customer', 'Hijacked')
+        ->call('save'))->toThrow(CannotUpdateLockedPropertyException::class);
+
+    expect(FpOrder::find(2)->customer)->toBe('Globex');
 });

@@ -7,6 +7,7 @@ namespace NyonCode\WireForms\Components;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Livewire\Component;
+use NyonCode\WireCore\Core\Support\Deprecation;
 use NyonCode\WireCore\Foundation\Concerns\HasExtraInputAttributes;
 use NyonCode\WireCore\Foundation\Concerns\HasNativeControl;
 use NyonCode\WireCore\Foundation\Concerns\HasRelationship;
@@ -17,11 +18,15 @@ use NyonCode\WireCore\Foundation\Support\EnumResolver;
 use NyonCode\WireCore\Modals\Modal;
 use NyonCode\WireForms\Concerns\CanBeMultiple;
 use NyonCode\WireForms\Concerns\CanBeSearchable;
+use NyonCode\WireForms\Concerns\HasBooleanOptions;
 use NyonCode\WireForms\Concerns\HasItemLimits;
+use NyonCode\WireForms\Concerns\HasOptionDescriptions;
 use NyonCode\WireForms\Concerns\HasOptions;
 use NyonCode\WireForms\Concerns\InteractsWithSelectCreation;
 use NyonCode\WireForms\Contracts\ProvidesImplicitValidationRules;
+use NyonCode\WireForms\Contracts\ProvidesItemValidationRules;
 use NyonCode\WireForms\Forms\Form;
+use NyonCode\WireForms\Support\OptionKey;
 
 /**
  * Select / dropdown field with search, multiple selection, native mode, and relationship support.
@@ -37,15 +42,22 @@ use NyonCode\WireForms\Forms\Form;
  *  - {@see createOptionForm()} / {@see createOptionUsing()} let the user create a
  *    new option from a modal form and have it selected immediately.
  */
-class Select extends Field implements DehydratesState, ProvidesImplicitValidationRules
+class Select extends Field implements DehydratesState, ProvidesImplicitValidationRules, ProvidesItemValidationRules
 {
     use CanBeMultiple;
     use CanBeSearchable;
+    use HasBooleanOptions;
     use HasExtraInputAttributes;
     use HasItemLimits;
     use HasNativeControl;
-    use HasOptions;
-    use HasRelationship;
+    use HasOptionDescriptions;
+    use HasOptions {
+        HasOptions::implicitValidationRules as private optionValidationRules;
+        HasOptions::offersOptionValue as private offersListedOptionValue;
+    }
+    use HasRelationship {
+        HasRelationship::relationship as private bindRelationship;
+    }
     use HasSheetOnMobile {
         HasSheetOnMobile::defaultSheetOnMobile as protected sheetConfigDefault;
     }
@@ -79,9 +91,6 @@ class Select extends Field implements DehydratesState, ProvidesImplicitValidatio
     protected ?string $noSearchResultsMessage = null;
 
     protected ?string $loadingMessage = null;
-
-    /** @var array<string|int>|Closure */
-    protected array|Closure $disabledOptionValues = [];
 
     /**
      * Resolve matching options on the server as the user types (remote search).
@@ -126,8 +135,13 @@ class Select extends Field implements DehydratesState, ProvidesImplicitValidatio
     }
 
     /**
-     * Eagerly seed the remote option list on render instead of waiting for the
-     * first search. No-op unless {@see getSearchResultsUsing()} is set.
+     * Ship the options with the render instead of waiting for the first search.
+     *
+     * One meaning on every select: the list is there when the dropdown opens.
+     * With a search callback of your own ({@see getSearchResultsUsing()}) that
+     * is the callback's answer to an empty search, and typing still asks the
+     * server. A relationship select that searches by itself ships its whole
+     * scoped list instead, and filters it in the browser.
      */
     public function preload(bool $condition = true): static
     {
@@ -160,9 +174,11 @@ class Select extends Field implements DehydratesState, ProvidesImplicitValidatio
      * Persist a new option created through {@see createOptionForm()}.
      *
      * The callback receives the validated form `$data` and returns the new
-     * option's value — a scalar key, or a model whose key is used.
+     * option's value — a scalar key, or a model whose key is used. A value
+     * created this way is accepted on submit even when the option list does
+     * not hold it.
      */
-    public function createOptionUsing(Closure $callback): static
+    public function createOptionUsing(?Closure $callback): static
     {
         $this->createOptionCallback = $callback;
 
@@ -304,39 +320,18 @@ class Select extends Field implements DehydratesState, ProvidesImplicitValidatio
     }
 
     /**
-     * Render specific options as non-selectable.
+     * Only a {@see BelongsToSelect} reads a relationship; a plain select has
+     * always ignored it, and now says so.
      *
-     * @param  array<string|int>|Closure  $values  Option keys that should be rendered as disabled.
+     * @deprecated since 2.11, use BelongsToSelect::relationship() instead; removed in 3.0.
      */
-    public function disabledOptions(array|Closure $values): static
+    public function relationship(?string $name, ?string $titleAttribute = null): static
     {
-        $this->disabledOptionValues = $values;
+        if (! $this instanceof BelongsToSelect) {
+            Deprecation::method(static::class.'::relationship', BelongsToSelect::class.'::relationship', '3.0');
+        }
 
-        return $this;
-    }
-
-    /** Preset the options to Yes/No for a boolean value. */
-    public function boolean(): static
-    {
-        $this->options(function () {
-            try {
-                $yes = trans('wire-forms::fields.yes');
-                $no = trans('wire-forms::fields.no');
-            } catch (\Throwable) {
-                // Standalone use, with no translator bound — the same case the
-                // modals guard. English is the shipped default, so the fallback
-                // is what the translation would have returned anyway.
-                $yes = 'Yes';
-                $no = 'No';
-            }
-
-            return [
-                true => $yes,
-                false => $no,
-            ];
-        });
-
-        return $this;
+        return $this->bindRelationship($name, $titleAttribute);
     }
 
     // ─── Getters ───────────────────────────────────────────────────
@@ -351,14 +346,6 @@ class Select extends Field implements DehydratesState, ProvidesImplicitValidatio
         return $this->loadingMessage ?? trans('wire-forms::fields.loading');
     }
 
-    /**
-     * @return array<string|int>
-     */
-    public function getDisabledOptionValues(): array
-    {
-        return $this->evaluate($this->disabledOptionValues);
-    }
-
     public function isPreloaded(): bool
     {
         return $this->preload;
@@ -370,15 +357,78 @@ class Select extends Field implements DehydratesState, ProvidesImplicitValidatio
     }
 
     /**
-     * Whether the dropdown searches on the server rather than filtering a
-     * preloaded list client-side. Native selects never search remotely.
+     * The membership rule of {@see HasOptions}, and — for a multiple select —
+     * the `minItems()` / `maxItems()` count, enforced on the server.
+     *
+     * @return array<int, mixed>
      */
+    public function implicitValidationRules(): array
+    {
+        if (! $this->isMultiple()) {
+            return $this->optionValidationRules();
+        }
+
+        // Both halves say `array`; once is enough.
+        return array_values(array_unique([...$this->optionValidationRules(), ...$this->itemCountRules()], SORT_REGULAR));
+    }
+
     /** A remote search or a "create option" form brings values the static list does not hold. */
     protected function acceptsValuesOutsideOptions(): bool
     {
         return $this->isRemoteSearch() || $this->hasCreateOptionForm();
     }
 
+    /**
+     * Beyond its listed options, a select offers what it brought in itself:
+     * an option its create-option modal made in this session, and — for a
+     * remote search or a create-option form — a value its label callback can
+     * resolve ({@see getOptionLabelUsing()} / {@see getOptionLabelsUsing()}).
+     *
+     * A remote value with neither is one the server cannot verify, and is
+     * refused; {@see allowAnyValue()} is the explicit way to take it anyway.
+     */
+    protected function offersOptionValue(mixed $value): bool
+    {
+        if ($this->offersListedOptionValue($value)) {
+            return true;
+        }
+
+        $key = OptionKey::of($value);
+
+        if ($key === null || $this->isOptionDisabled($key)) {
+            return false;
+        }
+
+        if ($this->wasCreatedOption($key)) {
+            return true;
+        }
+
+        return $this->acceptsValuesOutsideOptions() && $this->resolvesOptionLabel($key);
+    }
+
+    /** Whether the host's create-option modal made `$key` for this select. */
+    protected function wasCreatedOption(string $key): bool
+    {
+        $created = data_get($this->getLivewire(), 'createdSelectOptions');
+        $created = is_array($created) ? ($created[$this->getStatePath()] ?? []) : [];
+
+        return isset(OptionKey::set(is_array($created) ? $created : [])[$key]);
+    }
+
+    /** Whether a label callback knows `$key`. */
+    protected function resolvesOptionLabel(string $key): bool
+    {
+        if ($this->isMultiple() && $this->optionLabelsCallback !== null) {
+            return isset(OptionKey::set(array_keys($this->getOptionLabels([$key])))[$key]);
+        }
+
+        return $this->optionLabelCallback !== null && $this->getOptionLabel($key) !== null;
+    }
+
+    /**
+     * Whether the dropdown searches on the server rather than filtering a
+     * preloaded list client-side. Native selects never search remotely.
+     */
     public function isRemoteSearch(): bool
     {
         return $this->hasSearchResultsCallback() && $this->isSearchable() && ! $this->isNative();
@@ -478,10 +528,16 @@ class Select extends Field implements DehydratesState, ProvidesImplicitValidatio
             return EnumResolver::normalizeOptions(is_array($labels) ? $labels : []);
         }
 
+        // The option list once, not once per value — a closure behind it would
+        // otherwise be evaluated for every selected item. A single-label
+        // callback is asked only for what the list does not hold.
+        $options = $this->getOptions();
         $labels = [];
 
         foreach ($values as $value) {
-            $label = $this->getOptionLabel($value);
+            $label = $this->optionLabelCallback === null
+                ? ($options[$value] ?? null)
+                : $this->getOptionLabel($value);
 
             if ($label !== null) {
                 $labels[$value] = $label;

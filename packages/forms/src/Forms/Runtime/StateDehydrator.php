@@ -9,6 +9,9 @@ use NyonCode\WireCore\Foundation\Components\LayoutComponent;
 use NyonCode\WireCore\Foundation\Contracts\DehydratesState;
 use NyonCode\WireForms\Components\Field;
 use NyonCode\WireForms\Components\Repeater;
+use NyonCode\WireForms\Contracts\SavesAfterRecord;
+use NyonCode\WireForms\Contracts\SavesAfterRecordConditionally;
+use NyonCode\WireForms\Support\StateAccess;
 
 /**
  * A form's state on its way out: every field's own dehydration, then its
@@ -66,31 +69,31 @@ final class StateDehydrator
         foreach ($this->payloadRepeaters($schema) as $repeater) {
             $name = $repeater->getName();
 
-            if (! isset($data[$name]) || ! is_array($data[$name])) {
-                continue;
-            }
-
-            $childFields = array_filter(
-                $this->payloadComponents($repeater->getSchema()),
-                static fn (Field|Repeater $child): bool => $child instanceof Field,
-            );
-
-            foreach ($data[$name] as $index => $item) {
-                if (! is_array($item)) {
-                    continue;
-                }
-
-                foreach ($childFields as $child) {
-                    $childName = $child->getName();
-
-                    if (array_key_exists($childName, $item)) {
-                        $data[$name][$index][$childName] = $this->dehydrateValue($child, $item[$childName], $record);
-                    }
-                }
+            if (isset($data[$name]) && is_array($data[$name])) {
+                $data[$name] = $this->dehydrateRows($repeater, $data[$name], $record);
             }
         }
 
         return $data;
+    }
+
+    /**
+     * Every row of one repeater: its fields, then any repeater nested in the
+     * row — however deep, since a nested row's file is as unsaved as a
+     * top-level one until it is stored.
+     *
+     * @param  array<int|string, mixed>  $rows
+     * @return array<int|string, mixed>
+     */
+    private function dehydrateRows(Repeater $repeater, array $rows, ?Model $record): array
+    {
+        foreach ($rows as $index => $row) {
+            if (is_array($row)) {
+                $rows[$index] = $this->dehydrate($row, $repeater->getSchema(), $record);
+            }
+        }
+
+        return $rows;
     }
 
     /**
@@ -120,6 +123,70 @@ final class StateDehydrator
         }
 
         return $components;
+    }
+
+    /**
+     * Whether a component saves itself against the record after it is
+     * written — always for a {@see SavesAfterRecord}, and for a
+     * {@see SavesAfterRecordConditionally} while it says so.
+     */
+    public function savesAfterRecord(object $component): bool
+    {
+        if ($component instanceof SavesAfterRecordConditionally) {
+            return $component->savesAfterRecord();
+        }
+
+        return $component instanceof SavesAfterRecord;
+    }
+
+    /**
+     * The payload components whose browser value a save must not take, split
+     * by why.
+     *
+     * `hidden` — not shown, on their own or because a layout around them is
+     * not: the value is nobody's, so it is neither validated nor written.
+     * `locked` — shown, but not editable (disabled, read-only, or inside a
+     * disabled layout or form) and not explicitly `dehydrated()`: the record
+     * keeps its value, a new record gets the field's default.
+     *
+     * Asked of the prepared schema, so a layout's `disabled()` has already
+     * cascaded into its fields.
+     *
+     * @param  array<int, mixed>  $schema
+     * @return array{hidden: array<int, Field|Repeater>, locked: array<int, Field|Repeater>}
+     */
+    public function unwritableComponents(array $schema): array
+    {
+        $unwritable = ['hidden' => [], 'locked' => []];
+
+        $this->collectUnwritable($schema, true, $unwritable);
+
+        return $unwritable;
+    }
+
+    /**
+     * @param  array<int, mixed>  $schema
+     * @param  array{hidden: array<int, Field|Repeater>, locked: array<int, Field|Repeater>}  $unwritable
+     */
+    private function collectUnwritable(array $schema, bool $shown, array &$unwritable): void
+    {
+        foreach ($schema as $component) {
+            if ($component instanceof LayoutComponent && ! $component instanceof Repeater) {
+                $this->collectUnwritable($component->getSchema(), $shown && StateAccess::isShown($component), $unwritable);
+
+                continue;
+            }
+
+            if (! $component instanceof Field && ! $component instanceof Repeater) {
+                continue;
+            }
+
+            if (! $shown || ! StateAccess::isShown($component)) {
+                $unwritable['hidden'][] = $component;
+            } elseif (! StateAccess::acceptsBrowserValue($component)) {
+                $unwritable['locked'][] = $component;
+            }
+        }
     }
 
     /**

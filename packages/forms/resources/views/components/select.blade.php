@@ -39,6 +39,10 @@
     'selectId' => $field->getId(),
     'statePath' => $field->getWireModelAttribute(),
     'options' => $options,
+    // A remote list is answered by the server term by term; its headings and
+    // descriptions would describe a list the panel never shows.
+    'optionDescriptions' => $field->isRemoteSearch() ? [] : $field->getDescriptions(),
+    'optionGroups' => $field->isRemoteSearch() ? [] : $field->getOptionGroupHeadings(),
     'placeholder' => $field->getPlaceholder(),
     'multiple' => $field->isMultiple(),
     'searchable' => $field->isSearchable(),

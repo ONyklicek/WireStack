@@ -409,7 +409,7 @@ class PollColumn extends Column
         // collapsed an enum cast to its value. Colour resolution gets the raw
         // state instead, so an enum can still answer through its own HasColor
         // contract the way BadgeColumn and IconColumn let it.
-        $color = $this->getColorForState($this->getStateForColor($record, $state));
+        $color = $this->withColorRecord($record, fn () => $this->getColorForState($this->getStateForColor($record, $state)));
         $colorClass = $color ? $this->getColorClass($color) : '';
 
         // Wrap with state classes

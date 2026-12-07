@@ -307,7 +307,9 @@ When `->authorize()` is enabled the form becomes read-only (and hides the save b
 ->isEditing(): bool                  // model is instance
 ->getModel(): ?Model                 // current model instance
 ->getFlatComponents(): array         // all components (flat)
-->writableData(array $data): array   // $data limited to what the form writes (no undeclared keys, no dehydrated(false))
+->writableData(array $data, bool $creating = false): array // $data limited to what the form writes: no undeclared keys, no dehydrated(false), nothing hidden, disabled or read-only; $creating fills a locked field's default
+->findShownComponentByStatePath(string $absolutePath): ?Component // the component at a state path, only if the user can see it
+->findShownRepeaterByStatePath(string $repeaterStatePath): ?Repeater // the repeater or builder at a path, only if the user can see it
 ```
 
 ### Rendering

@@ -8,6 +8,7 @@ use Closure;
 use NyonCode\WireCore\Foundation\Components\LayoutComponent;
 use NyonCode\WireCore\Foundation\Concerns\CanBeCollapsed;
 use NyonCode\WireCore\Foundation\Concerns\HasActions;
+use NyonCode\WireCore\Foundation\Concerns\HasIcon;
 use NyonCode\WireCore\Foundation\Contracts\ActionContract;
 use NyonCode\WireCore\Foundation\Contracts\HasFieldActions;
 use NyonCode\WireCore\Foundation\Icons\Icon;
@@ -26,10 +27,9 @@ class Section extends LayoutComponent implements HasFieldActions
     // the concern owns it, including the rule that collapsed implies collapsible.
     use CanBeCollapsed;
     use HasActions;
+    use HasIcon;
 
     protected string|Closure|null $description = null;
-
-    protected ?string $icon = null;
 
     /** @var int|array<string|int, int|string> */
     protected int|array $columns = 1;
@@ -42,14 +42,6 @@ class Section extends LayoutComponent implements HasFieldActions
     public function description(string|Closure|null $description): static
     {
         $this->description = $description;
-
-        return $this;
-    }
-
-    /** Set the leading icon shown next to the heading. */
-    public function icon(string|Icon|null $icon): static
-    {
-        $this->icon = $icon instanceof Icon ? $icon->value() : $icon;
 
         return $this;
     }
@@ -106,11 +98,6 @@ class Section extends LayoutComponent implements HasFieldActions
     public function getDescription(): ?string
     {
         return $this->evaluate($this->description);
-    }
-
-    public function getIcon(): ?string
-    {
-        return $this->icon;
     }
 
     /**

@@ -13,6 +13,7 @@ use NyonCode\WireCore\Actions\Contracts\ResolvesActionClick;
 use NyonCode\WireCore\Core\Plugin\Contracts\IdentifiesHookTarget;
 use NyonCode\WireCore\Core\Resources\Contracts\DescribesResource;
 use NyonCode\WireCore\Core\Resources\Contracts\ProvidesBreadcrumbs;
+use NyonCode\WireCore\Foundation\Attributes\ServerOnly;
 use NyonCode\WirePanels\Pages\Concerns\InteractsWithHeaderActions;
 use NyonCode\WirePanels\Pages\Concerns\InteractsWithPageWidgets;
 use NyonCode\WirePanels\Pages\Contracts\HasHeaderActions;
@@ -104,6 +105,7 @@ abstract class ListPage extends Component implements HasHeaderActions, Identifie
      * `table()`, which a page is free to write itself: a tab has to hold on a
      * page that builds its own table just as on one that borrows a resource's.
      */
+    #[ServerOnly]
     public function getTable(): Table
     {
         $fresh = $this->tableInstance === null;

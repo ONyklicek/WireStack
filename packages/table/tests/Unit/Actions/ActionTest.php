@@ -68,13 +68,9 @@ it('can be set as icon button', function () {
 // ─── Hide Label ─────────────────────────────────────────────────────────────
 
 it('does not hide label by default', function () {
-    expect(Action::make('test')->isHideLabel())->toBeFalse();
+    expect(Action::make('test')->isLabelHidden())->toBeFalse();
 });
 
 it('can hide label', function () {
-    expect(Action::make('test')->hideLabel()->isHideLabel())->toBeTrue();
-});
-
-it('onlyIcon is an alias for hideLabel', function () {
-    expect(Action::make('test')->onlyIcon()->isHideLabel())->toBeTrue();
+    expect(Action::make('test')->hiddenLabel()->isLabelHidden())->toBeTrue();
 });

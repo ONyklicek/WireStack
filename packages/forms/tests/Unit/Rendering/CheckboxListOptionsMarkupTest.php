@@ -42,6 +42,10 @@ class ChkMarkupHost extends Component
                 'Fruit' => ['apple' => 'Apple', 'pear' => 'Pear'],
                 'Veg' => ['leek' => 'Leek'],
             ]),
+            'nested' => CheckboxList::make('food')->options([
+                'Fruit' => ['apple' => 'Apple', 'pear' => 'Pear'],
+                'Veg' => ['leek' => 'Leek'],
+            ]),
             'searchable' => CheckboxList::make('food')->options($options)->searchable(),
             'disabled' => CheckboxList::make('food')->options($options)->disabled(),
             'columns' => CheckboxList::make('food')->options($options)->columns(3),
@@ -82,7 +86,7 @@ it('renders one checkbox and one label per option, in order', function (string $
     // Order is the option map's order, not a re-sort.
     expect(strpos($html, 'food-apple'))->toBeLessThan(strpos($html, 'food-pear'))
         ->and(strpos($html, 'food-pear'))->toBeLessThan(strpos($html, 'food-leek'));
-})->with(['flat', 'grouped', 'searchable', 'disabled', 'columns']);
+})->with(['flat', 'grouped', 'nested', 'searchable', 'disabled', 'columns']);
 
 it('keeps the per-option wrapper and its grid intact', function () {
     expect(chkFlat('flat'))
@@ -94,12 +98,12 @@ it('keeps the per-option wrapper and its grid intact', function () {
 });
 
 it('emits the search filter on each option only when searchable', function () {
-    // x-show tests that option's own label, so it is genuinely per-option and has
-    // to stay inside the loop wherever the loop lives. The label goes over as it
-    // is shown — `matches()` folds case and accents itself, word by word.
-    expect(substr_count(chkFlat('searchable'), 'x-show="matches('))->toBe(3)
-        ->and(chkFlat('searchable'))->toContain("x-show=\"matches('Pear')\"")
-        ->and(chkFlat('flat'))->not->toContain('x-show="matches(');
+    // x-show tests that option's own key, so it is genuinely per-option and has
+    // to stay inside the loop wherever the loop lives. The key looks up what the
+    // search reads (label, description, heading) in the controller's `terms`.
+    expect(substr_count(chkFlat('searchable'), 'x-show="shows('))->toBe(3)
+        ->and(chkFlat('searchable'))->toContain("x-show=\"shows('pear')\"")
+        ->and(chkFlat('flat'))->not->toContain('x-show="shows(');
 });
 
 it('disables every option when the field is disabled', function () {

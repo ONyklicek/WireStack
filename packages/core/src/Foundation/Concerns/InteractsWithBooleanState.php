@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace NyonCode\WireCore\Foundation\Concerns;
 
+use NyonCode\WireCore\Foundation\Colors\Color;
+use NyonCode\WireCore\Foundation\Icons\Icon;
+
 /**
  * The boolean() display mode shared by icon-driven surfaces.
  *
@@ -30,6 +33,38 @@ trait InteractsWithBooleanState
     protected string $trueColor = 'success';
 
     protected string $falseColor = 'danger';
+
+    /** Set the icon shown for a truthy state; null restores the check icon. */
+    public function trueIcon(string|Icon|null $icon): static
+    {
+        $this->trueIcon = $icon instanceof Icon ? $icon->value() : ($icon ?? 'check-circle');
+
+        return $this;
+    }
+
+    /** Set the icon shown for a falsy state; null restores the x icon. */
+    public function falseIcon(string|Icon|null $icon): static
+    {
+        $this->falseIcon = $icon instanceof Icon ? $icon->value() : ($icon ?? 'x-circle');
+
+        return $this;
+    }
+
+    /** Set the colour used for a truthy state; null restores success. */
+    public function trueColor(string|Color|null $color): static
+    {
+        $this->trueColor = $color instanceof Color ? $color->value : ($color ?? 'success');
+
+        return $this;
+    }
+
+    /** Set the colour used for a falsy state; null restores danger. */
+    public function falseColor(string|Color|null $color): static
+    {
+        $this->falseColor = $color instanceof Color ? $color->value : ($color ?? 'danger');
+
+        return $this;
+    }
 
     /** In boolean() mode the icon is the truthiness of the state; otherwise defer. */
     protected function booleanStateIcon(mixed $state): ?string

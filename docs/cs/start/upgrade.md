@@ -62,6 +62,46 @@ Před upgradem ověřte, že je vaše aplikace splňuje.
 
 ---
 
+## Jména zastaralá ve 2.11, odstraněná ve 3.0 (2.11)
+
+Nic z toho se upgradem nerozbije. Každé staré jméno dál funguje, deleguje na nové a jednou za request vyvolá PHP
+upozornění na zastarání (`E_USER_DEPRECATED`), takže se objeví v logu nebo v testech, které z upozornění dělají
+chyby. Přejmenujte svým tempem do 3.0.
+
+| Zastaralé | Místo toho |
+|---|---|
+| `Action::getRenderData()` | `toButtonRenderArray()` |
+| `Action::hideLabel()`, `Action::onlyIcon()` | `hiddenLabel()` |
+| `Action::isHideLabel()` | `isLabelHidden()` |
+| `Action::doesRequireConfirmation()` | `isConfirmationRequired()` |
+| `Column::getTextWeight()` | `getWeight()` |
+| `Column::toggleable()->hidden()` | `toggleable(isToggledHiddenByDefault: true)` |
+| `TextInputColumn::url()` | `type('url')` |
+| `TextInputColumn::getSaveOnBlur()` / `getSaveOnEnter()` / `getLiveValidation()` | `shouldSaveOnBlur()` / `shouldSaveOnEnter()` / `hasLiveValidation()` |
+| `Repeater::emptyLabel()` / `getEmptyLabel()` | `emptyStateHeading()` / `getEmptyStateHeading()` |
+| widgetu `pollingInterval()` / `pollingOnlyVisible()` | `poll()` / `pollOnlyVisible()` |
+| `EditableEntry::formatForSave()` | `dehydrateState()`; vlastní přetypování prvku `castStateForSave()` |
+| `Actions\Concerns\HasColor` trait | `Foundation\Concerns\HasColor` |
+| `Actions\Concerns\HasButtonStyles` trait | `InteractsWithColor`, `HasSize` |
+| `Core\Components\{Text,Select,Boolean,Date,Relation}Component` | — |
+| `BelongsToSelect::isPreload()` | `isPreloaded()` |
+| `Select::relationship()` na prostém `Select` | `BelongsToSelect::relationship()` |
+| callback `BelongsToSelect::createOptionUsing()` s parametrem jiného jména než `$data` | `fn (array $data) => …` |
+| `CheckboxList::groups()`, `grouped()` / `getGroups()` | skupiny uvnitř `options()` / `getOptionSections()` |
+
+Dvě změny nejsou přejmenování a aplikace si jich může všimnout:
+
+- **Samotné `hidden()` na sloupci ho teď z tabulky vyjme úplně** — z výběru sloupců, z hledání, z řazení
+  i z uloženého stavu, ne jen z vykreslených buněk. Sloupec, který má začít skrytý a uživatel si ho smí zapnout,
+  napište jako `toggleable(isToggledHiddenByDefault: true)`. Starší `toggleable()->hidden()` ten význam drží dál
+  a vyvolá upozornění na zastarání. Kdo sloupec smí vidět, říká jen `permission()`, `authorize()`
+  a `authorizeUsing()`; `hidden()` je volba rozvržení.
+- **Settery, které teď berou Closure, mají širší typ parametru** — `color()`, `prefix()`, `suffix()`,
+  `heading()`, `emptyState()`, `helperText()`, `required()` a další. Podtřída ve vaší aplikaci, která některý
+  z nich přepisuje se starou, užší signaturou, se nezkompiluje; rozšiřte typ jejího parametru.
+
+---
+
 ## Routy každého balíčku jsou skupina, kterou umisťujete vy (2.4)
 
 Žádný provider už routy neregistruje. Routy každého balíčku jsou

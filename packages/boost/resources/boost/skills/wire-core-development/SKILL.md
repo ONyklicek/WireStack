@@ -56,6 +56,15 @@ app(Tours::class)->register(
 
 - Extend existing Foundation concerns instead of duplicating `match` maps or resolvers.
 - Attach modals/confirmations to actions rather than hand-rolling modal state.
+- Canonical names (the old ones are deprecated until 3.0): `->hiddenLabel()` on an action (not `hideLabel()`/`onlyIcon()`), `isConfirmationRequired()`, `poll()` / `pollOnlyVisible()` and `emptyStateHeading()` on widgets, `dehydrateState()` on an `EditableEntry` (override `castStateForSave()` for a control's cast).
+- A public component method that only PHP should call gets `#[ServerOnly]`
+  (`NyonCode\WireCore\Foundation\Attributes\ServerOnly`); a server-decided public property gets `#[Locked]`.
+- Guard an action with `authorize()` / `permission()` / `authorizeUsing()`, not by hiding it: the host re-checks
+  the same rules when a call names the action, on every surface including modal footer actions.
+- Queued actions run as the user who started them; write their callbacks against `auth()` as in a request.
+- `visibleWhen()` / `requiredIf()` conditions match a value across its browser shapes (`5` and `"5"`, an enum and
+  its backing value) but stay strict otherwise (`0` is not `false`).
+- Search terms are capped at `wire-core.search.max_terms` words (default 16); `SearchConfig::maxTerms()` per box.
 - Keep distinct UI surfaces (button, badge, banner) as separate reusable resolvers that share semantics.
 - A tour step names an element hook (`data-wire`), never a CSS selector; a step whose element is hidden,
   or whose `on()` page this person may not open, is skipped. Change `->since()` to show a tour again,

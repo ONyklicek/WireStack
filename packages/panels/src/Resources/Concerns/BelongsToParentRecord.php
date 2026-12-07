@@ -7,10 +7,16 @@ namespace NyonCode\WirePanels\Resources\Concerns;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Livewire\Attributes\Locked;
+use NyonCode\WireCore\Core\Data\RecordContract;
+use NyonCode\WireCore\Core\Resources\Contracts\DescribesResource;
 use NyonCode\WireCore\Core\Resources\Navigation\NavigationItem;
+use NyonCode\WireCore\Foundation\Routing\Contracts\ProvidesPages;
 use NyonCode\WireCore\Foundation\Routing\Contracts\ResolvesPageUrls;
+use NyonCode\WireCore\Foundation\Routing\RoutePage;
 use NyonCode\WirePanels\Exceptions\ResourcePageException;
 use NyonCode\WirePanels\Resources\Contracts\NestedResource;
+use NyonCode\WirePanels\Resources\Support\RecordAbility;
 use NyonCode\WireTable\Table;
 
 /**
@@ -24,7 +30,14 @@ use NyonCode\WireTable\Table;
  */
 trait BelongsToParentRecord
 {
-    /** The parent record's key. Public because Livewire carries it across requests. */
+    /**
+     * The parent record's key. Public because Livewire carries it across requests.
+     *
+     * Locked: the page was opened, and authorized, for this key. One written back
+     * from the browser would point every later round trip at a record nobody
+     * opened.
+     */
+    #[Locked]
     public mixed $parent = null;
 
     /** Per request, never in the snapshot. */
@@ -84,12 +97,62 @@ trait BelongsToParentRecord
             return null;
         }
 
-        if ($this->resolvedParentRecord === null) {
-            $model = $nested::parentResource()::modelClass();
-            $this->resolvedParentRecord = $model === null ? null : $model::query()->find($this->parent);
+        return $this->resolvedParentRecord ??= $this->findParentRecord($nested::parentResource());
+    }
+
+    /**
+     * The parent record, found the way the parent's own record page finds it.
+     *
+     * **A child's URL is a way into its parent as well.** A bare lookup by key
+     * here would let `orders/17/lines` list the lines of an order that
+     * `orders/17` refuses — of another team, outside the parent page's scope
+     * ({@see ResolvesScopedRecord}), or one the policy does not let the user
+     * see. So the parent's view page (or its edit page) is asked, and the
+     * parent's `view` policy after it; a parent resource with no record page
+     * of either kind is looked up by key, as it always was.
+     *
+     * @param  class-string<DescribesResource>  $resource
+     */
+    private function findParentRecord(string $resource): ?Model
+    {
+        $page = $this->parentRecordPage($resource);
+        $model = $resource::modelClass();
+
+        $record = $page !== null
+            ? $page->recordForKey($this->parent)
+            : ($model === null ? null : $model::query()->find($this->parent));
+
+        $record = $record instanceof RecordContract ? $record->unwrap() : $record;
+
+        if (! $record instanceof Model) {
+            return null;
         }
 
-        return $this->resolvedParentRecord;
+        abort_if(app(RecordAbility::class)->refuses('view', $record), 403);
+
+        return $record;
+    }
+
+    /**
+     * A fresh instance of the parent's record page — view first, then edit —
+     * when it resolves its record the way every record page does.
+     *
+     * @param  class-string<DescribesResource>  $resource
+     */
+    private function parentRecordPage(string $resource): ?object
+    {
+        $pages = is_subclass_of($resource, ProvidesPages::class) ? $resource::pages() : [];
+
+        foreach (['view', 'edit'] as $kind) {
+            $declared = $pages[$kind] ?? null;
+            $class = $declared instanceof RoutePage ? $declared->component : $declared;
+
+            if (is_string($class) && in_array(ResolvesOneRecord::class, class_uses_recursive($class), true)) {
+                return new $class;
+            }
+        }
+
+        return null;
     }
 
     /**

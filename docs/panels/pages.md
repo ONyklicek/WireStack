@@ -160,6 +160,74 @@ division that lets a resource's `table()` know nothing about the component
 rendering it. A resource needing a different path sets one in its `form()`, which
 runs afterwards and wins.
 
+## Who May Open A Record
+
+**A page's route says who may open this kind of page; only the model's policy
+says whether they may see or change this record.** The list offering *Edit* only
+where `update` allows it guards nothing on its own — a URL is not a list, and
+anyone can type `orders/17/edit`. So the record pages ask the policy themselves:
+
+| Page | Asks | When |
+| --- | --- | --- |
+| `ViewPage` | `view` on the record | on the way in, once the record is known to exist |
+| `EditPage` | `update` on the record | on the way in, and again on every `save()` |
+| `CreatePage` | `create` on the model class | on mount, and again on every `save()` |
+
+A refusal is a 403. The save is asked again because a page stays open while what
+the user may do changes under it.
+
+**Only a policy that declares the ability is asked.** A model without a policy,
+or with a policy that has no `view` (or `update`, or `create`) method, is guarded
+by its route alone, exactly as before. A policy written for *Delete* alone says
+nothing about who may open a record, and reading its silence as a refusal would
+lock every page that opened before the question was asked. So guarding a record
+page is writing the method:
+
+```php
+final class OrderPolicy
+{
+    public function view(User $user, Order $order): bool          // [tl! focus:start]
+    {
+        return $order->team_id === $user->current_team_id;
+    }
+
+    public function update(User $user, Order $order): bool
+    {
+        return $this->view($user, $order) && $order->status === 'draft';
+    }                                                              // [tl! focus:end]
+}
+```
+
+**The keys are locked.** `$record` on edit and view, and `$parent` on a nested
+resource's pages, are `#[Locked]`: the page was opened, and authorized, for that
+key, and a key written back from the browser would point every later round trip
+at a record nobody opened. Livewire refuses the write.
+
+**Two hooks, for a page of your own.** `authorizeRecordAccess()` runs in
+`mount()` right after the record is found, and `authorizeSave()` runs before the
+form saves (and on a create page's mount). Both do nothing by default; the
+resource pages fill them in through `InteractsWithModelPolicy`, whose
+`authorizeModelAbility(string $ability, Model|string|null $subject = null)` is
+the 403 above — the subject defaults to the resource's model class. Override
+either to ask something else:
+
+```php
+final class EditOrder extends EditPage
+{
+    protected static ?string $resource = OrderResource::class;
+
+    protected function authorizeRecordAccess(): void           // [tl! focus:start]
+    {
+        parent::authorizeRecordAccess();                        // keep the policy's `update`
+
+        abort_if($this->headerActionRecord()?->is_archived, 403);
+    }                                                           // [tl! focus:end]
+}
+```
+
+How this sits beside the table's, the form's and the actions' own checks is laid
+out in [Authorization](../start/authorization.md#record-pages).
+
 ## Where A Save Lands
 
 A successful save is two decisions, and the pages only agree on the first one.
@@ -239,7 +307,9 @@ or an expired session does not lose it. While the form differs from what was
 last saved, its state is written to `localStorage` every few seconds and as the
 page goes away. A page that loads to find a draft different from what it loaded
 shows *You have changes from an earlier visit that were never saved* with
-*Restore them* and *Discard*. A successful save throws the draft away.
+*Restore them* and *Discard*. Restoring takes one roundtrip to the server, and the
+form is inert until it is back, so nothing typed in that moment is lost. A
+successful save throws the draft away.
 
 The key is the page class, the record's key (`new` on a create page) and the
 signed-in user's id, so two people on one computer never get each other's
@@ -297,8 +367,8 @@ reload and the back button land on the same tab. An empty or unknown name is the
 first tab, and switching starts the list again from its first page.
 
 **A count is asked of the same base scope** — the resource's scope, not the
-search or the filters — with one `count()` per tab that shows one, on every
-render. `badge()` sets a number of your own instead and asks nothing. The count
+search or the filters — and every tab that shows one is counted in a single
+query, each tab's query a subquery of one statement, on every render. `badge()` sets a number of your own instead and asks nothing. The count
 is gray unless `badgeColor()` says otherwise.
 
 ```php
@@ -456,9 +526,12 @@ model's**: a modal keeps its state in the action's frame rather than in a page's
 `$data`, so creating is `Model::create($data)` and editing is
 `$record->update($data)` with the validated data. **Only what the form writes is
 saved** — the keys of its fields and repeaters, minus a field that is no column
-(`dehydrated(false)`), through `Form::writableData()`. The frame's state comes
-back from the browser, so a key no field declared (an owner, a flag) would
-otherwise reach any attribute the model leaves fillable. A form that needs the page
+(`dehydrated(false)`) and one the user could not edit (hidden, disabled or
+read-only), through `Form::writableData()`. The frame's state comes back from
+the browser, so a key no field declared (an owner, a flag) would otherwise reach
+any attribute the model leaves fillable. On create, a disabled or read-only field
+is saved with its own `->default()`, the value the modal showed; on edit the
+record keeps the value it has. A form that needs the page
 lifecycle — a relationship repeater, an optimistic lock, `Form::using()` — wants
 a create and an edit page instead.
 
@@ -830,8 +903,9 @@ What each page adds is only its own surface:
 | Page | Adds |
 | --- | --- |
 | `ListPage` | `table(Table $table): Table`, `tabs(): array`, `public string $activeTab`, `getListTabs(): array`, `getActiveListTab(): ?ListTab` |
-| `CreatePage` | `public ?array $data`, `form(Form $form): Form`, `save(): mixed`, `getRedirectUrl(mixed $record): ?string` |
-| `EditPage` | the same, plus `recordData(): array` and a `mountedRecord()` that seeds the form |
+| `CreatePage` | `public ?array $data`, `form(Form $form): Form`, `save(): mixed`, `getRedirectUrl(mixed $record): ?string`, `authorizeSave(): void` *(protected — the policy's `create`)* |
+| `EditPage` | the same, plus `recordData(): array` and a `mountedRecord()` that seeds the form; its `authorizeSave()` and `authorizeRecordAccess()` ask the policy's `update` |
+| `ViewPage`, `EditPage`, `CreatePage` | `authorizeModelAbility(string $ability, Model\|string\|null $subject = null): void` *(protected, `InteractsWithModelPolicy`)* — a 403 when a policy that declares the ability refuses it |
 | `CreatePage`, `EditPage` | `warnsAboutUnsavedChanges(): bool` — `true` by default |
 | every page but the dashboard | `headerWidgets(): array`, `footerWidgets(): array`, `pageWidgetColumns(): int` |
 | `ViewPage` | `infolist(): Infolist` |
@@ -849,8 +923,10 @@ Edit and view resolve one record, through `ResolvesOneRecord`:
 
 | Member | Type | Purpose |
 | --- | --- | --- |
-| `public mixed $record` | `mixed` | The record's **key**. Public because Livewire carries it across requests |
-| `mount(mixed $record = null): void` | `void` | Takes the key and calls `mountedRecord()` |
+| `public mixed $record` | `mixed` | The record's **key**. Public because Livewire carries it across requests; `#[Locked]`, so the browser cannot rewrite it |
+| `mount(mixed $record = null): void` | `void` | Takes the key, checks the record exists, calls `authorizeRecordAccess()`, then `mountedRecord()` |
+| `authorizeRecordAccess(): void` | `void` | *(protected)* Hook for refusing the record once it is known to exist — view asks `view`, edit asks `update`; nothing by default |
+| `recordForKey(mixed $key): Model\|RecordContract\|null` | `Model\|RecordContract\|null` | The record this page would find for another key, scope and all, without opening the page — what a nested resource finds its parent through. `#[ServerOnly]`: PHP may call it, the browser may not |
 | `mountedRecord(): void` | `void` | *(protected)* Hook for what a page does once its record is known — the edit page seeds its form here, the view page needs nothing |
 | `resolveRecord(): Model\|RecordContract\|null` | `Model\|RecordContract\|null` | *(protected)* The record itself. Override for a soft-deleted scope, a tenant guard, or a non-Eloquent source |
 | `nativeRecord(): mixed` | `mixed` | *(protected)* The native object behind it — what a relation manager is mounted with, because relations are queried on the model |

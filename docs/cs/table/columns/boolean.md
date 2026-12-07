@@ -55,9 +55,9 @@ use NyonCode\WireTable\Columns\BooleanColumn;
 ## API BooleanColumn
 
 ```php
-->trueIcon(string|Icon $icon)        // výchozí: 'check-circle'
-->falseIcon(string|Icon $icon)       // výchozí: 'x-circle'
-->trueColor(string|Color $color)     // výchozí: 'success'
-->falseColor(string|Color $color)    // výchozí: 'danger'
+->trueIcon(string|Icon|null $icon)        // výchozí: 'check-circle'
+->falseIcon(string|Icon|null $icon)       // výchozí: 'x-circle'
+->trueColor(string|Color|null $color)     // výchozí: 'success'
+->falseColor(string|Color|null $color)    // výchozí: 'danger'
 ->labels(?string $trueLabel, ?string $falseLabel)  // text vedle ikony
 ```

@@ -29,7 +29,7 @@ class SortablePreview extends Component
         // Column order is persisted per user, so the reorder preview needs
         // someone logged in — without an id, reorderColumns() returns early and
         // the next render puts the columns straight back.
-        if (in_array($variant, ['columns', 'morph', 'everything'], true) && ! auth()->check()) {
+        if (in_array($variant, ['columns', 'morph', 'everything', 'subrows'], true) && ! auth()->check()) {
             $user = User::query()->first();
 
             if ($user !== null) {
@@ -63,6 +63,10 @@ class SortablePreview extends Component
 
         if ($this->variant === 'partials') {
             return $this->partialsTable($table);
+        }
+
+        if ($this->variant === 'subrows') {
+            return $this->subRowsTable($table);
         }
 
         if (in_array($this->variant, ['grid-partials', 'grid-region'], true)) {
@@ -267,6 +271,37 @@ class SortablePreview extends Component
             ->paginated()
             ->perPage(3)
             ->poll('3s');
+    }
+
+    /**
+     * Reorder mode over a table whose rows open sub-rows.
+     *
+     * Each record row is followed by a sub-row panel — its own `<tr>` in the same
+     * `<tbody>`, keyed `sub-rows-{key}` — holding a nested `<table>` of rows keyed
+     * `sub-row-{key}-{id}`. The drag controller used to treat every
+     * `tr[wire:key]` below the body as a record: a handle in every nested row and
+     * the panels' keys in the drop payload. The headers are draggable and
+     * resizable too, so a pointerdown on a resize grip has a column drag to
+     * not start, and the 10s poll is the interval form a drag has to pause.
+     */
+    private function subRowsTable(Table $table): Table
+    {
+        return $table
+            ->model(Task::class)
+            ->alwaysReorderable('sort_order')
+            ->columnReorderable()
+            ->resizableColumns()
+            ->columns([
+                TextColumn::make('title')->label('Task'),
+                TextColumn::make('status')->label('Status'),
+                TextColumn::make('owner_name')->label('Owner'),
+            ])
+            ->subRows('sameStatus')
+            ->subRowColumns([TextColumn::make('title')->label('Same status')])
+            ->subRowsDefaultExpanded()
+            ->defaultSort('sort_order')
+            ->paginated(false)
+            ->poll('10s');
     }
 
     public function render()

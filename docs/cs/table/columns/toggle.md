@@ -45,6 +45,10 @@ ToggleColumn::make('is_locked')
     ->disabled()               // vždy disabled (jen zobrazení)
 ```
 
+Zakázaný stav se vynucuje i na serveru: podvržený požadavek na `updateTableCell()`
+u zakázaného řádku je odmítnut, stejně jako hodnota, která není boolean — sloupec
+ukládá `true` nebo `false` a nic jiného.
+
 ## API ToggleColumn
 
 ```php

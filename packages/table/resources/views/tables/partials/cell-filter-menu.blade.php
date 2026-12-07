@@ -9,7 +9,10 @@
      formatted and the filter compares what is stored.
 
      A row with its own context menu keeps it: the record menu is the richer
-     one, and two menus on one click would be one too many.
+     one, and two menus on one click would be one too many. Whether it has one
+     is asked of the row itself (its teleport template), never of the document:
+     the panels live in <body> keyed by record, and a second table listing the
+     same records would answer for this one.
 
      Expression-only Alpine with single quotes throughout — a double quote
      inside the attribute would end it. --}}
@@ -21,7 +24,7 @@
             const table = $el.parentElement.querySelector('table');
             if (! td || ! table || ! table.contains(td)) return;
             const row = td.closest('tr[data-row-key]');
-            if (! row || document.querySelector('[data-record-menu=' + CSS.escape(row.dataset.rowKey) + ']')) return;
+            if (! row || row.querySelector(':scope > template[x-teleport]')) return;
             const head = table.querySelector('thead tr');
             const th = head ? head.children[td.cellIndex] : null;
             if (! th || ! th.dataset.cellFilter) return;

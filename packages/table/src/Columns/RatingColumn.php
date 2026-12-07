@@ -23,8 +23,6 @@ class RatingColumn extends Column
 
     protected bool $allowHalf = false;
 
-    protected ?string $ratingColor = 'warning';
-
     /**
      * The framework's own star, not Heroicons' — see {@see WireIconSet}.
      * The `Rating` field draws the same one, so a rating does not look like two
@@ -52,13 +50,8 @@ class RatingColumn extends Column
         return $this;
     }
 
-    /** Set the color of the filled stars. */
-    public function color(string|Color|null $color): static
-    {
-        $this->ratingColor = $color instanceof Color ? $color->value : $color;
-
-        return $this;
-    }
+    // color() is the column's own (InteractsWithColor): it colours the filled
+    // stars, "warning" when unset, and a Closure is given the row's `$record`.
 
     /** Set the icons used for a filled and an empty position. */
     public function icons(string|Icon $filled, string|Icon $empty): static
@@ -108,7 +101,7 @@ class RatingColumn extends Column
 
         return $this->renderViewCached('tables.columns.rating', [
             'stars' => $this->starKinds($rating),
-            'colorClass' => self::getTextColorClasses($this->ratingColor ?? 'warning'),
+            'colorClass' => self::getTextColorClasses($this->getColor($record) ?? 'warning'),
             'emptyClass' => 'text-gray-300 dark:text-gray-600',
             'filledIcon' => $icons->render($this->filledIcon, 'w-4 h-4'),
             'emptyIcon' => $icons->render($this->emptyIcon, 'w-4 h-4'),

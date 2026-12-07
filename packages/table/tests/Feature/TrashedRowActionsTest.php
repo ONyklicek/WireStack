@@ -14,6 +14,9 @@ use NyonCode\WireTable\Columns\TextColumn;
 use NyonCode\WireTable\Concerns\WithTable;
 use NyonCode\WireTable\Filters\TrashedFilter;
 use NyonCode\WireTable\Table;
+use NyonCode\WireTable\Tests\Support\ServerSideCall;
+
+ServerSideCall::register();
 
 /*
  * A row a TrashedFilter brought into the list has to be found again when its
@@ -103,7 +106,7 @@ it('hands a bulk action the trashed rows that were ticked', function () {
     $test = Livewire::test(TraNotesTable::class)
         ->call('toggleRecordSelection', '1')
         ->call('toggleRecordSelection', '2')
-        ->call('executeBulkActionWithData', 'collect', []);
+        ->callServerSide('executeBulkActionWithData', 'collect', []);
 
     expect($test->get('touched'))->toBe([1, 2]);
 });

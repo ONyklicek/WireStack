@@ -11,7 +11,7 @@
 
 import { openPage, checker, until } from './lib/cdp.mjs';
 
-const url = process.env.PREVIEW_URL ?? 'http://127.0.0.1:8085/previews/table-sticky-header-page';
+const url = process.env.PREVIEW_URL ?? `${process.env.PREVIEW_ORIGIN ?? 'http://127.0.0.1:8085'}/previews/table-sticky-header-page`;
 
 const { eval_, waitFor, shot, shotDir, consoleErrors, badResponses, close } =
   await openPage({ url, shotPrefix: 'table-sticky-page', width: 900, height: 600 });

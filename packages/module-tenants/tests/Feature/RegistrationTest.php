@@ -137,3 +137,27 @@ it('reads the registration switch the way the environment writes it', function (
     'nonsense' => ['sometimes', false],
     'a list' => [['x'], false],
 ]);
+
+it('asks whether a slug is taken or reserved the way it will be stored', function () {
+    // Stored in lower case, so asked in lower case: `ACME` was free by a
+    // case-sensitive comparison, became `acme` on the way to the table and hit
+    // its unique index — and `ADMIN` was not reserved until it became `admin`.
+    $this->company('acme');
+    $this->actingAs($this->person('Ada'));
+
+    Livewire::test(RegisterTenant::class)
+        ->set('data.name', 'Acme')
+        ->set('data.slug', 'ACME')
+        ->call('save')
+        ->assertHasErrors('data.slug')
+        ->assertSee(__('wire-module-tenants::messages.slug_taken'));
+
+    Livewire::test(RegisterTenant::class)
+        ->set('data.name', 'Admin')
+        ->set('data.slug', 'ADMIN')
+        ->call('save')
+        ->assertHasErrors('data.slug')
+        ->assertSee(__('wire-module-tenants::messages.slug_reserved'));
+
+    expect(Tenant::query()->count())->toBe(1);
+});

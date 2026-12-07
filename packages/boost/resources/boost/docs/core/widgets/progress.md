@@ -179,7 +179,7 @@ class SalesDashboard extends Dashboard
 
 Everything else a progress widget takes is shared and documented centrally:
 `items()`, `emptyState()`, `filter()`, `lazy()`, `heading()`, `columnSpan()`,
-`pollingInterval()` and the authorization setters are on the
+`poll()` and the authorization setters are on the
 [widget base](index.md#widget-api-reference).
 
 ---

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace NyonCode\WireCore;
 
+use Illuminate\Filesystem\Filesystem;
 use Illuminate\Notifications\ChannelManager;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Event;
@@ -54,6 +55,7 @@ use NyonCode\WireCore\Exceptions\IconSetRegistrationException;
 use NyonCode\WireCore\Exceptions\PluginRegistrationException;
 use NyonCode\WireCore\Exceptions\TenancyException;
 use NyonCode\WireCore\Foundation\Assets\Bundle;
+use NyonCode\WireCore\Foundation\Colors\ButtonPalette;
 use NyonCode\WireCore\Foundation\Components\Component;
 use NyonCode\WireCore\Foundation\Contracts\ClassifiesComponentActions;
 use NyonCode\WireCore\Foundation\Contracts\ResolvesRecordUrls;
@@ -66,6 +68,7 @@ use NyonCode\WireCore\Foundation\Mentions\MentionRegistry;
 use NyonCode\WireCore\Foundation\Mentions\MentionRenderer;
 use NyonCode\WireCore\Foundation\Registration\Catalog;
 use NyonCode\WireCore\Foundation\Registration\ClassDiscovery;
+use NyonCode\WireCore\Foundation\Registration\DiscoveryCache;
 use NyonCode\WireCore\Foundation\Routing\ClientNavigation;
 use NyonCode\WireCore\Foundation\Routing\Contracts\AuthorizesUrls;
 use NyonCode\WireCore\Foundation\Routing\Contracts\ResolvesPageUrls;
@@ -77,6 +80,7 @@ use NyonCode\WireCore\Foundation\Setup\EnvFile;
 use NyonCode\WireCore\Foundation\Support\IslandViewScope;
 use NyonCode\WireCore\Foundation\Support\PartialRenderHook;
 use NyonCode\WireCore\Foundation\Support\RecordVersion;
+use NyonCode\WireCore\Foundation\Support\ServerOnlyCallGuard;
 use NyonCode\WireCore\Foundation\View\CellSync;
 use NyonCode\WireCore\Foundation\View\CopyButton;
 use NyonCode\WireCore\Foundation\View\ElementHook;
@@ -287,6 +291,10 @@ class WireCoreServiceProvider extends PackageServiceProvider
         // without a modal of its own opening one) still answers with the modal.
         // Registered here for the same reason as the hook above.
         ComponentHookRegistry::register(ModalIslandHook::class);
+
+        // A public method marked #[ServerOnly] answers PHP and refuses the browser.
+        // Same register-phase reasoning as the two hooks above.
+        ComponentHookRegistry::register(ServerOnlyCallGuard::class);
 
         // Per request: a sprite scope opened by a render that then threw must not
         // keep the next request's PDFs and mails sprited.
@@ -505,6 +513,8 @@ class WireCoreServiceProvider extends PackageServiceProvider
                 Component::flushViewRenderCache();
                 $this->app->make(PublishedAssets::class)->flush();
                 $this->app->make(RecordVersion::class)->flush();
+                ButtonPalette::flush();
+                $this->app->make(PluginManager::class)->flushRequestHooks();
             });
         }
     }
@@ -516,6 +526,11 @@ class WireCoreServiceProvider extends PackageServiceProvider
         $this->app->singleton(ValidationPipeline::class);
         $this->app->singleton(ActionRegistry::class);
         $this->app->singleton(MetadataRegistry::class);
+        $this->app->singleton(DiscoveryCache::class, fn (): DiscoveryCache => new DiscoveryCache(
+            $this->app->make(Filesystem::class),
+            $this->app->bootstrapPath('cache/wire-discovery.php'),
+            $this->app->getCachedConfigPath(),
+        ));
         $this->app->singleton(ActionCallbackInvoker::class);
 
         // The way across a module boundary the layers forbid importing over: a
@@ -855,15 +870,20 @@ class WireCoreServiceProvider extends PackageServiceProvider
         }
 
         $discovery = $this->app->make(ClassDiscovery::class);
-        $found = [];
 
-        foreach ($directories as $namespace => $directory) {
-            if (is_string($namespace) && is_string($directory)) {
-                array_push($found, ...$discovery->in($directory, $namespace, $kind));
+        // Walked on every boot while developing; kept beside the cached
+        // configuration in production, and rescanned when that is cached again.
+        return $this->app->make(DiscoveryCache::class)->remember($key, function () use ($directories, $discovery, $kind): array {
+            $found = [];
+
+            foreach ($directories as $namespace => $directory) {
+                if (is_string($namespace) && is_string($directory)) {
+                    array_push($found, ...$discovery->in($directory, $namespace, $kind));
+                }
             }
-        }
 
-        return $found;
+            return $found;
+        });
     }
 
     /**
@@ -1021,6 +1041,13 @@ class WireCoreServiceProvider extends PackageServiceProvider
         if ($this->app->bound(PluginManager::class)) {
             $this->app->make(PluginManager::class)->boot();
         }
+
+        // Every provider has booted once this runs; a hook registered after it
+        // is registered while serving, and an Octane worker drops it when the
+        // request ends rather than adding it again on the next one.
+        $this->app->booted(function (): void {
+            $this->app->make(PluginManager::class)->beginRequestScope();
+        });
     }
 
     // ─── Assets ─────────────────────────────────────────────────

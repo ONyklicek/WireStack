@@ -254,8 +254,71 @@ Select::make('department')
 they are also available on columns, filters, and actions. On surfaces without a
 live state context they no-op (keep the component visible/enabled).
 
+The comparison is strict, but it knows the shapes one value takes on its way
+through the browser. A `<select>` sends back `"5"` for the option it loaded as
+`5`, so the expected value is widened before it is compared:
+
+- an integer or a float also matches its string (`5` matches `"5"`, `1.5`
+  matches `"1.5"`);
+- a numeric string written the canonical way also matches the number (`"5"`
+  matches `5`);
+- a backed enum case also matches its value, and a pure enum case its name.
+
+It stays strict past that: `0` never matches `false`, `''` never matches `null`,
+and `"05"` never matches `5`. So a condition on a foreign key holds the same
+before and after the user touches the select:
+
+```php
+Select::make('country_id')->options(Country::pluck('name', 'id')),
+TextInput::make('vat_id')->requiredIf('country_id', 5),        // holds for 5 and for "5"
+Select::make('plan')->options(Plan::class),
+TextInput::make('seats')->visibleWhen('plan', Plan::Business), // holds for the case and for 'business'
+```
+
 Hidden fields are skipped during validation, so a `required` rule on a field the
-user cannot currently see never blocks submit.
+user cannot currently see never blocks submit. The same goes for every field
+inside a hidden `Section`, `Fieldset` or tab — and such a field is not written
+either. A disabled or read-only field is validated as usual but keeps the
+record's value; see [Fields The User Could Not Edit](save-lifecycle.md#fields-the-user-could-not-edit).
+
+### Choice Fields Hold To Their Options
+
+A `Select`, `Radio` or `CheckboxList` accepts only a value it offers. Options
+known up front — a literal array or an enum class — become an implicit `in:`
+rule; options from a Closure are evaluated again when the form validates, with
+the same state a render sees, and the value is checked against that. A multiple
+`Select` and a `CheckboxList` hold an array, so the rule is mounted on every item
+(`tags.*`), and a grouped `CheckboxList` counts its groups' values as options too.
+A value the field never offered, or one it renders disabled (`disabledOptions()`),
+fails validation with the usual `in` message; nothing is written. The value the
+record already holds always passes.
+
+```php
+Select::make('tags')
+    ->multiple()
+    ->options(['urgent' => 'Urgent', 'billing' => 'Billing']); // ['urgent', 'hacked'] fails on tags.1
+```
+
+Where the field may legitimately hold a value it did not list, it is asked
+instead: a `Select` that searches the server (`getSearchResultsUsing()`) or has a
+create-option form accepts a value its label callback resolves, or one its
+create modal made; a `BelongsToSelect` accepts a row its scoped options query
+returns — see [BelongsToSelect](fields/belongs-to-select.md). A remote select
+with no label callback cannot verify a value it never listed, and refuses it.
+`allowAnyValue()` is the explicit opt-out, and your own `in:` / `Rule::in()` /
+`Rule::enum()` rule replaces the implicit one. [Tags](fields/tags.md#what-is-accepted)
+and [MorphToSelect](fields/morph-to-select.md#what-is-accepted) hold to their own
+configuration the same way.
+
+### Rules Inside Nested Repeaters
+
+A repeater inside a repeater row is validated at its own depth. Its own rules
+(`minItems()`, `required()`) are keyed at its name inside the row, and its
+children's rules one level further down — `contacts.*.phones.*.number`, not
+`contacts.*.number`. A list field inside a row (a multiple select, a checkbox
+list) has its per-item rules mounted under it as well. Nested rows are
+dehydrated the same way, so a `FileUpload` in a nested row is stored like one
+at the top level.
 
 ---
 

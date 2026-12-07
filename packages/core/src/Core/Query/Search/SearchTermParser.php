@@ -119,7 +119,10 @@ final class SearchTermParser
             $chunks[] = [$value, $isPhrase];
         }
 
-        return $config->parsesRanges() ? $this->joinDetachedOperators($chunks) : $chunks;
+        $chunks = $config->parsesRanges() ? $this->joinDetachedOperators($chunks) : $chunks;
+
+        // Each word is a clause per column; past the cap the term is not searched.
+        return array_slice($chunks, 0, $config->getMaxTerms());
     }
 
     /**

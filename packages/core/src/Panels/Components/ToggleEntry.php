@@ -39,9 +39,9 @@ class ToggleEntry extends EditableEntry
         return $this;
     }
 
-    public function formatForSave(mixed $value): mixed
+    protected function castStateForSave(mixed $state): mixed
     {
-        return (bool) $value;
+        return (bool) $state;
     }
 
     public function getOnColorClass(): string

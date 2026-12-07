@@ -59,6 +59,20 @@ Konvence atributu je `{relationship}_{function}` pro počty a
 rollupu pro každý záznam; agregace v patičce se nastavuje zvlášť přes
 `summarize()`. Viz [Souhrny](../summaries.md).
 
+**Agregát je nad relací samotného modelu.** Vybírá se a řadí přes `withCount()` /
+`withSum()`, které berou jednu relaci modelu, takže podle agregátu za vnořenou
+cestou lze filtrovat, ale ne ho vybrat ani podle něj řadit. Takový sloupec nebo
+řazení podle něj vyhodí `InvalidRelationPathException` už při plánování dotazu.
+Dřív se prefix tiše zahodil a pod stejným jménem se agregovala jiná relace.
+
+```php
+TextColumn::make('company.users->count()')     // vyhodí výjimku: vnořený agregát
+TextColumn::make('colleagues->count()')        // hasManyThrough na modelu
+```
+
+Filtr podle vnořeného agregátu si drží celou cestu: `company.users->count()`
+ve filtru počítá uživatele firmy.
+
 ## Pivot data
 
 ```php
@@ -71,6 +85,14 @@ TextColumn::make('roles.pivot.assigned_at')->dateTime()
 ```php
 TextColumn::make('commentable.title')          // polymorfní
 ```
+
+Filtr přes `MorphTo` se uplatní, nepřeskočí: segment se omezí přes
+`whereHasMorph()` napříč všemi typy, na které tabulka skutečně ukazuje, takže
+filtr na `commentable.title` nechá řádky, jejichž commentable — příspěvek,
+video — má ten titulek. Segment cesty, který není relací, kterou model umí
+vyřešit (taková metoda neexistuje, není to relace, nebo vyhodí výjimku), vyhodí
+`InvalidRelationPathException`, místo aby se zahodil: zahozený segment nechával
+filtr ukazovat jako aktivní nad každým řádkem.
 
 ## Eager loading hodnot z closure
 
@@ -130,7 +152,8 @@ order by "users_company"."name" asc       -- řazení
 Takto se joinují jen singulární relace (`belongsTo`, `hasOne`, `hasOneThrough`).
 To-many relace — `hasMany`, `belongsToMany`, `hasManyThrough`, `morphMany` — a morph
 cíle se pro zobrazení načítají eager loadem a přes join se řadit ani filtrovat **nedají**
-(join by násobil řádky rodiče).
+(join by násobil řádky rodiče). Filtr na ně se místo toho uplatní jako kontrola existence
+(`whereHas()`, u `MorphTo` `whereHasMorph()`).
 
 ### Scopes a constraints relace (vč. soft delete)
 

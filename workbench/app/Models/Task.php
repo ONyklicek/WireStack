@@ -6,6 +6,7 @@ namespace Workbench\App\Models;
 
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Task extends Model
 {
@@ -38,5 +39,17 @@ class Task extends Model
             'review' => 85,
             default => 100,
         });
+    }
+
+    /**
+     * The tasks sharing this one's status — the sub-rows of the
+     * `sortable-subrows` fixture, which needs a nested table inside a
+     * reorderable one and has no other relation to draw it from.
+     *
+     * @return HasMany<Task, $this>
+     */
+    public function sameStatus(): HasMany
+    {
+        return $this->hasMany(Task::class, 'status', 'status');
     }
 }

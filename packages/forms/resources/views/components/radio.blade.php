@@ -15,6 +15,8 @@
     $iconSizeClass = $field->getIconSizeClass();
     $optionColors = $field->getColors();
     $groupColor = $field->getColor();
+    // Keys of the options rendered disabled — refused on submit as well.
+    $disabledKeys = \NyonCode\WireForms\Support\OptionKey::set($field->getDisabledOptionValues());
 @endphp
 
 @include('wire-forms::partials.field-wrapper-start')
@@ -30,12 +32,13 @@
             'opacity-60' => $disabled,
         ]) role="radiogroup">
         @foreach($options as $value => $label)
-            @php $cc = HasColor::getChoiceColorClasses($optionColors[$value] ?? $groupColor); @endphp
+            @php $cc = HasColor::getChoiceColorClasses($optionColors[$value] ?? $groupColor); $off = $disabled || isset($disabledKeys[(string) $value]); @endphp
             <label @class([
                     'group relative flex flex-1 items-center justify-center rounded-md font-medium transition-colors duration-150 sm:flex-none',
                     $sizeClasses,
-                    'cursor-pointer' => !$disabled,
-                    'cursor-not-allowed' => $disabled,
+                    'cursor-pointer' => !$off,
+                    'cursor-not-allowed' => $off,
+                    'opacity-50' => $off && !$disabled,
                 ])>
                 <input
                         type="radio"
@@ -43,7 +46,7 @@
                         id="{{ $field->getId() }}-{{ $value }}"
                         {{ $wireAttr }}="{{ $wireName }}"
                         value="{{ $value }}"
-                        @disabled($disabled)
+                        @disabled($off)
                         class="peer sr-only"
                 />
                 <span aria-hidden="true" @class([
@@ -72,11 +75,12 @@
             'opacity-60' => $disabled,
         ]) role="radiogroup">
         @foreach($options as $value => $label)
-            @php $cc = HasColor::getChoiceColorClasses($optionColors[$value] ?? $groupColor); @endphp
+            @php $cc = HasColor::getChoiceColorClasses($optionColors[$value] ?? $groupColor); $off = $disabled || isset($disabledKeys[(string) $value]); @endphp
             <label @class([
                     'relative',
-                    'cursor-pointer' => !$disabled,
-                    'cursor-not-allowed' => $disabled,
+                    'cursor-pointer' => !$off,
+                    'cursor-not-allowed' => $off,
+                    'opacity-50' => $off && !$disabled,
                 ])>
                 <input
                         type="radio"
@@ -84,7 +88,7 @@
                         id="{{ $field->getId() }}-{{ $value }}"
                         {{ $wireAttr }}="{{ $wireName }}"
                         value="{{ $value }}"
-                        @disabled($disabled)
+                        @disabled($off)
                         class="peer sr-only"
                 />
                 {{-- Grey hover belongs to the unselected face only; a selected one
@@ -120,11 +124,11 @@
             'grid-cols-1 sm:grid-cols-none sm:grid-flow-col sm:auto-cols-fr' => $field->isInline(),
         ])>
         @foreach($options as $value => $label)
-            @php $cc = HasColor::getChoiceColorClasses($optionColors[$value] ?? $groupColor); @endphp
+            @php $cc = HasColor::getChoiceColorClasses($optionColors[$value] ?? $groupColor); $off = $disabled || isset($disabledKeys[(string) $value]); @endphp
             <label @class([
                     'relative block',
-                    'cursor-pointer' => !$disabled,
-                    'cursor-not-allowed opacity-60' => $disabled,
+                    'cursor-pointer' => !$off,
+                    'cursor-not-allowed opacity-60' => $off,
                 ])>
                 <input
                         type="radio"
@@ -132,7 +136,7 @@
                         id="{{ $field->getId() }}-{{ $value }}"
                         {{ $wireAttr }}="{{ $wireName }}"
                         value="{{ $value }}"
-                        @disabled($disabled)
+                        @disabled($off)
                         class="peer sr-only"
                 />
                 <div @class([
@@ -168,15 +172,15 @@
             'flex flex-wrap gap-4' => $field->isInline(),
         ])>
         @foreach($options as $value => $label)
-            @php $cc = HasColor::getChoiceColorClasses($optionColors[$value] ?? $groupColor); @endphp
-            <div class="flex items-start gap-2">
+            @php $cc = HasColor::getChoiceColorClasses($optionColors[$value] ?? $groupColor); $off = $disabled || isset($disabledKeys[(string) $value]); @endphp
+            <div @class(['flex items-start gap-2', 'opacity-50' => $off && !$disabled])>
                 <input
                         type="radio"
                         data-testid="form-radio-{{ $field->getStatePath() }}-{{ $value }}"
                         id="{{ $field->getId() }}-{{ $value }}"
                         {{ $wireAttr }}="{{ $wireName }}"
                         value="{{ $value }}"
-                        @disabled($disabled)
+                        @disabled($off)
                         class="mt-0.5 border-gray-300 {{ $cc['input'] }} transition-colors duration-150 dark:bg-gray-800 dark:border-gray-600"
                 />
                 <div>

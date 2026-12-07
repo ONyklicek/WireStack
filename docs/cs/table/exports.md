@@ -68,6 +68,18 @@ public function table(Table $table): Table
 
 Stahování stále probíhá přes `exportTable('csv')`, `exportTable('xlsx')` nebo `exportTable('pdf')`. První `ExportAction` na tabulce poskytuje výchozí nastavení exportu.
 
+### Kdo smí exportovat
+
+`exportTable()` je metoda, kterou volá prohlížeč, takže kontroluje argument
+prohlížeče, ne tlačítko, které jste vykreslili. Když tabulka deklaruje
+`ExportAction`, je branou ona: formát musí být jedním z jejích `formats()` a akce
+musí být pro aktuálního uživatele viditelná, autorizovaná a ne zakázaná. Formát,
+který akce nenabízí, odpoví **403**; hodnota, která žádným formátem není
+(`exportTable('json')`), odpoví **400**. Tabulka bez `ExportAction` nechává
+rozhodnutí na hostiteli, který tlačítka zapojuje, jako dřív — dejte
+`authorize()` na `ExportAction`, ne na tlačítko v Blade, jinak endpoint odpoví
+komukoli, kdo ho zavolá.
+
 ## Exportované sloupce
 
 Ve výchozím stavu exporty zahrnují sloupce tabulky viditelné aktuálnímu uživateli. Sloupce skryté uživatelem se přeskočí.
@@ -84,9 +96,21 @@ TableExport::make()
 
 Popisky sloupců se použijí jako hlavičky, když jsou hlavičky zapnuté.
 
+Sloupec, který se na některých řádcích skrývá (`->visibleForRecord()`), exportuje
+tyto buňky **prázdné** v CSV, Excelu i PDF, stejně jako je tabulka nechává prázdné
+na obrazovce. Hodnota se pro záznam, který sloupec odmítá, vůbec nečte, takže
+redakce po záznamech platí i v souboru.
+
 ## Exportovaný dotaz
 
 `exportTable()` vychází z aktuálního filtrovaného a seřazeného dotazu tabulky, bez stránkování.
+
+Řádky se čtou po dávkách a seřazený dotaz se čte ve dvou krocích: nejdřív jeho
+klíče v pořadí tabulky, potom tyto klíče dávku po dávce. Stránkování dotazu
+seřazeného podle jména přes `chunkById()` řádky bez chyby přeskakuje a opakuje,
+takže soubor teď drží řazení, které uživatel viděl, a každý řádek v něm je jednou.
+Neseřazený dotaz se dál čte podle klíče. Stejně čte i `Table::chunk()` a hromadná
+akce nad výběrem všech odpovídajících.
 
 Pro přidání omezení jen pro export:
 
@@ -123,6 +147,10 @@ ORD-2,250
 ,"Grand total: 350 Kč"
 ,"Average: 175 Kč"
 ```
+
+Součty přicházejí z jednoho agregačního dotazu pro všechny sloupce se souhrny —
+z dávky, kterou používá patička — ne z jednoho dotazu na každý souhrn každého
+sloupce.
 
 Souhrny v rozsahu `page`/`selection` popisují přechodný stav UI a nikdy se
 neexportují. Pro export holých dat bez součtů:
@@ -276,6 +304,30 @@ Job veze **třídu komponenty a formát**, nikdy dotaz: dotaz jsou closury a
 builder a ani jedno serializaci nepřežije. Hostitel se postaví znovu a je
 požádán o svůj filtrovaný dotaz, takže soubor odpovídá datům v okamžiku běhu
 jobu, ne v okamžiku kliknutí.
+
+**Job běží jako uživatel, který o něj požádal.** Na workeru není nikdo
+přihlášený, takže dotaz omezený přes `auth()` — tým uživatele, globální scope,
+policy v `authorize()` — by odpovídal za nikoho a export spuštěný jako nikdo čte
+to, co vrátí dotaz anonymního návštěvníka. Job veze klíč a guard uživatele,
+přihlásí ho na dobu běhu bez session a odhlásí ho, ať skončí jakkoli, takže další
+job na workeru už neběží jako on. Když účet mezitím zmizel, export se odmítne
+výjimkou `ExportException`, místo aby běžel jako nikdo.
+
+`queueTableExport()` se kontroluje v requestu, kde se to uživatel ještě dozví:
+
+- Formát se drží `ExportAction` stejně jako u `exportTable()`
+  ([Kdo smí exportovat](#kdo-smi-exportovat)); odmítnutý nezařadí nic.
+- **Hostitele, jehož `mount()` bere parametry, nelze zařadit do fronty.** Worker
+  třídu sestaví bez ničeho, takže stránka omezená tím, co dostala — tým,
+  rodičovský záznam, vlastník relation manageru — by se vyexportovala nad jiným
+  rozsahem, nebo nad žádným. Při zařazení vyhodí `ExportException`. Tam použijte
+  `exportTable()`, nebo řaďte z hostitele, který k mountu nic nepotřebuje. Rozsah
+  nastavený jinak (vlastnost plněná z URL, hodnota ze session čtená v `table()`)
+  tahle kontrola nevidí; takový hostitel do fronty řadit nesmí také.
+
+**Každý běh zapisuje do vlastní složky** pod `directory`, pojmenované ULID. Dva
+exporty jedné tabulky sdílejí jméno souboru a druhý už nepřepíše soubor, na který
+ukazuje notifikace toho prvního.
 
 Každý exportér zapisuje jednou metodou, `writeTo(string $path, ...)`, kde
 `php://output` je cesta jako každá jiná — download a soubor na disku jsou proto

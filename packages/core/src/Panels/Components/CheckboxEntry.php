@@ -15,9 +15,9 @@ class CheckboxEntry extends EditableEntry
 {
     protected string $editableType = 'checkbox';
 
-    public function formatForSave(mixed $value): mixed
+    protected function castStateForSave(mixed $state): mixed
     {
-        return (bool) $value;
+        return (bool) $state;
     }
 
     /**

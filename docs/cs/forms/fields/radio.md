@@ -33,8 +33,9 @@ Radio::make('plan')
 
 Předejte třídu PHP enumu pro rozvinutí jeho case na možnosti `value => label`. Popisky pocházejí z
 `getLabel()`, když enum implementuje `Foundation\Contracts\Enum\HasLabel`, jinak se
-z názvu case udělá headline. Pole je také automaticky omezeno na hodnoty enumu pravidlem `in:`.
-Detaily viz [Select › Možnosti z enumu](select.md#moznosti-z-enumu).
+z názvu case udělá headline. Pole je také automaticky omezeno na hodnoty enumu pravidlem `in:`
+— a kontrolují se i možnosti z closure, znovu vyhodnocené při odeslání. Pořadí kontrol
+a `allowAnyValue()`, kterým se kontrola vypíná, viz [Select › Validace](select.md#validace).
 
 ```php
 Radio::make('status')->options(Status::class)
@@ -265,9 +266,29 @@ Radio::make('priority')
 ```php
 Radio::make('newsletter')
     ->boolean()      // Yes/No options (používá překladové klíče wire-forms::fields.yes / no)
+
+Radio::make('consent')
+    ->boolean(trueLabel: 'Souhlasím', falseLabel: 'Nesouhlasím')
 ```
 
 <!-- preview: field-radio-boolean -->
+
+Možnosti jsou `1` a `0` a validací projdou jen ony. Signatura —
+`boolean(bool $condition = true, ?string $trueLabel = null, ?string $falseLabel = null)` —
+je stejná na [`Select`](select.md#boolean-select).
+
+## Zakázané možnosti
+
+```php
+Radio::make('plan')
+    ->options(['free' => 'Free', 'pro' => 'Pro', 'legacy' => 'Legacy'])
+    ->disabledOptions(['legacy'])     // zobrazená, nevybíratelná, při odeslání odmítnutá
+```
+
+Každá varianta vykreslí vstup zakázané možnosti jako disabled. Odeslaná zakázaná
+možnost neprojde validací, pokud ji záznam už nemá — formulář úpravy si ponechá
+uloženou hodnotu, na kterou uživatel nesáhl. Stejná metoda jako na
+[`Select`](select.md#zakazane-moznosti) a [`CheckboxList`](checkbox-list.md).
 
 ## Live aktualizace
 
@@ -293,7 +314,9 @@ Radio::make('delivery_method')
 | `indicator(bool)` | bool | Přepnout radio tečku na kartách (výchozí `true`) |
 | `hideIndicator()` | — | Skrýt radio tečku na kartách |
 | `inline(bool)` | bool | Zobrazit možnosti vodorovně (řada karet/tlačítek při kombinaci s `cards()`/`buttons()`) |
-| `boolean()` | — | Zkratka pro Yes/No radio skupinu |
+| `boolean(bool $condition = true, ?string $trueLabel = null, ?string $falseLabel = null)` | — | Zkratka pro Yes/No radio skupinu (`1` / `0`) |
+| `disabledOptions(array\|Closure)` | array | Klíče možností vykreslené jako zakázané a odmítnuté při odeslání |
+| `allowAnyValue(bool $condition = true)` | bool | Přijmout jakoukoli odeslanou hodnotu, nejen nabízenou (výchozí: `false`) |
 | `default(mixed\|Closure)` | mixed | Předvybraná hodnota |
 | `disabled(bool\|Closure)` | bool | Znepřístupnit všechna radio tlačítka |
 | `required()` | — | Označit jako povinné |

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use NyonCode\WireModuleTenants\Actions\AcceptInvitation;
 use NyonCode\WireModuleTenants\Actions\ChangeMemberRole;
@@ -127,3 +128,69 @@ it('accepts through the signed link, and refuses an edited one', function () {
     $this->actingAs($nina)->get($url.'x')->assertForbidden();
     $this->actingAs($nina)->get($url)->assertRedirect(url('app/acme'));
 });
+
+/* ── Under a race ─────────────────────────────────────────────────────────── */
+
+it('joins once when the same invitation is accepted twice at once', function () {
+    // Both requests read "not a member" before either wrote; the second insert
+    // hit the pivot's primary key and the person got a 500 instead of a company.
+    $nina = $this->person('Nina');
+    $invitation = TenantInvitation::query()->create([
+        'tenant_id' => $this->tenant->getKey(), 'email' => 'nina@example.com', 'role' => MemberRole::Member, 'expires_at' => now()->addDay(),
+    ]);
+
+    $table = Membership::table();
+    $joinedElsewhere = false;
+
+    DB::listen(function ($query) use (&$joinedElsewhere, $table, $nina): void {
+        // The other request joins the moment this one has looked: its
+        // membership check, or its claim on the invitation, whichever it
+        // makes first.
+        $looked = (str_starts_with($query->sql, 'select') && str_contains($query->sql, $table))
+            || (str_starts_with($query->sql, 'update') && str_contains($query->sql, 'tenant_invitations'));
+
+        if (! $joinedElsewhere && $looked) {
+            $joinedElsewhere = true;
+            DB::table($table)->insert([
+                Membership::tenantKey() => $this->tenant->getKey(), Membership::userKey() => $nina->getKey(), 'role' => 'member',
+            ]);
+        }
+    });
+
+    expect((new AcceptInvitation)($invitation, $nina)?->getKey())->toBe($this->tenant->getKey())
+        ->and(Membership::memberIds($this->tenant))->toHaveCount(3);
+});
+
+it('lets only one request spend an invitation', function () {
+    $nina = $this->person('Nina');
+    $invitation = TenantInvitation::query()->create([
+        'tenant_id' => $this->tenant->getKey(), 'email' => 'nina@example.com', 'role' => MemberRole::Member, 'expires_at' => now()->addDay(),
+    ]);
+
+    // The same open invitation, read by two requests before either saved.
+    $other = TenantInvitation::query()->find($invitation->getKey());
+
+    expect((new AcceptInvitation)($invitation, $nina))->not->toBeNull()
+        ->and((new AcceptInvitation)($other, $nina))->toBeNull();
+});
+
+it('checks for the last owner inside the change it guards', function (Closure $change) {
+    // Two owners stepping down at once both counted two owners and both went.
+    // The count and the write are one transaction, with the owners' rows locked.
+    (new ChangeMemberRole)($this->tenant, $this->member, MemberRole::Owner, $this->owner);
+
+    $counted = [];
+    DB::listen(function ($query) use (&$counted): void {
+        if (str_contains($query->sql, '"role" = ?')) {
+            $counted[] = DB::transactionLevel();
+        }
+    });
+
+    $change($this);
+
+    expect($counted)->not->toBeEmpty()
+        ->and(min($counted))->toBeGreaterThan(0);
+})->with([
+    'removed' => [fn ($t) => (new RemoveMember)($t->tenant, $t->owner, $t->member)],
+    'demoted' => [fn ($t) => (new ChangeMemberRole)($t->tenant, $t->owner, MemberRole::Member, $t->member)],
+]);

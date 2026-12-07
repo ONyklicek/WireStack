@@ -224,12 +224,21 @@ it('finds the unpaid invoices', function () {
 ->filterTable(string $filter, mixed $value)                    // tableState.filters.<filter>
 ->resetTableFilters()
 ->selectTableRecords(iterable $records)                        // každý přepne
-->callTableAction(string $action, mixed $record, array $data = [])      // potvrzeno; s formulářem, když je $data
+->callTableAction(string $action, mixed $record, array $data = [])      // kliknutí; s $data přes modal
 ->callTableBulkAction(string $action, iterable $records, array $data = [])
 ->assertCanSeeTableRecords(iterable $records, bool $inOrder = false)
 ->assertCanNotSeeTableRecords(iterable $records)
 ->assertCountTableRecords(int $count)                           // všechny shody, nejen stránka
 ```
+
+`callTableAction()` a `callTableBulkAction()` jdou cestou prohlížeče, takže test
+vidí, co by viděl uživatel. Bez `$data` řádková akce proběhne tak, jako ji spustí
+její tlačítko, včetně hooků `before()` a haltů — už neposílá příznak potvrzení,
+který je přeskakoval, protože ho endpoint teď ignoruje. S `$data` makro otevře
+modal akce, zapíše každou hodnotu do jeho formuláře a odešle ho: proběhne
+validace formuláře i hooky akce a hodnota, která validací neprojde, je v testu
+chybou validace, ne zápisem. Hromadná akce jde přes svůj modal vždy. Akce bez
+modalu proběhla už při otevření; její `$data` se ignoruje.
 
 ---
 

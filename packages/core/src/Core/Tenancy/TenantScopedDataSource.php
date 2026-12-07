@@ -156,7 +156,11 @@ final readonly class TenantScopedDataSource implements DataSource
             return $plan;
         }
 
-        return $plan->withFilters([new FilterClause($this->tenantColumn(), '=', $tenant)]);
+        // Marked as the model's own column: an Eloquent source qualifies it
+        // against its table, so a belongs-to join with its own tenant column
+        // does not make the WHERE ambiguous; a source with no table reads the
+        // bare attribute as before.
+        return $plan->withFilters([new FilterClause($this->tenantColumn(), '=', $tenant, onBaseModel: true)]);
     }
 
     private function belongsToTenant(RecordContract $record): bool

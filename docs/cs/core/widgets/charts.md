@@ -290,7 +290,7 @@ ChartItem::make('CPU')->percentage(120);  // vyhodí InvalidArgumentException (0
 ->hasVerticalLabels(): bool
 ->rounded(string $scale)             // radius karty: 'lg' | 'xl' | '2xl' (výchozí) | '3xl' | …
 ->getRounded(): string
-->percentageFor(ChartItem $item): float   // resolvovaná 0–100 výplň
+->percentageFor(ChartItem $item, ?float $ceiling = null): float   // resolvovaná 0–100 výplň; předejte strop renderu a série se znovu neresolvuje
 ->fillClassesFor(ChartItem $item): string // bezpečné gradient třídy
 ->textClassesFor(ChartItem $item): string // bezpečné akcentové text třídy
 ```

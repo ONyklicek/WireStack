@@ -37,13 +37,14 @@ try {
 
   // ── 1. Pinning shows up at once, and on the row ──────────────────────────
   await eval_('window.__memoryMarker = 1');
-  await togglePin('invoices');
-  const pinned = await waitFor(`[...document.querySelectorAll('[data-testid="admin-nav-pinned-item"]')].some(e => e.dataset.resource === 'invoices')`);
+  // A page, not a parent: a row with children (Invoices, here) carries no pin.
+  await togglePin('setup');
+  const pinned = await waitFor(`[...document.querySelectorAll('[data-testid="admin-nav-pinned-item"]')].some(e => e.dataset.resource === 'setup')`);
 
   check('a pin puts the entry at the top of the menu', !! pinned, JSON.stringify(await pinnedRows()));
   check('without a reload', (await eval_('window.__memoryMarker === 1')) === true);
-  check('the row says it is pinned', (await pressed('invoices')) === 'true', await pressed('invoices'));
-  check('and the entry is still in its group', !! (await eval_(`document.querySelector('[data-testid="admin-nav-item"][data-resource="invoices"]')`)));
+  check('the row says it is pinned', (await pressed('setup')) === 'true', await pressed('setup'));
+  check('and the entry is still in its group', !! (await eval_(`document.querySelector('[data-testid="admin-nav-item"][data-resource="setup"]')`)));
   await shot('01-pinned');
 
   // ── 2. It survives a hop, and the hop is remembered ──────────────────────
@@ -52,20 +53,20 @@ try {
   await waitFor(`!! document.querySelector('[data-testid="admin-nav-pinned-item"]')`);
   await sleep(300);
 
-  check('the pin is still there after wire:navigate', JSON.stringify(await pinnedRows()) === JSON.stringify(['invoices']), JSON.stringify(await pinnedRows()));
-  check('the row still says so', (await pressed('invoices')) === 'true', await pressed('invoices'));
+  check('the pin is still there after wire:navigate', JSON.stringify(await pinnedRows()) === JSON.stringify(['setup']), JSON.stringify(await pinnedRows()));
+  check('the row still says so', (await pressed('setup')) === 'true', await pressed('setup'));
 
   const recent = await recentRows();
   check('the page left behind is recent', recent.includes('tasks'), JSON.stringify(recent));
   check('the page you are on is not', ! recent.includes('overview'), JSON.stringify(recent));
-  check('a pinned entry is not repeated as recent', ! recent.includes('invoices'), JSON.stringify(recent));
+  check('a pinned entry is not repeated as recent', ! recent.includes('setup'), JSON.stringify(recent));
   await shot('02-recent');
 
   // ── 3. Unpinning ─────────────────────────────────────────────────────────
-  await togglePin('invoices');
+  await togglePin('setup');
   await waitFor(`document.querySelectorAll('[data-testid="admin-nav-pinned-item"]').length === 0`);
   check('unpinning takes it off the top', (await pinnedRows()).length === 0);
-  check('and the row says so', (await pressed('invoices')) === 'false', await pressed('invoices'));
+  check('and the row says so', (await pressed('setup')) === 'false', await pressed('setup'));
 
   await sleep(200);
   finish({ consoleErrors, badResponses, shotDir });

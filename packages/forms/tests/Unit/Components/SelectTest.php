@@ -11,6 +11,7 @@ use NyonCode\WireForms\Components\Radio;
 use NyonCode\WireForms\Components\Select;
 use NyonCode\WireForms\Components\TextInput;
 use NyonCode\WireForms\Forms\Form;
+use NyonCode\WireForms\Validation\Rules\OfferedOption;
 
 function renderSelect(Select $field): string
 {
@@ -124,16 +125,30 @@ test('plain array options constrain the value to them, still optional', function
         ->and(validator(['role' => 'root'], ['role' => $rules])->passes())->toBeFalse();
 });
 
-test('options from a closure, a remote search or a create form add no implicit rule', function () {
-    expect(Select::make('a')->options(fn () => ['x' => 'X'])->getValidationRules())->toBe([])
-        ->and(Select::make('b')->options(['x' => 'X'])->getSearchResultsUsing(fn () => [])->getValidationRules())->toBe([])
-        ->and(Select::make('c')->options(['x' => 'X'])->createOptionForm([])->getValidationRules())->toBe([]);
+test('options from a closure, a remote search or a create form are checked by asking the field', function () {
+    foreach ([
+        Select::make('a')->options(fn () => ['x' => 'X']),
+        Select::make('b')->options(['x' => 'X'])->getSearchResultsUsing(fn () => []),
+        Select::make('c')->options(['x' => 'X'])->createOptionForm([]),
+    ] as $field) {
+        $rules = $field->getValidationRules();
+
+        expect($rules[0])->toBe('nullable')
+            ->and($rules[1])->toBeInstanceOf(OfferedOption::class)
+            ->and(validator(['v' => 'x'], ['v' => $rules])->passes())->toBeTrue()
+            ->and(validator(['v' => 'y'], ['v' => $rules])->passes())->toBeFalse();
+    }
 });
 
-test('multiple select does not add an implicit in: rule (array state)', function () {
+test('allowAnyValue() drops the implicit rule', function () {
+    expect(Select::make('a')->options(['x' => 'X'])->allowAnyValue()->getValidationRules())->toBe([])
+        ->and(Select::make('a')->allowAnyValue()->allowsAnyValue())->toBeTrue();
+});
+
+test('multiple select says it holds a list, and checks its items, not the list, against in:', function () {
     $field = Select::make('tags')->options(SelectTestStatus::class)->multiple();
 
-    expect($field->getValidationRules())->toBe([]);
+    expect($field->getValidationRules())->toBe(['nullable', 'array']);
 });
 
 test('an explicit in/enum rule is not duplicated by the implicit one', function () {
@@ -728,7 +743,7 @@ test('disabled options reach the combobox, not only the native select', function
 
     expect($html)
         ->toContain('disabledValues: ')
-        ->toContain(':disabled="$data.isOptionDisabled?.(value)"');
+        ->toContain(':disabled="$data.isOptionDisabled?.(row.value)"');
 });
 
 test('rendered options resolve a label only for a selection the list does not carry', function () {

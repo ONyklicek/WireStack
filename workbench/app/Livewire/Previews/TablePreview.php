@@ -1161,7 +1161,7 @@ class TablePreview extends Component
                 TextInputColumn::make('email')->label('Email (not fillable)')->fillable(false),
                 SelectColumn::make('role')
                     ->label('Role')
-                    ->options(['admin' => 'Administrator', 'editor' => 'Editor', 'viewer' => 'Viewer']),
+                    ->options(['admin' => 'Administrator', 'manager' => 'Manager', 'editor' => 'Editor', 'viewer' => 'Viewer']),
                 ToggleColumn::make('is_active')->label('Active'),
             ])
             ->searchable(false)
@@ -1256,7 +1256,7 @@ class TablePreview extends Component
                 TextInputColumn::make('email')->label('Email'),
                 SelectColumn::make('role')
                     ->label('Role')
-                    ->options(['admin' => 'Administrator', 'editor' => 'Editor', 'viewer' => 'Viewer']),
+                    ->options(['admin' => 'Administrator', 'manager' => 'Manager', 'editor' => 'Editor', 'viewer' => 'Viewer']),
                 ToggleColumn::make('is_active')->label('Active'),
             ])
             ->actions([

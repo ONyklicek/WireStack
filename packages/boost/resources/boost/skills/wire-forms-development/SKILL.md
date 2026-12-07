@@ -124,6 +124,7 @@ The modal form binds to the public `actionModalFormData` property; `fillFormUsin
 ## Rules
 
 - A field's `make($name)` argument is the key under the form `statePath`.
+- A repeater's empty text is `->emptyStateHeading()` (the older `emptyLabel()` is deprecated until 3.0).
 - Put validation on the field (`->required()`, `->rules([...])`); `->rules()` also accepts a Closure for state-dependent rules.
 - Prefer conditioning shortcuts over hand-written closures: `requiredIf`/`requiredUnless`/`requiredWith`, `visibleWhen`/`hiddenWhen`/`disabledWhen`.
 - Opt into live validation per field with `->validateLive()` / `->validateOnBlur()`.
@@ -132,5 +133,14 @@ The modal form binds to the public `actionModalFormData` property; `fillFormUsin
 - Reactivity is opt-in via `->live()`; `afterStateUpdated()` enables it for you.
 - `->nativeSubmit()` is for a form whose endpoint is not yours (a sign-in screen posting to Fortify): fields bind by `name`/`old()` rather than `wire:model`, and you keep the form element, its action and its submit button in the view. Only fields implementing `Contracts\SupportsNativeSubmit` are allowed (`TextInput`, `Checkbox`, `Hidden` for a value nobody typed such as a reset token, `OtpInput` for a code) — anything else throws at render rather than silently posting an empty value, including a field a `form.configuring` hook added. Do not reach for it inside a Livewire component that can submit normally.
 - Read/write sibling state inside closures with `$get`/`$set`; do not reach for `Livewire::current()`.
+- The save takes nothing from the browser for a field the user could not edit. Hidden fields (and every field in a hidden layout) are neither validated nor written; disabled and `readOnly()` fields keep the record's value, or their `->default()` on create. A layout's `disabled()` cascades into its fields.
+- A value set on the server (`$set`, a field action) into a disabled or read-only field is dropped unless that field calls `->dehydrated()` — which also lets the browser change it, so validate it or recompute it in `mutateDataBeforeSave()`.
+- When you write form data yourself (an action's `->action(fn (array $data) => …)` creating a record), pass it through `$form->writableData($data, creating: true)` (omit `creating` for an update) instead of `Model::create($data)`.
+- `save()` already runs persist → relationship rows → `afterSave()` in one DB transaction and deletes files it stored when that fails; don't wrap it in `DB::transaction()`, and keep mail/HTTP out of `afterSave()`.
+- Choice fields reject (validation error) values they never offered, per item for multiple selects and checkbox lists — closure options included (evaluated again on submit) and `disabledOptions()` too, unless the record already holds the value. A `Select` with `getSearchResultsUsing()` or a create-option form verifies a value through `getOptionLabelUsing()` / `getOptionLabelsUsing()` — always add one; `BelongsToSelect` checks each value against its `modifyOptionsQueryUsing()` scope. `->allowAnyValue()` is the opt-out.
+- For a relationship use `BelongsToSelect::make()->relationship()`, never `Select::make()->relationship()` (ignored, deprecated). Read `isPreloaded()`, not the deprecated `isPreload()`.
+- `Tags::make('tags')->relationship('tags', 'name')` loads and syncs a many-to-many, creating new tag rows unless `->allowNew(false)` (then a new title fails validation); `->modifyOptionsQueryUsing()` scopes the rows it may attach. Tags validate length, duplicates and `minItems()`/`maxItems()` on the server.
+- `FileUpload` state holds uploads, Livewire's signed temporary references or stored disk-relative paths/URLs — never an absolute filesystem path (dropped unread). Store a server-side file yourself and put the stored path in the state.
+- Repeater endpoints respect the repeater's switches (`addable`, `maxItems`, `deletable`, `reorderable`, `cloneable`); a Builder adds only declared block types — don't rely on hiding buttons alone, and don't expect a hidden or disabled relationship repeater to touch its rows.
 - Unsaved-changes warning: `x-data="wireUnsavedChanges({ path: 'data', method: 'save' })"` on the form's element.
   The wire-panels create/edit pages arm it already; do not write a `beforeunload` handler of your own.

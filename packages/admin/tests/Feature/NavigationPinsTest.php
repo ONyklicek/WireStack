@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Support\Facades\Blade;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 use NyonCode\WireAdmin\Livewire\NavigationPins;
 use NyonCode\WireCore\Core\Plugin\HookDispatch;
@@ -287,4 +288,16 @@ it('records no visit while recent pages are off', function (bool $recent, array 
 })->with([
     'on' => [true, ['orders']],
     'off' => [false, []],
+]);
+
+it('refuses a zone or a menu choice the browser rewrites', function (string $property, mixed $value) {
+    // The pins are kept per zone, and what may be pinned is read off the menu
+    // of that zone: both are the page's to say, not the snapshot's.
+    npStoring();
+
+    expect(fn () => Livewire::test(NavigationPins::class)->set($property, $value))
+        ->toThrow(CannotUpdateLockedPropertyException::class);
+})->with([
+    'zone' => ['zone', 'elsewhere'],
+    'linked only' => ['linkedOnly', true],
 ]);

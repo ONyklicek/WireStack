@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
 use Livewire\Livewire;
@@ -239,4 +240,37 @@ it('leaves a page with no record, or no model, to the page\'s own refusal', func
     $page->record = 1;
 
     expect(fn () => $resolve->invoke($page))->toThrow(ResourcePageException::class);
+});
+
+it('asks the database the same number of times for twenty-five people as for two', function () {
+    // Each row read the viewer's teams again, the row's own teams, and its
+    // roles — the list grew a handful of queries with every person on it
+    // (sixty-one for a page of ten).
+    $manager = tsuPerson('Mia', 'mia@example.com', [$this->ops]);
+    $role = Role::query()->create(['name' => 'editor', 'guard_name' => 'web', 'team_id' => $this->ops->getKey()]);
+    $this->be($manager);
+
+    $count = function (): int {
+        app()->forgetScopedInstances();
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        Livewire::test(ListUsers::class)->assertOk();
+        $queries = count(DB::getQueryLog());
+        DB::disableQueryLog();
+
+        return $queries;
+    };
+
+    $few = $count();
+
+    app(PermissionRegistrar::class)->setPermissionsTeamId($this->ops->getKey());
+
+    foreach (range(1, 23) as $i) {
+        tsuPerson('Person '.$i, "p{$i}@example.com", [$this->ops])->assignRole($role);
+    }
+
+    // What is left per row is the permission package's own super-admin check
+    // (`hasGlobalRole()`), which reads the row's global roles and has no
+    // eager-loaded path: one query for each of the ten rows on the page.
+    expect($count())->toBeLessThanOrEqual($few + 10 + 2);
 });

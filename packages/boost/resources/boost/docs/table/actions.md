@@ -287,6 +287,12 @@ use NyonCode\WireCore\Actions\HeaderAction;
 
 <!-- preview: table-header-actions-many -->
 
+Header and bulk buttons take their base, size and colour from the action itself
+(`->size()`), on the same scale as every other button, so a `size('sm')` toolbar
+button matches a `size('sm')` button anywhere else. They used to carry a scale of
+their own, so an unsized header or bulk button may render slightly larger or
+smaller than it did.
+
 ## Confirmation Modals
 
 Require confirmation for destructive or high-impact actions.
@@ -401,6 +407,28 @@ Action::make('approve')
 ```
 
 Keep the UI honest: hide actions users should not see, disable actions they can see but cannot use yet.
+
+The server keeps the same promise. A call naming a hidden, unauthorized or
+disabled action runs nothing, whichever button sent it. A few more things hold
+whatever the browser sends:
+
+- **`$confirmed` is ignored.** `executeTableAction()`, `executeBulkAction()` and
+  `executeHeaderAction()` still accept a `$confirmed` argument, but a click
+  cannot use it to skip the action's `before()` hooks — where a halt, and often
+  a guard, lives. Only submitting a halt's own modal starts the confirmed pass.
+  PHP that must run it directly calls the `*WithData()` method with
+  `confirmed: true`.
+- **The modal's decisions are sealed.** Which action a modal frame runs, on which
+  record, with which halt rules and optimistic-lock baseline is server state the
+  browser cannot rewrite; it may write only the form fields and the visibility
+  flags the modal binds.
+- **PHP-only methods are not wire calls.** `executeTableActionWithData()` and the
+  other `*WithData()` entry points, `queueTableExport()`, `queueTableImport()`,
+  `importTable()`, the debugging helpers and the data getters (records by key,
+  the selection, the page, sub-rows, summaries) are marked `#[ServerOnly]`: your
+  PHP calls them, the browser gets an unknown method. Wire them to a method of
+  your own instead of `wire:click`. See
+  [What the browser can call](../start/authorization.md#what-the-browser-can-call).
 
 ## Action Groups
 

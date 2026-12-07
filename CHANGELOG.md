@@ -4,6 +4,316 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+### Security
+
+- **A public method that only PHP should call can say so.** Livewire answers every public method a component
+  or its traits define. `#[ServerOnly]` (`Foundation\Attributes\ServerOnly`) keeps a method public for PHP and
+  makes a wire call to it fail exactly as an unknown method does. The mark holds through overrides, so a
+  subclass or a class method that replaces a marked trait method does not reopen it. The table's PHP-side
+  entry points carry it: the `execute*ActionWithData()` methods, `queueTableExport()`, `queueTableImport()`,
+  `importTable()`, `buildTableExport()`, the debugging helpers and the data getters. So does a resource page's
+  `recordForKey()`.
+- **The browser can no longer rewrite what a modal runs.** Which action a modal frame runs, on which record,
+  under which rules, and a halt's rules and redirect lived in public state that one `$wire.set()` could change.
+  They are sealed now, and the browser may write only the form fields and the open flags a modal binds.
+- **A save writes only what the user could edit.** A form wrote whatever the browser sent for every field with
+  a rule, disabled and read-only ones included, so a forged request could set a column the form only displayed.
+  A field inside a hidden section was validated and written, and a hidden relationship repeater deleted every
+  child row. Hidden fields are now neither validated nor written. Disabled and read-only fields keep the
+  record's value, or their default on create. A hidden or disabled relationship repeater leaves its rows alone.
+  `Form::writableData()` applies the same rule.
+- **Choice fields hold to the values they offer.** A `BelongsToSelect` that searched the server or offered a
+  create-option form had no rule at all, so any related key, another tenant's row included, was saved. Every
+  value, each item of a multiple one included, is now checked against the field's scoped options query. Its
+  edit-option modal reaches only a row in that scope, and a new option is created from the declared, editable
+  fields of its form instead of the modal's raw state. A multiple `Select` and a `CheckboxList` with known
+  options validate every item.
+- **`MorphToSelect` checks the type and the record.** The `{name}_type` / `{name}_id` pair was copied from the
+  request, so it could point the relation at any model class and any row. The type must be one the field
+  declares, and the record one that type's scoped query returns; otherwise the save fails validation.
+- **`FileUpload` never reads a file named by an absolute path.** An absolute path in the field's state was
+  copied onto the disk, so a forged state could publish `.env` or any other file the PHP process could read.
+  The state now accepts a fresh upload, Livewire's signed temporary reference, or a path the field stored
+  before. Anything else is dropped unread.
+- **The form endpoints act only on what the user can see and use.** Field actions, select search and option
+  modals, mention search, the repeater endpoints and `removeUploadedFile()` took a state path from the request
+  and acted on whatever it named. A hidden field's action ran, a repeater that offered no add or delete could
+  still be changed, and a path that was no repeater at all was written through. Each endpoint now resolves its
+  field through `Form::findShownComponentByStatePath()` / `findShownRepeaterByStatePath()` and does only what
+  the field allows. `removeUploadedFile()` deletes only the file the saved record holds.
+- **Record pages ask the model's policy.** View, edit and create pages were guarded by their route alone, so a
+  URL opened a record the list never offered. They now ask the policy's `view`, `update` or `create`, the
+  edit and create pages again on every save, whenever the policy declares that ability. A nested resource finds
+  its parent through the parent resource's own page and asks its `view`. The record and parent keys a page was
+  opened for are locked.
+- **Actions are authorized when called as well as when drawn.** Infolist entry, section header and widget
+  actions ran on a call that named them, whatever `authorize()` or `disabled()` said. Modal footer actions had no
+  visibility, disabled state or authorization at all. Both now follow the rules the button is drawn by. A
+  nested action is reachable only through a parent the user may run.
+- **Queued work runs as the user who started it.** Queued actions, exports and imports ran on the worker as
+  nobody, so an authorized import refused and a user-scoped export read every user's rows. Exports and imports
+  also signed their user in and never out, so the next job on that worker ran as them. All three now sign the
+  user in for the job and out however it ends, and refuse to run when the user cannot be signed in. A job
+  still waiting in the queue from an earlier release carries no user, and runs as nobody, as it was queued to.
+- **Exports and imports answer only through their actions.** `exportTable()` streamed any format for anyone; it
+  now answers only for a format the table's `ExportAction` offers the current user (403, or 400 for an unknown
+  format). A queued export or import checks its action before it is dispatched. A cell `visibleForRecord()`
+  hides is exported blank instead of in full.
+- **Search, sort and filters ignore columns the user may not view.** They answered for hidden columns, which
+  made them an oracle for what those columns hold. A sort the header does not offer falls back to the table's
+  default.
+- **Inline edits are guarded the same way everywhere.** A plain `->editable()` column ignored the table's lock
+  on inactive records, a toggle or checkbox column stored whatever it was sent, and a failed write echoed the
+  exception to the browser. Every inline write now honours the inactive-record lock, a boolean cell stores a
+  boolean or refuses, and a failure shows a generic message and goes to the log. The same goes for editable
+  panel entries, which also refuse a write to an entry the panel does not draw.
+- **An "all matching" selection is dropped whenever the filters change.** Clearing or removing a filter,
+  filtering by a cell or applying a saved view kept it, so a bulk action could reach rows the user never chose.
+- **Media refuses files a browser would run.** `wire-module-media.refuses` lists HTML, SVG, XML, JavaScript and
+  PHP types, matched against the name and against what the bytes are. An upload of one is refused with the
+  `refused_type` message. Deduplication no longer hands back a file the user may not view, the detail and
+  rename keys are locked, and the policy is asked before a file's URL is shown.
+- **Impersonation stays within what the impersonator holds.** An account holding a permission the impersonator
+  lacks can no longer be signed in as. A `canBeImpersonated($actor)` method on the user model has the last word.
+- **One-time code attempts are reserved before the code is checked.** Parallel requests could all read a code
+  with attempts to spare and all get a guess. The database now takes the attempt in one conditional statement,
+  so at most the configured number of guesses ever reach the check.
+- **Company invitations, ownership and slugs hold under concurrency.** An invitation is spent by exactly one
+  request, the last-owner check runs under a row lock so two owners cannot remove each other at once, and a
+  slug is compared lowercase, as stored.
+- **The boost MCP tools are narrower.** `database-query` runs in a read-only transaction that is always rolled
+  back (`query_only` on SQLite), so a statement that slips past the keyword check still cannot write. `tinker`
+  runs on a local application only, unless `wire-boost.tools.tinker_outside_local`
+  (`WIRE_BOOST_TINKER_OUTSIDE_LOCAL`) allows it elsewhere.
+- **State the browser has no reason to change is locked.** The notification bell's limit (also clamped to
+  1–100), the notifications list page size, the settings group, the current team and the navigation pins' zone.
+- **A widget key is escaped in the polling and filter expressions** it is written into.
+- **Every choice field checks what comes back on the server, whatever its options are.** Options from a
+  closure (`Select::boolean()` included) were never checked, a `Select` with a remote search or a create-option
+  form accepted any value, a `BelongsToSelect` with options or a search callback of its own skipped its scoped
+  query, a disabled option could be submitted, and `Tags` took any string, any count and, in relationship
+  mode, attached rows outside its scope. Closure options are now evaluated again on submit, a remote value must
+  resolve through `getOptionLabelUsing()` / `getOptionLabelsUsing()`, a relationship select always checks its
+  scoped query, disabled options are refused unless the record already holds them, and `Tags` validates each
+  item, the count, duplicates and (with `allowNew(false)`) membership. A `MorphToSelect` pair is validated as
+  form rules. The edit-option modal opens and saves only for an offered value and receives only editable data,
+  a relationship search cannot be widened by a scope ending in `orWhere()`, and the search endpoint answers only
+  a select that searches the server. A `CheckboxList` or multiple `Select` refuses a single value sent in place
+  of its list, which used to pass and be stored as a scalar.
+- **A column taken out with `hidden()` or `visible(false)` stays out.** Every column was toggleable by default,
+  so a hidden column was still listed in the column picker, `toggleColumn()` could show its cells, and search
+  and sort still ran on it; `toggleable(false)->hidden()` ignored `hidden()` altogether and exported the column.
+  A column that did not call `toggleable()` and is hidden now does not exist for the request — no header, cells,
+  picker entry, export, summary, search, sort or column filter, and no saved view brings it back.
+  `toggleColumn()` refuses a column that is not toggleable or not permitted. Permissions still always win, and
+  remain the way to express who may see a column.
+
+### Changed
+
+- **Grouped options are declared the same way on every choice field.** An entry of `options()` whose value is a
+  map is a group: its key is the heading, its entries the options under it. `Select` draws the headings in its
+  list, its touch sheet and as `<optgroup>` in the native control; `CheckboxList` draws them over its grid. A
+  grouped option is offered, validated and labelled like a flat one.
+- **`Select` takes `descriptions()`**, the line under an option that `Radio` and `CheckboxList` already had. The
+  combobox list and the touch sheet show it; the browser's own `<select>` has no room for it.
+- **A list's search reads more than the label.** In a `Select` and a `CheckboxList`, an option is found by its
+  label, its description and its group's heading, word by word: `users` keeps the Users group and
+  `users impersonate` the one row in it. A remote search is still answered by the server alone.
+- **A disabled or read-only field's value is not taken from the browser.** A value your own code sets on such a
+  field through `$set` is written only when the field calls `->dehydrated()`, which opts it back in, browser
+  value included. A layout's own `disabled()` now cascades into its fields.
+- **A forged choice fails validation instead of being dropped.** A `Select`, `CheckboxList` or role/permission
+  picker sent a value it never offered used to lose it silently; the save now fails with a validation error and
+  writes nothing.
+- **`executeTableAction()`, `executeBulkAction()` and `executeHeaderAction()` ignore `$confirmed`.** It let a
+  client skip an action's `before()` hooks. Only the modal's own submit starts the confirmed pass; PHP callers
+  use the `*WithData()` methods.
+- **Table methods meant for PHP are not callable from the browser.** A `wire:click` on one of the methods listed
+  under Security now fails as an unknown method. `callTableAction()` with data, and
+  `callTableBulkAction()`, open the action's modal, fill it and submit it the way the browser does, so the form's
+  validation and the action's `before()` hooks run.
+- **A queued action needs a host that can find it again.** `->queue()` on a host without
+  `resolveActionByName()` throws `QueuedActionException::hostCannotQueue()` in the request instead of failing on
+  the worker. A table host whose `mount()` takes parameters cannot queue an export or import either. Each queued
+  export run gets a folder of its own instead of overwriting the last.
+- **Relation filters through a `MorphTo` apply, and a broken relation path throws.** A filter whose path crossed
+  a `MorphTo` was skipped and still showed as active; it now filters across every type the table points at. A
+  segment that is not a resolvable relation throws `InvalidRelationPathException` instead of being dropped. A
+  nested aggregate (`company.users->count()`) can be filtered on but throws when selected or sorted by;
+  aggregate a relation of the model itself instead.
+- **Table header and bulk buttons follow the action's size.** Both views carried a size scale of their own;
+  they now use the shared button scale, so their padding and text size may change slightly.
+- **Reorder mode loads at most `wire-sortable.reorder_limit` rows** (1000 by default, 0 for all), in order-column
+  order. A drop only exchanges the positions of the rows it moved, so the rest are never disturbed.
+- **Media files are served through a route group the application places.** `Route::wire('media')` in
+  `routes/web.php`, which the installer's new "Media routes" step writes, or a `media` entry of
+  `wire-core.routes.groups`. `wire-module-media.route.automatic` (`WIRE_MEDIA_ROUTE_AUTOMATIC`, on by default)
+  keeps placing it for an application that has not, so an upgrade keeps its route.
+- **Search terms are capped at `wire-core.search.max_terms` words** (16 by default). A search box can set its
+  own with `SearchConfig::maxTerms()`.
+- **Discovered resources and dashboards are cached with the configuration.** Once the configuration is
+  cached, the folders are no longer walked on every boot; caching the configuration again rescans them.
+- **A choice value the field cannot vouch for fails validation.** What the security fix above refuses used to be
+  saved: a value outside closure options, a disabled option the record did not already hold, a remote-search
+  value with no label callback to resolve it, a tag outside the suggestions of a closed list, an overlong or
+  repeated tag. Add `getOptionLabelUsing()` to a remote select, or call `allowAnyValue()` where any value is
+  fine. A closed relationship `Tags` field now fails on a new title instead of silently leaving it out.
+- **A multiple `Select` enforces `minItems()` / `maxItems()` on the server**, as `array`, `min:` and `max:` rules.
+- **Choice fields share one vocabulary.** `disabledOptions()` and `allowAnyValue()` work on `Select`, `Radio` and
+  `CheckboxList`; `descriptions()` on `Radio` and `CheckboxList`; `modifyOptionsQueryUsing()` on
+  `BelongsToSelect`, `Tags` and `MorphToSelect\Type`; `titleAttribute()` beside `relationship()` everywhere it is
+  taken. `Radio::boolean()` and `Select::boolean()` take the same `(bool $condition = true, ?string $trueLabel,
+  ?string $falseLabel)`. `BelongsToSelect::createOptionUsing()` is evaluated like every field callback, with
+  `$data` by name. `Form::editableData()` returns what the user could edit, relationship fields included.
+
+### Deprecated
+
+- **`CheckboxList::groups()`, `grouped()` and `getGroups()`** — pass the groups to `options()` and read them
+  with `getOptionSections()`. The old calls keep rendering and validating as before. Removed in 3.0.
+- **`BelongsToSelect::isPreload()`** — use `isPreloaded()`, the getter every select has. Removed in 3.0.
+- **`Select::relationship()` on a plain `Select`** — it was always ignored there and now raises a deprecation
+  notice; use `BelongsToSelect`. Removed from `Select` in 3.0.
+- **A `BelongsToSelect::createOptionUsing()` callback whose parameter is not named `$data`** — it is still
+  handed the data positionally, with a deprecation notice, until 3.0.
+- **Colours and icons take a Closure on every surface that has one.** Widget stats, list, progress and chart
+  items, modal footer actions, halts, modals and confirmation dialogs, callouts, form alerts, ratings and
+  sliders accept a Closure for their colour; sections, steps, tabs, empty states, callouts, alerts and the
+  widget items accept a Closure for their icon. A Closure may return a `Color` or `Icon` enum. A notification
+  action's `color()` accepts the `Color` enum.
+- **`ActionGroup` takes a Closure for its label, icon, size, tooltip and colour, and has `visible()` /
+  `hidden()`.** A Closure is given the row's `$record` (null on the toolbar); a hidden group renders nothing,
+  and a hidden nested group drops out of its parent's menu. The actions inside a hidden group are hidden with it at any depth:
+  they are refused on the direct call, the modal and the testing macros, not only left undrawn. Opening the modal
+  of a hidden or unauthorized row or header action is refused as well.
+- **The form `Alert` and the schema `Callout` share one implementation.** `Alert` keeps `title()` and
+  `getTitle()`, gains `heading()`, and renders the same markup as before.
+- **A column's `color()`, `prefix()` and `suffix()` take a Closure given the row's `$record`.** `color()` tints
+  the column's icon (and a `RatingColumn`'s stars) per row, the same way `iconColor()` does; a `BadgeColumn`'s
+  `colors()` / `colorUsing()` are unchanged. A `HeaderAction`'s `url()` takes a Closure.
+- **A column and an infolist `TextEntry` share one `weight()`.** Both take a `FontWeight`, a keyword or a
+  Closure, and both answer `getWeight()` and `getWeightClass()`.
+- **Empty states share one name for their heading.** A table, a widget and a form repeater all take
+  `emptyStateHeading()` (a string or a Closure). A table also gains `emptyStateDescription()` and
+  `emptyStateIcon()`, and its `emptyState()` and a widget's `emptyState()` accept Closures.
+- **Tables and widgets poll with the same names.** Both implement `Foundation\Contracts\Polls`: `poll()` and
+  `pollOnlyVisible()` set polling up, and `poll(null)` turns it off on a table too.
+- **Editable panel entries dehydrate through the shared seam.** `EditableEntry` implements `DehydratesState`;
+  the panel save calls `dehydrateState($value, $record)`, and an entry class that still overrides
+  `formatForSave()` keeps working. `EditableEntry::rules()` accepts a Closure, and its duplicate
+  `permission()`/`getPermission()` are gone in favour of the inherited `HasAuthorization` ones (same behaviour).
+- **`TextInputColumn` takes Closures where its neighbours do.** `helperText()` comes from the shared
+  `HasHelperText` concern and accepts a Closure; `required()` accepts a Closure asked per record.
+- **A column's `getDescription()` returns text.** It takes the row (`getDescription(?Model $record = null)`) and
+  returns the resolved string — a Closure is called with the record, and answers null without one — instead
+  of handing back the stored Closure. `getDescriptionPosition()` is new.
+- **A widget's `heading()` and `description()` accept a Closure**, asked when the widget renders. A widget class
+  that declares `protected ?string $heading = '…'` keeps working.
+- **`BooleanColumn`, `IconColumn` and `IconEntry` share one set of true/false setters.** `trueIcon()`,
+  `falseIcon()`, `trueColor()` and `falseColor()` come from `InteractsWithBooleanState` on all three: each takes
+  an enum or a string, and null restores the default. `IconEntry` now accepts the `Icon` and `Color` enums too.
+Each one still works and raises a PHP deprecation notice (`E_USER_DEPRECATED`) once per request, and each is
+removed in 3.0.
+
+- `Action::getRenderData()` — use `toButtonRenderArray()`.
+- The `NyonCode\WireCore\Actions\Concerns\HasColor` trait — use `NyonCode\WireCore\Foundation\Concerns\HasColor`.
+- The `HasButtonStyles` action trait, which no action uses any more.
+- `TextComponent`, `SelectComponent`, `BooleanComponent`, `DateComponent` and `RelationComponent` under
+  `NyonCode\WireCore\Core\Components` — nothing extends them; they are removed without a replacement.
+- `TextInputColumn::url()` (the URL input type) — use `type('url')`. In 3.0 `url()` on a column makes its cell
+  a link, as it does on every other surface.
+- `toggleable()->hidden()` (or `->visible(false)`) on a column to start it unticked in the picker — use
+  `toggleable(isToggledHiddenByDefault: true)`. In 3.0 `hidden()` takes a column out of the table on every column.
+- `Column::getTextWeight()` — use `getWeight()`, the getter an infolist entry already had.
+- `Action::hideLabel()` and `Action::onlyIcon()` — use `hiddenLabel()`, the name every labelled component uses;
+  `Action::isHideLabel()` — use `isLabelHidden()`. `iconButton()` stays: it changes the button's shape, not only
+  its text.
+- `Repeater::emptyLabel()` and `Repeater::getEmptyLabel()` — use `emptyStateHeading()` and
+  `getEmptyStateHeading()`.
+- A widget's `pollingInterval()` and `pollingOnlyVisible()` — use `poll()` and `pollOnlyVisible()`, the names a
+  table uses.
+- `EditableEntry::formatForSave()` — use `dehydrateState()` (override `castStateForSave()` for a control's own cast).
+- `TextInputColumn::getSaveOnBlur()`, `getSaveOnEnter()` and `getLiveValidation()` — use `shouldSaveOnBlur()`,
+  `shouldSaveOnEnter()` and `hasLiveValidation()`.
+- `Action::doesRequireConfirmation()` — use `isConfirmationRequired()`, the getter that pairs with
+  `requiresConfirmation()`.
+
+### Fixed
+
+- **Restoring a form draft no longer loses what is typed straight after.** The draft reached the server a
+  roundtrip after it appeared in the form, and the answer was written over anything typed in between; a save sent
+  in that moment wrote the draft instead of what was on screen. The form is inert until the restore is answered.
+- **Picking or clearing a form `Select` or a table filter no longer throws in the browser.** Since 2.10.0 every
+  combobox that holds its own value (a `Select` bound to a Livewire property, a select or ternary filter, a column
+  filter) called a hand-off that only an editable table cell has. Every single pick and every clear logged
+  `commit is not a function`. The value was saved all the same; the console is now clean.
+- **Saving and leaving at once no longer fills the console with errors.** A save still in flight when the
+  page changed was morphed over the old page after Alpine had torn it down, and every component with state on it
+  threw from a binding (`display is not defined` from the time wheel, `typing is not defined` from the date
+  picker). Nothing was visible, the tree was already out of the document. Core now skips initialising the clone
+  of an element that has left the document, so a late answer finishes with nothing to evaluate.
+- **Escape closes the mobile menu from an empty filter field.** The field above the admin menu kept every
+  Escape for itself, so a keyboard user whose caret was in it could not close the drawer. A filter with text in
+  it is still cleared first; an empty one lets Escape through.
+- **Inline edits, row drags and board moves work on PostgreSQL over a joined table.** A table sorted or filtered
+  by a relation reads through an outer join, and PostgreSQL refuses `FOR UPDATE` over one, so the write failed on
+  that database only. The lock now names the model's own table there.
+- **A grouped `CheckboxList`'s bulk toggles and chips see the grouped options.** With the options given only
+  through `groups()`, *Select all* selected nothing and the chips stayed empty. The toggles and chips also lost
+  every option whose key is a number, because a ticked box writes `"1"` and the list compared it with `1`.
+- **Choice field details.** A multiple `Select` labels its selection from one evaluation of its options instead
+  of one per value. A `BelongsToSelect` search applies its 50-row limit after the scope and the search term, and
+  a `MorphToSelect` shows the error of either half of its pair. A `CheckboxList`'s bulk toggles leave disabled
+  options as they are.
+- **A form save is one unit.** The record, its relationship rows, the fields that save themselves and
+  `afterSave()` now run in one transaction, and a failure anywhere also deletes the files stored for that save.
+  The optimistic lock reads the row under `lockForUpdate()`, so two saves can no longer both pass it.
+- **A nested repeater validates and saves at its own depth.** Its children's rules landed one level up, so a
+  required child always failed, and a `FileUpload` in a nested row was saved as a pending upload.
+- **`Tags::relationship()` works.** It loads the chips from the record and syncs the relation after the save,
+  creating a row for a new title unless `allowNew(false)`.
+- **`requiredIf()`, `requiredUnless()` and `visibleWhen()` match across value shapes.** A condition on a
+  select's key held for the loaded `5` and failed for the `"5"` the browser sends back; an enum also matches its
+  backing value. `0` still never matches `false`.
+- **A `ManagePage` create modal stores locked fields at their defaults** instead of `null`.
+- **A keyboard shortcut runs one action.** `mod` is Ctrl or Cmd, one key press runs only the first button that
+  answers, and a row action's shortcut fires only on its own row and never from a text field.
+- **Exports read sorted queries without losing or repeating rows.** `chunkById()` over a query sorted by
+  anything but the key skipped and repeated rows. Exports, `Table::chunk()` and a bulk action over an
+  all-matching selection now keep the sort and visit each row once.
+- **A cached table's cursor pages are cached by cursor.** Every cursor page was served page one.
+- **A relation join keeps the developer's `select()` and aggregates**, and the tenant filter is qualified
+  against the model's table so a joined query stays unambiguous.
+- **Sortable.** The saved column order applies to every render of the table, including a data region that
+  re-renders on its own, and a hidden column keeps its place when the visible ones are dragged. Only record
+  rows are draggable, not sub-rows or their nested tables. A focused handle moves its row with ArrowUp and
+  ArrowDown, and every `wire:poll` modifier pauses while dragging. A slice with null or repeated positions
+  renumbers the whole set instead of overwriting rows outside it, and a malformed drop is refused before any
+  hook runs. The reorder toggle carries `aria-pressed`, a translated label and a `reorder-toggle` hook.
+- **A board drop renumbers a lane in one statement** under a row lock, unless the model is observed, in which
+  case the siblings are saved one by one as before so their events still fire.
+- **Table scripts.** Two tables over the same records each open their own row menu, a live table leaving a
+  broadcast channel no longer cuts off the others on it, and pinned columns are re-measured on a page reached
+  with `wire:navigate`.
+- **Signature pad and time pickers release their window listeners** when they leave the page.
+- **Plugin hooks registered while serving a request no longer pile up under Octane**; they are dropped when the
+  request ends. The button palette memo is flushed too.
+- **The audit log never aborts a save and never records too much.** A failed audit write is reported instead of
+  failing the user's save, and a filter that leaves no columns records nothing instead of every attribute.
+- **Smaller core fixes.** Array-form model casts resolve, an empty numeric or date input becomes `null`, a
+  literal dotted state key is written and forgotten where it is read, `MetadataCache::flush()` forgets what it
+  stored, piping a stage onto a default action pipeline keeps the default stages, and an unsaved model's key no
+  longer throws a `TypeError`. `BarChartWidget::percentageFor()` takes an optional `$ceiling`, so a closure
+  series runs once per render instead of once per bar.
+- **Fewer queries.** List tab counts run in one query, the admin menu is built once a request, the users list
+  loads roles and teams with the page, company roles and a person's teams are read once a request, a settings
+  group is read from the cache once a request, the audit table's schema is asked once, an export's summary
+  totals are batched, a relationship select loads its options once, and the field behind a state update is
+  looked up once per request.
+- A column description that happened to name a PHP function (`->description('date')`) was called as one
+  instead of being shown; only a Closure is called now.
+- A `color()` Closure on a badge, icon, tags or poll column answers per row; the state-colour fallback used to
+  ask it without the record.
+
 ## [2.10.13]
 
 ### Fixed

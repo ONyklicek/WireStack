@@ -178,7 +178,7 @@
                 @if($items === [])
                     <tr>
                         <td colspan="{{ count($headings) + $extraColumns }}" data-testid="form-repeater-{{ $statePath }}-empty" class="px-3 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
-                            {{ $field->getEmptyLabel() }}
+                            {{ $field->getEmptyStateHeading() }}
                         </td>
                     </tr>
                 @endif

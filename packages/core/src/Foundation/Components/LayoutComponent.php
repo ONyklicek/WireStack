@@ -123,9 +123,13 @@ abstract class LayoutComponent implements HasStateAccessors, Htmlable
         }
 
         // A disabled form must disable everything inside its layouts too, not just
-        // its direct fields — mark the layout and cascade to descendants.
+        // its direct fields — mark the layout and cascade to descendants. A layout
+        // disabled on its own cascades the same way: `Section::make()->disabled()`
+        // means every field in it, or it means nothing (a section has no input).
         if ($disabled) {
             $this->disabled();
+        } elseif ($this->isDisabled()) {
+            $disabled = true;
         }
 
         $basePath = $this->statePath

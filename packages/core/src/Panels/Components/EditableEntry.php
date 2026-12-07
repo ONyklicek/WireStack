@@ -6,10 +6,13 @@ namespace NyonCode\WireCore\Panels\Components;
 
 use Closure;
 use Illuminate\Database\Eloquent\Model;
+use NyonCode\WireCore\Core\Support\Deprecation;
+use NyonCode\WireCore\Foundation\Contracts\DehydratesState;
 use NyonCode\WireCore\Foundation\Support\RecordVersion;
 use NyonCode\WireCore\Foundation\View\CellSync;
 use NyonCode\WireCore\Infolists\Components\Entry;
 use NyonCode\WireCore\Panels\Concerns\WithEditablePanel;
+use ReflectionMethod;
 
 /**
  * Base class for panel entries that write back to the bound record.
@@ -32,17 +35,18 @@ use NyonCode\WireCore\Panels\Concerns\WithEditablePanel;
  *
  * @phpstan-consistent-constructor
  */
-abstract class EditableEntry extends Entry
+abstract class EditableEntry extends Entry implements DehydratesState
 {
     /** Client-facing control type consumed by the entry view / Alpine engine. */
     protected string $editableType = 'text';
 
     protected bool|Closure $disabled = false;
 
-    /** @var array<int, mixed> */
-    protected array $rules = [];
+    /** @var array<int, mixed>|Closure */
+    protected array|Closure $rules = [];
 
-    protected ?string $permission = null;
+    // permission() / getPermission() are HasAuthorization's: an entry the user
+    // may not see is one a request may not write either.
 
     protected ?Closure $saveUsing = null;
 
@@ -75,22 +79,24 @@ abstract class EditableEntry extends Entry
      *
      * The client-side disabled state is only cosmetic (a forged request could
      * still reach the host), so a per-record disabled entry must be rejected
-     * here too. The record is rebound first so a Closure disabled() rule sees the
-     * freshly locked record.
+     * here too. The same goes for visibility: an entry the panel does not draw
+     * for this record is not one a request may write. The record is rebound
+     * first so a Closure visible()/disabled() rule sees the freshly locked record.
      */
     public function canEdit(Model $record): bool
     {
         $this->record($record);
 
-        return ! $this->isDisabled();
+        return $this->isVisible() && ! $this->isDisabled();
     }
 
     /**
-     * Validation rules applied before the value is persisted.
+     * Validation rules applied before the value is persisted (an array, or a
+     * Closure returning one).
      *
-     * @param  array<int, mixed>  $rules
+     * @param  array<int, mixed>|Closure  $rules
      */
-    public function rules(array $rules): static
+    public function rules(array|Closure $rules): static
     {
         $this->rules = $rules;
 
@@ -102,20 +108,7 @@ abstract class EditableEntry extends Entry
      */
     public function getEditableRules(): array
     {
-        return $this->rules;
-    }
-
-    /** Require this ability before the inline edit is allowed to write. */
-    public function permission(?string $permission): static
-    {
-        $this->permission = $permission;
-
-        return $this;
-    }
-
-    public function getPermission(): ?string
-    {
-        return $this->permission;
+        return (array) $this->evaluate($this->rules);
     }
 
     /**
@@ -150,12 +143,39 @@ abstract class EditableEntry extends Entry
     }
 
     /**
-     * Normalize the raw client value before it is persisted. Override per
-     * control type (e.g. cast a toggle to a boolean).
+     * The value to persist, from the raw client value — the canonical
+     * {@see DehydratesState} seam every editable surface shares.
+     *
+     * An entry class that still overrides the older {@see formatForSave()} keeps
+     * working: its override answers, with a deprecation notice.
+     */
+    public function dehydrateState(mixed $state, ?Model $record = null): mixed
+    {
+        if ((new ReflectionMethod($this, 'formatForSave'))->getDeclaringClass()->getName() !== self::class) {
+            Deprecation::method('EditableEntry::formatForSave', 'EditableEntry::dehydrateState', '3.0');
+
+            return $this->formatForSave($state);
+        }
+
+        return $this->castStateForSave($state);
+    }
+
+    /**
+     * Normalize the raw client value before it is persisted.
+     *
+     * @deprecated since 2.11, use dehydrateState() instead; removed in 3.0.
      */
     public function formatForSave(mixed $value): mixed
     {
-        return $value;
+        Deprecation::method('EditableEntry::formatForSave', 'EditableEntry::dehydrateState', '3.0');
+
+        return $this->castStateForSave($value);
+    }
+
+    /** The control's own cast of a client value (a switch casts to a boolean). */
+    protected function castStateForSave(mixed $state): mixed
+    {
+        return $state;
     }
 
     /**

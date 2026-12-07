@@ -20,6 +20,8 @@ use NyonCode\WireCore\Core\Plugin\Hooks\FormFillingPayload;
 use NyonCode\WireCore\Core\Plugin\HookTarget;
 use NyonCode\WireCore\Foundation\Enums\Hook;
 use NyonCode\WireCore\Foundation\Schema\Wizard;
+use NyonCode\WireForms\Components\Field;
+use NyonCode\WireForms\Components\Repeater;
 use NyonCode\WireForms\Contracts\SavesAfterRecord;
 use NyonCode\WireForms\Forms\Config\ConfigBuilder;
 use NyonCode\WireForms\Forms\Config\FormConfig;
@@ -530,6 +532,25 @@ class Form implements Htmlable, ModalForm
     }
 
     /**
+     * {@see findComponentByStatePath()}, limited to a component the user can
+     * see — itself shown, and not inside a hidden layout or repeater. What a
+     * browser-called endpoint resolves its field through.
+     */
+    public function findShownComponentByStatePath(string $absolutePath): ?\NyonCode\WireCore\Foundation\Components\Component
+    {
+        return $this->getRuntime()->findShownComponentByStatePath($absolutePath);
+    }
+
+    /**
+     * The repeater (or builder) bound to `$repeaterStatePath`, if the user can
+     * see it — what the add / remove / move endpoints act on.
+     */
+    public function findShownRepeaterByStatePath(string $repeaterStatePath): ?Repeater
+    {
+        return $this->getRuntime()->findShownRepeaterByStatePath($repeaterStatePath);
+    }
+
+    /**
      * What a new row of the repeater at `$repeaterStatePath` starts with — its
      * fields' declared defaults ({@see FormRuntime::getDefaultStateFor()}) —
      * or null when no repeater of this form sits at that path.
@@ -552,29 +573,78 @@ class Form implements Htmlable, ModalForm
      * keys no field declared; written straight into `create()`/`update()` they
      * reach any attribute the model leaves fillable. What is kept is the set
      * the save lifecycle writes: the keys of the form's fields and repeaters,
-     * minus a field that says it is no column (`dehydrated(false)`) and one
-     * that writes itself against the saved record ({@see SavesAfterRecord}).
+     * minus a field that says it is no column (`dehydrated(false)`), one
+     * that writes itself against the saved record ({@see SavesAfterRecord}),
+     * and one the user could not edit — hidden, disabled or read-only.
+     *
+     * With `$creating`, a disabled or read-only field the browser's value was
+     * dropped for gets its own `->default()` instead — what a new record would
+     * have been shown. Off for an update, where the record keeps its value.
      *
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
-    public function writableData(array $data): array
+    public function writableData(array $data, bool $creating = false): array
     {
-        $writable = [];
+        $dehydrator = new StateDehydrator;
+        $writable = $this->userEditableData($data, static fn (Field|Repeater $component): bool => ! $dehydrator->savesAfterRecord($component) && $component->isDehydrated());
 
-        foreach ((new StateDehydrator)->payloadComponents($this->getSchema()) as $component) {
-            if ($component instanceof SavesAfterRecord || ! $component->isDehydrated()) {
+        if ($creating) {
+            $unwritable = $dehydrator->unwritableComponents($this->getSchema());
+
+            $writable = $this->getRuntime()->getDefaultStateFor(array_values(array_filter(
+                $unwritable['locked'],
+                fn (object $component): bool => ! $dehydrator->savesAfterRecord($component) && $component->isDehydrated(),
+            ))) + $writable;
+        }
+
+        return $writable;
+    }
+
+    /**
+     * The part of `$data` the user could edit: every field and repeater this
+     * form declares, minus the hidden, disabled and read-only ones — including
+     * the ones {@see writableData()} leaves out because they write themselves
+     * (a relationship repeater) or are no column. What a callback that does
+     * its own writing is handed, such as a select's edit-option update.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public function editableData(array $data): array
+    {
+        return $this->userEditableData($data, static fn (): bool => true);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  Closure(Field|Repeater): bool  $keeps
+     * @return array<string, mixed>
+     */
+    private function userEditableData(array $data, Closure $keeps): array
+    {
+        $editable = [];
+        $dehydrator = new StateDehydrator;
+
+        // Prepared first, so a disabled layout has cascaded into its fields.
+        $this->getRuntime()->prepare();
+
+        $unwritable = $dehydrator->unwritableComponents($this->getSchema());
+        $skip = array_flip(array_map('spl_object_id', [...$unwritable['hidden'], ...$unwritable['locked']]));
+
+        foreach ($dehydrator->payloadComponents($this->getSchema()) as $component) {
+            if (! $keeps($component) || isset($skip[spl_object_id($component)])) {
                 continue;
             }
 
             $name = $component->getName();
 
             if (Arr::has($data, $name)) {
-                Arr::set($writable, $name, Arr::get($data, $name));
+                Arr::set($editable, $name, Arr::get($data, $name));
             }
         }
 
-        return $writable;
+        return $editable;
     }
 
     /**

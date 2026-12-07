@@ -8,8 +8,11 @@ use Illuminate\Contracts\Pagination\CursorPaginator;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
+use NyonCode\WireCore\Foundation\Attributes\ServerOnly;
+use NyonCode\WireCore\Foundation\Colors\ButtonPalette;
+use NyonCode\WireSortable\Actions\ReorderRows;
 use NyonCode\WireSortable\Models\ReorderableColumnOrder;
+use NyonCode\WireSortable\Support\ReorderSort;
 use NyonCode\WireTable\Columns\Column;
 use NyonCode\WireTable\Table;
 
@@ -71,9 +74,12 @@ trait WithSortable
         return [
             view('wire-sortable::partials.reorder-toggle', [
                 'title' => $title,
+                // The shared button vocabulary: a pressed toggle is a soft
+                // primary pill, an idle one a plain icon button.
                 'activeClass' => $this->isReordering
-                    ? 'bg-primary-100 text-primary-600 dark:bg-primary-900/30 dark:text-primary-400'
-                    : 'text-gray-500 hover:text-gray-600 hover:bg-gray-100 dark:text-gray-500 dark:hover:text-gray-300 dark:hover:bg-gray-700',
+                    ? ButtonPalette::soft('primary')
+                    : ButtonPalette::iconButton('gray'),
+                'pressed' => $this->isReordering,
                 // Reordering is finished by the same control that started it, so
                 // the toggle says which of the two it is about to do.
                 'icon' => $this->isReordering ? 'outline:check' : 'outline:bars-3',
@@ -109,6 +115,10 @@ trait WithSortable
 
         if (is_array($saved) && ! empty($saved)) {
             $this->reorderableColumnOrder = $saved;
+
+            // The table may already have been built by an earlier mount hook,
+            // before there was an order to build it in.
+            $this->forgetComposedTable();
         }
     }
 
@@ -122,7 +132,7 @@ trait WithSortable
      * Called by WithTable via method_exists. Reorder mode drops pagination and
      * the user's sort — a drag needs the list whole and in its canonical order —
      * but it keeps search and filters applied. A narrowed list is safe to drag
-     * because {@see reorderRows()} redistributes the slots the dragged rows
+     * because the reorder write ({@see ReorderRows}) redistributes the slots the dragged rows
      * already own rather than renumbering the table from 1; and a table left
      * permanently in reorder mode by `alwaysReorderable()` would otherwise
      * render a search box that can never do anything.
@@ -130,24 +140,32 @@ trait WithSortable
     protected function interceptTableRecords(): LengthAwarePaginator|Paginator|CursorPaginator|Collection|null
     {
         $table = $this->getTable();
+        $column = ReorderSort::column($table, $this);
 
-        if (
-            $this->isReordering
-            && $table->isReorderable()
-            && ! $table->isPaginatedWhileReordering()
-        ) {
-            // WithTable owns search, filters and the query cache; fall back to the
-            // bare table query for a host that composes this trait on its own.
-            $query = method_exists($this, 'buildTableQuery')
-                ? $this->buildTableQuery()
-                : $table->getQuery();
-
-            // reorder() rather than orderBy(): the sort the user picked from a
-            // header, and any grouping order, have to give way to the drag order.
-            return $query->reorder($table->getOrderColumn(), 'asc')->get();
+        if ($column === null || $table->isPaginatedWhileReordering()) {
+            return null;
         }
 
-        return null;
+        // WithTable owns search, filters and the query cache; fall back to the
+        // bare table query for a host that composes this trait on its own.
+        $query = method_exists($this, 'buildTableQuery')
+            ? $this->buildTableQuery()
+            : $table->getQuery();
+
+        // reorder() rather than orderBy(): the sort the user picked from a
+        // header, and any grouping order, have to give way to the drag order.
+        $query->reorder($column, 'asc');
+
+        // Unpaginated is not unbounded. A drop only ever exchanges the slots of
+        // the rows it moved, so the first N rows are as safe to drag as all of
+        // them — and a search or a filter still reaches the rest.
+        $limit = (int) config('wire-sortable.reorder_limit', 1000);
+
+        if ($limit > 0) {
+            $query->limit($limit);
+        }
+
+        return $query->get();
     }
 
     // ==========================================
@@ -172,6 +190,12 @@ trait WithSortable
     /**
      * Handle row drag & drop. Updates order column in DB.
      *
+     * The payload comes from the browser, so it is checked before anything reads
+     * it: a list of `{value, order}` items whose value is a non-empty string or an
+     * integer. Anything else is refused whole — no hook runs and nothing is
+     * written — rather than half-applied or left to throw. The write itself is
+     * {@see ReorderRows}, scoped through the table's base query.
+     *
      * @param  array<int, array{value: string|int, order: int}>  $items
      */
     public function reorderRows(array $items): void
@@ -182,32 +206,30 @@ trait WithSortable
             return;
         }
 
+        $keys = $this->reorderPayloadKeys($items);
+
+        if ($keys === null) {
+            return;
+        }
+
         // Authorization seam (defense-in-depth on top of the base-query scope below):
         // override canReorder() to enforce a policy/Gate check on the reorder action.
         if (! $this->canReorder($items)) {
             return;
         }
 
-        $orderColumn = $table->getOrderColumn();
-        $primaryKey = $table->getPrimaryKey();
-
         $this->beforeReorder($items);
 
-        $slots = $this->resolveReorderSlots($items, $table, $orderColumn, $primaryKey);
-
-        DB::transaction(function () use ($slots, $orderColumn, $primaryKey, $table) {
-            foreach ($slots as $key => $order) {
-                // Scope every write through the table's base query so a developer
-                // `->query(Task::where('team_id', $tid))` / modifyQueryCallback applies:
-                // a client-supplied primary key outside the visible/scoped set matches
-                // NOTHING and is never written. Previously this used a model-global
-                // `$modelClass::where(...)` that rewrote the order column of ANY row of
-                // the model by client key — an IDOR write.
-                (clone $table->getQuery())
-                    ->where($primaryKey, $key)
-                    ->update([$orderColumn => $order]);
-            }
-        });
+        // Scope every write through the table's base query so a developer
+        // `->query(Task::where('team_id', $tid))` / modifyQueryCallback applies:
+        // a client-supplied primary key outside the visible/scoped set matches
+        // NOTHING and is never written.
+        app(ReorderRows::class)->execute(
+            $table->getQuery(),
+            $table->getOrderColumn(),
+            $table->getPrimaryKey(),
+            $keys,
+        );
 
         $this->afterReorder($items);
 
@@ -215,62 +237,33 @@ trait WithSortable
     }
 
     /**
-     * Work out the order value each dragged row should end up with.
+     * The dragged keys in their new order, each once — or null for a payload
+     * that is not a list of `{value, order}` items with a scalar key.
      *
-     * The dragged rows keep the set of slots they already occupied: their current
-     * order values, sorted ascending, handed back out in the new visual sequence.
-     * Rows that were not part of the drag — hidden by a search, by a filter, or
-     * sitting on another page — therefore keep the positions they had. That is
-     * what makes dragging a narrowed list safe: writing the client's own `1..n`
-     * positions instead would renumber the visible subset straight over the top
-     * of every row it cannot see.
-     *
-     * The lookup runs through the table's base query, so a key outside the scoped
-     * set brings no slot back with it and drops out of the write entirely.
-     *
-     * @param  array<int, array{value: string|int, order: int}>  $items
-     * @return array<array-key, mixed> primary key => order value
+     * @param  array<mixed>  $items
+     * @return array<int, int|string>|null
      */
-    private function resolveReorderSlots(array $items, Table $table, string $orderColumn, string $primaryKey): array
+    private function reorderPayloadKeys(array $items): ?array
     {
         $keys = [];
 
         foreach ($items as $item) {
-            if (isset($item['value']) && $item['value'] !== '') {
-                $keys[] = $item['value'];
+            if (! is_array($item)) {
+                return null;
             }
+
+            $value = $item['value'] ?? null;
+
+            if (! is_int($value) && (! is_string($value) || $value === '')) {
+                return null;
+            }
+
+            // First occurrence wins: a key sent twice is one row, and keeping
+            // both would hand it two slots and leave another row without one.
+            $keys[(string) $value] ??= $value;
         }
 
-        if ($keys === []) {
-            return [];
-        }
-
-        $existing = (clone $table->getQuery())
-            ->whereIn($primaryKey, $keys)
-            ->pluck($orderColumn, $primaryKey);
-
-        // The dragged keys that survived the scope, still in their new visual order.
-        $targets = array_values(array_filter($keys, fn ($key) => $existing->has($key)));
-
-        if ($targets === []) {
-            return [];
-        }
-
-        $slots = array_map(fn ($key) => $existing->get($key), $targets);
-
-        // Null or duplicated order values give nothing to redistribute — an order
-        // column that was never populated, or a table seeded with a constant. Fall
-        // back to the client's positions, which is all the ordering there is.
-        $usable = ! in_array(null, $slots, true)
-            && count(array_unique($slots)) === count($slots);
-
-        if (! $usable) {
-            $slots = range(1, count($targets));
-        }
-
-        sort($slots);
-
-        return array_combine($targets, $slots);
+        return array_values($keys);
     }
 
     /**
@@ -307,7 +300,12 @@ trait WithSortable
     /**
      * Handle column drag & drop. Saves to DB per user + model.
      *
-     * @param  array<int, string>  $columnOrder  Column names in new order
+     * The browser reports the header — the visible columns only. A column that
+     * is toggled off is not in it, and it keeps the place it had: the named
+     * columns are put back into the positions they held between them, the way a
+     * row drop redistributes its slots, and the full list is what is stored.
+     *
+     * @param  array<int, mixed>  $columnOrder  Column names in new order
      */
     public function reorderColumns(array $columnOrder): void
     {
@@ -325,20 +323,32 @@ trait WithSortable
             return;
         }
 
-        $definedNames = array_map(fn ($c) => $c->getName(), $table->getColumns());
+        $current = array_map(fn (Column $column) => $column->getName(), $this->getReorderableColumns());
 
-        $filtered = array_values(array_filter(
-            $columnOrder,
-            fn (string $name) => in_array($name, $definedNames, true)
-        ));
+        $named = [];
 
-        if (empty($filtered)) {
+        foreach ($columnOrder as $name) {
+            if (is_string($name) && in_array($name, $current, true)) {
+                $named[$name] = $name;
+            }
+        }
+
+        if ($named === []) {
             return;
         }
 
-        $this->reorderableColumnOrder = $filtered;
+        $queue = array_values($named);
+        $merged = [];
 
-        ReorderableColumnOrder::saveOrder($userId, $modelType, $tableIdentifier, $filtered);
+        foreach ($current as $name) {
+            $merged[] = isset($named[$name]) ? array_shift($queue) : $name;
+        }
+
+        $this->reorderableColumnOrder = $merged;
+
+        ReorderableColumnOrder::saveOrder($userId, $modelType, $tableIdentifier, $merged);
+
+        $this->forgetComposedTable();
     }
 
     /**
@@ -355,6 +365,8 @@ trait WithSortable
         if ($userId !== null && $modelType !== null) {
             ReorderableColumnOrder::deleteOrder($userId, $modelType, $tableIdentifier);
         }
+
+        $this->forgetComposedTable();
     }
 
     /**
@@ -364,14 +376,35 @@ trait WithSortable
      */
     public function getReorderableColumns(): array
     {
-        $table = $this->getTable();
-        $columns = $table->getColumns();
+        return $this->applyReorderableColumnOrder($this->getTable()->getColumns());
+    }
 
-        if (empty($this->reorderableColumnOrder)) {
+    /**
+     * The given columns in the order this user saved: the named ones first, in
+     * that order, then any the order does not name, as they came.
+     *
+     * The one place the saved order is applied. `SortablePlugin` calls it from
+     * `table.composing`, so every build of the table — the wrapper's, and the
+     * data region's when it renders as an island on its own — has the columns
+     * in the user's order before anything reads them.
+     *
+     * The stored list is a public property, so an entry that is not a name is
+     * skipped rather than trusted.
+     *
+     * @template TColumn of Column
+     *
+     * @param  array<int, TColumn>  $columns
+     * @return array<int, TColumn>
+     */
+    #[ServerOnly]
+    public function applyReorderableColumnOrder(array $columns): array
+    {
+        if ($this->reorderableColumnOrder === []) {
             return $columns;
         }
 
         $indexed = [];
+
         foreach ($columns as $column) {
             $indexed[$column->getName()] = $column;
         }
@@ -379,17 +412,25 @@ trait WithSortable
         $ordered = [];
 
         foreach ($this->reorderableColumnOrder as $name) {
-            if (isset($indexed[$name])) {
+            if (is_string($name) && isset($indexed[$name])) {
                 $ordered[] = $indexed[$name];
                 unset($indexed[$name]);
             }
         }
 
-        foreach ($indexed as $column) {
-            $ordered[] = $column;
-        }
+        return [...$ordered, ...array_values($indexed)];
+    }
 
-        return $ordered;
+    /**
+     * Drop the table built for this request, so the next read composes it again
+     * in the order just stored. A host without WithTable builds its table
+     * on every call and has nothing to drop.
+     */
+    private function forgetComposedTable(): void
+    {
+        if (property_exists($this, 'tableInstance')) {
+            $this->tableInstance = null;
+        }
     }
 
     // ==========================================

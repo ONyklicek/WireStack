@@ -69,6 +69,7 @@ class FieldPreview extends Component
             'agree' => true,
             'permissions' => ['view', 'edit'],
             'skills_choice' => ['php'],
+            'grants' => ['invoices.view'],
             'plan' => 'pro',
             'alignment' => 'center',
             'range' => 'week',
@@ -481,6 +482,31 @@ class FieldPreview extends Component
                     'viewer' => 'Viewer',
                 ]),
 
+            // A multi-select over grouped options with a line under some of them —
+            // the permission shape as a dropdown. The search reads the heading
+            // and the description too: `invoices` keeps the Invoices group.
+            'select-grouped' => Select::make('grants')
+                ->label('Permissions')
+                ->helperText('Grouped options with descriptions; search reads both.')
+                ->multiple()
+                ->searchable()
+                ->options([
+                    'Invoices' => [
+                        'invoices.view' => 'View invoices',
+                        'invoices.create' => 'Create invoices',
+                        'invoices.delete' => 'Delete invoices',
+                    ],
+                    'Users' => [
+                        'users.view' => 'View users',
+                        'users.impersonate' => 'Impersonate',
+                    ],
+                ])
+                ->descriptions([
+                    'invoices.delete' => 'Removes the invoice and its payments.',
+                    'users.impersonate' => 'Sign in as another user.',
+                ])
+                ->disabledOptions(['invoices.delete']),
+
             // Searchable selects default to the classic floating dropdown on
             // mobile (no explicit ->sheetOnMobile call needed).
             'select-floating' => Select::make('role')
@@ -518,14 +544,6 @@ class FieldPreview extends Component
                 ->label('Permissions')
                 ->helperText('Search, group by resource, and see what is granted above the list.')
                 ->options([
-                    'invoices.view' => 'invoices.view',
-                    'invoices.create' => 'invoices.create',
-                    'invoices.*' => 'invoices.*',
-                    'users.view' => 'users.view',
-                    'users.create' => 'users.create',
-                    'impersonate' => 'impersonate',
-                ])
-                ->groups([
                     'invoices' => [
                         'invoices.view' => 'invoices.view',
                         'invoices.create' => 'invoices.create',
@@ -536,6 +554,10 @@ class FieldPreview extends Component
                         'users.create' => 'users.create',
                     ],
                     'Other' => ['impersonate' => 'impersonate'],
+                ])
+                ->descriptions([
+                    'invoices.*' => 'Every invoice ability, including ones added later.',
+                    'impersonate' => 'Sign in as another user.',
                 ])
                 ->searchable()
                 ->bulkToggleable()
@@ -577,6 +599,36 @@ class FieldPreview extends Component
                     'team' => 'user-group',
                 ])
                 ->cards(),
+
+            // Options the user can see and may not pick: greyed out, skipped by
+            // the bulk toggles, and refused on the server.
+            'radio-disabled' => Radio::make('plan')
+                ->label('Billing plan')
+                ->helperText('Team is not available on this workspace.')
+                ->options([
+                    'free' => 'Free',
+                    'pro' => 'Pro',
+                    'team' => 'Team',
+                ])
+                ->descriptions([
+                    'free' => 'For personal projects and quick trials.',
+                    'pro' => 'For growing teams that need more room.',
+                    'team' => 'Advanced controls, SSO, and audit logs.',
+                ])
+                ->disabledOptions(['team']),
+
+            'checkbox-list-disabled' => CheckboxList::make('permissions')
+                ->label('Permissions')
+                ->helperText('Delete is reserved for administrators.')
+                ->options([
+                    'view' => 'View records',
+                    'create' => 'Create records',
+                    'edit' => 'Edit records',
+                    'delete' => 'Delete records',
+                ])
+                ->disabledOptions(['delete'])
+                ->bulkToggleable()
+                ->columns(2),
 
             'radio-color' => Radio::make('priority')
                 ->label('Priority')

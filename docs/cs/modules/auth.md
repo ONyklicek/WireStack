@@ -279,7 +279,12 @@ přijatelných.
 na route je klíčovaný podle IP, takže počítadlo na řádku je jediná zbývající
 hranice proti hádání přicházejícímu z mnoha adres naráz — a počítadlo, které se
 přečte, v PHP se k němu přičte a zapíše se zpátky, by dávku paralelních pokusů
-spočítalo jako jeden. `codes.length` už nemá ani strop: číslice se losují po
+spočítalo jako jeden. **A pokus se vezme dřív, než se zeptá hashe**, jedním
+podmíněným příkazem: počítadlo na řádku vzroste jen tehdy, je-li pod
+`codes.attempts`, takže požadavek, který si pokus vzít nemůže, nedostane ani
+jeden tip, a kód, který našel vyčerpaný, se zahodí. Počítání až po kontrole
+omezovalo počítadlo, ne tipy — dávka, která celá přečetla řádek s volnými pokusy,
+celá došla k porovnání. `codes.length` už nemá ani strop: číslice se losují po
 jedné místo jednoho čísla doplněného na šířku, takže není co přetéct.
 
 ### Zapnutí od začátku do konce

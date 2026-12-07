@@ -257,10 +257,11 @@ a typo in somebody's name never strips their roles.
 A third lock sits under both forms: nobody hands out more than they hold. The
 role form offers only the permissions its editor holds — through a role of the
 current team, a global role, or directly — and the roles select offers only the
-roles whose every permission the editor holds. A save is narrowed rather than
-refused: a permission the editor does not hold is neither added to a role nor
-taken from it, and a role they may not give is neither given nor taken away, so
-a forged request adds nothing and editing a role never strips what somebody
+roles whose every permission the editor holds. A pick the form never offered
+can only be forged, so it is **refused**: the save fails validation on that item
+and nothing is written. What the form does not show is left as it is — a
+permission the editor does not hold is not taken from a role, and a role they
+may not give is not taken away — so editing a role never strips what somebody
 above you put there. A wildcard is a name like any other: holding `invoices.*`
 is what lets you give `invoices.*`. A super-admin may hand out everything except
 the super-admin. The command line is not held to this.
@@ -370,8 +371,24 @@ ties to a login moves with it. The account rules above still apply:
 - a super-admin's account is only a super-admin's to sign in as;
 - an impersonation never starts another, so the way back is always one step;
 - a team's manager signs in only as a member of the team they manage;
+- nobody signs in as an account that holds a permission they lack — each of the
+  account's permissions is asked of the gate for the person at the keyboard, so
+  a wildcard they hold (`billing.*`) covers what it covers. Signing in as
+  somebody is holding everything they hold, and an account with more is a way up
+  rather than a way to look;
+- an account model with a `canBeImpersonated($actor)` method has the last word
+  on itself — for a rule only your application knows, a service account or a
+  customer who has not agreed to it;
 - nobody's address or password can be changed while somebody is signed in as them;
 - `start()` checks all of this again however it was reached, and answers 403.
+
+```php
+// app/Models/User.php
+public function canBeImpersonated(User $actor): bool
+{
+    return ! $this->is_service_account;
+}
+```
 
 Each step dispatches `Events\ImpersonationStarted` / `ImpersonationStopped`
 (the impersonator and the impersonated account) for your audit trail to record.

@@ -32,6 +32,24 @@ return [
     */
     'accepts' => [],
 
+    /*
+    | Refused whatever `accepts` says: types a browser runs rather than shows.
+    | On the default `public` disk a stored file is served from the
+    | application's own origin, so an HTML page or an SVG carrying a script
+    | would run with the session of whoever opened its link. Entries are read
+    | like `accepts` — a MIME type when it has a slash, an extension otherwise —
+    | and are matched against the name and against what the bytes turn out to
+    | be. Empty the list only for a library that serves its files from another
+    | origin, or only through the download route.
+    */
+    'refuses' => [
+        'html', 'htm', 'shtml', 'xhtml', 'xht', 'mht', 'mhtml',
+        'svg', 'svgz', 'xml', 'xsl', 'xslt',
+        'js', 'mjs', 'php', 'phtml', 'phar',
+        'text/html', 'application/xhtml+xml', 'image/svg+xml', 'text/xml', 'application/xml',
+        'text/javascript', 'application/javascript', 'application/x-httpd-php',
+    ],
+
     'max_size' => env('WIRE_MEDIA_MAX_SIZE', 10240),
 
     /*
@@ -44,9 +62,17 @@ return [
     | private disk has no such URL, and without a route the library can only show
     | blank tiles.
     |
-    | The middleware is the application's: this ships `web` and `auth` because a
-    | file behind a private disk is a file somebody meant to be behind a login,
-    | and it is checked against the Media policy as well, if one is registered.
+    | The route is a group the application places, like every other:
+    | `Route::wire('media')` in routes/web.php (the installer writes it) or a
+    | `media` entry of `wire-core.routes.groups`, which starts from the prefix
+    | and middleware below. The middleware is the application's: this ships
+    | `web` and `auth` because a file behind a private disk is a file somebody
+    | meant to be behind a login, and it is checked against the Media policy
+    | as well, if one is registered.
+    |
+    | `automatic` places the group for an application that has not placed it
+    | itself, so the route an installation always had is still there after an
+    | upgrade. Placing it yourself turns this off; so does setting it false.
     |
     */
     'route' => [
@@ -55,6 +81,8 @@ return [
         'prefix' => env('WIRE_MEDIA_ROUTE_PREFIX', 'wire-media'),
 
         'middleware' => ['web', 'auth'],
+
+        'automatic' => env('WIRE_MEDIA_ROUTE_AUTOMATIC', true),
     ],
 
     /*

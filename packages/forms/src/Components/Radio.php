@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace NyonCode\WireForms\Components;
 
-use Closure;
 use NyonCode\WireCore\Foundation\Concerns\HasSize;
+use NyonCode\WireForms\Concerns\HasBooleanOptions;
 use NyonCode\WireForms\Concerns\HasChoiceVariants;
+use NyonCode\WireForms\Concerns\HasOptionDescriptions;
 use NyonCode\WireForms\Concerns\HasOptions;
 use NyonCode\WireForms\Contracts\ProvidesImplicitValidationRules;
 
@@ -33,26 +34,13 @@ class Radio extends Field implements ProvidesImplicitValidationRules
 {
     // segmented()/buttons()/inline()/icons()/color()/colors() and their resolvers
     // are the choice vocabulary shared with CheckboxList.
+    use HasBooleanOptions;
     use HasChoiceVariants;
+    use HasOptionDescriptions;
     use HasOptions;
     use HasSize;
 
-    /** @var array<string, string>|Closure */
-    protected array|Closure $descriptions = [];
-
     protected bool $indicator = true;
-
-    /**
-     * Set per-option helper descriptions as a value => description map.
-     *
-     * @param  array<string, string>|Closure  $descriptions
-     */
-    public function descriptions(array|Closure $descriptions): static
-    {
-        $this->descriptions = $descriptions;
-
-        return $this;
-    }
 
     /**
      * Render each option as a selectable card (FluxUI-style).
@@ -84,34 +72,6 @@ class Radio extends Field implements ProvidesImplicitValidationRules
     public function hideIndicator(): static
     {
         return $this->indicator(false);
-    }
-
-    /**
-     * Shorthand for a Yes/No radio group.
-     *
-     * Also wrote a $boolean flag until 2026-07-15 that only its own getter read.
-     * Nothing needs it: the options below *are* the boolean-ness, and a flag
-     * driving getStateType() would make the state a bool on load and a string
-     * after a click — worse than not having it.
-     */
-    public function boolean(bool $condition = true): static
-    {
-        if ($condition) {
-            $this->options([
-                true => trans('wire-forms::fields.yes'),
-                false => trans('wire-forms::fields.no'),
-            ]);
-        }
-
-        return $this;
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    public function getDescriptions(): array
-    {
-        return $this->evaluate($this->descriptions);
     }
 
     public function isCards(): bool

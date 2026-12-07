@@ -72,7 +72,7 @@ function abShapes(): array
     return [
         'plain' => fn () => Action::make('edit')->label('Edit'),
         'icon' => fn () => Action::make('edit')->label('Edit')->icon('outline:pencil'),
-        'icon only' => fn () => Action::make('edit')->label('Edit')->icon('outline:pencil')->hideLabel(),
+        'icon only' => fn () => Action::make('edit')->label('Edit')->icon('outline:pencil')->hiddenLabel(),
         'icon after' => fn () => Action::make('edit')->label('Edit')->icon('outline:pencil', 'after'),
         'coloured' => fn () => Action::make('del')->label('Delete')->color('danger'),
         'sized' => fn () => Action::make('edit')->label('Edit')->size('lg'),
@@ -219,4 +219,15 @@ it('navigates to a page of this application, and only there', function () {
 
     expect($never(Action::make('open')->url('/x')))->toBeTrue()
         ->and($navigates(Action::make('open')->url('/x')->navigate()))->toBeTrue();
+});
+
+it('binds a shortcut that runs once, and a row button only for its own row', function () {
+    $row = Action::make('edit')->label('Edit')->keyboardShortcut('mod+e')->render(abRecord(1), abClick());
+    $bare = Action::make('edit')->label('Edit')->keyboardShortcut('mod+e')->render(null, abClick());
+
+    expect($row)->toContain('x-on:keydown.e.window="')
+        ->and($row)->not->toContain('.window.prevent')
+        ->and($row)->toContain('isContentEditable')
+        ->and($bare)->toContain('$event.ctrlKey || $event.metaKey')
+        ->and($bare)->not->toContain('isContentEditable');
 });

@@ -10,8 +10,13 @@
      markup. Absent, the infolist resolver answers as it always did — which is
      what keeps every existing caller byte-identical.
 
+     A disabled action is drawn inert — no dispatch, no link — and judged
+     against `$actionRecord`, the record a click would act on; the host refuses
+     the call as well, so this is the visible half of one rule.
+
      Expects: $action (NyonCode\WireCore\Actions\Action).
-     Optional: $rowKey (int), $clickExpression (string), $testidPrefix (string). --}}
+     Optional: $rowKey (int), $clickExpression (string), $testidPrefix (string),
+     $actionRecord (mixed). --}}
 @php
     $actionIcon = $action->getIcon();
     $actionLabel = $action->getLabel();
@@ -25,6 +30,8 @@
     // page composes no host trait and so has no `callInfolistAction` to call.
     $actionUrl = $action->getUrl();
 
+    $actionDisabled = method_exists($action, 'isDisabled') && $action->isDisabled($actionRecord ?? null);
+
     // One owner for the expression, because the button needs it three times and
     // the three have to agree. `wire:target` and the spinner used to carry the
     // bare method name, which Livewire matches against ANY call to it — so a
@@ -37,7 +44,7 @@
 
     $actionTestid = ($testidPrefix ?? 'infolist-action').'-'.$action->getName();
 @endphp
-@if($actionUrl)
+@if($actionUrl && ! $actionDisabled)
     <a
         href="{{ $actionUrl }}"
         @if($action->shouldOpenUrlInNewTab()) target="_blank" rel="noopener" @elseif($action->shouldNavigateTo($actionUrl)) wire:navigate @endif
@@ -55,10 +62,30 @@
         @if($actionIcon)
             {!! icon($actionIcon, 'w-4 h-4') !!}
         @endif
-        @unless($action->isHideLabel())
+        @unless($action->isLabelHidden())
             <span>{{ $actionLabel }}</span>
         @endunless
     </a>
+@elseif($actionDisabled)
+    <button
+        type="button"
+        disabled
+        aria-disabled="true"
+        data-testid="{{ $actionTestid }}"
+        @if($actionLabel) aria-label="{{ $actionLabel }}" @endif
+        @if($action->getTooltip()) title="{{ $action->getTooltip() }}" @endif
+        @class([
+            'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-not-allowed opacity-50',
+            $action->getButtonColorClasses(),
+        ])
+    >
+        @if($actionIcon)
+            {!! icon($actionIcon, 'w-4 h-4') !!}
+        @endif
+        @unless($action->isLabelHidden())
+            <span>{{ $actionLabel }}</span>
+        @endunless
+    </button>
 @else
     <button
         type="button"
@@ -77,7 +104,7 @@
         @if($actionIcon)
             {!! icon($actionIcon, 'w-4 h-4') !!}
         @endif
-        @unless($action->isHideLabel())
+        @unless($action->isLabelHidden())
             <span>{{ $actionLabel }}</span>
         @endunless
     </button>

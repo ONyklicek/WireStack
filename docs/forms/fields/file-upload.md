@@ -145,6 +145,28 @@ The host must compose the form runtime (`WithForms`, or a table/form action
 modal); the upload plumbing (Livewire's file handling, the merge step, and the
 save-time store) is wired in automatically.
 
+## What the state may hold
+
+The field's state comes back from the browser on every request, so on save it is
+read as three kinds of entry and nothing else:
+
+- **an upload made through the request** — stored to the disk;
+- **Livewire's signed temporary-upload reference** — resolved through Livewire's
+  own API, which checks the signature and looks only inside its temporary
+  directory, then stored. A forged reference resolves to nothing and is dropped;
+- **a stored reference** — a disk-relative path the field stored earlier, or a
+  full URL — kept as it is.
+
+An absolute filesystem path is none of these. It is dropped unread: copying the
+file it named onto the disk would publish whatever the PHP process can read,
+`.env` included. A path you hold on the server is yours to store with
+`Storage::putFileAs()` before it ever reaches the form.
+
+If the save fails after a pending upload was stored — a validation error in a
+relationship row, an exception in `afterSave()` — the file is deleted again, so
+a failed save leaves nothing on the disk. See
+[Save Lifecycle → One Transaction](../save-lifecycle.md#one-transaction).
+
 ## Files list & removal
 
 The field lists everything currently in its state below the drop zone —
@@ -236,6 +258,14 @@ FileUpload::make('photo')
 
 A full URL or `data:` URI (an external reference the field never stored) is
 never deleted, even with `deletesFromDisk()`.
+
+The remove button is a call the browser makes with a state path and an index, so
+the server checks it before deleting anything. It answers only for a
+`FileUpload` the user can see and edit, whose remove button renders
+(`deletable()`), and it deletes only a path **the field's record holds in its
+persisted value** — never one that merely appears in the state, which the
+browser could have written. A form with no saved record behind it (a create
+form, a new repeater row) drops the reference and deletes nothing.
 
 ## Methods
 

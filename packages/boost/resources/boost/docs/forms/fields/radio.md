@@ -33,7 +33,9 @@ Radio::make('plan')
 Pass a PHP enum class to expand its cases into `value => label` options. Labels come from
 `getLabel()` when the enum implements `Foundation\Contracts\Enum\HasLabel`, otherwise the
 case name is headlined. The field is also auto-constrained to the enum's values with an `in:`
-rule. See [Select › Enum Options](select.md#enum-options) for details.
+rule — and options from a closure are checked too, evaluated again on submit. See
+[Select › Validation](select.md#validation) for the order of the checks and `allowAnyValue()`,
+the opt-out.
 
 ```php
 Radio::make('status')->options(Status::class)
@@ -264,9 +266,29 @@ Radio::make('priority')
 ```php
 Radio::make('newsletter')
     ->boolean()      // Yes/No options (uses translation keys wire-forms::fields.yes / no)
+
+Radio::make('consent')
+    ->boolean(trueLabel: 'I agree', falseLabel: 'I do not agree')
 ```
 
 <!-- preview: field-radio-boolean -->
+
+The options are `1` and `0`, and only those pass validation. The signature —
+`boolean(bool $condition = true, ?string $trueLabel = null, ?string $falseLabel = null)` —
+is the same on [`Select`](select.md#boolean-select).
+
+## Disabled Options
+
+```php
+Radio::make('plan')
+    ->options(['free' => 'Free', 'pro' => 'Pro', 'legacy' => 'Legacy'])
+    ->disabledOptions(['legacy'])     // shown, not selectable, refused on submit
+```
+
+Every variant renders a disabled option's input disabled. A submitted disabled
+option fails validation, unless the record already holds it — an edit form keeps
+a saved value the user never touched. Same method as on
+[`Select`](select.md#disabled-options) and [`CheckboxList`](checkbox-list.md).
 
 ## Live Updates
 
@@ -292,7 +314,9 @@ Radio::make('delivery_method')
 | `indicator(bool)` | bool | Toggle the radio dot on cards (default `true`) |
 | `hideIndicator()` | — | Hide the radio dot on cards |
 | `inline(bool)` | bool | Display options horizontally (row of cards/buttons when combined with `cards()`/`buttons()`) |
-| `boolean()` | — | Shorthand for Yes/No radio group |
+| `boolean(bool $condition = true, ?string $trueLabel = null, ?string $falseLabel = null)` | — | Shorthand for Yes/No radio group (`1` / `0`) |
+| `disabledOptions(array\|Closure)` | array | Option keys rendered disabled and refused on submit |
+| `allowAnyValue(bool $condition = true)` | bool | Accept any submitted value, not only an offered one (default: `false`) |
 | `default(mixed\|Closure)` | mixed | Pre-selected value |
 | `disabled(bool\|Closure)` | bool | Disable all radio buttons |
 | `required()` | — | Mark as required |

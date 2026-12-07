@@ -83,7 +83,9 @@ request a `TeamSwitcher` ho vyvolá.
 
 **Členství se kontroluje při přepnutí, ne jen v seznamu.** Přepínač vypíše týmy,
 do kterých patříte, a `Teams::switchTo()` členství ověří znovu, než cokoli uloží.
-`<select>` je markup a markup je to, co doletělo do prohlížeče.
+`<select>` je markup a markup je to, co doletělo do prohlížeče. Vlastní `$current`
+přepínače je ze stejného důvodu `#[Locked]`: posune ho jen `switchTo()`, které se
+na členství ptá.
 
 **Obrazovky se řídí týmem, nejen autorizace.** Spatie omezuje, co člověk *smí*,
 na aktuální tým; obrazovky uživatelů a rolí stejně omezují, co *vidí* — členy

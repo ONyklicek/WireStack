@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace NyonCode\WireModuleTenants\Support;
 
+use Closure;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
@@ -64,6 +66,45 @@ final class Registration
     public static function slugFor(string $name): string
     {
         return Str::slug($name);
+    }
+
+    /**
+     * The rules a company's slug is held to — on registration and on the
+     * company's own page alike.
+     *
+     * **Asked the way it is stored.** A slug is saved in lower case, so it is
+     * compared in lower case: `ACME` was free by a case-sensitive comparison,
+     * became `acme` on the way into the table and hit its unique index, and
+     * `ADMIN` was not reserved until it became `admin`.
+     *
+     * @param  Model|null  $current  The company whose own slug this may keep.
+     * @return list<mixed>
+     */
+    public static function slugRules(?Model $current = null): array
+    {
+        $model = Membership::tenantModel();
+
+        return [
+            'alpha_dash',
+            static function (string $attribute, mixed $value, Closure $fail) use ($model, $current): void {
+                $slug = mb_strtolower((string) $value);
+
+                if (in_array($slug, array_map('mb_strtolower', self::reserved()), true)) {
+                    $fail(__('wire-module-tenants::messages.slug_reserved'));
+
+                    return;
+                }
+
+                $taken = $model::query()
+                    ->where('slug', $slug)
+                    ->when($current !== null, static fn ($query) => $query->whereKeyNot($current?->getKey()))
+                    ->exists();
+
+                if ($taken) {
+                    $fail(__('wire-module-tenants::messages.slug_taken'));
+                }
+            },
+        ];
     }
 
     /** @return array<int, string> */

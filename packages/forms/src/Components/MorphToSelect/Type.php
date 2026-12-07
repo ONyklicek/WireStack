@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace NyonCode\WireForms\Components\MorphToSelect;
 
-use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
+use NyonCode\WireCore\Foundation\Concerns\HasTitleAttribute;
+use NyonCode\WireForms\Concerns\HasOptionsQuery;
 
 /**
  * Morph type configuration for MorphToSelect.
@@ -19,15 +20,15 @@ use Illuminate\Support\Str;
  */
 final class Type
 {
+    // titleAttribute() / modifyOptionsQueryUsing() are the shared vocabulary of
+    // every relation-backed choice, owned once.
+    use HasOptionsQuery;
+    use HasTitleAttribute;
+
     /** @var class-string<Model> */
     private string $modelClass;
 
-    private ?string $titleAttribute = null;
-
     private ?string $label = null;
-
-    /** @var Closure|null fn(\Illuminate\Database\Eloquent\Builder) => Builder */
-    private ?Closure $modifyOptionsQueryUsing = null;
 
     /**
      * @param  class-string<Model>  $modelClass
@@ -45,23 +46,10 @@ final class Type
         return new self($modelClass);
     }
 
-    public function titleAttribute(string $attribute): self
-    {
-        $this->titleAttribute = $attribute;
-
-        return $this;
-    }
-
+    /** Set the label the type selector shows for this type. */
     public function label(string $label): self
     {
         $this->label = $label;
-
-        return $this;
-    }
-
-    public function modifyOptionsQueryUsing(?Closure $callback): self
-    {
-        $this->modifyOptionsQueryUsing = $callback;
 
         return $this;
     }
@@ -76,14 +64,26 @@ final class Type
         return $this->modelClass;
     }
 
-    public function getTitleAttribute(): ?string
-    {
-        return $this->titleAttribute;
-    }
-
     public function getLabel(): string
     {
         return $this->label ?? Str::plural(class_basename($this->modelClass));
+    }
+
+    /**
+     * Whether the record keyed `$key` is one this type offers — the type's
+     * query, scoped by {@see modifyOptionsQueryUsing()}, returns it.
+     *
+     * The scope is applied as a subquery rather than by adding a key condition
+     * to it: a scope ending in `orWhere()` would otherwise let the key
+     * condition widen it instead of narrowing it.
+     */
+    public function hasOption(mixed $key): bool
+    {
+        if ($key === null || $key === '' || is_array($key)) {
+            return false;
+        }
+
+        return $this->scopedOptionKeysQuery(new $this->modelClass, [$key])->exists();
     }
 
     /**
@@ -99,12 +99,7 @@ final class Type
         }
 
         $model = new $this->modelClass;
-        $query = $model::query();
 
-        if ($this->modifyOptionsQueryUsing) {
-            $query = ($this->modifyOptionsQueryUsing)($query) ?? $query;
-        }
-
-        return $query->pluck($titleAttribute, $model->getKeyName())->all();
+        return $this->scopedOptionsQuery($model)->pluck($titleAttribute, $model->getKeyName())->all();
     }
 }

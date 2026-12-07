@@ -10,6 +10,7 @@ use NyonCode\WireCore\Actions\Contracts\ModalForm;
 use NyonCode\WireCore\Actions\ModalStep;
 use NyonCode\WireCore\Actions\Support\ModalForms;
 use NyonCode\WireCore\Core\State\StateContainer;
+use NyonCode\WireCore\Core\Support\Deprecation;
 use NyonCode\WireCore\Core\Support\Trans;
 use NyonCode\WireCore\Foundation\Colors\Color;
 use NyonCode\WireCore\Foundation\Concerns\HasColor;
@@ -482,10 +483,21 @@ trait HasModal
             return ($this->modalDescriptionCallback)($context);
         }
 
-        return $this->modalDescription ?? ($this->doesRequireConfirmation() ? Trans::get('wire-core::actions.confirm_description') : null);
+        return $this->modalDescription ?? ($this->isConfirmationRequired() ? Trans::get('wire-core::actions.confirm_description') : null);
     }
 
+    /**
+     * @deprecated since 2.11, use isConfirmationRequired() instead; removed in 3.0.
+     */
     public function doesRequireConfirmation(): bool
+    {
+        Deprecation::method('Action::doesRequireConfirmation', 'Action::isConfirmationRequired', '3.0');
+
+        return $this->isConfirmationRequired();
+    }
+
+    /** Whether the modal is a bare confirmation — no form, no infolist, no steps. */
+    public function isConfirmationRequired(): bool
     {
         return $this->hasModal
             && $this->formInstance === null
@@ -900,11 +912,11 @@ trait HasModal
             'hasForm' => $this->hasFormModal(),
             'hasFormInstance' => $this->hasFormInstance(),
             'hasInfolist' => $this->hasInfolistModal(),
-            'isConfirmation' => $this->doesRequireConfirmation(),
+            'isConfirmation' => $this->isConfirmationRequired(),
             'actionColor' => $this->getColor(),
             'submitButtonClasses' => HasColor::getModalSubmitButtonClasses($this->getColor()),
             // Enhanced modal features
-            'footerActions' => $this->getModalFooterActionsConfig(),
+            'footerActions' => $this->getModalFooterActionsConfig($context),
             'headerActions' => $this->getModalHeaderActionsConfig(),
             'steps' => $this->hasMultipleSteps() ? $this->getStepsConfig($context) : null,
             'currentStep' => $this->hasMultipleSteps() ? 0 : null,
@@ -1119,15 +1131,30 @@ trait HasModal
     /**
      * @return array<int, mixed>
      */
-    public function getModalFooterActionsConfig(): array
+    public function getModalFooterActionsConfig(mixed $context = null): array
     {
-        return array_map(function ($action) {
-            if (is_object($action) && method_exists($action, 'toArray')) {
-                return $action->toArray();
+        $config = [];
+
+        foreach ($this->modalFooterActions as $action) {
+            if (! is_object($action) || ! method_exists($action, 'toArray')) {
+                $config[] = $action;
+
+                continue;
             }
 
-            return $action;
-        }, $this->modalFooterActions);
+            // Not drawn when the user may not use it on this record; drawn inert
+            // when disabled. The host refuses a call naming either.
+            if (method_exists($action, 'canExecute') && ! $action->canExecute($context)) {
+                continue;
+            }
+
+            $config[] = [
+                ...$action->toArray(),
+                'disabled' => method_exists($action, 'isDisabled') && $action->isDisabled($context),
+            ];
+        }
+
+        return $config;
     }
 
     /**

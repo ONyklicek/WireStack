@@ -16,6 +16,15 @@
        $selectId         string                    DOM id for the trigger button
        $statePath        string                    Wire property path to entangle
        $options          array<array-key, string>  value => label map
+       $optionDescriptions array<array-key, string> value => a second line under the
+                                                   label, in the list and the touch
+                                                   sheet; searched with it. Default [].
+       $optionGroups     array<array-key, string>  value => the heading it sits under.
+                                                   Grouped options must be consecutive
+                                                   in $options; a heading is drawn where
+                                                   the group changes, and searching it
+                                                   finds its options. The native control
+                                                   draws an <optgroup>. Default [].
        $placeholder      string|null               empty-state / clear label
        $multiple         bool                      multi-select mode (default false)
        $searchPrompt     string                    search input placeholder
@@ -106,10 +115,23 @@
     // so a relationship select sorted by name would come out sorted by id.
     // Values go over as strings — what Object.entries() handed the controller
     // before, and so what a selection has always written back to the state.
+    // A description and a heading ride along as a third and fourth element,
+    // only where there is one: a plain list ships the bytes it always did.
+    $optionDescriptions ??= [];
+    $optionGroups ??= [];
     $optionPairs = [];
     if ($nativeMode->rendersCustom()) {
         foreach ($options as $optionValue => $optionLabel) {
-            $optionPairs[] = [(string) $optionValue, $optionLabel];
+            $pair = [(string) $optionValue, $optionLabel];
+            $optionDescription = $optionDescriptions[$optionValue] ?? null;
+            $optionGroup = $optionGroups[$optionValue] ?? null;
+
+            if ($optionDescription !== null || $optionGroup !== null) {
+                $pair[] = $optionDescription;
+                $pair[] = $optionGroup;
+            }
+
+            $optionPairs[] = $pair;
         }
     }
     // Below sm the listbox becomes a bottom sheet (comfortable native-style
@@ -329,24 +351,40 @@
                     </li>
                 @endif
 
-                <template x-for="([value, label], index) in ($data.filteredOptions ?? [])" :key="value">
-                    <li role="option" :aria-selected="$data.isSelected?.(value)" :aria-disabled="$data.isOptionDisabled?.(value)" :id="$data.selectId + '-option-' + value">
-                        <button
-                            type="button"
-                            @click="select(value)"
-                            :disabled="$data.isOptionDisabled?.(value)"
-                            :data-testid="'select-option-' + value"
-                            @mouseenter="activeIndex = index"
-                            class="flex items-center justify-between gap-2 w-full px-3 py-2 text-left text-sm dark:text-white transition-colors duration-150 disabled:opacity-40 disabled:cursor-not-allowed"
-                            :class="{
-                                'bg-primary-50 dark:bg-primary-900/20 text-primary-600 dark:text-primary-400': $data.isSelected?.(value),
-                                'bg-gray-100 dark:bg-gray-700': $data.activeIndex === index && ! $data.isSelected?.(value),
-                                'hover:bg-gray-100 dark:hover:bg-gray-700': $data.activeIndex !== index && ! $data.isSelected?.(value) && ! $data.isOptionDisabled?.(value),
-                            }"
-                        >
-                            <span class="min-w-0 break-words" x-text="label"></span>
-                            {!! icon('check', 'w-4 h-4', 'shrink-0', '', ['x-show' => '$data.isSelected?.(value)', 'x-cloak' => '']) !!}
-                        </button>
+                {{-- Rows, not options: a group's heading is a row of its own,
+                     drawn where the group changes, and never one the keyboard
+                     lands on (`index` counts options only). --}}
+                <template x-for="row in ($data.filteredRows ?? [])" :key="row.key">
+                    <li
+                        :role="row.heading !== null ? 'presentation' : 'option'"
+                        :aria-selected="row.heading !== null ? null : $data.isSelected?.(row.value)"
+                        :aria-disabled="row.heading !== null ? null : $data.isOptionDisabled?.(row.value)"
+                        :id="row.heading !== null ? null : $data.selectId + '-option-' + row.value"
+                    >
+                        <template x-if="row.heading !== null">
+                            <div class="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" data-testid="select-group" x-text="row.heading"></div>
+                        </template>
+                        <template x-if="row.heading === null">
+                            <button
+                                type="button"
+                                @click="select(row.value)"
+                                :disabled="$data.isOptionDisabled?.(row.value)"
+                                :data-testid="'select-option-' + row.value"
+                                @mouseenter="activeIndex = row.index"
+                                class="flex items-center justify-between gap-2 w-full px-3 py-2 text-left text-sm dark:text-white transition-colors duration-150 disabled:opacity-40 disabled:cursor-not-allowed"
+                                :class="{
+                                    'bg-primary-50 dark:bg-primary-900/20 text-primary-600 dark:text-primary-400': $data.isSelected?.(row.value),
+                                    'bg-gray-100 dark:bg-gray-700': $data.activeIndex === row.index && ! $data.isSelected?.(row.value),
+                                    'hover:bg-gray-100 dark:hover:bg-gray-700': $data.activeIndex !== row.index && ! $data.isSelected?.(row.value) && ! $data.isOptionDisabled?.(row.value),
+                                }"
+                            >
+                                <span class="min-w-0 break-words">
+                                    <span class="block" x-text="row.label"></span>
+                                    <span x-show="row.description" class="block text-xs text-gray-500 dark:text-gray-400" x-text="row.description"></span>
+                                </span>
+                                {!! icon('check', 'w-4 h-4', 'shrink-0', '', ['x-show' => '$data.isSelected?.(row.value)', 'x-cloak' => '']) !!}
+                            </button>
+                        </template>
                     </li>
                 </template>
 

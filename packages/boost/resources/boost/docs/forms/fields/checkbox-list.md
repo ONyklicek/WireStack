@@ -112,6 +112,10 @@ CheckboxList::make('permissions')
     ->searchPrompt('Filter permissions...')
 ```
 
+The search reads each option's label, its description and the heading of its
+group, word by word, ignoring case and accents: `users` keeps the whole Users
+group, and `users create` the one row in it.
+
 ## What Is Selected
 
 `showSelected()` puts the chosen options above the list as chips, each one
@@ -139,6 +143,30 @@ list it summarises. With nothing selected the row is absent entirely, and a
 Off by default — on a list of five options it is a second copy of the same five
 words.
 
+The state is an array the browser sends back, so every item in it is validated
+against the options: a rule is mounted on each item (`permissions.*`) — `in:` for
+a literal list or an enum class, a check that evaluates the closure again on
+submit for options given by a Closure. A grouped option is checked like a flat
+one. A key the list never offered fails validation instead of
+being saved; `allowAnyValue()` opts out. See
+[Choice Fields Hold To Their Options](../validation.md#choice-fields-hold-to-their-options).
+
+## Disabled Options And Descriptions
+
+```php
+CheckboxList::make('permissions')
+    ->options(['posts.view' => 'View posts', 'posts.delete' => 'Delete posts'])
+    ->disabledOptions(['posts.delete'])                       // shown, not tickable
+    ->descriptions(['posts.delete' => 'Only an owner can grant this.'])
+```
+
+A disabled option renders a disabled checkbox, and the bulk toggles leave it as it
+is — ticked or not. Submitted anyway, it fails validation, unless the record
+already holds it: an edit keeps a permission the user could not have granted.
+`descriptions()` puts a line of helper text under an option, as on
+[`Radio`](radio.md#descriptions); the toggle-button variants have no room for it.
+
+
 ## Bulk Toggle
 
 ```php
@@ -159,23 +187,30 @@ exactly as you would expect: everything, or nothing.
 
 ## Grouped Options
 
-When using `groups()`, each key is a group heading and its value is an array of `value => label` pairs.
+An entry of `options()` whose value is itself a map is a group: its key is the
+heading, its entries the options under it. A `Select` reads the same shape, so a
+list moves between the two fields unchanged.
 
 ```php
 CheckboxList::make('permissions')
-    ->groups([
+    ->options([
         'Posts' => ['create_post' => 'Create', 'edit_post' => 'Edit', 'delete_post' => 'Delete'],
         'Users' => ['create_user' => 'Create', 'edit_user' => 'Edit'],
+        'impersonate' => 'Impersonate',          // ungrouped, drawn without a heading
     ])
 ```
 
-Calling `groups()` automatically enables the grouped layout — and an empty map
-renders flat, so *declining* to group is the same call with nothing in it. You
-can also call `grouped()` explicitly.
+A grouped option is an option like any other: it is validated, labelled on the
+chips and taken by the bulk toggles. `getOptions()` returns every option in one
+flat map, and `getOptionSections()` the groups as the view draws them.
 
 **With `searchable()`, a group goes when its options go.** Filtering hides each
 option row on its own; a heading left standing over nothing reads as a group that
 failed to load, so the heading carries the same condition its options do.
+
+`groups()` and `grouped()` are deprecated since 2.11 and removed in 3.0. They
+still work: `groups()` replaces the options on screen while its map has something
+in it, and an empty map renders the flat list.
 
 ## Toggle-Button Variants
 
@@ -218,10 +253,13 @@ are list chrome and do not apply.
 | `bulkToggleable(bool)` | bool | Show select-all / deselect-all controls |
 | `selectAllLabel(string\|null)` | string | Label for the select-all button |
 | `deselectAllLabel(string\|null)` | string | Label for the deselect-all button |
-| `grouped(bool)` | bool | Enable grouped layout |
-| `groups(array\|Closure)` | array | Group definitions (also enables grouped layout) |
+| `grouped(bool)` | bool | Deprecated — groups come from `options()` |
+| `groups(array\|Closure)` | array | Deprecated — pass the groups to `options()` |
 | `default(array\|Closure)` | array | Pre-selected values |
 | `disabled(bool\|Closure)` | bool | Disable all checkboxes |
+| `disabledOptions(array\|Closure)` | array | Option keys rendered disabled and refused on submit |
+| `descriptions(array\|Closure)` | array | Per-option helper text (`value => description`) |
+| `allowAnyValue(bool $condition = true)` | bool | Accept any submitted value, not only an offered one (default: `false`) |
 | `required()` | — | Mark as required |
 | `live()` | — | Trigger Livewire update on change |
 

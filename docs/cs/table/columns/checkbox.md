@@ -39,7 +39,8 @@ CheckboxColumn::make('is_active')
 ```
 
 Zakázaný stav se vynucuje i na serveru, nejen v prohlížeči: podvržený požadavek
-na `updateTableCell()` u zakázaného řádku je odmítnut.
+na `updateTableCell()` u zakázaného řádku je odmítnut. Stejně tak hodnota, která
+není boolean: sloupec ukládá `true` nebo `false` a nic jiného.
 
 ## CheckboxColumn API
 

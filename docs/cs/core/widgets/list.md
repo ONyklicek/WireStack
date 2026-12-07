@@ -137,7 +137,7 @@ class OperationsDashboard extends Dashboard
             ListWidget::make()                                              // [tl! focus:start]
                 ->heading('Recent orders')
                 ->description('The last ten, newest first')
-                ->pollingInterval('30s')
+                ->poll('30s')
                 ->items(fn () => Order::with('customer')
                     ->latest()
                     ->limit(10)                      // limit patří dotazu
@@ -164,7 +164,7 @@ class OperationsDashboard extends Dashboard
 
 Vše ostatní, co seznamový widget bere, je sdílené a zdokumentované centrálně:
 `items()`, `emptyState()`, `filter()`, `lazy()`, `heading()`, `columnSpan()`,
-`pollingInterval()` a settery autorizace jsou na
+`poll()` a settery autorizace jsou na
 [základní třídě widgetu](index.md#reference-widget-api).
 
 ---

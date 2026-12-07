@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasOneOrMany;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Livewire\Component;
+use NyonCode\WireCore\Foundation\Attributes\ServerOnly;
 use NyonCode\WireTable\Concerns\WithTable;
 use NyonCode\WireTable\Exceptions\RelationManagerException;
 use NyonCode\WireTable\Table;
@@ -110,6 +111,7 @@ abstract class RelationManager extends Component
      * Build the table then pin its query to the owner relationship, so the list
      * is always scoped to the related rows regardless of what the subclass set.
      */
+    #[ServerOnly]
     public function getTable(): Table
     {
         $table = $this->resolveBaseTable();

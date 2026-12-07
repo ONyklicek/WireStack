@@ -10,6 +10,7 @@
     $sizeClasses = $field->getSizeClasses();
     $iconSizeClass = $field->getIconSizeClass();
     $icons = $field->getIcons();
+    $disabledKeys = \NyonCode\WireForms\Support\OptionKey::set($field->getDisabledOptionValues());
 @endphp
 
 @if($field->isSegmented())
@@ -21,12 +22,13 @@
             'opacity-60' => $disabled,
         ]) role="group">
         @foreach($options as $value => $label)
-            @php $cc = $field->getColorClassesFor($value); @endphp
+            @php $cc = $field->getColorClassesFor($value); $off = $disabled || isset($disabledKeys[(string) $value]); @endphp
             <label @class([
                     'group relative flex flex-1 items-center justify-center rounded-md font-medium transition-colors duration-150 sm:flex-none',
                     $sizeClasses,
-                    'cursor-pointer' => !$disabled,
-                    'cursor-not-allowed' => $disabled,
+                    'cursor-pointer' => !$off,
+                    'cursor-not-allowed' => $off,
+                    'opacity-50' => $off && !$disabled,
                 ])>
                 <input
                         type="checkbox"
@@ -34,7 +36,7 @@
                         id="{{ $field->getId() }}-{{ $value }}"
                         {{ $wireAttr }}="{{ $field->getWireModelAttribute() }}"
                         value="{{ $value }}"
-                        @disabled($disabled)
+                        @disabled($off)
                         class="peer sr-only"
                 />
                 <span aria-hidden="true" @class([
@@ -62,11 +64,12 @@
             'opacity-60' => $disabled,
         ]) role="group">
         @foreach($options as $value => $label)
-            @php $cc = $field->getColorClassesFor($value); @endphp
+            @php $cc = $field->getColorClassesFor($value); $off = $disabled || isset($disabledKeys[(string) $value]); @endphp
             <label @class([
                     'relative',
-                    'cursor-pointer' => !$disabled,
-                    'cursor-not-allowed' => $disabled,
+                    'cursor-pointer' => !$off,
+                    'cursor-not-allowed' => $off,
+                    'opacity-50' => $off && !$disabled,
                 ])>
                 <input
                         type="checkbox"
@@ -74,7 +77,7 @@
                         id="{{ $field->getId() }}-{{ $value }}"
                         {{ $wireAttr }}="{{ $field->getWireModelAttribute() }}"
                         value="{{ $value }}"
-                        @disabled($disabled)
+                        @disabled($off)
                         class="peer sr-only"
                 />
                 {{-- Grey hover belongs to the unselected face only; a selected one

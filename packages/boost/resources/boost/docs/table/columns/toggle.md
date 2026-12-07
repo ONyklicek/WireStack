@@ -45,6 +45,10 @@ ToggleColumn::make('is_locked')
     ->disabled()               // always disabled (display only)
 ```
 
+The disabled state is enforced on the server as well: a forged request to
+`updateTableCell()` for a disabled row is refused, and so is a value that is not
+a boolean — the column stores `true` or `false` and nothing else.
+
 ## ToggleColumn API
 
 ```php

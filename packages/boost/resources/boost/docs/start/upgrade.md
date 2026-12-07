@@ -62,6 +62,46 @@ Confirm your app meets these before upgrading.
 
 ---
 
+## Names deprecated in 2.11, removed in 3.0 (2.11)
+
+Nothing here breaks on upgrade. Each old name still works, delegates to the new one and raises a PHP
+deprecation notice (`E_USER_DEPRECATED`) once per request, so it shows in the log or in a test run that turns
+deprecations into failures. Rename at your own pace before 3.0.
+
+| Deprecated | Use instead |
+|---|---|
+| `Action::getRenderData()` | `toButtonRenderArray()` |
+| `Action::hideLabel()`, `Action::onlyIcon()` | `hiddenLabel()` |
+| `Action::isHideLabel()` | `isLabelHidden()` |
+| `Action::doesRequireConfirmation()` | `isConfirmationRequired()` |
+| `Column::getTextWeight()` | `getWeight()` |
+| `Column::toggleable()->hidden()` | `toggleable(isToggledHiddenByDefault: true)` |
+| `TextInputColumn::url()` | `type('url')` |
+| `TextInputColumn::getSaveOnBlur()` / `getSaveOnEnter()` / `getLiveValidation()` | `shouldSaveOnBlur()` / `shouldSaveOnEnter()` / `hasLiveValidation()` |
+| `Repeater::emptyLabel()` / `getEmptyLabel()` | `emptyStateHeading()` / `getEmptyStateHeading()` |
+| widget `pollingInterval()` / `pollingOnlyVisible()` | `poll()` / `pollOnlyVisible()` |
+| `EditableEntry::formatForSave()` | `dehydrateState()`; `castStateForSave()` for a control's own cast |
+| `Actions\Concerns\HasColor` trait | `Foundation\Concerns\HasColor` |
+| `Actions\Concerns\HasButtonStyles` trait | `InteractsWithColor`, `HasSize` |
+| `Core\Components\{Text,Select,Boolean,Date,Relation}Component` | — |
+| `BelongsToSelect::isPreload()` | `isPreloaded()` |
+| `Select::relationship()` on a plain `Select` | `BelongsToSelect::relationship()` |
+| a `BelongsToSelect::createOptionUsing()` callback whose parameter is not named `$data` | `fn (array $data) => …` |
+| `CheckboxList::groups()`, `grouped()` / `getGroups()` | groups inside `options()` / `getOptionSections()` |
+
+Two changes are not a rename, and an app may notice them:
+
+- **A column's bare `hidden()` now takes the column out of the table** — out of the toggle picker, the search,
+  the sort and the saved state, not only out of the rendered cells. To start a column unticked but let the
+  user show it, write `toggleable(isToggledHiddenByDefault: true)`. The older `toggleable()->hidden()` keeps
+  that meaning and raises a deprecation notice. Only `permission()`, `authorize()` and `authorizeUsing()` say
+  who may see a column; `hidden()` is a layout choice.
+- **Setters that now accept a Closure have a wider parameter type** — `color()`, `prefix()`, `suffix()`,
+  `heading()`, `emptyState()`, `helperText()`, `required()` and others. A subclass in your app that overrides
+  one of them with the old, narrower signature fails to compile; widen its parameter to match.
+
+---
+
 ## Every package's routes are a group you place (2.4)
 
 No provider registers a route any more. Each package's routes are a

@@ -763,7 +763,9 @@ A cache key is two parts: a **namespace** saying which table this is, and a
 and bindings by default, or whatever you pass as `key:`. The fingerprint covers
 search, filters, column filters, sort, per-page and the page number, and is
 appended to *every* namespace — a custom `key:` scopes entries, it does not
-replace their identity.
+replace their identity. Under `cursorPagination()` the page number is the cursor
+the table holds in its state; it used to be read from a request parameter nobody
+sets, so every cursor page of a cached table was served page one.
 
 That matters because a cached table serves a paginated *slice*, not a query:
 `perPage` and the page are applied inside the cached callback, so they never
@@ -1287,13 +1289,16 @@ Users can show/hide toggleable columns via a column picker dropdown:
 ```php
 // Mark specific columns as toggleable
 TextColumn::make('phone')
-    ->toggleable()                  // user can hide/show
-    ->hidden()                      // start hidden (user can enable)
+    ->toggleable(isToggledHiddenByDefault: true) // user can show it; starts hidden
 
 TextColumn::make('notes')
     ->toggleable()
     ->visibleFrom('lg')             // default visible from lg, but user can override
 ```
+
+`toggleable()->hidden()` still means the same and raises a deprecation notice; it is removed in 3.0. A bare
+`hidden()` without `toggleable()` takes the column out of the table altogether — see
+[visibility](columns/index.md#visibility-toggleability).
 
 By default the shown/hidden set lives only for the component's lifetime (it
 resets on a full page reload).
@@ -1310,7 +1315,7 @@ $table
     ->columns([
         TextColumn::make('name'),
         TextColumn::make('email')->toggleable(),
-        TextColumn::make('phone')->toggleable()->hidden(),
+        TextColumn::make('phone')->toggleable(isToggledHiddenByDefault: true),
     ])
     ->rememberColumns('users-index'); // stable, unique per table
 ```

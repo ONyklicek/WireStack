@@ -151,7 +151,10 @@ Builder::make('content')
 
 Všechno, co umí řádek repeateru, umí i blok: táhne se stejným controllerem,
 přesouvá stejnými klávesovými tlačítky, duplikuje stejným endpointem a skládá
-podle stejné politiky rozbalení.
+podle stejné politiky rozbalení. Endpointy drží builder u jeho přepínačů stejně
+jako repeater — `addable()`, `maxItems()`, `deletable()`, `reorderable()`,
+`cloneable()` — a přidání bloku navíc vyžaduje, aby jeho typ byl jeden z těch,
+které builder deklaruje. Typ, který si prohlížeč vymyslí, nepřidá nic.
 
 Dvě věci neplatí. `relationship()`: smíšené typy bloků nemají jeden společný
 model, takže se builder ukládá jako pole, ne přes relaci — a bez relace není co

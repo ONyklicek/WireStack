@@ -17,10 +17,14 @@ use NyonCode\WireCore\Foundation\Concerns\HasContextualVisibility;
  */
 trait HasVisibility
 {
+    // The group an action sits in hides it too ({@see BelongsToActionGroup}).
+    use BelongsToActionGroup;
     use HasAuthorization;
 
     // visible() / hidden() / isHidden($record): shared with table filters.
-    use HasContextualVisibility;
+    use HasContextualVisibility {
+        isHidden as protected isHiddenByOwnRule;
+    }
 
     /**
      * Provided by {@see HasDynamicProperties}. Returns whether a dynamic callback
@@ -54,6 +58,12 @@ trait HasVisibility
         }
 
         return $this->disabled;
+    }
+
+    /** Hidden by its own rule, or because a group it sits in is hidden for the context. */
+    public function isHidden(mixed $context = null): bool
+    {
+        return $this->isHiddenByOwnRule($context) || $this->isHiddenByParentGroup($context);
     }
 
     public function canExecute(mixed $context = null): bool

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
 use NyonCode\WireCore\Core\Resources\Concerns\DescribesRecords;
@@ -94,6 +95,23 @@ class LtOwnTable extends ListPage
     }
 }
 
+/** A table built from a prepared query names no model to count over. */
+class LtQueryTable extends ListPage
+{
+    public function table(Table $table): Table
+    {
+        return $table->query(LtTicket::query())->columns([TextColumn::make('subject')]);
+    }
+
+    protected function tabs(): array
+    {
+        return [
+            ListTab::make('everything'),
+            ListTab::make('open')->query(fn (Builder $query) => $query->where('status', 'open'))->showCount(),
+        ];
+    }
+}
+
 class LtUntabbed extends ListPage
 {
     protected static ?string $resource = LtTicketResource::class;
@@ -165,6 +183,27 @@ it('counts a tab over the resource scope, not over the whole table', function ()
         ->and($html)->toMatch(tabCount('Open', 2));
 });
 
+it('counts every tab in one query, not one query a tab', function () {
+    // Every round trip — a sort, a search keystroke — redrew the strip, and
+    // each counted tab was its own COUNT(*) on the way.
+    $component = Livewire::test(LtListTickets::class);
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    $html = $component->call('$refresh')->html();
+
+    $counts = array_filter(
+        DB::getQueryLog(),
+        static fn (array $query): bool => str_contains(strtolower($query['query']), 'count(*)'),
+    );
+
+    // One for the table's own pagination, one for the whole strip.
+    expect($counts)->toHaveCount(2)
+        ->and($html)->toMatch(tabCount('All', 3))
+        ->and($html)->toMatch(tabCount('Open', 2));
+});
+
 it('shows a badge the tab set itself, and no count on a tab that asked for none', function () {
     $html = Livewire::test(LtListTickets::class)->html();
 
@@ -201,6 +240,13 @@ it('narrows a table the page wrote itself', function () {
     expect($html)->toContain('Old open one')
         ->and($html)->not->toContain('Screen')
         ->and($html)->toMatch(tabCount('Open', 3));
+});
+
+it('draws the tabs of a query-built table without a count it cannot take', function () {
+    $html = Livewire::test(LtQueryTable::class)->set('activeTab', 'open')->html();
+
+    expect($html)->toContain('panels-list-tabs')
+        ->and($html)->not->toMatch(tabCount('Open', 3));
 });
 
 it('draws no strip for a list that declares no tabs', function () {

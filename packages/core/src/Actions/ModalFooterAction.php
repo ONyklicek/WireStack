@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace NyonCode\WireCore\Actions;
 
 use Closure;
+use NyonCode\WireCore\Actions\Concerns\HasVisibility;
 use NyonCode\WireCore\Core\Support\Trans;
 use NyonCode\WireCore\Foundation\Colors\Color;
 use NyonCode\WireCore\Foundation\Concerns\InteractsWithColor;
 use NyonCode\WireCore\Foundation\Icons\Icon;
+use NyonCode\WireCore\Foundation\Support\ContextualCallback;
+use NyonCode\WireCore\Foundation\Support\EvaluatesClosures;
 use NyonCode\WireCore\Foundation\Support\NameLabel;
 
 /**
@@ -22,10 +25,18 @@ use NyonCode\WireCore\Foundation\Support\NameLabel;
  *       ->action(fn ($data, $component) => $component->dispatch('preview', $data))
  *       ->position('before')  // 'before' or 'after' the main submit/cancel buttons
  *
+ * Speaks the Action family's visibility vocabulary — `visible()`, `hidden()`,
+ * `disabled()`, `permission()`, `authorize()`, `authorizeUsing()` — through the
+ * same concern, judged against the modal's record: a footer button the user
+ * may not use is not drawn, a disabled one is drawn inert, and the host refuses
+ * a call naming either.
+ *
  * @phpstan-consistent-constructor
  */
 class ModalFooterAction
 {
+    use EvaluatesClosures;
+    use HasVisibility;
     use InteractsWithColor;
 
     protected string $name;
@@ -150,7 +161,7 @@ class ModalFooterAction
 
     public function getColor(): string
     {
-        return $this->color ?? Color::Gray->value;
+        return $this->resolveColorState() ?? Color::Gray->value;
     }
 
     public function isOutlined(): bool
@@ -176,6 +187,16 @@ class ModalFooterAction
     public function shouldSubmitForm(): bool
     {
         return $this->submitsForm;
+    }
+
+    /**
+     * The one rule every record-aware Closure shares — see {@see ContextualCallback}.
+     *
+     * @phpstan-assert-if-true !null $callback
+     */
+    protected function shouldInvokeDynamicCallback(?Closure $callback, mixed $context): bool
+    {
+        return ContextualCallback::applies($callback, $context);
     }
 
     public function needsConfirmation(): bool

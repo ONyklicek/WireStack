@@ -11,6 +11,7 @@ use NyonCode\WireCore\Actions\Contracts\RendersAsMenuItem;
 use NyonCode\WireCore\Actions\Contracts\ResolvesActionClick;
 use NyonCode\WireCore\Actions\Support\FixedClickResolver;
 use NyonCode\WireCore\Actions\Support\MountActionClickResolver;
+use NyonCode\WireCore\Core\Support\Deprecation;
 use NyonCode\WireCore\Foundation\Concerns\InteractsWithClientNavigation;
 use NyonCode\WireCore\Foundation\View\Primitives;
 use NyonCode\WireCore\Foundation\View\Skeleton;
@@ -97,21 +98,40 @@ class Action extends BaseAction implements RendersAsButton, RendersAsMenuItem
     }
 
     /**
-     * Hide the label text, leaving the icon.
+     * Hide the label text, leaving the icon — the name every labelled component
+     * uses (`HasLabel::hiddenLabel()`). The label still resolves, for the tooltip
+     * and assistive technology. For the square icon-button style, see
+     * {@see iconButton()}, which changes how the button looks, not what it says.
      */
-    public function hideLabel(bool $hideLabel = true): static
+    public function hiddenLabel(bool $condition = true): static
     {
-        $this->hideLabel = $hideLabel;
+        $this->hideLabel = $condition;
 
         return $this;
     }
 
     /**
-     * Alias for hideLabel(true).
+     * Hide the label text, leaving the icon.
+     *
+     * @deprecated since 2.11, use hiddenLabel() instead; removed in 3.0.
+     */
+    public function hideLabel(bool $hideLabel = true): static
+    {
+        Deprecation::method('Action::hideLabel', 'Action::hiddenLabel', '3.0');
+
+        return $this->hiddenLabel($hideLabel);
+    }
+
+    /**
+     * Hide the label text, leaving the icon.
+     *
+     * @deprecated since 2.11, use hiddenLabel() instead; removed in 3.0.
      */
     public function onlyIcon(bool $onlyIcon = true): static
     {
-        return $this->hideLabel($onlyIcon);
+        Deprecation::method('Action::onlyIcon', 'Action::hiddenLabel', '3.0');
+
+        return $this->hiddenLabel($onlyIcon);
     }
 
     /**
@@ -153,9 +173,19 @@ class Action extends BaseAction implements RendersAsButton, RendersAsMenuItem
         return $this->solid;
     }
 
-    public function isHideLabel(): bool
+    public function isLabelHidden(): bool
     {
         return $this->hideLabel;
+    }
+
+    /**
+     * @deprecated since 2.11, use isLabelHidden() instead; removed in 3.0.
+     */
+    public function isHideLabel(): bool
+    {
+        Deprecation::method('Action::isHideLabel', 'Action::isLabelHidden', '3.0');
+
+        return $this->isLabelHidden();
     }
 
     public function isDivider(): bool
@@ -346,7 +376,8 @@ class Action extends BaseAction implements RendersAsButton, RendersAsMenuItem
             $this->shouldOpenUrlInNewTab(),
             $this->getNavigatePreference(),
             $this->getKeyboardShortcutLabel(),
-            $this->getAlpineKeydownExpression(),
+            $this->getShortcutKeyExpression(),
+            $this->getShortcutHandler($record !== null),
             $this->getWireClickModifiers(),
             $this->getName(),
         ]));
@@ -405,6 +436,8 @@ class Action extends BaseAction implements RendersAsButton, RendersAsMenuItem
             'shortcut' => $this->getKeyboardShortcut(),
             'shortcutLabel' => $this->getKeyboardShortcutLabel(),
             'shortcutAlpine' => $this->getAlpineKeydownExpression(),
+            'shortcutKeys' => $this->getShortcutKeyExpression(),
+            'shortcutHandler' => $this->getShortcutHandler($record !== null),
             // Loading state
             'showLoading' => $loadingState['showLoading'],
             'loadingText' => $loadingState['loadingText'],
@@ -421,10 +454,14 @@ class Action extends BaseAction implements RendersAsButton, RendersAsMenuItem
     /**
      * BC alias for {@see toButtonRenderArray()} kept for callers that pass a record.
      *
+     * @deprecated since 2.11, use toButtonRenderArray() instead; removed in 3.0.
+     *
      * @return array<string, mixed>
      */
     public function getRenderData(Model $record): array
     {
+        Deprecation::method('Action::getRenderData', 'Action::toButtonRenderArray', '3.0');
+
         return $this->toButtonRenderArray($record);
     }
 

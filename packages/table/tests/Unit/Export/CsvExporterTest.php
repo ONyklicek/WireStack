@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use NyonCode\WireTable\Columns\TextColumn;
 use NyonCode\WireTable\Export\CsvExporter;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -162,6 +163,8 @@ function createMockQuery(array $records): Builder
     $model->shouldReceive('getQualifiedKeyName')->andReturn('mock.id');
     $model->shouldReceive('getKeyName')->andReturn('id');
     $query->shouldReceive('getModel')->andReturn($model);
+    // An unsorted query: read through the key cursor.
+    $query->shouldReceive('getQuery')->andReturn(Mockery::mock(QueryBuilder::class));
 
     $query->shouldReceive('chunkById')->andReturnUsing(function (int $size, Closure $callback) use ($records) {
         if (! empty($records)) {

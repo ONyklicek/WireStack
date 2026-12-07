@@ -6,6 +6,11 @@ namespace NyonCode\WireCore\Core\Components;
 
 /**
  * Shared boolean-specific behavior for boolean columns and toggles.
+ *
+ * Never adopted: no column or field extends it, and nothing in the stack
+ * reads it.
+ *
+ * @deprecated since 2.11, no replacement; removed in 3.0.
  */
 class BooleanComponent extends DataComponent
 {

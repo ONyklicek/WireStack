@@ -30,7 +30,7 @@
 
         <div class="absolute inset-0 flex items-end justify-between gap-4 {{ $showGrid ? 'pl-9' : '' }}">
             @foreach($items as $item)
-                @php $percent = $widget->percentageFor($item); @endphp
+                @php $percent = $widget->percentageFor($item, $ceiling ?? null); @endphp
                 <div class="flex h-full min-w-0 flex-1 items-end justify-center gap-1.5">
                     @if($verticalLabels)
                         {{-- Rotated label beside the bar so long names fit without overflowing. --}}

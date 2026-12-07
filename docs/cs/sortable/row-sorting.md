@@ -55,8 +55,8 @@ Blade šablona používá computed vlastnost `$table`:
 1. V toolbaru tabulky se objeví **tlačítko „Reorder“**
 2. Uživatel klikne na tlačítko pro **vstup do reorder režimu**
 3. V reorder režimu:
-   - Na každém řádku se objeví drag handly
-   - Stránkování je vypnuté (zobrazí se všechny záznamy)
+   - Na každém řádku záznamu se objeví drag handly — ne na panelu podřádků ani na řádcích tabulky v něm vnořené
+   - Stránkování je vypnuté a načte se nejvýš `wire-sortable.reorder_limit` záznamů (výchozí 1000)
    - Řazení podle sloupce se obejde -- řádky jsou seřazené podle sort sloupce vzestupně
    - **Hledání a filtry zůstávají v platnosti**, seznam tedy jde stále zúžit
 4. Uživatel táhne řádky na požadovanou pozici
@@ -69,6 +69,23 @@ pořadí, které se při puštění zapíše zpět: může být jedině pořadí
 Hledání a filtry ustupovat nemusí, protože mění to, *které* řádky lze táhnout,
 nikoli význam tažení -- proč je to bezpečné, viz
 [Přeřazování zúženého seznamu](#prerazovani-zuzeneho-seznamu).
+
+**Bez stránkování neznamená bez omezení.** Reorder režim načte nejvýš
+`wire-sortable.reorder_limit` řádků v pořadí sort sloupce — výchozí je 1000,
+`0` nebo `null` znamená všechny. Puštění jen vymění sloty řádků, které posunulo,
+takže tažení mezi prvními tisíci nikdy nerozhodí zbytek a hledání nebo filtr
+dosáhne i na řádky za limitem.
+
+```php
+// config/wire-sortable.php
+'reorder_limit' => 1000,
+```
+
+**Řádek posune i klávesnice.** Handle je fokusovatelný a má popisek; když má
+fokus, `ArrowUp` a `ArrowDown` posunou řádek (i s jeho panelem podřádků) o jedno
+místo a uloží puštění stejně jako tažení. Každý `wire:poll` na komponentě —
+včetně `wire:poll.10s` — se po dobu tažení pozastaví, takže tick nepřekreslí
+řádky pod kurzorem.
 
 ## Vlastní sloupec pořadí
 
@@ -182,9 +199,16 @@ Tři důsledky, které stojí za to znát:
 - **Mezery zůstávají zachované.** Sloupec pořadí `10, 20, 30` zůstane
   `10, 20, 30`. Pokud necháváte mezery pro pozdější vkládání, přeřazení je
   nezavře.
-- **Prázdný nebo konstantní sloupec pořadí nemá co rozdávat.** Tam, a jen tam, se
-  místo toho zapíšou pozice od klienta (`1..n`) -- což je pro sloupec, který
-  žádné pořadí nenesl, ta správná odpověď.
+- **Hodnoty, které nejsou sloty, se přečíslují, nerozdávají.** Když tažený řádek
+  drží `null`, dva tažené řádky sdílejí hodnotu nebo řádek mimo výřez drží
+  některou z nich, není co rozdat zpět. Pak se celá omezená množina přečísluje
+  `1..n` v pořadí, v jakém je zobrazená (sort sloupec, pak klíč), a tažené řádky
+  se umístí do pozic, které mezi sebou držely. Vlastní `1..n` výřezu se nikdy
+  nezapíše samo -- u výřezu ze středu tabulky to razilo horní pozice na řádky,
+  které nahoře nejsou.
+
+Sloty se čtou uvnitř transakce zápisu pod zámkem řádků a zapíšou se jedním
+`CASE` updatem, takže dvě puštění ve stejnou chvíli nemohou rozdat tytéž hodnoty.
 
 ## Hooky životního cyklu
 
@@ -217,6 +241,12 @@ Každá položka `$items` je asociativní pole:
 
 - `value` -- primární klíč záznamu
 - `order` -- nová 1-based pozice
+
+Payload přichází z prohlížeče, takže se kontroluje dřív, než ho uvidí kterýkoli
+hook: seznam položek `{value, order}`, jejichž `value` je neprázdný řetězec nebo
+celé číslo. Cokoli jiného se odmítne celé -- žádný hook neproběhne a nic se
+nezapíše. Klíč poslaný dvakrát se počítá jednou a klíč mimo dotaz tabulky (její
+scope `->query()`, `modifyQueryUsing()`) nepřinese žádný slot a nezapíše se.
 
 ## Vlastní primární klíč
 

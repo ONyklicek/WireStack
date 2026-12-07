@@ -13,19 +13,10 @@
 @endphp
 
 @if($hasSortableFeatures)
-    @php
-        // Apply user-defined column order before the inner view renders so that
-        // $table->getColumns() (called by wire-table::tables.index in multiple
-        // places) returns columns in the persisted order instead of the original
-        // PHP-defined order. Without this, Livewire's morph undoes the visual
-        // reordering on every re-render.
-        if ($isColumnReorderable && method_exists($component, 'getReorderableColumns')) {
-            $reorderedColumns = $component->getReorderableColumns();
-            if (!empty($reorderedColumns)) {
-                $table->columns($reorderedColumns);
-            }
-        }
-    @endphp
+    {{-- The user's saved column order is not applied here: SortablePlugin puts
+         the columns in that order on `table.composing`, so every build of the
+         table has it — including the data region's, which renders as an island
+         on its own and never passes through this view. --}}
 
     {{-- The drag controller, ahead of the markup that references it. Livewire's
          @assets hoists the tag into the document head either way, so the

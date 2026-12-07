@@ -15,6 +15,11 @@ use NyonCode\WireCore\Foundation\Enums\Size;
  * Shared button CSS class generation for all Action types.
  * Uses HasColor for color classes.
  *
+ * No action composes it any more: {@see BaseAction} owns colour, size and the
+ * button classes through the canonical Foundation concerns.
+ *
+ * @deprecated since 2.11, use the canonical Foundation concerns (InteractsWithColor, HasSize) instead; removed in 3.0.
+ *
  * @phpstan-require-extends BaseAction
  */
 trait HasButtonStyles

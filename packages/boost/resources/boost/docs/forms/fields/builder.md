@@ -150,7 +150,11 @@ Builder::make('content')
 
 Everything a repeater row can do, a block can: it is dragged with the same
 controller, moved with the same keyboard buttons, duplicated by the same
-endpoint, and folded under the same expansion policy.
+endpoint, and folded under the same expansion policy. The endpoints hold a
+builder to its switches the way they hold a repeater — `addable()`, `maxItems()`,
+`deletable()`, `reorderable()`, `cloneable()` — and adding a block also requires
+its type to be one the builder declares. A type the browser makes up adds
+nothing.
 
 Two things do not apply. `relationship()`: mixed block types have no single
 related model, so a builder is stored as an array rather than saved through a

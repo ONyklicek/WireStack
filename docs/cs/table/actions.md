@@ -286,6 +286,12 @@ use NyonCode\WireCore\Actions\HeaderAction;
 
 <!-- preview: table-header-actions-many -->
 
+Hlavičková a hromadná tlačítka berou základ, velikost i barvu ze samotné akce
+(`->size()`), na stejné škále jako každé jiné tlačítko, takže toolbarové tlačítko
+se `size('sm')` odpovídá tlačítku se `size('sm')` kdekoli jinde. Dřív měla
+vlastní škálu, takže hlavičkové nebo hromadné tlačítko bez velikosti může vyjít
+o kousek větší nebo menší než předtím.
+
 ## Potvrzovací modaly
 
 Vyžadujte potvrzení pro destruktivní nebo vysoce dopadové akce.
@@ -400,6 +406,27 @@ Action::make('approve')
 ```
 
 Udržujte UI poctivé: skryjte akce, které uživatelé nemají vidět, znepřístupněte akce, které vidí, ale zatím nemohou použít.
+
+Server drží tentýž slib. Volání, které jmenuje skrytou, neautorizovanou nebo
+zakázanou akci, nespustí nic, ať ho poslalo jakékoli tlačítko. Pár dalších věcí
+platí bez ohledu na to, co prohlížeč pošle:
+
+- **`$confirmed` se ignoruje.** `executeTableAction()`, `executeBulkAction()` a
+  `executeHeaderAction()` argument `$confirmed` dál přijímají, ale kliknutí jím
+  nepřeskočí hooky `before()` akce — kde žije halt a často i ochrana. Potvrzený
+  průchod spouští jen odeslání vlastního modalu haltu. PHP, které ho musí spustit
+  přímo, volá metodu `*WithData()` s `confirmed: true`.
+- **Rozhodnutí modalu jsou zapečetěná.** Kterou akci rámec modalu spustí, nad
+  kterým záznamem, s jakými pravidly haltu a výchozí verzí optimistického zámku,
+  je stav serveru, který prohlížeč přepsat nemůže; smí zapsat jen pole formuláře a
+  příznaky viditelnosti, na které je modal navázaný.
+- **Metody jen pro PHP nejsou wire volání.** `executeTableActionWithData()` a
+  ostatní vstupy `*WithData()`, `queueTableExport()`, `queueTableImport()`,
+  `importTable()`, ladicí pomocníci a gettery dat (záznamy podle klíče, výběr,
+  stránka, podřádky, souhrny) jsou označené `#[ServerOnly]`: vaše PHP je volá,
+  prohlížeč dostane neznámou metodu. Napojte je na vlastní metodu místo
+  `wire:click`. Viz
+  [Co smí volat prohlížeč](../start/authorization.md#co-smi-volat-prohlizec).
 
 ## Skupiny akcí
 

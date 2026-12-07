@@ -110,7 +110,9 @@ trait InteractsWithListTabs
      * What the strip draws — resolved here, so the view echoes and decides nothing.
      *
      * The counts are asked of the table's base query (the resource's scope, not
-     * the search or the filters), once per tab that shows one, per render.
+     * the search or the filters), every tab that shows one in a **single**
+     * query: the strip is redrawn on every round trip — a sort, a keystroke in
+     * the search — and a COUNT(*) per tab made each of them pay once a tab.
      *
      * @return array<int, array{name: string, label: string, icon: string|null, count: int|null, badgeClasses: string, active: bool}>
      */
@@ -123,29 +125,64 @@ trait InteractsWithListTabs
         }
 
         $active = $this->getActiveListTab()?->getName();
-        $base = null;
+        $counts = $this->listTabCounts($tabs);
 
         $view = [];
 
         foreach ($tabs as $name => $tab) {
-            $count = $tab->getBadgeCount();
-
-            if ($count === null && $tab->showsCount()) {
-                $base ??= $this->listTabsBaseQuery();
-                $count = $base === null ? null : $tab->apply(clone $base)->count();
-            }
-
             $view[] = [
                 'name' => (string) $name,
                 'label' => (string) $tab->getLabel(),
                 'icon' => $tab->getIcon(),
-                'count' => $count,
+                'count' => $tab->getBadgeCount() ?? $counts[(string) $name] ?? null,
                 'badgeClasses' => Palette::getBadgeColorClasses($tab->getBadgeColor()),
                 'active' => $name === $active,
             ];
         }
 
         return $view;
+    }
+
+    /**
+     * The count of every tab that shows one and set none of its own, by name —
+     * each tab's query a subquery of one statement.
+     *
+     * @param  array<array-key, ListTab>  $tabs
+     * @return array<string, int>
+     */
+    private function listTabCounts(array $tabs): array
+    {
+        $counted = array_filter($tabs, static fn (ListTab $tab): bool => $tab->getBadgeCount() === null && $tab->showsCount());
+        $base = $counted === [] ? null : $this->listTabsBaseQuery();
+
+        if ($base === null) {
+            return [];
+        }
+
+        $query = $base->getConnection()->query();
+        $aliases = [];
+
+        foreach (array_keys($counted) as $index => $name) {
+            $aliases['c'.$index] = (string) $name;
+            $tab = $counted[$name];
+
+            // Counted over the tab's whole query as a derived table, the way
+            // Builder::count() counts a grouped one, so a tab that groups or
+            // selects columns of its own is still counted in rows.
+            $query->selectSub(
+                $base->getConnection()->query()->fromSub($tab->apply(clone $base)->reorder()->toBase(), 'wire_tab')->selectRaw('count(*)'),
+                'c'.$index,
+            );
+        }
+
+        $row = (array) $query->first();
+        $counts = [];
+
+        foreach ($aliases as $alias => $name) {
+            $counts[$name] = (int) ($row[$alias] ?? 0);
+        }
+
+        return $counts;
     }
 
     /**

@@ -413,7 +413,9 @@ final class BillingSettings implements SettingsGroup, GuardsSettingsGroup
 Skupina, na kterou aktuální uživatel nemá, není v přepínači, otevření její URL je
 403 a její uložení také — název skupiny je veřejná property, takže jede v Livewire
 snapshotu a vrací se z prohlížeče, a uživatel, který smí otevřít jednu skupinu,
-nesmí uložit jinou tím, že přepíše hodnotu, která cestuje.
+nesmí uložit jinou tím, že přepíše hodnotu, která cestuje. Proto je i
+`#[Locked]`: formulář se pro skupinu sestavil a autorizoval při mountu a Livewire
+požadavek, který ji přepíše, odmítne.
 
 Uživatel, který neprojde *žádnou* deklarovanou skupinou, dostane 403 i na celou
 obrazovku, a ne prázdný stav: ten říká „deklarujte třídu SettingsGroup a uveďte ji

@@ -112,3 +112,20 @@ it('gives a lone entry with children a panel, so its children have a way in', fu
 
     expect(tnGet('top'))->toMatch('/data-testid="admin-topnav-group"[^>]*data-group="catalog"/s');
 });
+
+it('builds the menu once for the bar, the drawer and the pins', function () {
+    // Each of the three asked the workspace for the whole menu — every
+    // resource's navigation, every visibility closure, every badge — so a page
+    // paid for it three times.
+    $built = 0;
+
+    app(PluginManager::class)->hook(Hook::NavigationBuilding, function (NavigationBuildingPayload $payload) use (&$built) {
+        $built++;
+
+        return $payload;
+    });
+
+    tnGet('top');
+
+    expect($built)->toBe(1);
+});

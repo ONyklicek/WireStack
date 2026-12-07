@@ -28,6 +28,9 @@ use NyonCode\WirePanels\Resources\Pages\ListPage;
 use NyonCode\WirePanels\Resources\Pages\ViewPage;
 use NyonCode\WireTable\Columns\TextColumn;
 use NyonCode\WireTable\Table;
+use NyonCode\WireTable\Tests\Support\ServerSideCall;
+
+ServerSideCall::register();
 
 /*
  * A resource that manages its trash, on the list and on the record's pages.
@@ -236,7 +239,7 @@ it('restores and force-deletes only the trashed records of a selection', functio
     Livewire::test(TrListDocs::class)
         ->call('toggleRecordSelection', '1')
         ->call('toggleRecordSelection', '2')
-        ->call('executeBulkActionWithData', 'forceDelete', []);
+        ->callServerSide('executeBulkActionWithData', 'forceDelete', []);
 
     // The live one survives a sweep that included it; the trashed one is gone for good.
     expect(TrDoc::query()->find(1))->not->toBeNull()
@@ -248,7 +251,7 @@ it('restores the trashed records of a selection', function () {
 
     Livewire::test(TrListDocs::class)
         ->call('toggleRecordSelection', '2')
-        ->call('executeBulkActionWithData', 'restore', []);
+        ->callServerSide('executeBulkActionWithData', 'restore', []);
 
     expect(TrDoc::query()->find(2))->not->toBeNull();
 });
@@ -262,7 +265,7 @@ it('asks the policy about each trashed record', function () {
     Livewire::test(TrListDocs::class)
         ->call('toggleRecordSelection', '2')
         ->call('toggleRecordSelection', '3')
-        ->call('executeBulkActionWithData', 'restore', []);
+        ->callServerSide('executeBulkActionWithData', 'restore', []);
 
     expect(TrDoc::query()->find(2))->not->toBeNull()
         ->and(TrDoc::query()->find(3))->toBeNull();

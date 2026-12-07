@@ -159,6 +159,74 @@ stejné dělení, díky kterému `table()` resource nic neví o komponentě, kte
 vykresluje. Resource, který potřebuje jinou cestu, si ji nastaví ve svém
 `form()`, který běží potom, a tedy vyhraje.
 
+## Kdo smí otevřít záznam
+
+**Route stránky říká, kdo smí otevřít tento druh stránky; jen policy modelu říká,
+jestli smí vidět nebo měnit tento záznam.** Seznam, který nabízí *Upravit* jen
+tam, kde to `update` dovolí, sám nic nehlídá — URL není seznam a
+`orders/17/edit` napíše kdokoli. Stránky záznamu se proto ptají policy samy:
+
+| Stránka | Ptá se | Kdy |
+| --- | --- | --- |
+| `ViewPage` | `view` na záznamu | při vstupu, jakmile je jisté, že záznam existuje |
+| `EditPage` | `update` na záznamu | při vstupu a znovu při každém `save()` |
+| `CreatePage` | `create` na třídě modelu | při mountu a znovu při každém `save()` |
+
+Odmítnutí je 403. Uložení se ptá znovu, protože stránka zůstává otevřená, zatímco
+se pod ní mění, co uživatel smí.
+
+**Ptá se jen policy, která danou schopnost deklaruje.** Model bez policy nebo
+s policy, která nemá metodu `view` (či `update`, či `create`), hlídá jen jeho
+route, přesně jako dřív. Policy napsaná jen kvůli *Smazat* o tom, kdo smí záznam
+otevřít, nic neříká, a číst její mlčení jako odmítnutí by zamklo každou stránku,
+která se otevírala dřív, než se kdo zeptal. Ohlídat stránku záznamu tedy znamená
+napsat metodu:
+
+```php
+final class OrderPolicy
+{
+    public function view(User $user, Order $order): bool          // [tl! focus:start]
+    {
+        return $order->team_id === $user->current_team_id;
+    }
+
+    public function update(User $user, Order $order): bool
+    {
+        return $this->view($user, $order) && $order->status === 'draft';
+    }                                                              // [tl! focus:end]
+}
+```
+
+**Klíče jsou zamčené.** `$record` na editaci a detailu a `$parent` na stránkách
+vnořeného resource jsou `#[Locked]`: stránka byla otevřena a autorizována pro
+tento klíč a klíč zapsaný zpět z prohlížeče by každý další round trip namířil na
+záznam, který nikdo neotevřel. Livewire takový zápis odmítne.
+
+**Dva hooky pro vlastní stránku.** `authorizeRecordAccess()` běží v `mount()`
+hned po nalezení záznamu a `authorizeSave()` běží před uložením formuláře (a při
+mountu stránky pro založení). Ve výchozím stavu nedělají nic; stránky resource je
+plní přes `InteractsWithModelPolicy`, jehož
+`authorizeModelAbility(string $ability, Model|string|null $subject = null)` je
+ono 403 výše — subjektem je ve výchozím stavu třída modelu resource. Přepište
+kterýkoli z nich, chcete-li se ptát na něco jiného:
+
+```php
+final class EditOrder extends EditPage
+{
+    protected static ?string $resource = OrderResource::class;
+
+    protected function authorizeRecordAccess(): void           // [tl! focus:start]
+    {
+        parent::authorizeRecordAccess();                        // ponechá `update` z policy
+
+        abort_if($this->headerActionRecord()?->is_archived, 403);
+    }                                                           // [tl! focus:end]
+}
+```
+
+Jak to sedí vedle vlastních kontrol tabulky, formuláře a akcí, popisuje
+[Autorizace](../start/authorization.md#stranky-zaznamu).
+
 ## Kam uložení dopadne
 
 Úspěšné uložení jsou dvě rozhodnutí a stránky se shodnou jen na prvním.
@@ -238,7 +306,9 @@ nebo vypršelá session neztratily. Dokud se formulář liší od posledního ul
 jeho stav se zapisuje do `localStorage` každých pár sekund a při odchodu ze
 stránky. Stránka, která při načtení najde koncept odlišný od toho, co načetla,
 ukáže *Máte změny z dřívější návštěvy, které se neuložily* s tlačítky *Obnovit je*
-a *Zahodit*. Úspěšné uložení koncept zahodí.
+a *Zahodit*. Obnovení trvá jednu cestu na server a tam zpět; do té doby je
+formulář neaktivní, takže nic, co v tu chvíli napíšete, se neztratí. Úspěšné
+uložení koncept zahodí.
 
 Klíčem je třída stránky, klíč záznamu (`new` na stránce vytváření) a id
 přihlášeného uživatele, takže dva lidé na jednom počítači nikdy nedostanou
@@ -295,8 +365,8 @@ i tlačítko zpět skončí na téže záložce. Prázdné nebo neznámé jméno
 záložka a přepnutí začne seznam znovu od první stránky.
 
 **Počet se ptá téhož základního rozsahu** — rozsahu resource, ne vyhledávání ani
-filtrů — jedním `count()` za každou záložku, která ho ukazuje, při každém
-vykreslení. `badge()` místo toho nastaví vlastní číslo a na nic se neptá. Počet
+filtrů — a všechny záložky, které ho ukazují, se spočítají jedním dotazem, dotaz
+každé záložky jako poddotaz jednoho příkazu, při každém vykreslení. `badge()` místo toho nastaví vlastní číslo a na nic se neptá. Počet
 je šedý, pokud `badgeColor()` neřekne jinak.
 
 ```php
@@ -451,9 +521,12 @@ Jediný `form()` resource se vykreslí v obou modálech. **Co ukládají, je vě
 modelu**: modal drží stav v rámci akce, ne v `$data` stránky, takže založení je
 `Model::create($data)` a editace `$record->update($data)` s validovanými daty.
 **Uloží se jen to, co formulář zapisuje** — klíče jeho polí a repeaterů bez pole,
-které není sloupcem (`dehydrated(false)`), přes `Form::writableData()`. Stav rámce
+které není sloupcem (`dehydrated(false)`), a bez pole, které uživatel nemohl
+upravit (skryté, disabled nebo read-only), přes `Form::writableData()`. Stav rámce
 se vrací z prohlížeče, takže klíč, který žádné pole nedeklaruje (vlastník,
-příznak), by jinak došel do každého atributu, který model nechá fillable.
+příznak), by jinak došel do každého atributu, který model nechá fillable. Při
+založení se disabled nebo read-only pole uloží s vlastním `->default()`, tedy
+s hodnotou, kterou modal ukázal; při editaci si záznam ponechá hodnotu, kterou má.
 Formulář, který potřebuje životní cyklus stránky — repeater nad relací,
 optimistický zámek, `Form::using()` — chce stránku založení a stránku editace.
 
@@ -817,8 +890,9 @@ Co každá stránka přidává, je jen její vlastní povrch:
 | Stránka | Přidává |
 | --- | --- |
 | `ListPage` | `table(Table $table): Table`, `tabs(): array`, `public string $activeTab`, `getListTabs(): array`, `getActiveListTab(): ?ListTab` |
-| `CreatePage` | `public ?array $data`, `form(Form $form): Form`, `save(): mixed`, `getRedirectUrl(mixed $record): ?string` |
-| `EditPage` | totéž, plus `recordData(): array` a `mountedRecord()`, který naplní formulář |
+| `CreatePage` | `public ?array $data`, `form(Form $form): Form`, `save(): mixed`, `getRedirectUrl(mixed $record): ?string`, `authorizeSave(): void` *(protected — `create` z policy)* |
+| `EditPage` | totéž, plus `recordData(): array` a `mountedRecord()`, který naplní formulář; jeho `authorizeSave()` a `authorizeRecordAccess()` se ptají `update` z policy |
+| `ViewPage`, `EditPage`, `CreatePage` | `authorizeModelAbility(string $ability, Model\|string\|null $subject = null): void` *(protected, `InteractsWithModelPolicy`)* — 403, když ji policy, která schopnost deklaruje, odmítne |
 | `CreatePage`, `EditPage` | `warnsAboutUnsavedChanges(): bool` — ve výchozím stavu `true` |
 | každá stránka kromě dashboardu | `headerWidgets(): array`, `footerWidgets(): array`, `pageWidgetColumns(): int` |
 | `ViewPage` | `infolist(): Infolist` |
@@ -836,8 +910,10 @@ Editace a detail řeší jeden záznam přes `ResolvesOneRecord`:
 
 | Člen | Typ | Účel |
 | --- | --- | --- |
-| `public mixed $record` | `mixed` | **Klíč** záznamu. Veřejný, protože ho Livewire veze mezi requesty |
-| `mount(mixed $record = null): void` | `void` | Vezme klíč a zavolá `mountedRecord()` |
+| `public mixed $record` | `mixed` | **Klíč** záznamu. Veřejný, protože ho Livewire veze mezi requesty; `#[Locked]`, takže ho prohlížeč nepřepíše |
+| `mount(mixed $record = null): void` | `void` | Vezme klíč, ověří, že záznam existuje, zavolá `authorizeRecordAccess()` a pak `mountedRecord()` |
+| `authorizeRecordAccess(): void` | `void` | *(protected)* Hook pro odmítnutí záznamu, jakmile je jisté, že existuje — detail se ptá `view`, editace `update`; ve výchozím stavu nic |
+| `recordForKey(mixed $key): Model\|RecordContract\|null` | `Model\|RecordContract\|null` | Záznam, který by tato stránka našla pro jiný klíč, včetně scope, aniž by se stránka otevřela — přes to vnořený resource hledá svého rodiče. `#[ServerOnly]`: PHP ji volat smí, prohlížeč ne |
 | `mountedRecord(): void` | `void` | *(protected)* Hook pro to, co stránka udělá, jakmile zná svůj záznam — editační tu naplní formulář, detail nepotřebuje nic |
 | `resolveRecord(): Model\|RecordContract\|null` | `Model\|RecordContract\|null` | *(protected)* Samotný záznam. Přebijte ho kvůli soft-delete scope, tenant guardu nebo neeloquentnímu zdroji |
 | `nativeRecord(): mixed` | `mixed` | *(protected)* Nativní objekt za ním — to, čím se mountuje relation manager, protože relace se dotazují na modelu |

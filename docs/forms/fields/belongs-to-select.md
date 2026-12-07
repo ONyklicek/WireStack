@@ -22,8 +22,10 @@ This resolves options from the related model instead of requiring a manual `opti
 A `searchable()` select without `preload()` searches the related table on the server as the
 user types (matching the title attribute, limited to 50 results) and resolves the selected
 value's label with a single keyed lookup — the full option list never ships to the client.
-Add `preload()` to load the whole list up front and filter client-side instead. An explicit
-`getSearchResultsUsing()` callback (inherited from `Select`) overrides the built-in search.
+Add `preload()` to load the whole list up front and filter client-side instead — the same
+`preload()` as on [`Select`](select.md#remote-search), read back with `isPreloaded()`
+(`isPreload()` still works and is deprecated). An explicit `getSearchResultsUsing()` callback
+(inherited from `Select`) overrides the built-in search.
 
 ## Common Options
 
@@ -42,7 +44,7 @@ BelongsToSelect::make('company_id')
 | `preload()` | Load the full option list immediately and filter client-side |
 | `modifyOptionsQueryUsing()` | Scope or sort the related model query |
 | `createOptionForm()` | Show an inline create form for a new related record (auto-creates via the relation) |
-| `createOptionUsing()` | Customize how a new option is persisted |
+| `createOptionUsing()` | Customize how a new option is persisted — evaluated like every field callback: `fn (array $data, callable $get) => …` |
 | `editOptionForm()` | Edit the selected related record — auto-fills and writes back through its relationships |
 | `fillEditOptionUsing()` / `updateOptionUsing()` | Take full control of the edit fill / save (each receives the resolved `$record`) |
 
@@ -53,6 +55,33 @@ BelongsToSelect::make('company_id')
     ->relationship('company', 'name')
     ->modifyOptionsQueryUsing(fn ($query) => $query->where('active', true))
 ```
+
+The scope is what the field accepts, not only what it lists. Every value it
+saves — each item, when `multiple()` — must be a row the options query returns,
+`modifyOptionsQueryUsing()` included. That matters most where the browser never
+held the whole list: a server-searched select, or one with a create-option form.
+A key outside the scope (an inactive company, another tenant's row typed into
+the request by hand) fails validation with the `in` message, and an empty value
+is left to `required()` / nullable as usual.
+
+The check applies whatever else the field is configured with. A literal or
+closure `options()` list narrows it further (the value must be listed *and* in
+scope), and an explicit `getSearchResultsUsing()` does not lift it — the key is
+written to the relation, so it must be a scoped row. A disabled option is refused
+unless the record already holds it, and `allowAnyValue()` is the explicit
+opt-out. Only when no related model can be resolved (a form with no `model()`)
+does the field fall back to what a plain [`Select`](select.md#validation) checks:
+its list and its label callbacks.
+
+The built-in search applies the scope before the search term, closed in its own
+group, so a scope ending in `orWhere()` cannot bring back rows the term does not
+match; the 50-row limit applies to what is left.
+
+The option modals keep to the same scope. *Edit* opens only for a selected row
+inside it, loads and saves that row through the scoped query rather than a bare
+`find()`, and never runs `updateOptionUsing()` for a row outside it. The options
+are queried once per request, and a multiple select's labels come from one
+`whereIn` query instead of one lookup per value.
 
 ## Inline Create
 
@@ -69,6 +98,8 @@ BelongsToSelect::make('company_id')
 Inline create uses the same modal flow as [Select](select.md#create-edit-options): a "+ Create" button in the combobox panel opens a modal form, and on save the new record is created on the relationship (or via `createOptionUsing()`), selected, and merged into the dropdown without a page refresh. `editOptionForm()` from `Select` works here too.
 
 With a relationship set, `createOptionForm()` **auto-creates the related model** even without `createOptionUsing()` — it introspects the `belongsTo` relation to find the related class and creates a record from the modal data. The field is handed the form's parent record by the runtime, which is what makes this (and every write-back below) work with no wiring.
+
+What the new record is created from is the option form's writable data: the keys its fields declare, minus anything hidden, disabled or read-only, with a locked field's `->default()` — the same rule a form's save applies. A key the modal never showed cannot be mass-assigned into the related model. `createOptionUsing()` receives the same filtered `$data`, by name: name the parameter `$data`. A callback whose parameter has another name is still handed the data positionally, with a deprecation notice, until 3.0.
 
 ## Relationship write-back
 

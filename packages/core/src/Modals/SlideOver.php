@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace NyonCode\WireCore\Modals;
 
 use NyonCode\WireCore\Foundation\Concerns\HasModalProperties;
+use NyonCode\WireCore\Foundation\Support\EvaluatesClosures;
 use NyonCode\WireCore\Foundation\Support\ModalDefaults;
 use NyonCode\WireCore\Modals\Concerns\HasFooterActions;
 use NyonCode\WireCore\Modals\Concerns\HasModalIcon;
@@ -28,6 +29,7 @@ use NyonCode\WireCore\Modals\Contracts\ModalContract;
  */
 class SlideOver implements ModalContract
 {
+    use EvaluatesClosures;
     use HasFooterActions;
     use HasModalIcon;
     use HasModalProperties;

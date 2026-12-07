@@ -71,9 +71,20 @@ it('offers a manager only the permissions they hold', function () {
     expect(array_keys(Roles::permissionOptions()))->toBe(['invoices.view', 'roles.update', 'users.update', 'users.viewAny']);
 });
 
-it('writes into a role only the permissions its editor holds, whatever the request ticks', function () {
+it('refuses a role save that ticks permissions its editor does not hold', function () {
+    // The list offers only what the editor holds, so a name outside it can only
+    // be forged. It is refused as invalid, and nothing is written.
     Livewire::test(EditRole::class, ['record' => $this->opsRole->getKey()])
         ->set('data.permissions', ['invoices.view', 'billing.view', 'invoices.*'])
+        ->call('save')
+        ->assertHasErrors(['data.permissions.1', 'data.permissions.2']);
+
+    expect($this->opsRole->fresh()->permissions->pluck('name')->all())->toBe([]);
+});
+
+it('writes into a role the permissions its editor holds', function () {
+    Livewire::test(EditRole::class, ['record' => $this->opsRole->getKey()])
+        ->set('data.permissions', ['invoices.view'])
         ->call('save')
         ->assertHasNoErrors();
 
@@ -89,14 +100,14 @@ it('does not take away a permission its editor does not hold', function () {
     expect($this->clerk->fresh()->permissions->pluck('name')->sort()->values()->all())->toBe(['billing.view', 'invoices.view']);
 });
 
-it('creates a role with only the permissions its creator holds', function () {
+it('creates no role that carries a permission its creator does not hold', function () {
     Livewire::test(CreateRole::class)
         ->set('data.name', 'self-promotion')
         ->set('data.permissions', ['billing.view', 'users.update'])
         ->call('save')
-        ->assertHasNoErrors();
+        ->assertHasErrors(['data.permissions.0']);
 
-    expect(Role::query()->where('name', 'self-promotion')->firstOrFail()->permissions->pluck('name')->all())->toBe(['users.update']);
+    expect(Role::query()->where('name', 'self-promotion')->exists())->toBeFalse();
 });
 
 it('offers a manager only the roles whose every permission they hold', function () {
@@ -113,11 +124,12 @@ it('gives a member only the roles its giver may give, and keeps the ones they ma
 
     expect($this->member->fresh()->roles->pluck('name')->sort()->values()->all())->toBe(['clerk', 'ops-support']);
 
-    // And the manager cannot hand themselves one either.
+    // And the manager cannot hand themselves one either: a role they may not
+    // give is not on offer, so naming it is refused and nothing is written.
     Livewire::test(EditUser::class, ['record' => $this->manager->getKey()])
         ->set('data.roles', ['team-admin', 'clerk', 'admin', 'super-admin'])
         ->call('save')
-        ->assertHasNoErrors();
+        ->assertHasErrors(['data.roles.1', 'data.roles.2', 'data.roles.3']);
 
     expect($this->manager->fresh()->roles->pluck('name')->all())->toBe(['team-admin']);
 });

@@ -254,10 +254,11 @@ role nesebere.
 Pod oběma formuláři je třetí zámek: nikdo nerozdá víc, než sám má. Formulář role
 nabídne jen oprávnění, která upravující má — z role aktuálního týmu, z globální
 role nebo přímo — a výběr rolí jen role, jejichž všechna oprávnění upravující
-drží. Uložení se zúží, ne odmítne: oprávnění, které upravující nemá, se do role
-nepřidá ani z ní neodebere, a role, kterou dát nesmí, se nedá ani nesebere — takže
-podvržený požadavek nic nepřidá a úprava role nikdy nesmaže, co do ní dal někdo
-nad vámi. Wildcard je jméno jako každé jiné: `invoices.*` smí dát ten, kdo drží
+drží. Volbu, kterou formulář nikdy nenabídl, lze jen podvrhnout, a proto se
+**odmítne**: uložení u té položky neprojde validací a nezapíše se nic. Co formulář
+neukazuje, zůstane, jak je — oprávnění, které upravující nemá, se z role
+neodebere, a role, kterou dát nesmí, se nesebere — takže úprava role nikdy
+nesmaže, co do ní dal někdo nad vámi. Wildcard je jméno jako každé jiné: `invoices.*` smí dát ten, kdo drží
 `invoices.*`. Super-admin smí rozdat všechno kromě super-admina. Příkazová řádka
 tomuto pravidlu nepodléhá.
 
@@ -361,8 +362,23 @@ přihlášení váže, se přesune s ním. Pravidla pro účty výše platí dá
 - za účet super-admina se smí přihlásit jen super-admin;
 - jedna impersonace nikdy nespustí další, takže cesta zpět je vždy jeden krok;
 - manažer týmu se smí přihlásit jen za člena týmu, který spravuje;
+- nikdo se nepřihlásí za účet, který má oprávnění, jež sám nemá — na každé
+  oprávnění účtu se brána ptá za člověka u klávesnice, takže wildcard, který má
+  (`billing.*`), pokryje, co pokrývá. Přihlásit se za někoho znamená mít všechno,
+  co má on, a účet s větší mocí je cesta nahoru, ne způsob, jak se podívat;
+- model účtu s metodou `canBeImpersonated($actor)` má o sobě poslední slovo —
+  pro pravidlo, které zná jen vaše aplikace: servisní účet nebo zákazník, který
+  s tím nesouhlasil;
 - dokud je za účet někdo přihlášený, nejde změnit jeho adresu ani heslo;
 - `start()` tohle všechno ověří znovu, ať se k němu došlo jakkoli, a odpoví 403.
+
+```php
+// app/Models/User.php
+public function canBeImpersonated(User $actor): bool
+{
+    return ! $this->is_service_account;
+}
+```
 
 Každý krok vyšle `Events\ImpersonationStarted` / `ImpersonationStopped`
 (kdo impersonuje a za koho) pro vaši auditní stopu.

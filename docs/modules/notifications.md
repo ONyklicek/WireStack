@@ -36,6 +36,11 @@ row as well.
 **Only the `database` driver stores anything.** Under the default `session`
 driver there is nothing to list, and the installer says so.
 
+**A page holds 25 rows, and the browser cannot ask for more.** `$perPage` is not
+a control — a reader of an inbox scrolls — so it is `#[Locked]`: a request asking
+for a page of a million rows is refused rather than run. A subclass of the page
+changes it by declaring its own default.
+
 ## Configuration
 
 ```php

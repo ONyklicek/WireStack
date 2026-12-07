@@ -228,10 +228,21 @@ i toggly ji používají, takže se chovají konzistentně.
   buňka se z odpovědi sesynchronizuje pořád, okolí ne.
 - **Serverová autorizace.** Klientský `disabled()` stav je jen kosmetika — `disabled()` na úrovni záznamu
   buňka (i oprávnění sloupce) se znovu vynutí na serveru v `updateTableCell`, takže forged request
-  nemůže zapsat do zamčené buňky.
+  nemůže zapsat do zamčené buňky. Živá validace, která zápis předjímá (`validateTableCell`),
+  odmítne totéž co zápis, takže zamčená buňka napřed nehlásí hodnotu jako platnou. Záznam se hledá
+  podle kvalifikovaného klíče — mezi smazanými, když je tabulka vypisuje — a vložení zamkne všechny
+  své řádky jedním dotazem.
+- **Booleovská buňka bere boolean.** `ToggleColumn` a `CheckboxColumn` ukládají `true`/`false`
+  (zápisy `1`/`0`, `"true"`/`"false"`, `"on"`/`"off"`, `"yes"`/`"no"` se čtou jako boolean, který znamenají)
+  a cokoli jiného odmítnou jako chybu validace, místo aby řetězec zapsaly do sloupce.
+- **Nepovedený zápis to řekne, a nic víc.** Výjimka při uložení (constraint, chybějící sloupec) se
+  nahlásí přes váš exception handler a buňka ukáže obecnou zprávu „Uložení selhalo“. Text
+  výjimky dřív odcházel do prohlížeče a chyba databáze jmenuje tabulky, sloupce i příkaz, který
+  selhal. Pivotní sloupec na záznamu bez pivotu se odmítne, místo aby ohlásil úspěch a neuložil nic.
 - **Tabulka umí zamknout celý řádek.** `Table::rowInactive()` označí záznam za neaktivní —
   stornovaný, zrušený, archivovaný — a každý editovatelný sloupec na tom řádku odmítne zápis přes
-  tutéž bránu, fill handle včetně. Je to druhý, nezávislý zdroj per-record `disabled()` stavu
+  tutéž bránu, fill handle včetně — sloupec zapisovatelný holým `->editable()` stejně jako
+  dedikované editory. Je to druhý, nezávislý zdroj per-record `disabled()` stavu
   z předchozího bodu: buňku zamkne kterýkoli z nich, ať byl deklarován první nebo druhý. Viz
   [Neaktivní záznamy](../inactive-records.md).
 

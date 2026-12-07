@@ -68,6 +68,18 @@ public function table(Table $table): Table
 
 The download still happens through `exportTable('csv')`, `exportTable('xlsx')`, or `exportTable('pdf')`. The first `ExportAction` on the table provides the default export settings.
 
+### Who may export
+
+`exportTable()` is a method the browser calls, so it is the browser's argument it
+checks, not the button you drew. When the table declares an `ExportAction`, that
+action is the gate: the format must be one of its `formats()`, and the action
+must be visible, authorized and not disabled for the current user. A format the
+action does not offer answers **403**; a value that is no format at all
+(`exportTable('json')`) answers **400**. A table with no `ExportAction` leaves
+the decision to the host that wires the buttons, as before — put the
+`authorize()` on an `ExportAction` rather than on the Blade button, or the
+endpoint answers whoever calls it.
+
 ## Exported Columns
 
 By default, exports include table columns that are visible to the current user. User-hidden columns are skipped.
@@ -84,9 +96,21 @@ TableExport::make()
 
 Column labels are used as headings when headings are enabled.
 
+A column that hides itself on some rows (`->visibleForRecord()`) exports those
+cells **blank** in CSV, Excel and PDF alike, the way the table leaves them empty
+on screen. The value is never read for a record the column refuses, so a
+per-record redaction holds in the file as well.
+
 ## Exported Query
 
 `exportTable()` starts from the current filtered and sorted table query, without pagination.
+
+The rows are read in chunks, and a sorted query is read in two steps: its keys
+first, in the table's order, then those keys a chunk at a time. Paging a query
+sorted by name with `chunkById()` skips and repeats rows without an error, so
+the file keeps the sort the user saw and holds each row once. An unsorted query
+is still read by key. `Table::chunk()` and a bulk action over an all-matching
+selection read the same way.
 
 To add export-only constraints:
 
@@ -123,6 +147,9 @@ ORD-2,250
 ,"Grand total: 350 Kč"
 ,"Average: 175 Kč"
 ```
+
+The totals come from one aggregate query for every summarised column — the
+batch the footer uses — not one query per summary per column.
 
 `page`/`selection`-scoped summaries describe transient UI state and are never
 exported. To export bare data without totals:
@@ -276,6 +303,31 @@ What the job carries is a **component class and a format**, never a query: a
 query is closures and a builder, and neither survives serialization. The host is
 rebuilt and asked for its filtered query, so the file reflects the data as it is
 when the job runs, not when the button was clicked.
+
+**The job runs as the user who asked for it.** A worker has nobody signed in, so
+a query scoped by `auth()` — the user's team, a global scope, a policy in
+`authorize()` — would answer for nobody, and an export run as nobody reads
+whatever an anonymous visitor's query returns. The job carries the user's key
+and guard, signs them in for the run without a session, and signs them out
+however it ends, so the worker's next job is not run as them. When the account
+is gone by the time the worker gets to it, the export is refused with an
+`ExportException` rather than run as nobody.
+
+`queueTableExport()` is checked in the request, where the user can still be told:
+
+- The format is held to the `ExportAction` the way `exportTable()` holds it
+  ([Who may export](#who-may-export)); a refused one queues nothing.
+- **A host whose `mount()` takes parameters cannot be queued.** The worker
+  rebuilds the class with nothing, so a page scoped by what it was handed — a
+  team, a parent record, a relation manager's owner — would be exported over
+  another scope, or none. It throws `ExportException` when you queue it. Use
+  `exportTable()` there, or queue from a host that needs nothing to mount. A
+  scope set some other way (a property the URL fills, a session value read in
+  `table()`) is invisible to this check; such a host must not queue either.
+
+**Each run writes into a folder of its own** under `directory`, named with a
+ULID. Two exports of one table share a file name, and the second no longer
+overwrites the file the first one's notification points at.
 
 Every exporter writes through one method, `writeTo(string $path, ...)`, with
 `php://output` treated as the path it is — so a download and a queued file are

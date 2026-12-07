@@ -153,11 +153,13 @@ comparing it as text correct, and only the owner knows that. It unlocks
 ### Visibility & Toggleability
 
 ```php
-->hidden(bool|Closure $hidden = true): static // hide column
+->hidden(bool|Closure $hidden = true): static // take the column out of the table
 ->isHidden(): bool
+->isFullyHidden(): bool                          // hidden() without toggleable()
 
 // User-toggleable (column picker)
-->toggleable(bool $toggleable = true): static
+->toggleable(bool $toggleable = true, bool|Closure $isToggledHiddenByDefault = false): static
+->isToggledHiddenByDefault(): bool               // starts unticked in the picker
 
 // Permission-based
 ->permission(?string $permission): static    // visible only if user has permission
@@ -170,9 +172,26 @@ comparing it as text correct, and only the owner knows that. It unlocks
 ->visibleForRecord(Closure $callback): static // fn ($record) => bool
 ```
 
-`->hidden()`, `->permission()`, `->visible()` and `->authorize()` decide whether
-the column exists in the table at all — they are evaluated **once, without a
-record** (they also drive the header, column toggle and export). To hide or
+A column is out of sight in one of three ways, and each one means something
+different:
+
+| | How | Picker | Cells, export, search, sort | `toggleColumn()` |
+|---|---|---|---|---|
+| **Fully hidden** | `hidden()` / `visible(false)` / a Closure, without `toggleable()` | not listed | never | refused |
+| **Hidden but showable** | `toggleable(isToggledHiddenByDefault: true)` | listed, unticked | once the user ticks it | shows it |
+| **Not permitted** | `permission()` / `authorize()` / `authorizeUsing()` fails | not listed | never | refused |
+
+A fully hidden column does not exist for the request: no header, no cells, no
+column filter, no summary, and no saved view or URL brings it back. Permissions
+apply on top of both other rows and always win — a toggleable or
+hidden-by-default column the user is not permitted to see is never listed.
+
+> [!WARNING]
+> Only `permission()`, `authorize()` and `authorizeUsing()` express
+> authorization. `hidden()` and `visible()` are about what the table shows; write
+> who may see a column as a permission, so the rule reads as one.
+
+All of these are evaluated **once, without a record**. To hide or
 redact a **single cell per row** — e.g. show `salary` only for records the user
 may see — use `->visibleForRecord(fn ($record) => …)`, which runs at cell render
 with the row's record. A hidden cell renders empty; the column still occupies its

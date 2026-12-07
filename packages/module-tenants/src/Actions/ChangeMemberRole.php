@@ -18,10 +18,8 @@ final class ChangeMemberRole
             throw TenantMembershipException::notAllowed();
         }
 
-        if ($role === MemberRole::Member && Membership::isLastOwner($tenant, $member)) {
-            throw TenantMembershipException::lastOwner();
-        }
+        $change = static fn () => Membership::changeRole($tenant, $member, $role);
 
-        Membership::changeRole($tenant, $member, $role);
+        $role === MemberRole::Member ? Membership::keepingAnOwner($tenant, $member, $change) : $change();
     }
 }

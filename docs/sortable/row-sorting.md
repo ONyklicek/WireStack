@@ -55,8 +55,8 @@ The Blade template uses the computed `$table` property:
 1. A **"Reorder" button** appears in the table toolbar
 2. User clicks the button to **enter reorder mode**
 3. In reorder mode:
-   - Drag handles appear on each row
-   - Pagination is disabled (all records are shown)
+   - Drag handles appear on each record row — not on a sub-row panel or the rows of a table nested in it
+   - Pagination is disabled, and at most `wire-sortable.reorder_limit` records are loaded (1000 by default)
    - The column sort is bypassed -- rows are ordered by the sort column ascending
    - **Search and filters stay applied**, so the list can still be narrowed
 4. User drags rows to their desired position
@@ -69,6 +69,23 @@ drop writes back: it can only ever be the order column's. Search and filters do
 not, because they change *which* rows can be dragged, not what dragging means --
 see [Reordering a narrowed list](#reordering-a-narrowed-list) for why that is
 safe.
+
+**Unpaginated is not unbounded.** Reorder mode loads at most
+`wire-sortable.reorder_limit` rows, in order-column order — 1000 by default, `0`
+or `null` for all of them. A drop only exchanges the slots of the rows it moved,
+so dragging the first thousand never disturbs the rest, and a search or a filter
+still reaches the rows past the cap.
+
+```php
+// config/wire-sortable.php
+'reorder_limit' => 1000,
+```
+
+**The keyboard moves a row too.** The handle is focusable and labelled; with it
+focused, `ArrowUp` and `ArrowDown` move the row (and its sub-row panel) one place
+and save the drop exactly as a drag does. Every `wire:poll` on the component —
+`wire:poll.10s` included — is paused for the length of a drag, so a tick cannot
+redraw the rows under the pointer.
 
 ## Custom order column
 
@@ -178,9 +195,17 @@ Three consequences worth knowing:
   it hid.
 - **Gaps are preserved.** An order column of `10, 20, 30` stays `10, 20, 30`. If
   you leave gaps to insert into later, reordering does not close them.
-- **An empty or constant order column has nothing to redistribute.** There, and
-  only there, the client's own positions (`1..n`) are written instead -- which is
-  the correct answer for a column that carried no ordering to begin with.
+- **Values that are not slots are renumbered, not redistributed.** When a dragged
+  row holds `null`, two dragged rows share a value, or a row outside the slice
+  holds one of theirs, there is nothing to hand back out. Then the whole scoped
+  set is renumbered `1..n` in the order it is shown (order column, then key),
+  with the dragged rows placed into the positions they held between them. The
+  slice's own `1..n` is never written on its own -- for a slice in the middle of
+  the table that stamped the top positions onto rows that are not at the top.
+
+The slots are read inside the write's transaction under a row lock and written
+in one `CASE` update, so two drops landing at once cannot hand out the same
+values.
 
 ## Lifecycle hooks
 
@@ -213,6 +238,12 @@ Each `$items` entry is an associative array:
 
 - `value` -- the record's primary key
 - `order` -- the new 1-based position
+
+The payload comes from the browser, so it is checked before any hook sees it: a
+list of `{value, order}` items whose `value` is a non-empty string or an integer.
+Anything else is refused whole -- no hook runs and nothing is written. A key sent
+twice counts once, and a key outside the table's query (its `->query()` scope,
+`modifyQueryUsing()`) brings no slot with it and is not written.
 
 ## Custom primary key
 

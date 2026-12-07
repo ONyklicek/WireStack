@@ -152,11 +152,13 @@ porovnání textem správným — a ví to jen vlastník. Odemyká
 ### Viditelnost a přepínatelnost
 
 ```php
-->hidden(bool|Closure $hidden = true): static // skrýt sloupec
+->hidden(bool|Closure $hidden = true): static // vyjmout sloupec z tabulky
 ->isHidden(): bool
+->isFullyHidden(): bool                          // hidden() bez toggleable()
 
 // Přepínatelné uživatelem (výběr sloupců)
-->toggleable(bool $toggleable = true): static
+->toggleable(bool $toggleable = true, bool|Closure $isToggledHiddenByDefault = false): static
+->isToggledHiddenByDefault(): bool               // ve výběru začíná nezaškrtnutý
 
 // Podle oprávnění
 ->permission(?string $permission): static    // viditelné jen když má uživatel oprávnění
@@ -169,9 +171,25 @@ porovnání textem správným — a ví to jen vlastník. Odemyká
 ->visibleForRecord(Closure $callback): static // fn ($record) => bool
 ```
 
-`->hidden()`, `->permission()`, `->visible()` a `->authorize()` rozhodují, zda
-sloupec v tabulce vůbec existuje — vyhodnocují se **jednou, bez záznamu** (řídí
-také hlavičku, přepínání sloupců a export). Pro skrytí nebo redakci **jedné buňky
+Sloupec může být mimo dohled třemi způsoby a každý znamená něco jiného:
+
+| | Jak | Výběr sloupců | Buňky, export, hledání, řazení | `toggleColumn()` |
+|---|---|---|---|---|
+| **Úplně skrytý** | `hidden()` / `visible(false)` / closure, bez `toggleable()` | není v něm | nikdy | odmítne |
+| **Skrytý, ale zobrazitelný** | `toggleable(isToggledHiddenByDefault: true)` | je v něm, nezaškrtnutý | až ho uživatel zaškrtne | zobrazí ho |
+| **Bez oprávnění** | `permission()` / `authorize()` / `authorizeUsing()` neprojde | není v něm | nikdy | odmítne |
+
+Úplně skrytý sloupec pro daný požadavek neexistuje: žádná hlavička, buňky,
+sloupcový filtr ani souhrn a nevrátí ho ani uložený pohled či URL. Oprávnění platí
+navíc nad oběma dalšími řádky a vždy vyhrávají — přepínatelný nebo výchozně
+skrytý sloupec, který uživatel nesmí vidět, se ve výběru nikdy neobjeví.
+
+> [!WARNING]
+> Autorizaci vyjadřují jen `permission()`, `authorize()` a `authorizeUsing()`.
+> `hidden()` a `visible()` říkají, co tabulka ukazuje; kdo smí sloupec vidět,
+> zapište jako oprávnění, ať se pravidlo čte jako jedno.
+
+Všechno tohle se vyhodnocuje **jednou, bez záznamu**. Pro skrytí nebo redakci **jedné buňky
 per řádek** — např. zobrazit `salary` jen pro záznamy, které uživatel smí vidět —
 použijte `->visibleForRecord(fn ($record) => …)`, který běží při renderu buňky se
 záznamem řádku. Skrytá buňka se vykreslí prázdná; sloupec dál zabírá své místo

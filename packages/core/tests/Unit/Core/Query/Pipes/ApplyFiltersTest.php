@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Schema;
 use NyonCode\WireCore\Core\Query\FilterClause;
 use NyonCode\WireCore\Core\Query\Pipes\ApplyFilters;
 use NyonCode\WireCore\Core\Query\QueryPlan;
+use NyonCode\WireCore\Exceptions\InvalidRelationPathException;
 
 class ApplyFiltersRelCompany extends Model
 {
@@ -418,17 +419,37 @@ it('skips an unsupported sum aggregate filter instead of using HAVING', function
         ->and($result->count())->toBe(2);
 });
 
-it('skips an aggregate filter whose relation is not whereHas-safe', function () {
-    ApplyFiltersRelUser::create(['name' => 'Alice']);
-
+it('refuses an aggregate filter whose relation does not resolve', function () {
     $plan = new QueryPlan(filters: [
         new FilterClause('ghost_count', '>', 0, isAggregate: true, aggregateRelation: 'ghost', aggregateFunction: 'count'),
     ]);
 
-    $result = (new ApplyFilters)
-        ->handle((new ApplyFiltersRelUser)->newQuery(), $plan, fn (Builder $b, QueryPlan $p) => $b);
+    expect(fn () => (new ApplyFilters)->handle((new ApplyFiltersRelUser)->newQuery(), $plan, fn (Builder $b, QueryPlan $p) => $b))
+        ->toThrow(InvalidRelationPathException::class, 'ghost');
+});
 
-    expect($result->count())->toBe(1);
+it('counts through a MorphTo for an aggregate filter', function () {
+    $acme = ApplyFiltersRelCompany::create(['name' => 'Acme']);
+    ApplyFiltersRelComment::create(['body' => 'pointed', 'commentable_type' => ApplyFiltersRelCompany::class, 'commentable_id' => $acme->id]);
+    ApplyFiltersRelComment::create(['body' => 'dangling', 'commentable_type' => ApplyFiltersRelCompany::class, 'commentable_id' => 999]);
+
+    $has = new QueryPlan(filters: [
+        new FilterClause('commentable_exists', '=', true, isAggregate: true, aggregateRelation: 'commentable', aggregateFunction: 'exists'),
+    ]);
+    $count = new QueryPlan(filters: [
+        new FilterClause('commentable_count', '>=', 1, isAggregate: true, aggregateRelation: 'commentable', aggregateFunction: 'count'),
+    ]);
+    $missing = new QueryPlan(filters: [
+        new FilterClause('commentable_exists', '=', false, isAggregate: true, aggregateRelation: 'commentable', aggregateFunction: 'exists'),
+    ]);
+
+    $run = fn (QueryPlan $plan) => (new ApplyFilters)
+        ->handle((new ApplyFiltersRelComment)->newQuery(), $plan, fn (Builder $b, QueryPlan $p) => $b)
+        ->pluck('body')->all();
+
+    expect($run($has))->toBe(['pointed'])
+        ->and($run($count))->toBe(['pointed'])
+        ->and($run($missing))->toBe(['dangling']);
 });
 
 it('applies an OR relation filter via orWhereHas', function () {
@@ -449,64 +470,47 @@ it('applies an OR relation filter via orWhereHas', function () {
         ->and($result->pluck('name')->all())->toBe(['Alice']);
 });
 
-it('skips a relation filter whose path is not a real relation method', function () {
-    ApplyFiltersRelUser::create(['name' => 'Alice']);
-
+it('refuses a relation filter whose path is not a real relation method', function (string $path) {
+    // A relation filter that cannot be applied used to be dropped: the filter
+    // showed as active and the table answered with every row. It is a mistake
+    // in the definition, and it now says so.
     $plan = new QueryPlan(filters: [
-        new FilterClause('x', '=', 'y', isRelation: true, relationPath: 'ghost'),
+        new FilterClause('x', '=', 'y', isRelation: true, relationPath: $path),
     ]);
 
-    $result = (new ApplyFilters)
-        ->handle((new ApplyFiltersRelUser)->newQuery(), $plan, fn (Builder $b, QueryPlan $p) => $b);
+    expect(fn () => (new ApplyFilters)->handle((new ApplyFiltersRelUser)->newQuery(), $plan, fn (Builder $b, QueryPlan $p) => $b))
+        ->toThrow(InvalidRelationPathException::class, $path);
+})->with(['ghost', 'not_a_relation', 'explodes', 'company.ghost']);
 
-    expect(strtolower($result->toRawSql()))->not->toContain('exists')
-        ->and($result->count())->toBe(1);
-});
+it('applies a relation filter through a MorphTo across every morphed type', function () {
+    $acme = ApplyFiltersRelCompany::create(['name' => 'Acme']);
+    $globex = ApplyFiltersRelCompany::create(['name' => 'Globex']);
+    $ada = ApplyFiltersRelUser::create(['name' => 'Acme']);
+    $bob = ApplyFiltersRelUser::create(['name' => 'Bob']);
 
-it('skips a relation filter whose segment is not an Eloquent relation', function () {
-    ApplyFiltersRelUser::create(['name' => 'Alice']);
-
-    // "not_a_relation" → notARelation() returns a string, not a Relation.
-    $plan = new QueryPlan(filters: [
-        new FilterClause('x', '=', 'y', isRelation: true, relationPath: 'not_a_relation'),
-    ]);
-
-    $result = (new ApplyFilters)
-        ->handle((new ApplyFiltersRelUser)->newQuery(), $plan, fn (Builder $b, QueryPlan $p) => $b);
-
-    expect(strtolower($result->toRawSql()))->not->toContain('exists')
-        ->and($result->count())->toBe(1);
-});
-
-it('skips a relation filter when resolving the relation throws', function () {
-    ApplyFiltersRelUser::create(['name' => 'Alice']);
+    ApplyFiltersRelComment::create(['body' => 'on acme', 'user_id' => $bob->id, 'commentable_type' => ApplyFiltersRelCompany::class, 'commentable_id' => $acme->id]);
+    ApplyFiltersRelComment::create(['body' => 'on globex', 'user_id' => $bob->id, 'commentable_type' => ApplyFiltersRelCompany::class, 'commentable_id' => $globex->id]);
+    ApplyFiltersRelComment::create(['body' => 'on a user', 'user_id' => $ada->id, 'commentable_type' => ApplyFiltersRelUser::class, 'commentable_id' => $ada->id]);
 
     $plan = new QueryPlan(filters: [
-        new FilterClause('x', '=', 'y', isRelation: true, relationPath: 'explodes'),
-    ]);
-
-    $result = (new ApplyFilters)
-        ->handle((new ApplyFiltersRelUser)->newQuery(), $plan, fn (Builder $b, QueryPlan $p) => $b);
-
-    expect(strtolower($result->toRawSql()))->not->toContain('exists')
-        ->and($result->count())->toBe(1);
-});
-
-it('skips a relation filter whose path contains a MorphTo instead of throwing', function () {
-    ApplyFiltersRelComment::create(['body' => 'one']);
-    ApplyFiltersRelComment::create(['body' => 'two']);
-
-    // commentable is a MorphTo — whereHas cannot constrain it, so the filter is
-    // dropped (all rows returned) rather than erroring.
-    $plan = new QueryPlan(filters: [
-        new FilterClause('title', '=', 'x', isRelation: true, relationPath: 'commentable'),
+        new FilterClause('name', '=', 'Acme', isRelation: true, relationPath: 'commentable'),
     ]);
 
     $result = (new ApplyFilters)
         ->handle((new ApplyFiltersRelComment)->newQuery(), $plan, fn (Builder $b, QueryPlan $p) => $b);
 
-    expect(strtolower($result->toRawSql()))->not->toContain('exists')
-        ->and($result->count())->toBe(2);
+    expect($result->orderBy('id')->pluck('body')->all())->toBe(['on acme', 'on a user']);
+
+    // Nested behind an ordinary relation, and as an OR arm.
+    $nested = new QueryPlan(filters: [
+        new FilterClause('name', '=', 'Nobody'),
+        new FilterClause('name', '=', 'Globex', isRelation: true, relationPath: 'comments.commentable', boolean: 'or'),
+    ]);
+
+    $users = (new ApplyFilters)
+        ->handle((new ApplyFiltersRelUser)->newQuery(), $nested, fn (Builder $b, QueryPlan $p) => $b);
+
+    expect($users->pluck('name')->all())->toBe(['Bob']);
 });
 
 it('rejects an invalid operator on a raw sql-expression filter', function () {

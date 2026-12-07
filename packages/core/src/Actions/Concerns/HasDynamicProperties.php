@@ -9,6 +9,7 @@ use NyonCode\WireCore\Foundation\Colors\Color;
 use NyonCode\WireCore\Foundation\Enums\IconPosition;
 use NyonCode\WireCore\Foundation\Enums\Size;
 use NyonCode\WireCore\Foundation\Icons\Icon;
+use NyonCode\WireCore\Foundation\Support\ContextualCallback;
 use NyonCode\WireCore\Foundation\Support\EnumResolver;
 use NyonCode\WireCore\Foundation\Support\NameLabel;
 
@@ -44,15 +45,7 @@ trait HasDynamicProperties
      */
     protected function shouldInvokeDynamicCallback(?Closure $callback, mixed $context): bool
     {
-        if ($callback === null) {
-            return false;
-        }
-
-        if ($context !== null) {
-            return true;
-        }
-
-        return (new \ReflectionFunction($callback))->getNumberOfRequiredParameters() === 0;
+        return ContextualCallback::applies($callback, $context);
     }
 
     // Callbacks for dynamic resolution

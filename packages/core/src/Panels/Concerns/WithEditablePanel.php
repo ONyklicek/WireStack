@@ -91,7 +91,7 @@ trait WithEditablePanel
 
         $key = $bound->getKey();
 
-        $value = $entry->formatForSave($value);
+        $value = $entry->dehydrateState($value, $bound);
 
         // ── Pre-validate (no DB writes) ──
         $rules = $entry->getEditableRules();
@@ -155,13 +155,20 @@ trait WithEditablePanel
 
             return $result;
         } catch (Throwable $e) {
-            return ['success' => false, 'message' => __('wire-core::messages.save_error', ['error' => $e->getMessage()])];
+            // The exception's text is for the log: a database error names
+            // tables, columns and the statement that failed.
+            report($e);
+
+            return ['success' => false, 'message' => __('wire-core::messages.save_failed')];
         }
     }
 
     /**
      * Depth-first search for an editable entry by name, recursing through layout
-     * components. Returns null for unknown or read-only entry names.
+     * components. Returns null for unknown or read-only entry names, and for an
+     * entry inside a layout the panel does not show — what is not drawn is not
+     * editable. The entry's own visibility is checked against the locked record
+     * ({@see EditableEntry::canEdit()}).
      *
      * @param  array<int, mixed>  $components
      */
@@ -169,6 +176,10 @@ trait WithEditablePanel
     {
         foreach ($components as $component) {
             if ($component instanceof LayoutComponent) {
+                if (! $component->isVisible()) {
+                    continue;
+                }
+
                 $found = $this->findEditableEntry($component->getSchema(), $name);
                 if ($found !== null) {
                     return $found;

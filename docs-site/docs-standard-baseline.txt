@@ -54,7 +54,6 @@ docs/forms/validation.md#4e8f0dc5
 docs/sortable/advanced.md#486e5867
 docs/sortable/row-sorting.md#ce18d507
 docs/sortable/row-sorting.md#90dda02b
-docs/start/configuration.md#f86e97ff
 docs/start/cookbook.md#42f703d1
 docs/start/cookbook.md#4b6e388d
 docs/start/cookbook.md#d366aca9
@@ -79,7 +78,6 @@ docs/table/columns/patterns.md#c87baab9
 docs/table/columns/patterns.md#c98a78b0
 docs/table/columns/poll.md#465391df
 docs/table/columns/relations.md#1c495c2e
-docs/table/columns/text-input.md#4a6de408
 docs/table/columns/text.md#e2fffdd0
 docs/table/exports.md#90c7b94b
 docs/table/exports.md#e1dce952

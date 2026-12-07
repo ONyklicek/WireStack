@@ -9,6 +9,7 @@ use Illuminate\Validation\ValidationException;
 use NyonCode\WireCore\Actions\ActionHalt;
 use NyonCode\WireCore\Actions\Support\HaltRender;
 use NyonCode\WireCore\Core\Validation\ValidationPipeline;
+use NyonCode\WireCore\Foundation\Support\StateSeal;
 use ReflectionMethod;
 
 /**
@@ -137,6 +138,7 @@ trait InteractsWithHalt
         $this->resolveHaltModalForm($halt);
 
         $this->setHaltModalState('show', true);
+        $this->sealHalt();
 
         // Drawn by the host's view, never by the island a call targeted.
         HaltRender::force($this);
@@ -182,6 +184,16 @@ trait InteractsWithHalt
             return;
         }
 
+        // The halt's state is public — the dialog binds its open flag and
+        // fields into it — but what it resumes and what it checks are the
+        // server's. A halt the server did not raise, or one whose rules or
+        // target were rewritten, is dropped rather than answered.
+        if (! StateSeal::verify($this->getHaltModalState('seal'), $this->haltSealPayload(), $this->haltSealScope())) {
+            $this->closeHaltModal();
+
+            return;
+        }
+
         $config = $this->getHaltModalData();
         $data = array_merge($this->getHaltFormData(), $formData);
 
@@ -207,6 +219,30 @@ trait InteractsWithHalt
         if (is_string($redirect) && $redirect !== '') {
             $this->redirect($redirect);
         }
+    }
+
+    /**
+     * Seal what the server decided about the pending halt — its config and
+     * everything the resume reads — so {@see submitHaltModal()} can tell it
+     * from a rewrite. A host that adds to the resume state after the halt is
+     * shown seals again.
+     */
+    protected function sealHalt(): void
+    {
+        $this->setHaltModalState('seal', StateSeal::sign($this->haltSealPayload(), $this->haltSealScope()));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function haltSealPayload(): array
+    {
+        return ['config' => $this->getHaltModalData(), 'resume' => $this->haltResumeState()];
+    }
+
+    private function haltSealScope(): string
+    {
+        return 'halt|'.(method_exists($this, 'getId') ? $this->getId() : static::class);
     }
 
     /**
