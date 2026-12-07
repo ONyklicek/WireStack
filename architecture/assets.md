@@ -458,6 +458,16 @@ condition, and Livewire does not gate its equivalent either.
 - **`Table::lazy()` no longer force-ships the table's bundles.** That existed only
   because of `alpine:init`; Livewire awaits `payload.intercept` before morphing an
   AJAX response in, so the factory exists before the deferred table initialises.
+- **A late answer is morphed over a page that is gone.** Livewire morphs the
+  component a response belongs to even after a `wire:navigate` has replaced it.
+  Alpine has destroyed those elements by then, and the clone of one that had
+  state keeps a scope stack without its own data. Its bindings throw ("display is
+  not defined") in a tree nobody can see. `support/dead-morph.js`, registered by
+  the core bundle every page loads, skips initialising the clone of a
+  disconnected element. Do not answer it one component at a time by reading
+  bindings through `$data` (13d64901 did, for the select and the editor). The
+  next component throws the same way. `verify-dead-morph` holds a save's answer
+  until the page has changed, so the case happens on every run.
 
 ---
 
