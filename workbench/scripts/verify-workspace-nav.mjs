@@ -196,8 +196,11 @@ try {
   const onDashboard = await waitFor(`location.pathname === '/previews/workspace/overview' && !! document.querySelector('.wire-widget-grid')`);
   check('the dashboard entry opens the dashboard', !! onDashboard, await eval_('location.pathname'));
 
-  const statLabels = await eval_(`JSON.stringify([...document.querySelectorAll('.wire-widget-grid')].map(g => g.innerText).join(' ').match(/Invoices|Overdue|Open tasks|Documents/g) ?? [])`).then(JSON.parse);
-  check('its widgets are the ones the dashboard declared', ['Invoices', 'Overdue', 'Open tasks', 'Documents'].every((l) => statLabels.includes(l)), statLabels.join(', '));
+  // What OverviewDashboard declares: the billing KPIs, then one heading per widget.
+  const declaredLabels = ['Invoiced · 30 days', 'Paid', 'Overdue', 'Invoiced per month', 'Latest invoices', 'Task progress', 'Due soon'];
+  const gridText = await eval_(`[...document.querySelectorAll('.wire-widget-grid')].map(g => g.innerText).join(' ')`);
+  const missing = declaredLabels.filter((l) => ! gridText.includes(l));
+  check('its widgets are the ones the dashboard declared', missing.length === 0, missing.length ? `missing: ${missing.join(', ')}` : 'all declared');
 
   // Real counts, not fixed text: a dashboard of constants would render the same
   // whether or not the declaration was ever reached.
