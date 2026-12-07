@@ -121,6 +121,12 @@ try {
   await eval_(`window.location.href = ${JSON.stringify(`${origin}/login`)}`);
   await waitFor(`!! document.querySelector('[data-testid="auth-passkey-button"]')`, 12000);
   await waitFor(`!! window.Alpine`, 8000);
+  // The button is shown, and the address field given its webauthn token, once
+  // the page has asked the browser whether it supports passkeys, which is a
+  // promise. Read straight after Alpine, the runner saw the button hidden and the
+  // token missing, and the sign-in two steps later worked. Wait for both.
+  await waitFor(`!! document.querySelector('[data-testid="auth-passkey-button"]')?.offsetParent
+    && (document.querySelector('input[name="email"]')?.getAttribute('autocomplete') ?? '').includes('webauthn')`);
 
   check('the sign-in screen offers the passkey', await eval_(`
     !! document.querySelector('[data-testid="auth-passkey-button"]')?.offsetParent
