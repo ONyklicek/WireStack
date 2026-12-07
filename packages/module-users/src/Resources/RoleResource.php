@@ -173,11 +173,10 @@ class RoleResource implements DescribesResource, ProvidesNavigation, ProvidesPag
                     CheckboxList::make('permissions')
                         ->label(__('wire-module-users::messages.permissions'))
                         ->hiddenLabel()
-                        ->options(Roles::permissionOptions())
-                        // `groups()` turns the grouped layout on by itself, and
-                        // an empty map renders flat — so declining to group is
-                        // the same call with nothing in it.
-                        ->groups($groups)
+                        // The groups are the options with a heading over each
+                        // run of them; where grouping would not help,
+                        // permissionGroups() answers empty and the list is flat.
+                        ->options($groups !== [] ? $groups : Roles::permissionOptions())
                         ->searchable()
                         ->bulkToggleable()
                         // What is granted, above the list that hides it. With a

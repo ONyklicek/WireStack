@@ -102,6 +102,54 @@ Select::make('user_id')
     ->loadingMessage('Loading...')
 ```
 
+Hledání čte u každé možnosti její popisek, její [popis](#popisy) i nadpis její
+[skupiny](#seskupene-moznosti), slovo po slově, bez ohledu na velikost písmen a
+diakritiku: `users` nechá celou skupinu Users a `users impersonate` jediný řádek
+v ní. [Remote hledání](#remote-hledani) odpovídá jen váš callback.
+
+## Seskupené možnosti
+
+Položka `options()`, jejíž hodnota je sama mapa, je skupina: klíč je nadpis a
+její položky jsou možnosti pod ním.
+
+```php
+Select::make('permissions')
+    ->multiple()
+    ->searchable()
+    ->options([
+        'Invoices' => ['invoices.view' => 'View invoices', 'invoices.create' => 'Create invoices'],
+        'Users'    => ['users.view' => 'View users', 'users.impersonate' => 'Impersonate'],
+    ])
+```
+
+Combobox vykreslí každý nadpis nad jeho možnostmi a klávesnice ho přeskočí.
+Dotykový seznam na telefonu kreslí tytéž nadpisy a nativní `<select>` prohlížeče
+`<optgroup>`. Seskupená možnost se nabízí a validuje stejně jako neseskupená;
+`getOptions()` vrátí všechny možnosti v jedné ploché mapě. Stejný tvar čte
+[`CheckboxList`](checkbox-list.md#seskupene-moznosti).
+
+Možnosti bez skupiny dejte před skupiny: ta za skupinou se vykreslí pod jejím
+nadpisem.
+
+## Popisy
+
+```php
+Select::make('permissions')
+    ->multiple()
+    ->options([...])
+    ->descriptions([
+        'users.impersonate' => 'Sign in as another user.',
+    ])
+```
+
+`descriptions()` bere mapu `value => text`, nebo Closure, která ji vrátí, a dá
+text pod popisek možnosti v comboboxu a v dotykovém seznamu. Nativní `<select>`
+prohlížeče na něj nemá místo a ukáže jen popisky. Je to stejná metoda jako u
+[`Radio`](radio.md#popisy) a [`CheckboxList`](checkbox-list.md).
+
+[Remote hledání](#remote-hledani) nekreslí nadpisy ani popisy: jeho seznam je
+to, co callback odpověděl na hledaný výraz.
+
 ## Remote hledání
 
 Místo filtrování přednačteného seznamu v prohlížeči resolvujte shody na
@@ -479,7 +527,7 @@ Select::make('keywords')
 
 | Metoda | Typ | Popis |
 |--------|------|-------------|
-| `options(array\|string\|Closure)` | array | Statické, dynamické nebo enum-class možnosti (`value => label`) |
+| `options(array\|string\|Closure)` | array | Statické, dynamické nebo enum-class možnosti (`value => label`); vnořená mapa je skupina |
 | `searchable()` | bool | Zapnout hledání v možnostech |
 | `multiple()` | bool | Povolit více výběrů |
 | `native(bool $native = true)` | bool | Použít nativní `<select>` prohlížeče místo comboboxu (výchozí: `false`) |
@@ -488,6 +536,7 @@ Select::make('keywords')
 | `maxItems(int\|null)` | int | Maximum vybraných položek (multi-select), vynucené na serveru |
 | `minItems(int\|null)` | int | Minimum vybraných položek (multi-select), vynucené na serveru |
 | `disabledOptions(array\|Closure)` | array | Klíče možností vykreslené jako zakázané a odmítnuté při odeslání |
+| `descriptions(array\|Closure)` | array | Řádek textu pod každou možností (`value => text`) |
 | `noSearchResultsMessage(string\|null)` | string | Zpráva, když hledání nic nenajde |
 | `loadingMessage(string\|null)` | string | Zpráva během načítání možností |
 | `searchPrompt(string\|null)` | string | Prompt zobrazený v hledacím boxu |

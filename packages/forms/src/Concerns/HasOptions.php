@@ -9,6 +9,7 @@ use Illuminate\Validation\Rule;
 use NyonCode\WireCore\Foundation\Support\EnumResolver;
 use NyonCode\WireForms\Components\Field;
 use NyonCode\WireForms\Contracts\ProvidesImplicitValidationRules;
+use NyonCode\WireForms\Support\OptionGroups;
 use NyonCode\WireForms\Support\OptionKey;
 use NyonCode\WireForms\Validation\Rules\OfferedOption;
 
@@ -30,7 +31,7 @@ use NyonCode\WireForms\Validation\Rules\OfferedOption;
  */
 trait HasOptions
 {
-    /** @var array<string|int, string>|string|Closure */
+    /** @var array<string|int, string|array<string|int, string>>|string|Closure */
     protected array|string|Closure $options = [];
 
     /** @var array<string|int>|Closure */
@@ -41,7 +42,12 @@ trait HasOptions
     /**
      * Set the selectable options as a value => label map, a closure, or an enum class-string.
      *
-     * @param  array<string|int, string>|class-string|Closure  $options
+     * An entry whose value is itself a map is a group: its key is the heading
+     * and its entries the options under it (`['Invoices' => ['invoices.view' =>
+     * 'View']]`). The field offers and validates grouped options exactly like
+     * flat ones; the views that have room draw the headings.
+     *
+     * @param  array<string|int, string|array<string|int, string>>|class-string|Closure  $options
      */
     public function options(array|string|Closure $options): static
     {
@@ -77,11 +83,46 @@ trait HasOptions
     }
 
     /**
+     * Every option as one `value => label` map, groups opened up.
+     *
      * @return array<string|int, string>
      */
     public function getOptions(): array
     {
-        return EnumResolver::normalizeOptions($this->evaluate($this->options));
+        return OptionGroups::flatten($this->getOptionTree());
+    }
+
+    /**
+     * The options in the sections they render in: each group under its
+     * heading, a run of ungrouped options under `null`.
+     *
+     * @return list<array{label: string|null, options: array<string|int, string>}>
+     */
+    public function getOptionSections(): array
+    {
+        return OptionGroups::sections($this->getOptionTree());
+    }
+
+    /**
+     * The heading each grouped option sits under; an ungrouped option is absent.
+     *
+     * @return array<string|int, string>
+     */
+    public function getOptionGroupHeadings(): array
+    {
+        return OptionGroups::headings($this->getOptionTree());
+    }
+
+    /**
+     * The options as declared, groups and all.
+     *
+     * @return array<string|int, string|array<string|int, string>>
+     */
+    protected function getOptionTree(): array
+    {
+        $options = EnumResolver::normalizeOptions($this->evaluate($this->options));
+
+        return is_array($options) ? $options : [];
     }
 
     /**

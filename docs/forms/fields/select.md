@@ -100,6 +100,55 @@ Select::make('user_id')
     ->loadingMessage('Loading...')
 ```
 
+The search reads each option's label, its [description](#descriptions) and the
+heading of its [group](#grouped-options), word by word, ignoring case and
+accents: `users` keeps the whole Users group, and `users impersonate` the one row
+in it. A [remote search](#remote-search) is answered by your callback alone.
+
+## Grouped Options
+
+An entry of `options()` whose value is itself a map is a group: its key is the
+heading, its entries the options under it.
+
+```php
+Select::make('permissions')
+    ->multiple()
+    ->searchable()
+    ->options([
+        'Invoices' => ['invoices.view' => 'View invoices', 'invoices.create' => 'Create invoices'],
+        'Users'    => ['users.view' => 'View users', 'users.impersonate' => 'Impersonate'],
+    ])
+```
+
+The combobox draws each heading above its options, and the keyboard steps over
+it. The touch list on a phone draws the same headings, and the browser's own
+`<select>` draws an `<optgroup>`. A grouped option is offered and validated
+like a flat one; `getOptions()` returns every option in one flat map. A
+[`CheckboxList`](checkbox-list.md#grouped-options) reads the same shape.
+
+Put ungrouped options before the groups: one after a group is drawn under that
+group's heading.
+
+## Descriptions
+
+```php
+Select::make('permissions')
+    ->multiple()
+    ->options([...])
+    ->descriptions([
+        'users.impersonate' => 'Sign in as another user.',
+    ])
+```
+
+`descriptions()` takes a `value => text` map, or a Closure that returns one, and
+puts the text under the option's label in the combobox and the touch list. The
+browser's own `<select>` has no room for it and shows the labels alone. It is the
+same method as on [`Radio`](radio.md#descriptions) and
+[`CheckboxList`](checkbox-list.md).
+
+A [remote search](#remote-search) draws neither headings nor descriptions: its
+list is whatever the callback answered for the term.
+
 ## Remote Search
 
 Instead of filtering a preloaded list in the browser, resolve matches on the
@@ -480,7 +529,7 @@ Select::make('keywords')
 
 | Method | Type | Description |
 |--------|------|-------------|
-| `options(array\|string\|Closure)` | array | Static, dynamic, or enum-class options (`value => label`) |
+| `options(array\|string\|Closure)` | array | Static, dynamic, or enum-class options (`value => label`); a nested map is a group |
 | `searchable()` | bool | Enable option search |
 | `multiple()` | bool | Allow multiple selections |
 | `native(bool $native = true)` | bool | Use the browser-native `<select>` instead of the combobox (default: `false`) |
@@ -489,6 +538,7 @@ Select::make('keywords')
 | `maxItems(int\|null)` | int | Maximum selected items (multi-select), enforced on the server |
 | `minItems(int\|null)` | int | Minimum selected items (multi-select), enforced on the server |
 | `disabledOptions(array\|Closure)` | array | Option keys rendered disabled and refused on submit |
+| `descriptions(array\|Closure)` | array | A line of text under each option (`value => text`) |
 | `noSearchResultsMessage(string\|null)` | string | Message when search finds nothing |
 | `loadingMessage(string\|null)` | string | Message while options are loading |
 | `searchPrompt(string\|null)` | string | Prompt shown in the search box |

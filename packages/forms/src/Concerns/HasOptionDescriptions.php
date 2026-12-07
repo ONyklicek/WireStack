@@ -12,8 +12,10 @@ use NyonCode\WireForms\Components\Field;
  * A line of helper text under each option of a choice list.
  *
  * Shared by the fields that lay their options out as rows with room for a
- * second line (Radio, CheckboxList). A dropdown has no such room, so Select
- * does not take it.
+ * second line: Radio, CheckboxList, and Select — whose combobox list and touch
+ * sheet draw it under the label. The browser's own `<select>` has no room for
+ * it, so a native control shows the labels alone. The search of a list finds
+ * an option by its description too.
  *
  * @phpstan-require-extends Field
  */

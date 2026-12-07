@@ -101,29 +101,41 @@
                 </li>
             @endif
 
-            <template x-for="[value, label] in filteredOptions" :key="value">
-                <li role="option" :aria-selected="isSelected(value)" :aria-disabled="isOptionDisabled(value)">
-                    <button
-                        type="button"
-                        @click="select(value)"
-                        :disabled="isOptionDisabled(value)"
-                        :data-testid="'select-touch-option-' + value"
-                        class="flex min-h-12 w-full items-center gap-3 px-4 text-left text-base text-gray-900 active:bg-gray-100 disabled:opacity-40 dark:text-white dark:active:bg-gray-700"
-                        :class="{ 'font-semibold text-primary-600 dark:text-primary-400': isSelected(value) && ! multiple }"
-                    >
-                        @if($multiple)
-                            {{-- A checkbox, not a trailing tick: in a list you tick
-                                 through, the mark belongs where the thumb starts. --}}
-                            <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2"
-                                  :class="isSelected(value) ? 'border-primary-600 bg-primary-600 text-white' : 'border-gray-300 dark:border-gray-500'">
-                                {!! icon('check', 'w-4 h-4', '', '', ['x-show' => 'isSelected(value)', 'x-cloak' => '']) !!}
+            <template x-for="row in filteredRows" :key="row.key">
+                <li
+                    :role="row.heading !== null ? 'presentation' : 'option'"
+                    :aria-selected="row.heading !== null ? null : isSelected(row.value)"
+                    :aria-disabled="row.heading !== null ? null : isOptionDisabled(row.value)"
+                >
+                    <template x-if="row.heading !== null">
+                        <div class="px-4 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" data-testid="select-touch-group" x-text="row.heading"></div>
+                    </template>
+                    <template x-if="row.heading === null">
+                        <button
+                            type="button"
+                            @click="select(row.value)"
+                            :disabled="isOptionDisabled(row.value)"
+                            :data-testid="'select-touch-option-' + row.value"
+                            class="flex min-h-12 w-full items-center gap-3 px-4 text-left text-base text-gray-900 active:bg-gray-100 disabled:opacity-40 dark:text-white dark:active:bg-gray-700"
+                            :class="{ 'font-semibold text-primary-600 dark:text-primary-400': isSelected(row.value) && ! multiple, 'py-2': row.description }"
+                        >
+                            @if($multiple)
+                                {{-- A checkbox, not a trailing tick: in a list you tick
+                                     through, the mark belongs where the thumb starts. --}}
+                                <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2"
+                                      :class="isSelected(row.value) ? 'border-primary-600 bg-primary-600 text-white' : 'border-gray-300 dark:border-gray-500'">
+                                    {!! icon('check', 'w-4 h-4', '', '', ['x-show' => 'isSelected(row.value)', 'x-cloak' => '']) !!}
+                                </span>
+                            @endif
+                            <span class="min-w-0 flex-1">
+                                <span class="block truncate" x-text="row.label"></span>
+                                <span x-show="row.description" class="block text-sm font-normal text-gray-500 dark:text-gray-400" x-text="row.description"></span>
                             </span>
-                        @endif
-                        <span class="min-w-0 flex-1 truncate" x-text="label"></span>
-                        @unless($multiple)
-                            {!! icon('check', 'w-5 h-5', 'shrink-0 text-primary-600 dark:text-primary-400', '', ['x-show' => 'isSelected(value)', 'x-cloak' => '']) !!}
-                        @endunless
-                    </button>
+                            @unless($multiple)
+                                {!! icon('check', 'w-5 h-5', 'shrink-0 text-primary-600 dark:text-primary-400', '', ['x-show' => 'isSelected(row.value)', 'x-cloak' => '']) !!}
+                            @endunless
+                        </button>
+                    </template>
                 </li>
             </template>
 

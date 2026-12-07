@@ -20,6 +20,7 @@ use NyonCode\WireForms\Concerns\CanBeMultiple;
 use NyonCode\WireForms\Concerns\CanBeSearchable;
 use NyonCode\WireForms\Concerns\HasBooleanOptions;
 use NyonCode\WireForms\Concerns\HasItemLimits;
+use NyonCode\WireForms\Concerns\HasOptionDescriptions;
 use NyonCode\WireForms\Concerns\HasOptions;
 use NyonCode\WireForms\Concerns\InteractsWithSelectCreation;
 use NyonCode\WireForms\Contracts\ProvidesImplicitValidationRules;
@@ -49,6 +50,7 @@ class Select extends Field implements DehydratesState, ProvidesImplicitValidatio
     use HasExtraInputAttributes;
     use HasItemLimits;
     use HasNativeControl;
+    use HasOptionDescriptions;
     use HasOptions {
         HasOptions::implicitValidationRules as private optionValidationRules;
         HasOptions::offersOptionValue as private offersListedOptionValue;

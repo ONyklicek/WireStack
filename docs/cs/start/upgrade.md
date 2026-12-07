@@ -87,6 +87,7 @@ chyby. Přejmenujte svým tempem do 3.0.
 | `BelongsToSelect::isPreload()` | `isPreloaded()` |
 | `Select::relationship()` na prostém `Select` | `BelongsToSelect::relationship()` |
 | callback `BelongsToSelect::createOptionUsing()` s parametrem jiného jména než `$data` | `fn (array $data) => …` |
+| `CheckboxList::groups()`, `grouped()` / `getGroups()` | skupiny uvnitř `options()` / `getOptionSections()` |
 
 Dvě změny nejsou přejmenování a aplikace si jich může všimnout:
 

@@ -7,10 +7,10 @@
      site, which keeps the single Blade owner the two layouts share.
      `FormRenderCountTest` pins the per-option slope at zero.
 
-     Variables: $field, $wireAttr, $options, $gridClasses --}}
+     Variables: $field, $wireAttr, $options, $gridClasses, $descriptions (optional) --}}
 @php
     $disabledKeys = \NyonCode\WireForms\Support\OptionKey::set($field->getDisabledOptionValues());
-    $descriptions = $field->getDescriptions();
+    $descriptions ??= $field->getDescriptions();
 @endphp
 <div class="{{ $gridClasses }}">
     @foreach($options as $value => $label)
@@ -22,7 +22,7 @@
                 'flex-wrap' => $descriptions !== [],
                 'opacity-50' => $off && ! $field->isDisabled(),
             ])
-            @if($field->isSearchable()) x-show="matches(@js($label))" @endif
+            @if($field->isSearchable()) x-show="shows(@js((string) $value))" @endif
         >
             <input
                 type="checkbox"

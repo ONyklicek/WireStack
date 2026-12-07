@@ -110,6 +110,15 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ### Changed
 
+- **Grouped options are declared the same way on every choice field.** An entry of `options()` whose value is a
+  map is a group: its key is the heading, its entries the options under it. `Select` draws the headings in its
+  list, its touch sheet and as `<optgroup>` in the native control; `CheckboxList` draws them over its grid. A
+  grouped option is offered, validated and labelled like a flat one.
+- **`Select` takes `descriptions()`**, the line under an option that `Radio` and `CheckboxList` already had. The
+  combobox list and the touch sheet show it; the browser's own `<select>` has no room for it.
+- **A list's search reads more than the label.** In a `Select` and a `CheckboxList`, an option is found by its
+  label, its description and its group's heading, word by word: `users` keeps the Users group and
+  `users impersonate` the one row in it. A remote search is still answered by the server alone.
 - **A disabled or read-only field's value is not taken from the browser.** A value your own code sets on such a
   field through `$set` is written only when the field calls `->dehydrated()`, which opts it back in, browser
   value included. A layout's own `disabled()` now cascades into its fields.
@@ -159,6 +168,8 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ### Deprecated
 
+- **`CheckboxList::groups()`, `grouped()` and `getGroups()`** — pass the groups to `options()` and read them
+  with `getOptionSections()`. The old calls keep rendering and validating as before. Removed in 3.0.
 - **`BelongsToSelect::isPreload()`** — use `isPreloaded()`, the getter every select has. Removed in 3.0.
 - **`Select::relationship()` on a plain `Select`** — it was always ignored there and now raises a deprecation
   notice; use `BelongsToSelect`. Removed from `Select` in 3.0.
@@ -228,6 +239,9 @@ removed in 3.0.
 
 ### Fixed
 
+- **A grouped `CheckboxList`'s bulk toggles and chips see the grouped options.** With the options given only
+  through `groups()`, *Select all* selected nothing and the chips stayed empty. The toggles and chips also lost
+  every option whose key is a number, because a ticked box writes `"1"` and the list compared it with `1`.
 - **Choice field details.** A multiple `Select` labels its selection from one evaluation of its options instead
   of one per value. A `BelongsToSelect` search applies its 50-row limit after the scope and the search term, and
   a `MorphToSelect` shows the error of either half of its pair. A `CheckboxList`'s bulk toggles leave disabled

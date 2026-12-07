@@ -87,6 +87,7 @@ deprecations into failures. Rename at your own pace before 3.0.
 | `BelongsToSelect::isPreload()` | `isPreloaded()` |
 | `Select::relationship()` on a plain `Select` | `BelongsToSelect::relationship()` |
 | a `BelongsToSelect::createOptionUsing()` callback whose parameter is not named `$data` | `fn (array $data) => …` |
+| `CheckboxList::groups()`, `grouped()` / `getGroups()` | groups inside `options()` / `getOptionSections()` |
 
 Two changes are not a rename, and an app may notice them:
 

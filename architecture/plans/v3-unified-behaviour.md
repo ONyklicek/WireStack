@@ -551,3 +551,4 @@ Každý alias hlásí `E_USER_DEPRECATED` přes `Deprecation::method()`.
 | `BelongsToSelect::isPreload()` | `isPreloaded()` |
 | `Select::relationship()` na prostém `Select` | `BelongsToSelect::relationship()` |
 | callback `BelongsToSelect::createOptionUsing()` s parametrem jiného jména než `$data` | `fn (array $data) => …` přes `evaluate()` |
+| `CheckboxList::groups()`, `grouped()`, `getGroups()` | skupiny uvnitř `options()`, `getOptionSections()` |
