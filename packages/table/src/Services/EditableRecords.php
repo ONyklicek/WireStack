@@ -6,6 +6,7 @@ namespace NyonCode\WireTable\Services;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use NyonCode\WireCore\Foundation\Support\RowLock;
 use NyonCode\WireTable\Table;
 
 /**
@@ -40,7 +41,9 @@ final class EditableRecords
             $query->withoutGlobalScope(SoftDeletingScope::class);
         }
 
-        $query->whereIn($query->getModel()->getQualifiedKeyName(), array_values(array_unique($keys)))->lockForUpdate();
+        // RowLock: a table sorted or filtered by a relation carries an outer
+        // join, and PostgreSQL refuses a plain FOR UPDATE over one.
+        RowLock::forUpdate($query->whereIn($query->getModel()->getQualifiedKeyName(), array_values(array_unique($keys))));
 
         $records = [];
 

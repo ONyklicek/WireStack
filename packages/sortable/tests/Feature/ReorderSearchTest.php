@@ -188,6 +188,10 @@ it('falls back to the sent positions when the order column holds nothing to reus
         ['value' => 1, 'order' => 2],
     ]);
 
-    expect(RsTask::find(2)->sort_order)->toBe(1)
-        ->and(RsTask::find(1)->sort_order)->toBe(2);
+    // Relative, not absolute: where the empty values sort is the database's
+    // call (first on SQLite and MySQL, last on PostgreSQL), and the renumber
+    // follows the order the table shows.
+    expect(RsTask::find(2)->sort_order)->not->toBeNull()
+        ->and(RsTask::find(1)->sort_order)->not->toBeNull()
+        ->and(RsTask::find(2)->sort_order)->toBeLessThan(RsTask::find(1)->sort_order);
 });

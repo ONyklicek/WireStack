@@ -239,6 +239,9 @@ removed in 3.0.
 
 ### Fixed
 
+- **Inline edits, row drags and board moves work on PostgreSQL over a joined table.** A table sorted or filtered
+  by a relation reads through an outer join, and PostgreSQL refuses `FOR UPDATE` over one, so the write failed on
+  that database only. The lock now names the model's own table there.
 - **A grouped `CheckboxList`'s bulk toggles and chips see the grouped options.** With the options given only
   through `groups()`, *Select all* selected nothing and the chips stayed empty. The toggles and chips also lost
   every option whose key is a number, because a ticked box writes `"1"` and the list compared it with `1`.

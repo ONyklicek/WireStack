@@ -244,7 +244,7 @@ it('locks a paste\'s rows in one query, not one per cell', function () {
         ['column' => 'name', 'value' => 'c', 'records' => ['4' => null]],
     ]);
 
-    expect(CwhRow::whereIn('id', [1, 3, 4])->pluck('name')->all())->toBe(['a', 'b', 'c'])
+    expect(CwhRow::whereIn('id', [1, 3, 4])->orderBy('id')->pluck('name')->all())->toBe(['a', 'b', 'c'])
         ->and($selects)->toBe(1);
 });
 

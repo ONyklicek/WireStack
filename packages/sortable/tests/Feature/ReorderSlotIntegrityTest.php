@@ -116,14 +116,17 @@ it('keeps every other row in place when a null slot forces a renumber', function
     $before = rsiVisualOrder();
     $position = array_search(3, $before, true);
 
-    // Move row 3 one step down, past whatever follows it.
+    // Swap row 3 with a neighbour. Where an empty value sorts is the
+    // database's call — first on SQLite and MySQL, last on PostgreSQL — so the
+    // neighbour is the next row, or the previous one when row 3 is last.
+    $first = $position + 1 < count($before) ? $position : $position - 1;
     $after = $before;
-    [$after[$position], $after[$position + 1]] = [$after[$position + 1], $after[$position]];
+    [$after[$first], $after[$first + 1]] = [$after[$first + 1], $after[$first]];
 
     (new RsiHost)->reorderRows(array_map(
         fn (int $id, int $i) => ['value' => $id, 'order' => $i + 1],
-        [$after[$position], $after[$position + 1]],
-        [$position, $position + 1],
+        [$after[$first], $after[$first + 1]],
+        [$first, $first + 1],
     ));
 
     expect(rsiVisualOrder())->toBe($after)

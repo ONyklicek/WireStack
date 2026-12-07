@@ -6,6 +6,7 @@ namespace NyonCode\WireSortable\Actions;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use NyonCode\WireCore\Foundation\Support\RowLock;
 use NyonCode\WireSortable\Support\OrderWriter;
 
 /**
@@ -47,10 +48,9 @@ final class ReorderRows
         }
 
         $scope->getModel()->getConnection()->transaction(function () use ($scope, $orderColumn, $primaryKey, $keys): void {
-            $existing = (clone $scope)
-                ->reorder()
-                ->whereIn($primaryKey, $keys)
-                ->lockForUpdate()
+            // RowLock: the table's query may carry a relation's outer join,
+            // over which PostgreSQL refuses a plain FOR UPDATE.
+            $existing = RowLock::forUpdate((clone $scope)->reorder()->whereIn($primaryKey, $keys))
                 ->pluck($orderColumn, $primaryKey);
 
             // The dragged keys that survived the scope, still in their new
@@ -120,10 +120,7 @@ final class ReorderRows
      */
     private function renumber(Builder $scope, string $orderColumn, string $primaryKey, array $targets): array
     {
-        $current = (clone $scope)
-            ->reorder($orderColumn)
-            ->orderBy($primaryKey)
-            ->lockForUpdate()
+        $current = RowLock::forUpdate((clone $scope)->reorder($orderColumn)->orderBy($primaryKey))
             ->pluck($orderColumn, $primaryKey)
             ->all();
 

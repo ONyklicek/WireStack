@@ -6,6 +6,7 @@ namespace NyonCode\WireSortable\Board\Actions;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use NyonCode\WireCore\Foundation\Support\RowLock;
 use NyonCode\WireSortable\Board\Board;
 use NyonCode\WireSortable\Support\OrderWriter;
 
@@ -47,11 +48,12 @@ final class MoveBoardCard
 
             $keyName = $record->getKeyName();
 
+            // RowLock: a board's query may carry a relation's outer join, over
+            // which PostgreSQL refuses a plain FOR UPDATE.
             /** @var array<array-key, mixed> $siblings key => current position, in lane order */
-            $siblings = $board->getQuery()
+            $siblings = RowLock::forUpdate($board->getQuery()
                 ->where($board->getGroupBy(), $lane)
-                ->whereKeyNot($record->getKey())
-                ->lockForUpdate()
+                ->whereKeyNot($record->getKey()))
                 ->pluck($column, $keyName)
                 ->all();
 
