@@ -84,9 +84,4 @@ class HeaderAction extends BaseAction implements RendersAsMenuItem
             'click' => $click ?? new MountActionClickResolver,
         ])->render();
     }
-
-    public function toHtml(): string
-    {
-        return $this->render();
-    }
 }

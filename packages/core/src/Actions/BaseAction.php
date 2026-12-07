@@ -206,8 +206,33 @@ abstract class BaseAction implements ActionContract, Htmlable
         return HasSize::getButtonSizeClasses($size, $isIconButton);
     }
 
-    public function toHtml(): string
+    /**
+     * Render this action on its own, with no host-supplied record or click.
+     *
+     * Each kind owns its markup — a row action the canonical button, a header
+     * or bulk action its toolbar button — so this is where that path is named
+     * once, and {@see toHtml()} goes through it rather than beside it.
+     *
+     * Not abstract: an application's own BaseAction subclass written before
+     * this existed keeps working, and draws what it drew before — nothing.
+     */
+    public function render(): string
     {
         return '';
+    }
+
+    /**
+     * The same markup as {@see render()}, so an action can be echoed —
+     * `{{ $action }}` in Blade, or handed to any slot that takes an Htmlable.
+     *
+     * The button it draws calls the host by the action's NAME — an `Action`
+     * renders `mountAction('…')`, a header or bulk action the table's own
+     * methods — so the click does something only on a host that can find that
+     * name again: `WithActions` whose `actions()` lists it, a panel page, or
+     * the table. The markup carries no closure; the host runs the action.
+     */
+    public function toHtml(): string
+    {
+        return $this->render();
     }
 }

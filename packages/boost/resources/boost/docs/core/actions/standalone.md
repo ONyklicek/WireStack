@@ -60,6 +60,12 @@ class EditPanel extends Component
 <x-wire-actions::modal-host :component="$this" />
 ```
 
+An action is `Htmlable`, so it also draws where it is only echoed —
+`{{ $this->editOfferAction() }}`, or an action handed to a slot such as an
+[empty state](../schema/empty-state.md)'s buttons. That is the same button
+`render()` draws, and it carries the action's name, not the action: the click
+runs only because `actions()` lists `editOffer`, where `mountAction()` finds it.
+
 The trait adds these Livewire methods:
 
 | Method | Purpose |

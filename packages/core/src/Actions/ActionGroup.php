@@ -611,8 +611,12 @@ class ActionGroup implements Htmlable
         ])->render();
     }
 
+    /**
+     * The same markup as {@see render()}, record-less, with each item's default
+     * click — so a group echoes like any one of its actions.
+     */
     public function toHtml(): string
     {
-        return '';
+        return $this->render();
     }
 }

@@ -60,6 +60,12 @@ class EditPanel extends Component
 <x-wire-actions::modal-host :component="$this" />
 ```
 
+Akce je `Htmlable`, takže se nakreslí i tam, kde se jen vypíše —
+`{{ $this->editOfferAction() }}`, nebo akce předaná do slotu, třeba do tlačítek
+[empty state](../schema/empty-state.md). Je to totéž tlačítko, které kreslí
+`render()`, a nese jméno akce, ne akci samotnou: kliknutí ji spustí jen proto, že
+`actions()` uvádí `editOffer`, kde ji `mountAction()` najde.
+
 Trait přidává tyto Livewire metody:
 
 | Metoda | Účel |

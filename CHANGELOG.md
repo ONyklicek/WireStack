@@ -239,6 +239,11 @@ removed in 3.0.
 
 ### Fixed
 
+- **An echoed action draws its button.** `Action` and `ActionGroup` are `Htmlable`, but `toHtml()` returned an
+  empty string, so `{{ $action }}` and an action given to an empty state's `actions()` drew nothing while
+  `render()` drew the button. `toHtml()` now returns what `render()` does. The button calls `mountAction()` by
+  name, so its click runs only on a host that declares the action, such as `actions()` on a `WithActions`
+  component.
 - **Inline edits, row drags and board moves work on PostgreSQL over a joined table.** A table sorted or filtered
   by a relation reads through an outer join, and PostgreSQL refuses `FOR UPDATE` over one, so the write failed on
   that database only. The lock now names the model's own table there.
