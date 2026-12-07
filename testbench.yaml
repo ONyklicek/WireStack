@@ -52,6 +52,9 @@ workbench:
     # they would collide with the installer publishing the same files.
     - workbench:publish-package-migrations
     - migrate-fresh
+    # The media previews serve thumbnails and originals from `/storage/…`; without
+    # the link every one of them is a 404 and the media drivers read a broken image.
+    - storage:link
   assets:
     - laravel-assets
   sync:

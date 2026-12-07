@@ -95,6 +95,20 @@ const wireNavFilter = () => ({
         this.$refs.filter?.focus();
     },
 
+    /**
+     * Escape in the field: a filter to clear is cleared, and the key stops
+     * there. An empty field has nothing to clear, so the key goes on to close
+     * the drawer, as it does from every other control in it; stopping it here
+     * left a keyboard user in an open drawer with no way out but Tab.
+     */
+    escape(event) {
+        if (this.query === '') return;
+
+        event.preventDefault();
+        event.stopPropagation();
+        this.clear();
+    },
+
     /** Escape clears, and gives the keyboard back to the list. */
     clear() {
         this.query = '';

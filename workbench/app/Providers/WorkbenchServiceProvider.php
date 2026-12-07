@@ -204,7 +204,12 @@ class WorkbenchServiceProvider extends ServiceProvider
         // else can keep using the IP, and both origins are allowed so a session
         // started on either is accepted.
         config()->set('passkeys.relying_party_id', 'localhost');
-        config()->set('passkeys.allowed_origins', ['http://localhost:8085', 'http://127.0.0.1:8085']);
+        // On the port it is served on: the driver sweep moves the server with
+        // PREVIEW_PORT, and an origin pinned to 8085 refused every ceremony there.
+        // Read from the dev server itself — the request Laravel holds while the
+        // providers boot is a stand-in for localhost:8000, not the one coming in.
+        $port = PHP_SAPI === 'cli-server' ? (int) ($_SERVER['SERVER_PORT'] ?? 8085) : 8085;
+        config()->set('passkeys.allowed_origins', ["http://localhost:{$port}", "http://127.0.0.1:{$port}"]);
         // The management routes sit behind `password.confirm` by default, which
         // is right for an application and would put a password screen in front of
         // every preview of the card.
