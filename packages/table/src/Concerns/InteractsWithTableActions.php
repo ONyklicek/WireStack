@@ -24,6 +24,7 @@ use NyonCode\WireCore\Notifications\NotificationAction;
 use NyonCode\WireCore\Notifications\NotificationManager;
 use NyonCode\WireTable\Columns\SelectColumn;
 use NyonCode\WireTable\Support\SubRowKey;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Backing the shared action engine with the table's state container.
@@ -561,12 +562,12 @@ trait InteractsWithTableActions
      * calls the `*WithData()` method with `confirmed: true`. The parameter
      * stays for the signature.
      */
-    public function executeTableAction(string $recordKey, string $actionName, bool $confirmed = false): void
+    public function executeTableAction(string $recordKey, string $actionName, bool $confirmed = false): ?Response
     {
         $action = $this->findRowAction($actionName, $recordKey);
 
         if (! $action) {
-            return;
+            return null;
         }
 
         // Through the source, and unwrapped straight away: the framework
@@ -579,10 +580,10 @@ trait InteractsWithTableActions
         // openActionModal(). A bulk action is deliberately not covered: it acts
         // on a selection, which is governed by selectable() instead.
         if (! $record || $this->isRowActionLocked($recordKey, $record) || ! $action->canExecute($record)) {
-            return;
+            return null;
         }
 
-        $this->executeActionPipeline($action, [
+        return $this->executeActionPipeline($action, [
             'record' => $record,
             'data' => [],
         ], $recordKey, 'row');

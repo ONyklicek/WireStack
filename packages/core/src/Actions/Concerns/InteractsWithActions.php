@@ -38,6 +38,7 @@ use NyonCode\WireCore\Infolists\Infolist;
 use NyonCode\WireCore\Modals\ModalStack;
 use NyonCode\WireCore\Notifications\Notification;
 use NyonCode\WireCore\Notifications\NotificationManager;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Canonical, form-agnostic action runtime shared by every action host
@@ -137,12 +138,12 @@ trait InteractsWithActions
      *
      * @param  array<string, mixed>  $haltContext  The halt's stored `context` bag.
      */
-    protected function withHaltConfirmContext(array $haltContext, Closure $execute): void
+    protected function withHaltConfirmContext(array $haltContext, Closure $execute): mixed
     {
         $this->runBeforeCallbacksOnConfirm = ($haltContext['skipBeforeOnConfirm'] ?? true) === false;
 
         try {
-            $execute();
+            return $execute();
         } finally {
             $this->runBeforeCallbacksOnConfirm = false;
         }
@@ -581,6 +582,10 @@ trait InteractsWithActions
      * @param  string  $haltKey  Key for the halt modal ('__bulk__', '__header__', or a record key)
      * @param  string  $actionType  'row', 'bulk', or 'header'
      * @param  bool  $confirmed  Whether this is a confirmed re-execution
+     * @return Response|null The file the callback returned for the browser to
+     *                       download. Livewire delivers a download only from the
+     *                       return value of the method the browser called, so
+     *                       every public entry point that reaches this returns it.
      */
     protected function executeActionPipeline(
         mixed $action,
@@ -588,12 +593,12 @@ trait InteractsWithActions
         string $haltKey,
         string $actionType,
         bool $confirmed = false,
-    ): void {
+    ): ?Response {
         // A disabled action is shown but must not run: the button only looks
         // inert, and a crafted `wire:click` (or a stale one, rendered before the
         // action turned disabled) reaches this pipeline all the same.
         if (method_exists($action, 'isDisabled') && $action->isDisabled($payload['record'] ?? null)) {
-            return;
+            return null;
         }
 
         $data = $payload['data'] ?? [];
@@ -646,7 +651,7 @@ trait InteractsWithActions
         if (method_exists($action, 'isQueued') && $action->isQueued()) {
             $this->dispatchQueuedAction($action, $recordIds, $data);
 
-            return;
+            return null;
         }
 
         // Build ActionContext
@@ -735,7 +740,7 @@ trait InteractsWithActions
                 return ActionResult::halt();
             }
 
-            return $result instanceof ActionResult ? $result : ActionResult::success();
+            return ActionResult::from($result);
         };
 
         // Execute through Core ActionPipeline
@@ -747,7 +752,7 @@ trait InteractsWithActions
         if ($pendingHalt instanceof ActionHalt) {
             $this->showHaltModal($haltKey, $action->getName(), $pendingHalt, $data, $actionType);
 
-            return;
+            return null;
         }
 
         // Resulting notification: an explicit ActionResult notification wins;
@@ -828,6 +833,8 @@ trait InteractsWithActions
 
         // Dispatch ActionExecuted event
         event(new ActionExecuted($sourceId, $action->getName(), $recordIds, $pipelineResult->isSuccess()));
+
+        return $pipelineResult->download;
     }
 
     /**

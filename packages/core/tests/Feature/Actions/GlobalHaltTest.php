@@ -6,6 +6,8 @@ use Livewire\Component;
 use Livewire\Livewire;
 use NyonCode\WireCore\Actions\ActionHalt;
 use NyonCode\WireCore\Actions\Concerns\InteractsWithHalt;
+use Symfony\Component\HttpFoundation\RedirectResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * A halt without the action pipeline.
@@ -49,6 +51,38 @@ class PlainHaltHost extends Component
     public function closeConfirmed(array $data, array $arguments): void
     {
         $this->log = 'closed:'.($data['reason'] ?? '');
+    }
+
+    /** Names a method the browser could not call — a mistake in the host's own code. */
+    public function hide(): void
+    {
+        $this->halt(ActionHalt::make()->heading('Hide?'), then: 'secret');
+    }
+
+    /** Continues into a method that hands back a file. */
+    public function report(): void
+    {
+        $this->halt(ActionHalt::make()->heading('Download it?'), then: 'reportConfirmed');
+    }
+
+    /** Continues into a method that sends the user elsewhere. */
+    public function leave(): void
+    {
+        $this->halt(ActionHalt::make()->heading('Leave?'), then: 'leaveConfirmed');
+    }
+
+    /** @param array<string, mixed> $data */
+    public function reportConfirmed(array $data, array $arguments): StreamedResponse
+    {
+        return response()->streamDownload(function (): void {
+            echo 'report';
+        }, 'report.txt');
+    }
+
+    /** @param array<string, mixed> $data */
+    public function leaveConfirmed(array $data, array $arguments): RedirectResponse
+    {
+        return new RedirectResponse('/elsewhere');
     }
 
     /** Never reachable from a confirmation: the browser cannot call it either. */
@@ -134,4 +168,28 @@ it('refuses to resume into a method the browser could not have called itself', f
         ->set('mountedHalt.then', 'secret')
         ->call('submitHaltModal')
         ->assertSet('log', '');
+});
+
+it('downloads the file the resumed method returns', function () {
+    Livewire::test(PlainHaltHost::class)
+        ->call('report')
+        ->assertNoFileDownloaded()
+        ->call('submitHaltModal')
+        ->assertFileDownloaded('report.txt', 'report');
+});
+
+it('follows a redirect response the resumed method returns', function () {
+    Livewire::test(PlainHaltHost::class)
+        ->call('leave')
+        ->call('submitHaltModal')
+        ->assertRedirect('/elsewhere');
+});
+
+it('resumes into nothing when the host itself named a method it may not reach', function () {
+    // Sealed by the server, so the refusal is the resume's own, not the seal's.
+    Livewire::test(PlainHaltHost::class)
+        ->call('hide')
+        ->call('submitHaltModal')
+        ->assertSet('log', '')
+        ->assertNoFileDownloaded();
 });

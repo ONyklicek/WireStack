@@ -10,6 +10,7 @@ use NyonCode\WireCore\Actions\BaseAction;
 use NyonCode\WireCore\Foundation\Attributes\ServerOnly;
 use NyonCode\WireCore\Foundation\Support\RecordVersion;
 use NyonCode\WireCore\Notifications\Notification;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * The table's action-modal endpoints.
@@ -35,35 +36,36 @@ trait InteractsWithTableModals
      * calls the `*WithData()` method with `confirmed: true`. The parameter
      * stays for the signature.
      */
-    public function executeBulkAction(string $actionName, bool $confirmed = false): void
+    public function executeBulkAction(string $actionName, bool $confirmed = false): ?Response
     {
         $action = $this->findBulkAction($actionName);
 
         if (! $action || ! $action->canExecute()) {
-            return;
+            return null;
         }
 
         if ($this->getSelectedRecordsCount() === 0) {
-            return;
+            return null;
         }
 
         // An "all matching" selection is a query: it may be far larger than one
         // request can turn into models. Refusing out loud beats dying halfway
         // through the set, or acting on a silently truncated one.
         if ($this->refuseOversizedBulkSelection()) {
-            return;
+            return null;
         }
 
-        $this->executeActionPipeline($action, [
+        return $this->executeActionPipeline($action, [
             'records' => $this->getSelectedRecords(),
             'data' => [],
         ], '__bulk__', 'bulk');
     }
 
     /**
-     * Submit action modal (execute action with form data)
+     * Submit action modal (execute action with form data). A file the action
+     * returned comes back so Livewire sends it to the browser.
      */
-    public function submitActionModal(): void
+    public function submitActionModal(): ?Response
     {
         $isHeaderAction = (bool) $this->getMountedActionState('isHeaderAction');
         $isBulkAction = (bool) $this->getMountedActionState('isBulk');
@@ -73,7 +75,7 @@ trait InteractsWithTableModals
         if (! $actionName) {
             $this->closeActionModal();
 
-            return;
+            return null;
         }
 
         // Resolve + validate the active (top) frame's form; the form-hosting
@@ -84,7 +86,7 @@ trait InteractsWithTableModals
         if (! $action) {
             $this->closeActionModal();
 
-            return;
+            return null;
         }
 
         $this->validateMountedActionForm();
@@ -97,17 +99,11 @@ trait InteractsWithTableModals
         $stackVersionBefore = $this->actionStackVersion;
 
         // Execute action
-        if ($isHeaderAction) {
-            $this->executeHeaderActionWithData($actionName, $formData);
-        } elseif ($isBulkAction) {
-            $this->executeBulkActionWithData($actionName, $formData);
-        } else {
-            $this->executeTableActionWithData(
-                $recordKey,
-                $actionName,
-                $formData,
-            );
-        }
+        $download = match (true) {
+            $isHeaderAction => $this->executeHeaderActionWithData($actionName, $formData),
+            $isBulkAction => $this->executeBulkActionWithData($actionName, $formData),
+            default => $this->executeTableActionWithData($recordKey, $actionName, $formData),
+        };
 
         // Auto-close only if the callback left the stack alone. If it opened a
         // nested modal, closed itself via $close(), or replaced this one, the
@@ -115,6 +111,8 @@ trait InteractsWithTableModals
         if ($this->actionStackVersion === $stackVersionBefore) {
             $this->closeActionModal();
         }
+
+        return $download;
     }
 
     /**
@@ -275,15 +273,15 @@ trait InteractsWithTableModals
      * Execute header action with form data
      */
     #[ServerOnly]
-    public function executeHeaderActionWithData(string $actionName, array $data = [], bool $confirmed = false): void
+    public function executeHeaderActionWithData(string $actionName, array $data = [], bool $confirmed = false): ?Response
     {
         $action = $this->findHeaderAction($actionName);
 
         if (! $action || ! $action->canExecute()) {
-            return;
+            return null;
         }
 
-        $this->executeActionPipeline($action, [
+        return $this->executeActionPipeline($action, [
             'data' => $data,
         ], '__header__', 'header', $confirmed);
     }
@@ -292,23 +290,23 @@ trait InteractsWithTableModals
      * Execute bulk action with form data
      */
     #[ServerOnly]
-    public function executeBulkActionWithData(string $actionName, array $data = [], bool $confirmed = false): void
+    public function executeBulkActionWithData(string $actionName, array $data = [], bool $confirmed = false): ?Response
     {
         $action = $this->findBulkAction($actionName);
 
         if (! $action || ! $action->canExecute()) {
-            return;
+            return null;
         }
 
         if ($this->getSelectedRecordsCount() === 0) {
-            return;
+            return null;
         }
 
         if ($this->refuseOversizedBulkSelection()) {
-            return;
+            return null;
         }
 
-        $this->executeActionPipeline($action, [
+        return $this->executeActionPipeline($action, [
             'records' => $this->getSelectedRecords(),
             'data' => $data,
         ], '__bulk__', 'bulk', $confirmed);
@@ -341,11 +339,11 @@ trait InteractsWithTableModals
         string $actionName,
         array $data = [],
         bool $confirmed = false,
-    ): void {
+    ): ?Response {
         $action = $this->findRowAction($actionName, $recordKey);
 
         if (! $action) {
-            return;
+            return null;
         }
 
         $record = $this->resolveRowActionRecord($recordKey);
@@ -354,14 +352,14 @@ trait InteractsWithTableModals
         // is a public entry point too, and a forged call with data must not
         // reach a row (or a sub-row of a row) whose actions are withheld.
         if (! $record || $this->isRowActionLocked($recordKey, $record) || ! $action->canExecute($record)) {
-            return;
+            return null;
         }
 
         if ($this->refuseStaleActionRecord($action, $record)) {
-            return;
+            return null;
         }
 
-        $this->executeActionPipeline($action, [
+        return $this->executeActionPipeline($action, [
             'record' => $record,
             'data' => $data,
         ], $recordKey, 'row', $confirmed);

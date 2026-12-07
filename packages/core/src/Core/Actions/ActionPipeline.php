@@ -58,9 +58,7 @@ final class ActionPipeline
         $stages = $this->resolveStages();
 
         $terminal = function (ActionContext $ctx) use ($action): ActionResult {
-            $result = $action($ctx);
-
-            return $result instanceof ActionResult ? $result : ActionResult::success();
+            return ActionResult::from($action($ctx));
         };
 
         $pipeline = array_reduce(

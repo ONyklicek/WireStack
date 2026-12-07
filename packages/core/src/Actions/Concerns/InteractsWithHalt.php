@@ -8,9 +8,11 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 use NyonCode\WireCore\Actions\ActionHalt;
 use NyonCode\WireCore\Actions\Support\HaltRender;
+use NyonCode\WireCore\Core\Actions\ActionResult;
 use NyonCode\WireCore\Core\Validation\ValidationPipeline;
 use NyonCode\WireCore\Foundation\Support\StateSeal;
 use ReflectionMethod;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * A halt on any component: stop, ask, and go on where you stopped.
@@ -177,11 +179,13 @@ trait InteractsWithHalt
      * raise the next halt on top of the state this one just cleared.
      *
      * @param  array<string, mixed>  $formData  Escape hatch for a caller submitting from code.
+     * @return Response|null The file the resumed action returned, handed back so
+     *                       Livewire delivers it to the browser.
      */
-    public function submitHaltModal(array $formData = []): void
+    public function submitHaltModal(array $formData = []): ?Response
     {
         if (! $this->hasPendingHalt()) {
-            return;
+            return null;
         }
 
         // The halt's state is public — the dialog binds its open flag and
@@ -191,7 +195,7 @@ trait InteractsWithHalt
         if (! StateSeal::verify($this->getHaltModalState('seal'), $this->haltSealPayload(), $this->haltSealScope())) {
             $this->closeHaltModal();
 
-            return;
+            return null;
         }
 
         $config = $this->getHaltModalData();
@@ -212,13 +216,15 @@ trait InteractsWithHalt
 
         $this->closeHaltModal();
 
-        $this->resumeHalt($resume, $data);
+        $download = $this->resumeHalt($resume, $data);
 
         $redirect = $context['redirectAfterConfirm'] ?? null;
 
         if (is_string($redirect) && $redirect !== '') {
             $this->redirect($redirect);
         }
+
+        return $download;
     }
 
     /**
@@ -304,18 +310,28 @@ trait InteractsWithHalt
      * collected. A host that halted an *action* overrides this to re-execute
      * that action with `$confirmed` true instead.
      *
+     * What the resumed method returns is read the way an action callback's
+     * return is read ({@see ActionResult::from()}): a file comes back to be
+     * downloaded, a redirect is followed.
+     *
      * @param  array<string, mixed>  $resume
      * @param  array<string, mixed>  $data
      */
-    protected function resumeHalt(array $resume, array $data): void
+    protected function resumeHalt(array $resume, array $data): ?Response
     {
         $then = $resume['then'] ?? null;
 
         if (! is_string($then) || ! $this->isResumableHaltMethod($then)) {
-            return;
+            return null;
         }
 
-        $this->{$then}($data, (array) ($resume['arguments'] ?? []));
+        $result = ActionResult::from($this->{$then}($data, (array) ($resume['arguments'] ?? [])));
+
+        if ($result->shouldRedirect()) {
+            $this->redirect($result->redirect);
+        }
+
+        return $result->download;
     }
 
     /**

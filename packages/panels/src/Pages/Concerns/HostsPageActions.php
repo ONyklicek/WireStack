@@ -8,6 +8,7 @@ use NyonCode\WireCore\Actions\Action;
 use NyonCode\WireCore\Actions\Contracts\ResolvesActionClick;
 use NyonCode\WireCore\Actions\Support\MountActionClickResolver;
 use NyonCode\WireForms\Concerns\WithActions;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * The action engine for a page that has no table to borrow one from.
@@ -62,13 +63,13 @@ trait HostsPageActions
      *
      * @param  array<string, mixed>  $arguments
      */
-    public function mountAction(string $name, array $arguments = []): void
+    public function mountAction(string $name, array $arguments = []): ?Response
     {
         if (! array_key_exists('record', $arguments) && ($record = $this->headerActionRecord()) !== null) {
             $arguments['record'] = $record;
         }
 
-        $this->mountActionOnHost($name, $arguments);
+        return $this->mountActionOnHost($name, $arguments);
     }
 
     /** A header action first, then whatever the page's `actions()` declares. */

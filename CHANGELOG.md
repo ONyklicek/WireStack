@@ -239,6 +239,7 @@ removed in 3.0.
 
 ### Fixed
 
+- **A file an action returns is downloaded, and the toolbar's Export button exports.** A callback returning `response()->download()`, `streamDownload()` or `Storage::download()` had its file thrown away on every surface — row, bulk and header actions, a modal submit, a confirmed halt, a standalone `WithActions` host — and a returned `RedirectResponse` was not followed. `ExportAction` had no callback at all; it now asks for one of its formats and downloads through `exportTable()`.
 - **Inline edits, row drags and board moves work on PostgreSQL over a joined table.** A table sorted or filtered
   by a relation reads through an outer join, and PostgreSQL refuses `FOR UPDATE` over one, so the write failed on
   that database only. The lock now names the model's own table there.

@@ -64,7 +64,24 @@ public function table(Table $table): Table
 }
 ```
 
-The download still happens through `exportTable('csv')`, `exportTable('xlsx')`, or `exportTable('pdf')`. The first `ExportAction` on the table provides the default export settings.
+The action is also the button. Clicking it opens a modal that asks for one of
+its `formats()`, the first one preselected, and downloads the file through
+`exportTable()` — so the toolbar button and a hand-wired
+`wire:click="exportTable('csv')"` produce the same file and answer to the same
+checks. With `requiresConfirmation(false)` the click skips the modal and
+downloads the first format straight away, which is what a single-format export
+usually wants:
+
+```php
+ExportAction::makeExport()
+    ->formats([ExportFormat::Csv])
+    ->requiresConfirmation(false), // one format, nothing to ask
+```
+
+The first `ExportAction` on the table provides the default export settings for
+every route to a download, your own buttons included. It belongs in a table's
+`headerActions()`: clicked on a component with no table — a page header, say —
+it throws an `ExportException` rather than doing nothing.
 
 ### Who may export
 
