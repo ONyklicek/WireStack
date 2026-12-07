@@ -239,6 +239,10 @@ removed in 3.0.
 
 ### Fixed
 
+- **Picking or clearing a form `Select` or a table filter no longer throws in the browser.** Since 2.10.0 every
+  combobox that holds its own value (a `Select` bound to a Livewire property, a select or ternary filter, a column
+  filter) called a hand-off that only an editable table cell has. Every single pick and every clear logged
+  `commit is not a function`. The value was saved all the same; the console is now clean.
 - **Saving and leaving at once no longer fills the console with errors.** A save still in flight when the
   page changed was morphed over the old page after Alpine had torn it down, and every component with state on it
   threw from a binding (`display is not defined` from the time wheel, `typing is not defined` from the date
