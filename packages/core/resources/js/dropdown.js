@@ -936,6 +936,13 @@ const wireEditableCell = (config = {}) => ({
         if (config.saveOnEnter && this.dirty) this.save()
     },
     onEscape() {
+        // Nothing to revert while a write is out: the cell is only readonly and
+        // keeps the focus, so Escape still lands here. Putting serverValue back
+        // would show the old value over the one being saved (the answer updates
+        // serverValue alone, and syncFromServer() waits for the save), and leave
+        // the cell dirty, so the next blur or Enter would write the old one back.
+        if (this.saving) return
+
         this.value = this.serverValue
         this.error = null
         this.$refs.input?.blur()

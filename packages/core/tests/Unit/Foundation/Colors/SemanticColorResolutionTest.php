@@ -48,6 +48,17 @@ it('still fills a footer action that names a hue', function () {
         ->and(Palette::getModalFooterActionClasses('danger', outlined: true))->toContain('border-red-700');
 });
 
+it('draws an outlined white footer action in ink the modal panel can show', function () {
+    // The footer sits on a white panel (gray-700 in dark mode); white ink and a
+    // white border there are invisible, and gray-900 on gray-700 barely reads.
+    $classes = explode(' ', Palette::getModalFooterActionClasses('white', outlined: true));
+
+    expect($classes)->toContain('bg-white', 'dark:bg-gray-700', 'border-gray-900', 'text-gray-900', 'dark:border-white', 'dark:text-white')
+        ->and($classes)->not->toContain('text-white')
+        ->and($classes)->not->toContain('border-white')
+        ->and($classes)->not->toContain('dark:text-gray-900');
+});
+
 it('gives a neutral action a primary modal submit, on purpose', function () {
     // A gray "Export" is quiet in the toolbar; the button that confirms the
     // export is still the one thing its dialog asks for.

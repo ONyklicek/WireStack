@@ -6,6 +6,28 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ### Fixed
 
+- **Appending to a state container no longer overwrites an existing entry.** `$state[] = $value` took
+  the number of entries as its index, so on `[1 => 'existing']` it replaced `existing`, and after an
+  `unset()` in the middle of a list it replaced the last entry. An append now takes the index after the
+  highest integer key, as a PHP array would, and is still tracked as a change.
+- **A Laravel closure rule works whatever its third parameter is called.** A field told a closure rule from a
+  closure that builds the rule only by a parameter named `$fail`, so `function ($attribute, $value, $reject)`
+  was called as a builder and the form died with "Unable to resolve dependency". A closure with exactly three
+  parameters, none of which the field can supply, is now handed to the validator as a rule. A closure that
+  asks only for `$get`, `$set`, `$state` and the like is still called to build the rule.
+- **An outlined white button in a modal footer can be seen.** `ModalFooterAction::make()->color('white')->outlined()`
+  drew white text and a white border on the modal's white panel, so the button was invisible in light mode and
+  dark gray on dark gray in dark mode. It now has gray-900 text and border in light mode and white in dark mode.
+- **`wire-admin:install` no longer overwrites a `ShowOverview` page the application wrote itself.** The step
+  that writes the overview dashboard checked only for `app/Dashboards/OverviewDashboard.php`, then wrote that and
+  `app/Livewire/Dashboards/ShowOverview.php`, replacing a page of the same name the application already had. If
+  either file exists, neither is written now, and a dashboard that was not written is not registered either.
+- **Escape pressed while an editable text cell is saving no longer brings the old value back.** The cell stays
+  focused while it saves, so Escape still reached it and put back the value from before the edit. The save then
+  went through, but the cell kept showing the old value, and the next Enter or blur wrote that old value back over
+  the new one. Escape now does nothing until the save has finished. This applies to editable text columns and to
+  editable text entries.
+- **A tour's "Later" count no longer loses a postponement saved by a request running at the same time.**
 - **A table over a collection sorts large whole numbers exactly.** Numbers were compared as floats, which hold
   only 53 bits, so 9007199254740992 and 9007199254740993 — as ints or as digit strings, the way a long id
   often arrives from JSON — compared equal, and their rows came out in whatever order the sort left them,

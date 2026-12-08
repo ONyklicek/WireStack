@@ -23,7 +23,8 @@ import { openPage, checker, sleep, until } from './lib/cdp.mjs';
  *   1. two cells of one row committed one after the other both land — the
  *      second in a request of its own, not bundled with the first;
  *   2. the cell whose write is out is locked — readonly, not disabled, so the
- *      focus stays — keystrokes and a second commit do not get in, a select
+ *      focus stays — keystrokes and a second commit do not get in, Escape
+ *      does not put the old value back over the one being saved, a select
  *      changed meanwhile is put back, and the row's other cells stay free;
  *   3. somebody else's write landing between the user's two writes is still
  *      refused: the queue forgives the user's own writes, nobody else's.
@@ -168,6 +169,43 @@ try {
   check('…and holds what was written', two.email.serverValue === firstValue && ! two.email.error && db1('email') === firstValue,
     `${JSON.stringify(two.email)} db=${db1('email')}`);
   await shot('02-locked');
+
+  // Escape while the cell's own write is out. The input is only readonly and
+  // keeps the focus, so the key reaches the cell. It used to put the old value
+  // back: the answer then updated serverValue alone, the cell showed the old
+  // value over the saved one, and — dirty now — the next Enter wrote it back.
+  await eval_(`__net.writes = []; true`);
+  const escValue = `escape-${stamp}@example.test`;
+  await eval_(`(() => {
+    const root = $cell('1', 'email');
+    const input = root.querySelector('input');
+    input.focus();
+    const cell = Alpine.$data(root);
+    cell.value = ${JSON.stringify(escValue)};
+    cell.onEnter();
+    return true;
+  })()`);
+  await until(() => eval_(`__net.writes.length === 1`), { timeout: 4000 });
+  const escSaving = (await snap('email')).saving;
+  for (const type of ['keyDown', 'keyUp']) {
+    await page('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+  }
+  await settled('email');
+  const escaped = JSON.parse(await eval_(`(() => { const root = $cell('1', 'email');
+    const cell = Alpine.$data(root);
+    return JSON.stringify({ shown: root.querySelector('input').value, value: cell.value, serverValue: cell.serverValue, dirty: cell.dirty }); })()`));
+  // The next Enter in the cell: dirty, it would write the old value back.
+  await eval_(`(() => { const root = $cell('1', 'email'); root.querySelector('input').focus(); Alpine.$data(root).onEnter(); return true; })()`);
+  await sleep(300);
+  await settled('email');
+  const escWrites = JSON.parse(await eval_('JSON.stringify(__net.writes)'));
+
+  check('Escape pressed while the write is out', escSaving === true, String(escSaving));
+  check('…leaves the cell showing the value that was saved, not the old one',
+    escaped.shown === escValue && escaped.value === escValue && escaped.serverValue === escValue && escaped.dirty === false,
+    JSON.stringify(escaped));
+  check('…and the next Enter writes nothing back over it',
+    escWrites.length === 1 && db1('email') === escValue, `${JSON.stringify(escWrites)} db=${db1('email')}`);
 
   // A select picked while its own write is out is put back.
   await eval_(`__net.writes = []; true`);

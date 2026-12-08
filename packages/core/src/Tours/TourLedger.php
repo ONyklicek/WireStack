@@ -209,9 +209,7 @@ final class TourLedger
      */
     public function postponements(Tour $tour, ?Authenticatable $user): int
     {
-        $entry = $this->postponedIn($this->bag($user))[$tour->getId()] ?? null;
-
-        return $entry !== null && $entry['since'] === $tour->getVersion() ? $entry['count'] : 0;
+        return $this->postponementsIn($this->bag($user), $tour);
     }
 
     /** Record that this user has put this tour off once more, for this session. */
@@ -228,7 +226,9 @@ final class TourLedger
                 $tour->getId() => [
                     'since' => $tour->getVersion(),
                     'session' => $this->session() ?? '',
-                    'count' => $this->postponements($tour, $user) + 1,
+                    // From the bag just loaded, not the cached one: another
+                    // request may have put the tour off since this one read it.
+                    'count' => $this->postponementsIn($bag, $tour) + 1,
                 ],
             ],
         ]);
@@ -418,6 +418,16 @@ final class TourLedger
         }
 
         return $this->bags[$user] ??= $this->driver($user)->load(self::SURFACE, $user);
+    }
+
+    /**
+     * @param  array<string, mixed>  $bag
+     */
+    private function postponementsIn(array $bag, Tour $tour): int
+    {
+        $entry = $this->postponedIn($bag)[$tour->getId()] ?? null;
+
+        return $entry !== null && $entry['since'] === $tour->getVersion() ? $entry['count'] : 0;
     }
 
     private function forgetBags(): void
