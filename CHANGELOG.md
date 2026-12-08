@@ -4,6 +4,13 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A Laravel closure rule whose failure callback is optional works too.** A closure rule written as
+  `function ($attribute, $value, $reject = null)` was still called as a rule builder, and the form died with
+  "Unable to resolve dependency". A closure with three parameters is now handed to the validator as a rule
+  when the field cannot supply one of its required parameters, whatever the third one looks like.
+
 ## [2.11.6]
 
 ### Fixed
