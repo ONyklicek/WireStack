@@ -258,6 +258,7 @@ removed in 3.0.
 - **No deprecation notice per coloured render.** About thirty call sites asked a colour resolver as
   `HasColor::getX()`, a static call on the trait itself, which PHP 8.1 deprecated. They ask
   `Foundation\View\Palette`, as Blade views are meant to.
+- **A file an action returns is downloaded, and the toolbar's Export button exports.** A callback returning `response()->download()`, `streamDownload()` or `Storage::download()` had its file thrown away on every surface — row, bulk and header actions, a modal submit, a confirmed halt, a standalone `WithActions` host — and a returned `RedirectResponse` was not followed. `ExportAction` had no callback at all; it now asks for one of its formats and downloads through `exportTable()`.
 - **Restoring a form draft no longer loses what is typed straight after.** The draft reached the server a
   roundtrip after it appeared in the form, and the answer was written over anything typed in between; a save sent
   in that moment wrote the draft instead of what was on screen. The form is inert until the restore is answered.

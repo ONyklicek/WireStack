@@ -129,6 +129,8 @@ return [
     'delete_view' => 'Delete view',
     'expand_all_rows' => 'Expand on every row',
     'export_label' => 'Export',
+    'export_format_label' => 'Format',
+    'export_submit' => 'Download',
     'import_queued' => 'The import is running in the background.',
     'import_label' => 'Import',
     'import_result' => 'Imported :imported row(s), :failed failed.',

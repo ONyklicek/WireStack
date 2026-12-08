@@ -43,6 +43,31 @@ Action::make('publish')
     ->failureNotification('Publish failed.');
 ```
 
+### Vrácení souboru nebo přesměrování
+
+To, co `action()` vrátí, se čte na jednom místě a stejně na každém povrchu, který
+akci spouští: u řádkových, hromadných a hlavičkových akcí tabulky, u akce odeslané
+z jejího modalu, u běhu, který obnoví potvrzený halt, i u samostatného hostitele
+`WithActions`.
+
+| Callback vrátí | Co dostane prohlížeč |
+| --- | --- |
+| soubor — `response()->download()`, `response()->streamDownload()`, `Storage::download()` | stažený soubor |
+| přesměrování — `redirect()->route(…)`, `back()`, `RedirectResponse` | přesměrování |
+| `Responsable` | jeho odpověď, přečtenou podle dvou řádků výše |
+| cokoli jiného | nic navíc; akce proběhla úspěšně |
+
+Livewire posílá soubor ke stažení jen z návratové hodnoty metody, kterou zavolal
+prohlížeč, takže soubor putuje z pipeline ven a zpět přes tuto metodu. Soubor je
+pořád úspěch: notifikace o úspěchu i callbacky `after()` proběhnou stejně jako
+bez něj. Akce na frontě nemá prohlížeč, kterému by soubor předala — tam ho
+zapište na disk (viz [Běh na frontě](#beh-na-fronte)).
+
+```php
+Action::make('invoice')
+    ->action(fn (Order $record) => Storage::download($record->invoice_path, "invoice-{$record->number}.pdf"));
+```
+
 ## Halt vykonávání
 
 Halt pozastaví vykonávání a zobrazí sekundární modal pro potvrzení uživatelem:
