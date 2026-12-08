@@ -15,6 +15,9 @@ All notable changes to the Wire ecosystem will be documented in this file.
   was called as a builder and the form died with "Unable to resolve dependency". A closure with exactly three
   parameters, none of which the field can supply, is now handed to the validator as a rule. A closure that
   asks only for `$get`, `$set`, `$state` and the like is still called to build the rule.
+- **An outlined white button in a modal footer can be seen.** `ModalFooterAction::make()->color('white')->outlined()`
+  drew white text and a white border on the modal's white panel, so the button was invisible in light mode and
+  dark gray on dark gray in dark mode. It now has gray-900 text and border in light mode and white in dark mode.
 
 ## [2.11.5]
 
