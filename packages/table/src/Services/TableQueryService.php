@@ -431,9 +431,10 @@ final class TableQueryService
      *
      * The Eloquent path plans against a model (metadata, joins, casts) and
      * executes on a builder; a `DataSource` gets neither — only the plan. So
-     * this builds one from the same model-agnostic definitions that path starts
-     * from (`Filter::toPlannerDefinitions()`, the column's sort target, its
-     * searchable columns) and stops there. A dotted column is marked as a
+     * this builds one from the model-agnostic definitions that path starts
+     * from (the column's sort target, its searchable columns, and
+     * `Filter::toSourceDefinitions()` — the planner's filter mapping plus the
+     * comparisons that path leaves to a filter's apply()) and stops there. A dotted column is marked as a
      * relation, which a source that cannot join refuses by name.
      *
      * Whatever exists only as an Eloquent callback — a filter's `query()`, a
@@ -481,10 +482,13 @@ final class TableQueryService
                 throw CustomDataSourceException::filterNeedsQuery($filter->getName(), $source);
             }
 
-            array_push($filters, ...$filter->toPlannerDefinitions($value));
+            // The source mapping, not the planner's: what the model path leaves
+            // to apply() ("does not contain", "is empty"…) has no query to
+            // constrain here and must reach the source as a clause.
+            array_push($filters, ...$filter->toSourceDefinitions($value));
         }
 
-        array_push($filters, ...$this->buildPlannerColumnFilters($columns, $columnFilterValues));
+        array_push($filters, ...$this->buildPlannerColumnFilters($columns, $columnFilterValues, forSource: true));
 
         $term = $search !== null && trim($search) !== '' ? $search : null;
         $searchClauses = [];
@@ -768,11 +772,14 @@ final class TableQueryService
      * custom callbacks) return [] and are applied post-planner via
      * Column::applyFilter() in buildQuery().
      *
+     * `$forSource` asks for Filter::toSourceDefinitions() instead: a custom
+     * data source has no query to apply a filter to afterwards.
+     *
      * @param  array<int, Column>  $columns
      * @param  array<string, mixed>  $columnFilterValues
      * @return array<int, FilterDefinition>
      */
-    private function buildPlannerColumnFilters(array $columns, array $columnFilterValues): array
+    private function buildPlannerColumnFilters(array $columns, array $columnFilterValues, bool $forSource = false): array
     {
         $definitions = [];
 
@@ -789,7 +796,7 @@ final class TableQueryService
                 continue;
             }
 
-            foreach ($filter->toPlannerDefinitions($value) as $definition) {
+            foreach ($forSource ? $filter->toSourceDefinitions($value) : $filter->toPlannerDefinitions($value) as $definition) {
                 $definitions[] = $definition;
             }
         }

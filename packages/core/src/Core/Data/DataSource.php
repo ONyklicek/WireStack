@@ -33,6 +33,24 @@ use NyonCode\WireCore\Core\Query\QueryPlan;
  * a table that cannot really sort must say so rather than return rows in an
  * order the user will trust.
  *
+ * **The filter operators a plan carries.** Each `FilterClause` operator, in
+ * whatever case it arrives — what the table's filters send:
+ *
+ *   - `=`, `!=` / `<>`, `>`, `>=`, `<`, `<=`;
+ *   - `LIKE` / `NOT LIKE` with an escaped pattern (`%` any run, `_` one
+ *     character, `!` makes the next literal — `LikePattern`);
+ *   - `IN` / `NOT IN` with a list, `BETWEEN` with `[min, max]`, either `null`;
+ *   - `IS NULL` / `IS NOT NULL`;
+ *   - `IS EMPTY` / `IS NOT EMPTY` — a text column's "is empty": NULL or `''`,
+ *     and neither of the two.
+ *
+ * The negatives (`!=`, `NOT LIKE`, `NOT IN`) mean what a user means by them,
+ * not what SQL does: a row with no value at all is kept — nothing "does not
+ * contain gmail". A source that translates to SQL adds the `IS NULL OR …`
+ * itself. An operator a source has no meaning for is refused with
+ * `UnsupportedQueryAspectException`, never skipped: a skipped clause is every
+ * row drawn as if it matched.
+ *
  * @internal Until V2.0.c settles the public surface. `Table::dataSource()`
  *           exists for the framework to route through; the contract may still
  *           grow — record resolution arrives with `RecordContract` in V2.0.b.

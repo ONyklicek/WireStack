@@ -592,6 +592,40 @@ class Filter implements Htmlable
     }
 
     /**
+     * The same value as clauses for a custom data source, which has no query
+     * for {@see apply()} to constrain — so a comparison the planner leaves to
+     * apply() must reach the source as a clause, or it is silently dropped.
+     *
+     * The planner mapping by default. A filter whose operators include one
+     * {@see toPlannerDefinitions()} declines overrides this with
+     * `FilterOperator::toSourceClause()`. Never called on the Eloquent path,
+     * whose plan this must not change.
+     *
+     * @return array<int, FilterDefinition>
+     */
+    public function toSourceDefinitions(mixed $value): array
+    {
+        return $this->toPlannerDefinitions($value);
+    }
+
+    /**
+     * One operator clause — `FilterOperator::toPlannerClause()` or
+     * `toSourceClause()` — as this filter's definition, or none when the
+     * operator could not say it as one.
+     *
+     * @param  array{0: string, 1: mixed}|null  $clause  [operator, value]
+     * @return array<int, FilterDefinition>
+     */
+    protected function clauseDefinitions(?array $clause): array
+    {
+        return $clause === null ? [] : [FilterDefinition::make(
+            column: $this->getColumn(),
+            operator: $clause[0],
+            value: $clause[1],
+        )];
+    }
+
+    /**
      * Canonical owner of relation wrapping for filter constraints: apply the
      * given column-level condition directly, or wrapped in a `whereHas` against
      * the parsed relation (matching parents with at least one qualifying child).

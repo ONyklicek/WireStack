@@ -4,6 +4,21 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- **"Does not contain", "is not", "is none of" and "is empty" filter a table over a custom data source.**
+  On a model these comparisons constrain the query themselves, because one SQL clause cannot keep the
+  rows with no value. A table reading from `->dataSource()` has no query, and its plan carried nothing
+  for them: a user who picked "does not contain gmail" was shown every row. A `TextFilter` or
+  `SelectFilter` now sends them to the source as clauses that mean what they mean on a model —
+  `NOT LIKE`, `!=` and `NOT IN` keep the rows with no value, and the new `IS EMPTY` / `IS NOT EMPTY`
+  match a text value that is missing or blank. `CollectionDataSource` evaluates all of them. A source
+  of your own that does not know one of them should throw `UnsupportedQueryAspectException`, as the
+  contract asks; the operators it can receive are listed on the data sources page. Tables over a model
+  build the same queries as before.
+- **`CollectionDataSource` no longer treats a missing value as equal to `0` or `''`.** PHP's loose
+  comparison held them equal, so "is not 0" dropped the rows with no value and "is 0" drew them.
+
 ## [2.11.5]
 
 ### Fixed

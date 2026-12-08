@@ -6,7 +6,6 @@ namespace NyonCode\WireTable\Filters;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use NyonCode\WireCore\Core\Query\FilterDefinition;
 use NyonCode\WireCore\Foundation\Concerns\HasDebounce;
 use NyonCode\WireForms\Components\TextInput;
 use NyonCode\WireTable\Enums\FilterOperator;
@@ -99,13 +98,30 @@ class TextFilter extends Filter
             return [];
         }
 
-        $clause = $operator->toPlannerClause($value);
+        return $this->clauseDefinitions($operator->toPlannerClause($value));
+    }
 
-        return $clause === null ? [] : [FilterDefinition::make(
-            column: $this->getColumn(),
-            operator: $clause[0],
-            value: $clause[1],
-        )];
+    /**
+     * For a custom data source every operator is a clause, the negatives and
+     * "is empty" included, with the meaning {@see apply()} gives them: blank
+     * counts as empty, as it does there.
+     */
+    public function toSourceDefinitions(mixed $value): array
+    {
+        if ($this->queryCallback !== null || $value === '' || $value === null) {
+            return [];
+        }
+
+        $operator = $this->getActiveOperator();
+
+        if ($operator->requiresValue() && ! is_scalar($value)) {
+            return [];
+        }
+
+        return $this->clauseDefinitions($operator->toSourceClause(
+            $operator->requiresValue() ? $value : null,
+            blankIsEmpty: true,
+        ));
     }
 
     public function getFormFields(): array
