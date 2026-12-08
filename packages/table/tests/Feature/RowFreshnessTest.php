@@ -71,10 +71,6 @@ afterEach(fn () => Schema::dropIfExists('rf_rows'));
 it('sends only the row somebody else changed', function () {
     $test = Livewire::test(RfHost::class);
 
-    // The first poll has nothing to compare against, so it renders and records
-    // where every row stood.
-    $test->call('refreshTable');
-
     // Somebody else writes — out of band, exactly as another session would.
     RfRow::find(2)->update(['name' => 'Changed elsewhere']);
 
@@ -150,4 +146,41 @@ it('leaves the rest of the page out of it', function () {
     $test->call('refreshTable');
 
     expect($test->effects['wirePartials'])->not->toHaveKey('row-1');
+});
+
+class RfPagedHost extends RfHost
+{
+    public function table(Table $table): Table
+    {
+        return parent::table($table)->paginated()->perPage(2)->perPageOptions([2, 5]);
+    }
+}
+
+it('sends nothing on the first tick after a render that sent the rows', function (Closure $render) {
+    // The rows a render sent are the rows the tick compares against. Recorded on
+    // ticks alone, the first tick after opening the page — or after a page-size
+    // change — found nothing to compare with and sent the whole data region
+    // again: megabytes on a large page, for rows that had not moved.
+    RfRow::create(['name' => 'Third', 'amount' => 3]);
+
+    $test = $render(Livewire::test(RfPagedHost::class));
+
+    $test->call('refreshTable');
+
+    expect($test->effects['wirePartials'] ?? null)->toBeNull()
+        ->and($test->effects['islandFragments'] ?? null)->toBeNull()
+        ->and($test->effects['html'] ?? null)->toBeNull();
+})->with([
+    'the page opened' => [fn ($test) => $test],
+    'the page size changed' => [fn ($test) => $test->set('tableState.pagination.perPage', 5)],
+]);
+
+it('still sends a row that moved after the page opened', function () {
+    $test = Livewire::test(RfHost::class);
+
+    RfRow::find(1)->update(['amount' => 10]);
+
+    $test->call('refreshTable');
+
+    expect(array_keys($test->effects['wirePartials'] ?? []))->toBe(['row-1']);
 });

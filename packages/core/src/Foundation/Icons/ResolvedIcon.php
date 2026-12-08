@@ -95,6 +95,21 @@ final class ResolvedIcon
     }
 
     /**
+     * A complete `<svg>` element with its body swapped and its wrapper kept
+     * byte for byte — the inverse of {@see fromSvg()}, for markup that was
+     * rendered elsewhere (a published view) and must keep every attribute it
+     * was drawn with. Returns the element unchanged when it is not one.
+     */
+    public static function rebody(string $svg, string $body): string
+    {
+        return preg_replace_callback(
+            '~^(\s*<svg\b[^>]*>).*(</svg>\s*)$~s',
+            static fn (array $m): string => $m[1].$body.$m[2],
+            $svg,
+        ) ?? $svg;
+    }
+
+    /**
      * The id this icon's body is shared under in a sprite ({@see IconSprite}),
      * or null when the body cannot be shared.
      *

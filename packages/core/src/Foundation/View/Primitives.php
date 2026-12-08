@@ -63,11 +63,7 @@ final class Primitives
             return $svg;
         }
 
-        return $this->spritedSpinners[$key."\0".$body] ??= preg_replace_callback(
-            '~^(\s*<svg\b[^>]*>).*(</svg>\s*)$~s',
-            static fn (array $m): string => $m[1].$body.$m[2],
-            $svg,
-        ) ?? $svg;
+        return $this->spritedSpinners[$key."\0".$body] ??= ResolvedIcon::rebody($svg, $body);
     }
 
     /**
