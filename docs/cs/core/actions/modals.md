@@ -246,6 +246,13 @@ Action::make('edit')
 
 Akce v patičce stojí před vlastními tlačítky modalu Cancel a odeslat (`->position()` jednu přesune za ně).
 
+**Akce v patičce je šedá, pokud neřekne jinak**, a šedá kreslí neutrální
+tlačítko patičky — bílé s šedým okrajem, vyplněné i `outlined()` stejně — takže
+„Save & Close“ stojí tiše vedle barevného „Save“. Odstín tlačítko v tom odstínu
+vyplní, nebo s `outlined()` v něm nakreslí okraj a text. Je to opak vlastního
+odesílacího tlačítka modalu, které ze šedé akce udělá primary tlačítko; viz
+[Barvy](../foundation/colors.md#jak-se-z-barvy-stanou-tridy).
+
 Akce v patičce mluví stejným slovníkem viditelnosti jako akce, ve které sedí —
 `visible()`, `hidden()`, `disabled()`, `authorize()`, `permission()` a
 `authorizeUsing()` — a closura dostane záznam modalu (v modalu hromadné nebo

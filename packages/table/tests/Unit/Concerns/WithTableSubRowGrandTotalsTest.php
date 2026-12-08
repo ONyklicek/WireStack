@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Component;
 use NyonCode\WireTable\Columns\Column;
@@ -220,4 +221,100 @@ it('reports no grand totals when the relation cannot express one', function () {
     // a grand total that silently counts through a pivot is a number nobody
     // would question.
     expect((new WtgtUnsupportedComponent)->computeSubRowGrandTotals())->toBe([]);
+});
+
+// ─── Paginated parents ───────────────────────────────────────────────────────
+
+class WtgtPaginatedComponent extends WtgtComponent
+{
+    public function table(Table $table): Table
+    {
+        return parent::table($table)->paginated()->perPage(2)->defaultSort('id');
+    }
+}
+
+function wtgtPaginatedComponent(int $page = 1): WtgtPaginatedComponent
+{
+    $component = new WtgtPaginatedComponent;
+    $component->mountWithTable();
+    Paginator::currentPageResolver(fn () => $component->paginators['page'] ?? 1);
+    $component->setPage($page);
+
+    // The footer is asked after the rows are fetched, which is when it went
+    // wrong: paging the table query must not page the totals built over it.
+    $component->getTableRecords();
+
+    return $component;
+}
+
+it('totals the children of every filtered parent, not only the page, once the rows are paged', function (int $page) {
+    $totals = wtgtPaginatedComponent($page)->computeSubRowGrandTotals();
+
+    expect($totals['amount'][0]['value'])->toBe(150);
+})->with([1, 2]);
+
+it('totals only the children of the parents on the page in the page scope', function () {
+    // INV-1 and INV-2 on the first page, INV-3 alone on the second.
+    expect(wtgtPaginatedComponent(1)->computeSubRowGrandTotals('page')['amount'][0]['value'])->toBe(100)
+        ->and(wtgtPaginatedComponent(2)->computeSubRowGrandTotals('page')['amount'][0]['value'])->toBe(50);
+});
+
+it('totals only the children of checked parents in the selection scope across pages', function () {
+    $component = wtgtPaginatedComponent(2);
+    $component->toggleRecordSelection((string) WtgtInvoice::where('number', 'INV-3')->value('id'));
+
+    expect($component->computeSubRowGrandTotals('selection')['amount'][0]['value'])->toBe(50);
+});
+
+it('totals the whole filtered query in a parent column footer on a later page', function () {
+    $component = new WtgtPaginatedParentTotalComponent;
+    $component->mountWithTable();
+    Paginator::currentPageResolver(fn () => $component->paginators['page'] ?? 1);
+    $component->setPage(2);
+    $component->getTableRecords();
+
+    // Before, the count ran over the paged query: one row, offset 2, nothing.
+    expect($component->computeTableSummaries('query')['id'][0]['value'])->toBe(3);
+});
+
+class WtgtPaginatedParentTotalComponent extends WtgtPaginatedComponent
+{
+    public function table(Table $table): Table
+    {
+        return parent::table($table)->columns([
+            Column::make('number'),
+            Column::make('id')->summarizeCount('Invoices'),
+        ]);
+    }
+}
+
+// ─── Per-parent panel ────────────────────────────────────────────────────────
+
+it('keeps the grand total out of a parent\'s own panel footer', function () {
+    $component = wtgtComponent();
+    $invoice = WtgtInvoice::where('number', 'INV-1')->firstOrFail();
+
+    $panel = $component->computeTableSummaries('subRows', $invoice);
+
+    expect($panel['amount'])->toBe([['label' => 'Subtotal', 'value' => 60]]);
+});
+
+class WtgtGrandTotalOnlyComponent extends WtgtComponent
+{
+    public function table(Table $table): Table
+    {
+        return parent::table($table)->subRowColumns([
+            Column::make('label'),
+            Column::make('amount')->summarizeSum('Celkem'),
+        ]);
+    }
+}
+
+it('gives a panel no footer when its columns declare only a grand total', function () {
+    $component = new WtgtGrandTotalOnlyComponent;
+    $component->mountWithTable();
+    $invoice = WtgtInvoice::where('number', 'INV-1')->firstOrFail();
+
+    expect($component->computeTableSummaries('subRows', $invoice))->toBe([])
+        ->and($component->computeSubRowGrandTotals()['amount'][0]['value'])->toBe(150);
 });

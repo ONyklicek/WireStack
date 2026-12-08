@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace NyonCode\WireCore\Modals\Support;
 
-use NyonCode\WireCore\Foundation\Concerns\HasColor;
 use NyonCode\WireCore\Foundation\Concerns\HasModalProperties;
 use NyonCode\WireCore\Foundation\Support\MobileSheet;
 use NyonCode\WireCore\Foundation\Support\ModalDefaults;
+use NyonCode\WireCore\Foundation\View\Palette;
 
 /**
  * Presentation/layout resolver for the modal shell.
@@ -231,11 +231,11 @@ final class ModalStyle
 
     public function iconBgClass(): string
     {
-        return HasColor::getModalIconBgClass($this->iconColor);
+        return Palette::getModalIconBgClass($this->iconColor);
     }
 
     public function iconColorClass(): string
     {
-        return HasColor::getModalIconTextClass($this->iconColor);
+        return Palette::getModalIconTextClass($this->iconColor);
     }
 }

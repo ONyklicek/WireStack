@@ -52,9 +52,14 @@ workbench:
     # they would collide with the installer publishing the same files.
     - workbench:publish-package-migrations
     - migrate-fresh
-    # The media previews serve thumbnails and originals from `/storage/…`; without
-    # the link every one of them is a 404 and the media drivers read a broken image.
-    - storage:link
+    # The `public` disk is published at `/storage` (WorkbenchServiceProvider), so
+    # an uploaded file and its thumbnail are linked straight from the page — and
+    # nothing answers that address until the link exists. An application runs
+    # this once on install; without it every media tile is a 404 and only the
+    # browser drivers notice. Forced so a rebuild replaces the link rather than
+    # reporting that it exists.
+    - storage:link:
+        --force: true
   assets:
     - laravel-assets
   sync:

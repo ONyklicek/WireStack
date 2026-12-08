@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace NyonCode\WireCore\Panels\Components;
 
-use NyonCode\WireCore\Foundation\Concerns\HasColor;
+use NyonCode\WireCore\Foundation\View\Palette;
 
 /**
  * Checkbox entry — an inline checkbox that writes a boolean directly to the
@@ -26,7 +26,7 @@ class CheckboxEntry extends EditableEntry
      */
     public function getAccentColorClass(): string
     {
-        return HasColor::getTextColorClasses($this->getColor() ?? 'primary');
+        return Palette::getTextColorClasses($this->getColor() ?? 'primary');
     }
 
     protected function viewName(): string

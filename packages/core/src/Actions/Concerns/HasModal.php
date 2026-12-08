@@ -21,6 +21,7 @@ use NyonCode\WireCore\Foundation\Enums\ModalWidth;
 use NyonCode\WireCore\Foundation\Icons\Icon;
 use NyonCode\WireCore\Foundation\Support\EnumResolver;
 use NyonCode\WireCore\Foundation\Support\ModalDefaults;
+use NyonCode\WireCore\Foundation\View\Palette;
 use NyonCode\WireCore\Infolists\Infolist;
 use NyonCode\WireCore\Modals\Contracts\ModalContract;
 use NyonCode\WireCore\Modals\Modal;
@@ -977,7 +978,7 @@ trait HasModal
             'isReadOnly' => $this->isReadOnlyModal(),
             'isConfirmation' => $this->isConfirmationRequired(),
             'actionColor' => $this->getColor(),
-            'submitButtonClasses' => HasColor::getModalSubmitButtonClasses($this->getColor()),
+            'submitButtonClasses' => Palette::getModalSubmitButtonClasses($this->getColor()),
             // Enhanced modal features
             'footerActions' => $this->getModalFooterActionsConfig($context),
             'headerActions' => $this->getModalHeaderActionsConfig(),

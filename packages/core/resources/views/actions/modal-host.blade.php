@@ -11,7 +11,7 @@
 @include('wire-core::partials.floating-assets')
 
 @php
-    use NyonCode\WireCore\Foundation\Concerns\HasColor;
+    use NyonCode\WireCore\Foundation\View\Palette;
     use NyonCode\WireCore\Modals\ModalStack;
 
     /** @var object $component The Livewire host (WithActions). */
@@ -36,7 +36,7 @@
         $totalSteps = $isWizard ? count($wizardSteps) : 0;
         $isLastStep = ! $isWizard || $currentStep >= ($totalSteps - 1);
         $primaryButtonClasses = 'inline-flex w-full sm:w-auto justify-center items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow-sm '
-            .($modalData['submitButtonClasses'] ?? HasColor::getModalSubmitButtonClasses($modalData['actionColor'] ?? 'primary'));
+            .($modalData['submitButtonClasses'] ?? Palette::getModalSubmitButtonClasses($modalData['actionColor'] ?? 'primary'));
 
         // Modal stacking: every open modal is a live frame. Draw each parent
         // frame (all but the top) as a dimmed, click-inert — but still live —
