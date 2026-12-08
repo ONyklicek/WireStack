@@ -130,3 +130,19 @@ it('reads afresh in a new ledger, so nothing outlives the lookup it was made for
 
     expect((new TourLedger($driver))->hasSeen($tour, $user))->toBeTrue();
 });
+
+it('counts a postponement on top of one another request saved in the meantime', function (): void {
+    $driver = countingLedgerDriver();
+    $user = ledgerReader(7);
+    $tour = ledgerTour('a');
+
+    $ledger = new TourLedger($driver);
+    expect($ledger->postponements($tour, $user))->toBe(0); // the bag is now cached
+
+    // Another request puts the tour off behind this ledger's back.
+    (new TourLedger($driver))->postpone($tour, $user);
+
+    $ledger->postpone($tour, $user);
+
+    expect((new TourLedger($driver))->postponements($tour, $user))->toBe(2);
+});

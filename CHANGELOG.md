@@ -22,6 +22,7 @@ All notable changes to the Wire ecosystem will be documented in this file.
   that writes the overview dashboard checked only for `app/Dashboards/OverviewDashboard.php`, then wrote that and
   `app/Livewire/Dashboards/ShowOverview.php`, replacing a page of the same name the application already had. If
   either file exists, neither is written now, and a dashboard that was not written is not registered either.
+- **A tour's "Later" count no longer loses a postponement saved by a request running at the same time.**
 
 ## [2.11.5]
 
