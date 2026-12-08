@@ -49,10 +49,10 @@ test('alert color classes resolve through the canonical palette', function () {
     expect(Alert::make('a')->success()->getColorClasses())->toContain('bg-emerald-50')
         ->and(Alert::make('a')->warning()->getColorClasses())->toContain('bg-amber-50')
         ->and(Alert::make('a')->danger()->getColorClasses())->toContain('bg-red-50')
-        // Cyan, like the role renders everywhere else. The neutral blue is now
-        // only what a colour the alert does not own falls to.
+        // Cyan, like the role renders everywhere else — and a colour the alert
+        // does not own is drawn as that same `info` role, not a second blue.
         ->and(Alert::make('a')->info()->getColorClasses())->toContain('bg-cyan-50')
-        ->and(Alert::make('a')->color('purple')->getColorClasses())->toContain('bg-blue-50');
+        ->and(Alert::make('a')->color('purple')->getColorClasses())->toBe(Alert::make('a')->info()->getColorClasses());
 });
 
 test('alert title and icon', function () {

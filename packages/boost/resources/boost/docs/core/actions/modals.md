@@ -217,6 +217,13 @@ Action::make('edit')
 
 The footer actions sit before the modal's own Cancel and submit buttons (`->position()` moves one after them).
 
+**A footer action is gray unless it says otherwise**, and gray draws the neutral
+footer button — white with a gray border, filled or `outlined()` alike — so
+"Save & Close" sits quietly beside the coloured "Save". A hue fills the button
+in that hue, or with `outlined()` draws its border and text in it. This is the
+opposite of the modal's own submit, which turns a gray action into a primary
+button; see [Colors](../foundation/colors.md#how-a-colour-becomes-classes).
+
 A footer action speaks the same visibility vocabulary as the action it sits in —
 `visible()`, `hidden()`, `disabled()`, `authorize()`, `permission()` and
 `authorizeUsing()` — and a closure receives the modal's record (none in a bulk or

@@ -32,11 +32,14 @@ jejich markup vypíše tak, jak je, kdežto `content()` se **escapuje**.
 v calloutu jde přes dětskou komponentu, ne přes `content()`.
 
 **Barevný slovník je kratší, než vypadá.** `getAlertColorClasses()` je uzavřený
-`match` nad `success`/`emerald`, `green`, `warning`/`amber`, `yellow`,
-`danger`/`red`, `black` a `white` — a **všechno, co nepozná, propadne na
-informační modrou**. `->color('primary')` i `->color('purple')` jsou modré, bez
-jediné chyby. Prakticky: používejte ty čtyři zkratky a cokoli jiného ber jako
-přání, které nemusí být vyslyšeno.
+`match` nad čtyřmi rolemi, `emerald`, `green`, `amber`, `yellow`, `red`, `cyan`,
+`gray`, `black` a `white` — a **všechno, co nepozná, se vykreslí jako role
+`info`**. `->color('primary')` i `->color('purple')` vypadají jako info, bez
+jediné chyby. Info je cyan, pokud `wire-core.colors.info` neříká jinak, takže
+výchozí callout a fallback mají vždy stejnou barvu a jedno nastavení posune
+obojí — viz [Vzhled → Sémantické role](../../start/theming.md#semanticke-role).
+Prakticky: používejte ty čtyři zkratky a cokoli jiného ber jako přání, které
+nemusí být vyslyšeno.
 
 **Zavření je Alpine a nepamatuje se.** `dismissible()` obalí box do
 `x-data="{ show: true }"` a skryje ho přes `x-show`, takže zavření nestojí žádný
@@ -71,8 +74,8 @@ Callout::make()->danger()->icon('outline:x-circle')->heading('This cannot be und
 <!-- preview: core-callout-colors -->
 
 Ty čtyři zkratky jsou celý praktický slovník. `->color()` bere ještě `emerald`,
-`green`, `yellow`, `red`, `amber`, `black` a `white`; každá jiná hodnota se
-vykreslí jako informační modrá.
+`green`, `yellow`, `red`, `amber`, `cyan`, `gray`, `black` a `white`; každá jiná
+hodnota se vykreslí jako role `info`.
 
 ## Tělo s markupem
 
@@ -172,7 +175,7 @@ a [modal](../actions/modals.md) používá tutéž paletu.
 ->heading(string|Closure|null $heading)   // tučný řádek nad tělem
 ->title(string|Closure|null $title)       // alias heading()
 ->content(string|Closure|null $content)   // prostý text těla, ESCAPOVANÝ, ignorovaný když se vykreslí schéma
-->color(string|Color $color)              // 'info' (výchozí)|'success'|'warning'|'danger'|'emerald'|'green'|'amber'|'yellow'|'red'|'black'|'white' — cokoli jiného propadne na informační modrou
+->color(string|Color $color)              // 'info' (výchozí)|'success'|'warning'|'danger'|'emerald'|'green'|'amber'|'yellow'|'red'|'cyan'|'gray'|'black'|'white' — cokoli jiného se vykreslí jako role info
 ->info()                                  // zkratka pro color('info')
 ->success()                               // zkratka pro color('success')
 ->warning()                               // zkratka pro color('warning')

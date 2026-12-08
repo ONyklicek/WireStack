@@ -265,7 +265,7 @@ it('returns correct alert color classes per semantic hue', function () {
         ->and(TestColorClass::getAlertColorClasses('danger'))->toContain('bg-red-50')
         ->and(TestColorClass::getAlertColorClasses('info'))->toContain('bg-cyan-50')
         // …and the neutral blue stays what an *unowned* colour falls to.
-        ->and(TestColorClass::getAlertColorClasses('nonexistent'))->toContain('bg-blue-50');
+        ->and(TestColorClass::getAlertColorClasses('nonexistent'))->toBe(TestColorClass::getAlertColorClasses('info'));
 });
 
 it('maps true alert aliases to the same hue', function () {
@@ -426,22 +426,22 @@ it('resolves every color in the canonical vocabulary to real classes', function 
 });
 
 it('keeps the alert surface deliberately semantic-only', function () {
-    // Alerts carry meaning, not decoration: only the semantic roles (and the
-    // achromatic endpoints) get their own look, and everything else falls to the
-    // informational blue. That is the documented contract, pinned here so it does
-    // not read as a gap in the sweeps above. `info` is no longer among them: it
-    // is a role like the other three and renders as the hue `wire-core.colors`
-    // gives it.
-    $blue = TestColorClass::getAlertColorClasses('not-a-color');
+    // Alerts carry meaning, not decoration: only the semantic roles, their
+    // obvious cousins, the neutral gray and the achromatic endpoints get their
+    // own look, and everything else is drawn as the `info` role. That is the
+    // documented contract, pinned here so it does not read as a gap in the
+    // sweeps above. The fallback used to be a hard-coded blue beside a cyan
+    // `info` — one meaning in two colours, and only one of them configurable.
+    $info = TestColorClass::getAlertColorClasses('info');
 
-    expect($blue)->toContain('bg-blue-50')
-        ->and(TestColorClass::getAlertColorClasses('purple'))->toBe($blue)
-        ->and(TestColorClass::getAlertColorClasses('gray'))->toBe($blue)
-        // …while the roles it does own stay distinct.
-        ->and(TestColorClass::getAlertColorClasses('danger'))->not->toBe($blue)
-        ->and(TestColorClass::getAlertColorClasses('success'))->not->toBe($blue)
-        ->and(TestColorClass::getAlertColorClasses('warning'))->not->toBe($blue)
-        ->and(TestColorClass::getAlertColorClasses('info'))->not->toBe($blue);
+    expect($info)->toContain('bg-cyan-50')
+        ->and(TestColorClass::getAlertColorClasses('not-a-color'))->toBe($info)
+        ->and(TestColorClass::getAlertColorClasses('purple'))->toBe($info)
+        // …while the roles it does own stay distinct, and gray stays gray.
+        ->and(TestColorClass::getAlertColorClasses('gray'))->toContain('bg-gray-50')
+        ->and(TestColorClass::getAlertColorClasses('danger'))->not->toBe($info)
+        ->and(TestColorClass::getAlertColorClasses('success'))->not->toBe($info)
+        ->and(TestColorClass::getAlertColorClasses('warning'))->not->toBe($info);
 });
 
 // ─── Row hover (the clickable-row tint) ──────────────────────────────

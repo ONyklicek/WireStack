@@ -9,13 +9,12 @@
 @php
     use NyonCode\WireCore\Actions\Action;
 
-    // Every distinct hue the canonical HasColor resolvers now render across all
-    // owner-facing surfaces. Semantic aliases (blue → primary, green → emerald,
-    // yellow → amber, info → cyan) collapse onto their brand hue on purpose, so
-    // this row list uses the concrete keys that produce a distinct swatch.
+    // Every role and every hue the canonical resolvers render. The roles come
+    // first: what `success`/`danger`/`warning`/`info` look like is whatever
+    // `wire-core.colors` points them at, so they are rows of their own.
     $hues = [
-        'primary', 'slate', 'gray', 'zinc', 'neutral', 'stone', 'red', 'orange',
-        'amber', 'lime', 'emerald', 'teal', 'cyan', 'sky', 'indigo', 'violet',
+        'primary', 'success', 'danger', 'warning', 'info', 'slate', 'gray', 'zinc', 'neutral', 'stone', 'red', 'orange',
+        'amber', 'lime', 'emerald', 'teal', 'cyan', 'sky', 'blue', 'indigo', 'violet',
         'purple', 'fuchsia', 'pink', 'rose',
     ];
 @endphp
@@ -38,7 +37,9 @@
                     <th class="px-3 py-2 font-medium">solid</th>
                     <th class="px-3 py-2 font-medium">soft</th>
                     <th class="px-3 py-2 font-medium">badge</th>
-                    <th class="px-3 py-2 font-medium">button</th>
+                    <th class="px-3 py-2 font-medium">modal submit</th>
+                    <th class="px-3 py-2 font-medium">footer action</th>
+                    <th class="px-3 py-2 font-medium">alert</th>
                     <th class="px-3 py-2 font-medium">text</th>
                 </tr>
             </thead>
@@ -56,7 +57,14 @@
                             <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium {{ Action::getBadgeColorClasses($hue) }}">{{ $hue }}</span>
                         </td>
                         <td class="px-3 py-2">
-                            <button type="button" class="rounded-lg px-3 py-1.5 text-xs font-semibold text-white transition {{ Action::getModalSubmitButtonClasses($hue) }}">Action</button>
+                            {{-- A neutral action still gets a primary submit, on purpose. --}}
+                            <button type="button" class="rounded-lg px-3 py-1.5 text-xs font-semibold text-white transition {{ Action::getModalSubmitButtonClasses($hue) }}">Submit</button>
+                        </td>
+                        <td class="px-3 py-2">
+                            <button type="button" class="rounded-lg px-3 py-1.5 text-xs font-semibold shadow-sm transition {{ Action::getModalFooterActionClasses($hue) }}">Footer</button>
+                        </td>
+                        <td class="px-3 py-2">
+                            <span class="inline-block rounded-md border px-2 py-0.5 text-xs {{ Action::getAlertColorClasses($hue) }}">Note</span>
                         </td>
                         <td class="px-3 py-2">
                             <span class="font-medium {{ Action::getTextColorClasses($hue) }}">Sample</span>

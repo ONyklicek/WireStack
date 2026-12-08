@@ -244,6 +244,19 @@ removed in 3.0.
   parents on screen, and a parent column's total read zero past the first page. An expanded parent's
   panel also showed the sub-row grand total, counted over that parent alone; it now shows only its `subRows`
   summaries.
+- **A modal footer action with no colour is neutral.** `ModalFooterAction` defaults to gray, but a filled one was
+  drawn with the modal submit's colours, whose gray is the primary accent, so "Save & Close" beside "Save" read
+  as a second primary button. A gray, `secondary` or unknown footer action now draws the neutral footer button,
+  filled or outlined. The modal's own submit still turns a gray action primary, on purpose.
+- **"Informational" is one colour.** A callout or alert given a hue it does not own (`purple`, `primary`, a typo)
+  fell back to a fixed blue while `info` itself was cyan. The fallback is now the `info` role, so
+  `wire-core.colors.info` moves both. A `gray` callout is gray instead of blue.
+- **Colour odds and ends.** A toast action coloured `danger` is danger instead of the toast's own colour, a
+  `Rating` coloured `secondary` is gray instead of amber, and a focused `ToggleColumn` rings in `primary` instead
+  of a literal blue.
+- **No deprecation notice per coloured render.** About thirty call sites asked a colour resolver as
+  `HasColor::getX()`, a static call on the trait itself, which PHP 8.1 deprecated. They ask
+  `Foundation\View\Palette`, as Blade views are meant to.
 - **Restoring a form draft no longer loses what is typed straight after.** The draft reached the server a
   roundtrip after it appeared in the form, and the answer was written over anything typed in between; a save sent
   in that moment wrote the draft instead of what was on screen. The form is inert until the restore is answered.

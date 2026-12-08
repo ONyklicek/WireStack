@@ -109,7 +109,7 @@ class Rating extends Field
             'zinc' => 'text-zinc-500',
             'neutral' => 'text-neutral-500',
             'stone' => 'text-stone-500',
-            'gray' => 'text-gray-500',
+            'gray', 'secondary' => 'text-gray-500',
             'black' => 'text-gray-900 dark:text-white',
             'white' => 'text-white',
             default => 'text-amber-400',

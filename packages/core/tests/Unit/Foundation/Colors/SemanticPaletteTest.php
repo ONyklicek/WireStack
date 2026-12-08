@@ -70,11 +70,12 @@ it('moves every surface when info is re-pointed, the modal icon included', funct
         ->and(PaletteProbe::getAlertColorClasses('info'))->toContain('bg-teal-50');
 });
 
-it('still falls to the neutral blue for a colour the alert does not own', function () {
+it('draws a colour the alert does not own as the info role', function () {
     // The pinned contract that survives: an alert is semantic-only, so anything
-    // that is not a role it owns is drawn informational rather than decorated.
-    expect(PaletteProbe::getAlertColorClasses('purple'))->toContain('bg-blue-50')
-        ->and(PaletteProbe::getAlertColorClasses('not-a-colour'))->toContain('bg-blue-50');
+    // that is not a role it owns is drawn informational rather than decorated —
+    // and "informational" is the `info` role, not a second, fixed blue.
+    expect(PaletteProbe::getAlertColorClasses('purple'))->toContain('bg-cyan-50')
+        ->and(PaletteProbe::getAlertColorClasses('not-a-colour'))->toContain('bg-cyan-50');
 });
 
 it('still normalizes the other roles on the modal icon surface', function () {

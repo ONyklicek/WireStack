@@ -10,7 +10,7 @@
      * @var string      $body          Pre-rendered/escaped body HTML.
      * @var bool        $dismissible   Show a dismiss button (Alpine-toggled).
      */
-    $colorClasses ??= \NyonCode\WireCore\Foundation\Concerns\HasColor::getAlertColorClasses('info');
+    $colorClasses ??= \NyonCode\WireCore\Foundation\View\Palette::getAlertColorClasses('info');
     $icon ??= null;
     $heading ??= null;
     $body ??= '';
