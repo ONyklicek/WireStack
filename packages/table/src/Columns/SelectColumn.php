@@ -15,6 +15,7 @@ use NyonCode\WireCore\Foundation\Contracts\DehydratesState;
 use NyonCode\WireCore\Foundation\Support\EnumResolver;
 use NyonCode\WireCore\Foundation\Support\MobileSheet;
 use NyonCode\WireCore\Foundation\View\CellSync;
+use NyonCode\WireCore\Foundation\View\Markup;
 use NyonCode\WireTable\Concerns\HasRecordVersion;
 use NyonCode\WireTable\Concerns\HasView;
 use NyonCode\WireTable\Concerns\InteractsWithRecordDisabledState;
@@ -344,7 +345,7 @@ class SelectColumn extends Column implements DehydratesState, InheritsRecordStat
     {
         $mode = $this->getNativeControlMode();
 
-        return $this->renderView('tables.columns.select', [
+        return Markup::squeeze($this->renderView('tables.columns.select', [
             'column' => $this,
             'recordKey' => self::SLOT_KEY,
             'value' => self::SLOT_VALUE,
@@ -356,7 +357,7 @@ class SelectColumn extends Column implements DehydratesState, InheritsRecordStat
             // Native options carry their own list; the combobox reads the panel.
             'nativeOptions' => $mode->rendersNative() ? $this->getOptions() : [],
             'mobileBreakpoint' => MobileSheet::breakpoint(),
-        ]);
+        ]));
     }
 
     /** The key the shared list, its triggers and a created-option event agree on. */

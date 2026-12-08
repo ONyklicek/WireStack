@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use NyonCode\WireCore\Foundation\Icons\IconManager;
+use NyonCode\WireCore\Foundation\Icons\IconSprite;
 use NyonCode\WireCore\Foundation\View\Primitives;
 
 /**
@@ -57,4 +58,30 @@ it('renders the success check by delegating to the icon owner', function () {
 
 it('is bound as a singleton so its memo spans the whole request', function () {
     expect(app(Primitives::class))->toBe(app(Primitives::class));
+});
+
+it('draws the spinner from the sprite inside a sprite scope', function () {
+    config()->set('wire-core.icons.sprite', true);
+    $primitives = app(Primitives::class);
+    $inline = $primitives->spinner();
+
+    $html = app(IconSprite::class)->scope(fn () => '<span>'.$primitives->spinner().'</span><span>'.$primitives->spinner().'</span>');
+
+    // The root <svg> keeps every attribute the view gave it, the body is a reference,
+    // and the scope carries the body once as a symbol.
+    expect($html)
+        ->toContain('class="animate-spin h-4 w-4 text-primary-500"')
+        ->toContain('viewBox="0 0 24 24"')
+        ->and(substr_count($html, '<use href="#wi-'))->toBe(2)
+        ->and(substr_count($html, '<circle'))->toBe(1)
+        ->and(substr_count($html, '<symbol'))->toBe(1)
+        // Outside a scope it is the inline spinner it always was.
+        ->and($primitives->spinner())->toBe($inline);
+});
+
+it('keeps the spinner inline when sprites are off', function () {
+    config()->set('wire-core.icons.sprite', false);
+    $primitives = app(Primitives::class);
+
+    expect(app(IconSprite::class)->scope(fn () => $primitives->spinner()))->toBe($primitives->spinner());
 });

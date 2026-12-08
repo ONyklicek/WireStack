@@ -793,10 +793,16 @@ const wireEditableCell = (config = {}) => ({
         // itself left all three undefined, so a save that failed without a server
         // reply (offline, a 500) set `error` to undefined and the cell reported
         // nothing at all: the value rolled back with no explanation.
+        //
+        // The nearest element carrying them: a panel entry says them itself, a
+        // table says them once on its wrapper for every cell in it. Falls back to
+        // English rather than to undefined for a view that says them nowhere (a
+        // table view published before they moved there).
+        const said = this.$el.closest('[data-msg-error]')?.dataset ?? {}
         this.messages = {
-            error: this.$el.dataset.msgError,
-            saveFailed: this.$el.dataset.msgSaveFailed,
-            invalid: this.$el.dataset.msgInvalid,
+            error: said.msgError ?? 'Error',
+            saveFailed: said.msgSaveFailed ?? 'Save failed',
+            invalid: said.msgInvalid ?? 'Invalid',
         }
 
         // Each check is a request to the host, and requests of one component

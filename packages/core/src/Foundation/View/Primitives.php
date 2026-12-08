@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace NyonCode\WireCore\Foundation\View;
 
 use NyonCode\WireCore\Foundation\Icons\IconManager;
+use NyonCode\WireCore\Foundation\Icons\IconSprite;
+use NyonCode\WireCore\Foundation\Icons\ResolvedIcon;
 
 /**
  * Canonical owner of atomic, record-invariant UI primitive markup.
@@ -25,6 +27,12 @@ final class Primitives
     /** @var array<string, string> */
     private array $cache = [];
 
+    /** @var array<string, ResolvedIcon> */
+    private array $spinnerIcons = [];
+
+    /** @var array<string, string> */
+    private array $spritedSpinners = [];
+
     public function __construct(private readonly IconManager $icons) {}
 
     /**
@@ -37,11 +45,29 @@ final class Primitives
      */
     public function spinner(string $class = 'h-4 w-4 text-primary-500', ?string $wireTarget = null): string
     {
-        return $this->cache['spinner'."\0".$class."\0".((string) $wireTarget)]
-            ??= view('wire-core::partials.spinner', [
-                'class' => $class,
-                'wireTarget' => $wireTarget,
-            ])->render();
+        $key = 'spinner'."\0".$class."\0".((string) $wireTarget);
+
+        $svg = $this->cache[$key] ??= view('wire-core::partials.spinner', [
+            'class' => $class,
+            'wireTarget' => $wireTarget,
+        ])->render();
+
+        // Inside a sprite scope it is drawn the way an icon is, a `<use>` of a
+        // symbol the scope carries once ({@see IconSprite}): an editable cell
+        // holds one, so a page of them repeated the same 400 bytes per cell.
+        // Built from the rendered view, so a published spinner is the one sprited.
+        $icon = $this->spinnerIcons[$key] ??= ResolvedIcon::fromSvg($svg);
+        $body = $this->icons->body($icon);
+
+        if ($body === $icon->body) {
+            return $svg;
+        }
+
+        return $this->spritedSpinners[$key."\0".$body] ??= preg_replace_callback(
+            '~^(\s*<svg\b[^>]*>).*(</svg>\s*)$~s',
+            static fn (array $m): string => $m[1].$body.$m[2],
+            $svg,
+        ) ?? $svg;
     }
 
     /**

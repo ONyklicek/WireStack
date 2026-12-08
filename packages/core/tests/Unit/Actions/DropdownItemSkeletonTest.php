@@ -8,6 +8,7 @@ use NyonCode\WireCore\Actions\Action;
 use NyonCode\WireCore\Actions\BaseAction;
 use NyonCode\WireCore\Actions\Contracts\ResolvesActionClick;
 use NyonCode\WireCore\Actions\Support\MountActionClickResolver;
+use NyonCode\WireCore\Foundation\View\Markup;
 
 /**
  * Byte-identity guard for the menu-item skeleton (Action::renderForDropdown()).
@@ -45,11 +46,13 @@ function diClassic(Action $action, ?Model $record, ?ResolvesActionClick $click =
         return '';
     }
 
-    return view('wire-core::actions.dropdown-item', [
+    // Squeezed the way the skeleton is: the item is repeated per row, so the
+    // indentation of the view is not carried into it.
+    return Markup::squeeze(view('wire-core::actions.dropdown-item', [
         'action' => $action,
         'record' => $record,
         'click' => $click ?? new MountActionClickResolver,
-    ])->render();
+    ])->render());
 }
 
 /** A host resolver that puts the record key straight into the expression. */

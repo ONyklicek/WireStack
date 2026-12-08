@@ -29,6 +29,7 @@ use NyonCode\WireCore\Foundation\Routing\ClientNavigation;
 use NyonCode\WireCore\Foundation\Support\EvaluatesClosures;
 use NyonCode\WireCore\Foundation\Support\IslandViewScope;
 use NyonCode\WireCore\Foundation\ValueObjects\ShortcutHint;
+use NyonCode\WireCore\Foundation\View\Markup;
 use NyonCode\WireCore\Foundation\View\Palette;
 use NyonCode\WireCore\Foundation\View\Skeleton;
 use NyonCode\WireCore\Notifications\Contracts\NotificationDriver;
@@ -864,14 +865,14 @@ class Table implements Htmlable, Polls
     public function getSelectionCellSkeleton(bool $inert = false): Skeleton
     {
         return $this->selectionCellSkeletons[$inert ? 'inert' : 'live'] ??= Skeleton::compile(
-            view('wire-table::tables.partials.selection-cell', [
+            Markup::squeeze(view('wire-table::tables.partials.selection-cell', [
                 'cellPadding' => $this->getCellPadding(),
                 'usesRangeSelection' => $this->usesRangeSelection(),
                 'checkIcon' => $this->getSelectionCheckIcon(),
                 'inert' => $inert,
                 'keyJs' => Skeleton::slot('keyJs'),
                 'key' => Skeleton::slot('key'),
-            ])->render(),
+            ])->render()),
             'keyJs',
             'key',
         );
@@ -1889,13 +1890,13 @@ class Table implements Htmlable, Polls
         $touch = $this->hasTouchMenu();
 
         return $this->rowContextMenuSkeleton ??= Skeleton::compile(
-            view('wire-table::tables.partials.record-context-menu', [
+            Markup::squeeze(view('wire-table::tables.partials.record-context-menu', [
                 'key' => Skeleton::slot('key'),
                 'menu' => Skeleton::slot('menu'),
                 'touch' => $touch
                     ? trim(view('wire-table::tables.partials.record-touch-menu', ['items' => Skeleton::slot('touch')])->render())
                     : '',
-            ])->render(),
+            ])->render()),
             'key',
             'menu',
             ...($touch ? ['touch'] : []),

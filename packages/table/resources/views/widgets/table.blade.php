@@ -17,7 +17,11 @@
      radius is this element's, and the thead's rule, the rows' dividers and the
      scrollbar below them all run to the edge without one. Clip and not hidden,
      so the card never becomes a scroll container. --}}
-<div class="wire-table-widget rounded-lg border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800 overflow-clip">
+<div class="wire-table-widget rounded-lg border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800 overflow-clip"
+     {{-- An editable column's cells read these from the nearest element, as in a table. --}}
+     data-msg-error="{{ __('wire-table::messages.error') }}"
+     data-msg-save-failed="{{ __('wire-table::messages.save_failed') }}"
+     data-msg-invalid="{{ __('wire-table::messages.invalid') }}">
     @if($widget->getHeading() || $widget->getDescription() || $widget->hasRenderableActions())
         <div class="flex items-start justify-between gap-4 border-b border-gray-200 px-4 py-3 dark:border-gray-700">
             <div>
