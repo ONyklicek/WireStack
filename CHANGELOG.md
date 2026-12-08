@@ -239,6 +239,7 @@ removed in 3.0.
 
 ### Fixed
 
+- **A picker or dropdown closed and reopened quickly no longer logs "Uncaught (in promise)".** Alpine cancels a leave transition that is interrupted by showing the element again, and rejects its promise with a marker it catches and ignores — a tick later. Reopened inside that tick, the browser reported the rejection as an unhandled error. Nothing broke, but the console filled and any check for a clean console failed. The core bundle now marks exactly that rejection as handled; every other unhandled rejection is reported as before.
 - **Footer totals over a paginated table count every filtered row.** Once the page's rows were fetched, the
   `query`-scope totals ran over that one page: a sub-row column's grand total added up only the children of the
   parents on screen, and a parent column's total read zero past the first page. An expanded parent's
