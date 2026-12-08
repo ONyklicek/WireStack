@@ -305,7 +305,7 @@
                      took the click that opened it for one outside it — the first
                      press on a select cell opened and shut it again. --}}
                 @click.outside="if (! touchNow && ! $clickedInside($event) && ! $refs.trigger?.contains($event.target)) { open = false; activeIndex = -1 }"
-                @contextmenu.outside="if (! touchNow && ! $clickedInside($event)) { open = false; activeIndex = -1 }"
+                @contextmenu.outside="if (! touchNow && ! $clickedInside($event) && ! $refs.trigger?.contains($event.target)) { open = false; activeIndex = -1 }"
                 @if($sheetOnMobile) x-focus-trap="$data.open" tabindex="-1" data-sheet-bp="{{ $sheetBpPx }}" @endif
                 x-transition:enter="transition ease-out duration-150"
                 x-transition:enter-start="opacity-0 -translate-y-1 {{ $sheetOnMobile ? $sheetMotion : '' }}"
