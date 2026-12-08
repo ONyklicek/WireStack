@@ -18,6 +18,10 @@ All notable changes to the Wire ecosystem will be documented in this file.
 - **An outlined white button in a modal footer can be seen.** `ModalFooterAction::make()->color('white')->outlined()`
   drew white text and a white border on the modal's white panel, so the button was invisible in light mode and
   dark gray on dark gray in dark mode. It now has gray-900 text and border in light mode and white in dark mode.
+- **`wire-admin:install` no longer overwrites a `ShowOverview` page the application wrote itself.** The step
+  that writes the overview dashboard checked only for `app/Dashboards/OverviewDashboard.php`, then wrote that and
+  `app/Livewire/Dashboards/ShowOverview.php`, replacing a page of the same name the application already had. If
+  either file exists, neither is written now, and a dashboard that was not written is not registered either.
 
 ## [2.11.5]
 

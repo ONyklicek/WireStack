@@ -188,18 +188,23 @@ class WireAdminServiceProvider extends PackageServiceProvider
         // saying what to do with them.
         $command->comment(match ($scaffold->dashboard()) {
             InstallOutcome::Created => '  ✅ Wrote app/Dashboards/OverviewDashboard.php and its page — the admin now opens on it',
-            InstallOutcome::AlreadyPresent => '  ↩︎  app/Dashboards/OverviewDashboard.php already exists — left as it is',
+            InstallOutcome::AlreadyPresent => '  ↩︎  app/Dashboards/OverviewDashboard.php or its page already exists — left as it is',
         });
 
         // Always asked, not only when the file was just written: the two halves
         // fail separately — a config that was not published yet leaves the pair
         // on disk and unregistered — and running the installer again is how that
-        // is repaired. Idempotent, like every step here.
+        // is repaired. Idempotent, like every step here. Not asked when the
+        // dashboard is not there to register: an application with a page of its
+        // own under that name got no dashboard, and a registered class that does
+        // not exist stops the application from booting.
         try {
-            $command->comment(match ($scaffold->registerDashboard()) {
-                InstallOutcome::Created => '  ✅ Registered App\\Dashboards\\OverviewDashboard in config/wire-core.php',
-                InstallOutcome::AlreadyPresent => '  ↩︎  App\\Dashboards\\OverviewDashboard is already registered',
-            });
+            if (is_file(app_path('Dashboards/OverviewDashboard.php'))) {
+                $command->comment(match ($scaffold->registerDashboard()) {
+                    InstallOutcome::Created => '  ✅ Registered App\\Dashboards\\OverviewDashboard in config/wire-core.php',
+                    InstallOutcome::AlreadyPresent => '  ↩︎  App\\Dashboards\\OverviewDashboard is already registered',
+                });
+            }
         } catch (AdminInstallException $e) {
             $command->warn('  ⚠️  '.$e->getMessage());
         }

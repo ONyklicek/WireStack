@@ -300,9 +300,10 @@ final readonly class InstallScaffold
      * is the same split a resource makes — the declaration, and the page that
      * mounts it.
      *
-     * Never overwrites, and the *dashboard* is what it looks for: an application
-     * that deleted the generated page and mounted the dashboard its own way must
-     * not have the page written back underneath it.
+     * Never overwrites, and writes the pair or nothing: if either file is there,
+     * neither is written. An application that deleted the generated page and
+     * mounted the dashboard its own way must not have the page written back
+     * underneath it, and a page of its own must not be replaced by the stub.
      *
      * @throws AdminInstallException When a directory cannot be created.
      */
@@ -311,13 +312,14 @@ final readonly class InstallScaffold
         string $pagePath = 'app/Livewire/Dashboards/ShowOverview.php',
     ): InstallOutcome {
         $dashboard = $this->basePath.'/'.ltrim($dashboardPath, '/');
+        $page = $this->basePath.'/'.ltrim($pagePath, '/');
 
-        if (is_file($dashboard)) {
+        if (is_file($dashboard) || is_file($page)) {
             return InstallOutcome::AlreadyPresent;
         }
 
         $this->writeStub($dashboard, 'OverviewDashboard.stub');
-        $this->writeStub($this->basePath.'/'.ltrim($pagePath, '/'), 'ShowOverview.stub');
+        $this->writeStub($page, 'ShowOverview.stub');
 
         return InstallOutcome::Created;
     }

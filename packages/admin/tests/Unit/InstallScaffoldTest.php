@@ -527,6 +527,24 @@ it('leaves a dashboard somebody already has, page included', function () {
     }
 });
 
+it('leaves a page somebody already has, and writes no dashboard beside it', function () {
+    $base = isBase();
+
+    try {
+        mkdir($base.'/app/Livewire/Dashboards', 0755, true);
+        file_put_contents($base.'/app/Livewire/Dashboards/ShowOverview.php', '<?php // mine');
+
+        $outcome = (new InstallScaffold($base))->dashboard();
+
+        expect($outcome)->toBe(InstallOutcome::AlreadyPresent)
+            ->and(file_get_contents($base.'/app/Livewire/Dashboards/ShowOverview.php'))->toBe('<?php // mine')
+            // A dashboard written alone would mount a page that is not ours.
+            ->and(is_file($base.'/app/Dashboards/OverviewDashboard.php'))->toBeFalse();
+    } finally {
+        isRemove($base);
+    }
+});
+
 it('refuses when the dashboard directory cannot be made, and says which file', function () {
     // `app/` present as a *file* is the shape that makes mkdir fail, the same
     // one the layout step is checked with. The message names the file it was

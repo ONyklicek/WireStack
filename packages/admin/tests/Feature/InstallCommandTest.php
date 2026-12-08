@@ -222,8 +222,47 @@ it('writes the dashboard the admin opens on, and registers it in the published c
             ->toContain('OverviewDashboard::class');
 
         $this->artisan('wire-admin:install')
-            ->expectsOutputToContain('app/Dashboards/OverviewDashboard.php already exists')
+            ->expectsOutputToContain('app/Dashboards/OverviewDashboard.php or its page already exists')
             ->expectsOutputToContain('App\Dashboards\OverviewDashboard is already registered')
             ->assertSuccessful();
+    });
+});
+
+it('neither overwrites nor registers anything over a dashboard page the application wrote itself', function () {
+    // The page alone is the application's: writing the dashboard beside it would
+    // hand it a stub it did not ask for, and registering a dashboard class that
+    // is not on disk would stop the application from booting.
+    icRestoring([
+        base_path('config/wire-core.php'),
+        base_path('resources/views/components/layouts/admin.blade.php'),
+        base_path('bootstrap/providers.php'),
+        app_path('Providers/WireAdminServiceProvider.php'),
+        app_path('Dashboards/OverviewDashboard.php'),
+        app_path('Livewire/Dashboards/ShowOverview.php'),
+    ], function () {
+        if (is_file(app_path('Dashboards/OverviewDashboard.php'))) {
+            unlink(app_path('Dashboards/OverviewDashboard.php'));
+        }
+
+        @mkdir(app_path('Livewire/Dashboards'), 0755, true);
+        file_put_contents(app_path('Livewire/Dashboards/ShowOverview.php'), '<?php // mine');
+
+        file_put_contents(base_path('config/wire-core.php'), <<<'PHP'
+        <?php
+
+        return [
+            'dashboards' => [
+                //
+            ],
+        ];
+        PHP);
+
+        $this->artisan('wire-admin:install')
+            ->expectsOutputToContain('already exists — left as it is')
+            ->assertSuccessful();
+
+        expect(file_get_contents(app_path('Livewire/Dashboards/ShowOverview.php')))->toBe('<?php // mine')
+            ->and(is_file(app_path('Dashboards/OverviewDashboard.php')))->toBeFalse()
+            ->and(file_get_contents(base_path('config/wire-core.php')))->not->toContain('OverviewDashboard');
     });
 });
