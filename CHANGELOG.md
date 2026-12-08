@@ -4,6 +4,16 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+## [2.11.8]
+
+### Changed
+
+- **The boost guidance covers closure rules and header filters over a custom data source.** The `wire-forms`
+  guideline said a closure in `rules()` is evaluated with `$get` / `$set`, but not when one goes to the
+  validator as a Laravel closure rule instead: a `$fail` parameter, or three parameters of which the field
+  cannot supply a required one. The `wire-table` guideline now says a filter that needs a query is refused on
+  a custom data source in a column header as well as in the filter panel.
+
 ## [2.11.7]
 
 ### Fixed
