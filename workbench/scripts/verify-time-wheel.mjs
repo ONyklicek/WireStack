@@ -144,6 +144,12 @@ try {
   const closes = { hours: (await itemsOf('closes_at', 'hour')).length, minutes: (await itemsOf('closes_at', 'minute')).join(',') };
   check('phone: a stepped asTime() gets its own wheel', closes.hours === 24 && closes.minutes === '00,05,10,15,20,25,30,35,40,45,50,55', JSON.stringify(closes));
 
+  // minTime('06:00:30'): the wheel commits a slot as HH:MM:00, so 06:00 is
+  // before the bound and must not be on the wheel — Done would write a time
+  // the server refuses. 06:15 is the first slot it can commit.
+  const shift = await eval_(`(() => { const s = ${wheel('shift_at')}._slots; return { first: [...s].sort()[0], has0600: s.has('06:00') }; })()`);
+  check('phone: a bound with seconds keeps the slot before it off the wheel', shift.first === '06:15' && shift.has0600 === false, JSON.stringify(shift));
+
   // ─── A date: day / month / year ──────────────────────────────────────
   await eval_(`document.querySelector('[data-testid$="due_on-wheel-trigger"]').click()`);
   await waitFor(`!! document.querySelector('[data-testid$="due_on-wheel-sheet"]').getClientRects().length`);
