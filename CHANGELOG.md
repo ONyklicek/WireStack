@@ -4,6 +4,8 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+## [2.11.2]
+
 ### Fixed
 
 - **The first poll after a page renders no longer sends the whole table again.** With `rowPartials()`, a
