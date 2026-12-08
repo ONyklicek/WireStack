@@ -89,6 +89,20 @@ test('rules() keeps a Laravel closure rule whose third parameter is not named $f
         ->and(validator(['name' => 'x'], ['name' => [$typed]])->errors()->first('name'))->toBe('Never.');
 });
 
+test('rules() keeps a Laravel closure rule whose failure callback is optional', function () {
+    // Laravel passes the callback even when it may be left out, and a factory
+    // could never be handed the required $attribute and $value.
+    $rule = function ($attribute, $value, $reject = null): void {
+        if ($value !== 'ok') {
+            $reject('Not ok.');
+        }
+    };
+    $field = TextInput::make('name')->rules([$rule]);
+
+    expect($field->getValidationRules())->toBe([$rule])
+        ->and(validator(['name' => 'nope'], ['name' => [$rule]])->errors()->first('name'))->toBe('Not ok.');
+});
+
 test('a closure the evaluator can resolve stays a rule factory', function () {
     $host = new HasFormValidationHost;
     $field = TextInput::make('company')

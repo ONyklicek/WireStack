@@ -232,8 +232,10 @@ trait HasFormValidation
      * The validator calls such a closure with `$attribute, $value, $fail`; a
      * factory is evaluated here with `$get` / `$set` and returns the rule. A
      * parameter named `$fail` marks the former, and so do exactly three
-     * parameters of which evaluate() can supply none: evaluating that as a
-     * factory would ask the container for `$attribute` and die.
+     * parameters of which evaluate() cannot supply a required one: evaluating
+     * that as a factory would ask the container for `$attribute` and die. The
+     * failure callback may be optional (`$reject = null`) — Laravel passes it
+     * all the same — so only the required parameters decide.
      */
     private function isLaravelClosureRule(Closure $rule): bool
     {
@@ -250,12 +252,12 @@ trait HasFormValidation
         }
 
         foreach ($parameters as $parameter) {
-            if ($this->canEvaluateParameter($parameter)) {
-                return false;
+            if (! $parameter->isOptional() && ! $this->canEvaluateParameter($parameter)) {
+                return true;
             }
         }
 
-        return true;
+        return false;
     }
 
     /**
