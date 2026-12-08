@@ -22,6 +22,11 @@ All notable changes to the Wire ecosystem will be documented in this file.
   that writes the overview dashboard checked only for `app/Dashboards/OverviewDashboard.php`, then wrote that and
   `app/Livewire/Dashboards/ShowOverview.php`, replacing a page of the same name the application already had. If
   either file exists, neither is written now, and a dashboard that was not written is not registered either.
+- **Escape pressed while an editable text cell is saving no longer brings the old value back.** The cell stays
+  focused while it saves, so Escape still reached it and put back the value from before the edit. The save then
+  went through, but the cell kept showing the old value, and the next Enter or blur wrote that old value back over
+  the new one. Escape now does nothing until the save has finished. This applies to editable text columns and to
+  editable text entries.
 - **A tour's "Later" count no longer loses a postponement saved by a request running at the same time.**
 
 ## [2.11.5]
