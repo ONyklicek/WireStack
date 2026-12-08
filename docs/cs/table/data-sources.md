@@ -89,7 +89,7 @@ aby spadla na chybějícím modelu:
 
 | Když chcete | Odkud to přijde | Výsledek |
 |-------------|-----------------|----------|
-| Filtr, který se aplikuje jako dotaz | `DateFilter`, `Filter::query(fn ($query) => …)` | vyhodí, jakmile dostane hodnotu |
+| Filtr, který se aplikuje jako dotaz, v panelu i v hlavičce sloupce | `DateFilter`, `TernaryFilter`, `Filter::query(fn ($query) => …)` | vyhodí, jakmile dostane hodnotu |
 | Hledání nebo řazení zapsané jako callback | `->searchable(true, fn ($query, $term) => …)`, `->sortable(true, fn …)` | vyhodí při hledání či řazení |
 | Výběr jako builder | `selectedRecordsQuery()` | vyhodí; `getSelectedRecords()` místo toho čte řádky |
 | Zápis řádku zpět | `$record->save()`, `$record->delete()` | vyhodí |

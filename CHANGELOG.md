@@ -18,6 +18,10 @@ All notable changes to the Wire ecosystem will be documented in this file.
   build the same queries as before.
 - **`CollectionDataSource` no longer treats a missing value as equal to `0` or `''`.** PHP's loose
   comparison held them equal, so "is not 0" dropped the rows with no value and "is 0" drew them.
+- **A column's header filter that needs a query is refused on a custom data source, not ignored.** A
+  date or yes/no header filter, or one with its own `query()`, has no clause to give a source; set, it
+  was dropped and the user saw every row. It now throws `CustomDataSourceException` naming the column,
+  as the same filter in the filter panel already did.
 
 ## [2.11.5]
 

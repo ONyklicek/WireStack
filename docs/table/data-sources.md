@@ -90,7 +90,7 @@ instead of failing on a missing model:
 
 | Asking for | Where it comes from | Result |
 |------------|--------------------|--------|
-| A filter that applies itself as a query | `DateFilter`, `Filter::query(fn ($query) => …)` | throws once a value is set |
+| A filter that applies itself as a query, in the panel or in a column header | `DateFilter`, `TernaryFilter`, `Filter::query(fn ($query) => …)` | throws once a value is set |
 | A search or a sort written as a callback | `->searchable(true, fn ($query, $term) => …)`, `->sortable(true, fn …)` | throws once searched or sorted |
 | The selection as a builder | `selectedRecordsQuery()` | throws; `getSelectedRecords()` reads rows instead |
 | Writing a row back | `$record->save()`, `$record->delete()` | throws |

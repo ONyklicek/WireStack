@@ -226,6 +226,41 @@ it('says which filter needs a query instead of dying on a missing model', functi
         ->toThrow(Exception::class, 'The filter [born] applies itself as an Eloquent query');
 });
 
+it('says which header filter needs a query instead of showing every row', function () {
+    // A column's header filter is planned like a panel filter. A date or a
+    // yes/no one has no clause to give a source, and set, it used to be
+    // dropped: the user saw every row under a filter that looked applied.
+    CstPeople::$extraColumns = [
+        TextColumn::make('born')->filterAsDate(),
+        TextColumn::make('active')->filterAsBoolean(),
+    ];
+
+    $component = Livewire::test(CollectionSourceTable::class)->assertOk();
+
+    expect(fn () => $component->set('tableState.columnFilters.born', '2020-01-01'))
+        ->toThrow(Exception::class, 'The filter [born] applies itself as an Eloquent query');
+
+    $component = Livewire::test(CollectionSourceTable::class)->assertOk();
+
+    expect(fn () => $component->set('tableState.columnFilters.active', 'true'))
+        ->toThrow(Exception::class, 'The filter [active] applies itself as an Eloquent query');
+});
+
+it('still narrows the rows by a header filter a source can evaluate', function () {
+    CstPeople::$extraColumns = [TextColumn::make('house', 'House')->filterAsSelect(['math' => 'Math', 'navy' => 'Navy'])];
+    $rows = CstPeople::$rows;
+    CstPeople::$rows = array_map(static fn (array $row): array => $row + ['house' => $row['team']], $rows);
+
+    try {
+        $component = Livewire::test(CollectionSourceTable::class)
+            ->set('tableState.columnFilters.house', 'math');
+
+        expect(cstNames($component))->toBe(['Ada Lovelace', 'Alan Turing']);
+    } finally {
+        CstPeople::$rows = $rows;
+    }
+});
+
 it('says what needs a query when a feature built on one is asked for', function () {
     // The selection as a SQL query is the model path's; a source's selection
     // is read as rows (getSelectedRecords). Asked for anyway, it says why not

@@ -488,7 +488,7 @@ final class TableQueryService
             array_push($filters, ...$filter->toSourceDefinitions($value));
         }
 
-        array_push($filters, ...$this->buildPlannerColumnFilters($columns, $columnFilterValues, forSource: true));
+        array_push($filters, ...$this->buildPlannerColumnFilters($columns, $columnFilterValues, source: $source));
 
         $term = $search !== null && trim($search) !== '' ? $search : null;
         $searchClauses = [];
@@ -772,14 +772,16 @@ final class TableQueryService
      * custom callbacks) return [] and are applied post-planner via
      * Column::applyFilter() in buildQuery().
      *
-     * `$forSource` asks for Filter::toSourceDefinitions() instead: a custom
-     * data source has no query to apply a filter to afterwards.
+     * `$source` — the custom data source's class — asks for
+     * Filter::toSourceDefinitions() instead: a source has no query to apply a
+     * filter to afterwards, so a header filter that only applies itself as one
+     * is refused by name, as a panel filter is, rather than dropped.
      *
      * @param  array<int, Column>  $columns
      * @param  array<string, mixed>  $columnFilterValues
      * @return array<int, FilterDefinition>
      */
-    private function buildPlannerColumnFilters(array $columns, array $columnFilterValues, bool $forSource = false): array
+    private function buildPlannerColumnFilters(array $columns, array $columnFilterValues, ?string $source = null): array
     {
         $definitions = [];
 
@@ -796,7 +798,17 @@ final class TableQueryService
                 continue;
             }
 
-            foreach ($forSource ? $filter->toSourceDefinitions($value) : $filter->toPlannerDefinitions($value) as $definition) {
+            if ($source === null) {
+                array_push($definitions, ...$filter->toPlannerDefinitions($value));
+
+                continue;
+            }
+
+            if ($filter->getQueryCallback() !== null || $filter->bypassesPlanner()) {
+                throw CustomDataSourceException::filterNeedsQuery($column->getName(), $source);
+            }
+
+            foreach ($filter->toSourceDefinitions($value) as $definition) {
                 $definitions[] = $definition;
             }
         }
