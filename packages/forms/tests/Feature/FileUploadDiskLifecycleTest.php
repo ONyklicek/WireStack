@@ -134,6 +134,11 @@ class FileUploadDeleteHost extends Component
 
     public static bool $withRecord = true;
 
+    /** @var list<string>|null paths handed to a deleteUsing callback; null = no callback */
+    public static ?array $deleted = null;
+
+    public static bool $verifiesPath = false;
+
     public function form(Form $form): Form
     {
         // The record the files belong to: what is deleted must be what it holds.
@@ -145,7 +150,11 @@ class FileUploadDeleteHost extends Component
         $record->exists = true;
 
         return $form->statePath('data')->model(self::$withRecord ? $record : null)->schema([
-            FileUpload::make('docs')->multiple()->disk('media')->deletesFromDisk(),
+            self::$deleted === null
+                ? FileUpload::make('docs')->multiple()->disk('media')->deletesFromDisk()
+                : FileUpload::make('docs')->multiple()->disk('media')->deleteUsing(function (string $path): void {
+                    self::$deleted[] = $path;
+                }, verifiesPath: self::$verifiesPath),
         ]);
     }
 
@@ -180,4 +189,39 @@ it('removes the reference and deletes the file from disk when the field opts in'
     expect($component->get('data')['docs'])->toBe(['uploads/b.png'])
         ->and(Storage::disk('media')->exists('uploads/a.png'))->toBeFalse()
         ->and(Storage::disk('media')->exists('uploads/b.png'))->toBeTrue();
+});
+
+it('hands the removed path without a record only to a deleteUsing callback that verifies it', function (bool $verifiesPath, array $handed) {
+    FileUploadDeleteHost::$withRecord = false;
+    FileUploadDeleteHost::$deleted = [];
+    FileUploadDeleteHost::$verifiesPath = $verifiesPath;
+
+    $component = Livewire::test(FileUploadDeleteHost::class);
+    $component->call('removeUploadedFile', 'data.docs', 1);
+
+    // Nothing vouches for a browser-sent path here, so only a callback that
+    // said it checks the path itself receives it; the reference leaves either way.
+    expect($component->get('data')['docs'])->toBe(['uploads/a.png'])
+        ->and(FileUploadDeleteHost::$deleted)->toBe($handed);
+
+    FileUploadDeleteHost::$withRecord = true;
+    FileUploadDeleteHost::$deleted = null;
+    FileUploadDeleteHost::$verifiesPath = false;
+})->with([
+    'the callback verifies the path' => [true, ['uploads/b.png']],
+    'the callback did not say so' => [false, []],
+]);
+
+it('runs a deleteUsing callback only for a path the record holds when there is one', function () {
+    FileUploadDeleteHost::$deleted = [];
+
+    $component = Livewire::test(FileUploadDeleteHost::class)
+        ->set('data.docs', ['uploads/a.png', 'uploads/elsewhere.png']);
+    $component->call('removeUploadedFile', 'data.docs', 1);
+    $component->call('removeUploadedFile', 'data.docs', 0);
+
+    expect($component->get('data')['docs'])->toBe([])
+        ->and(FileUploadDeleteHost::$deleted)->toBe(['uploads/a.png']);
+
+    FileUploadDeleteHost::$deleted = null;
 });

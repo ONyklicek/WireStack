@@ -259,13 +259,31 @@ FileUpload::make('photo')
 A full URL or `data:` URI (an external reference the field never stored) is
 never deleted, even with `deletesFromDisk()`.
 
+The field's state is the browser's, so a removed path is torn down only when
+the field can vouch for it. With a record, that is a path the record holds.
+Without one (a settings screen, a modal over files kept elsewhere), nothing is
+deleted — the reference only leaves the field. When your own records know which
+files are yours, pass `verifiesPath: true` and the callback is handed the path
+there too. The flag is a promise: the path came from the browser, so look it up
+among your files and never delete it as given:
+
+```php
+FileUpload::make('documents')
+    ->multiple()
+    ->deleteUsing(
+        fn (string $path) => $project->documents()->firstWhere('path', $path)?->delete(),
+        verifiesPath: true,
+    )
+```
+
 The remove button is a call the browser makes with a state path and an index, so
 the server checks it before deleting anything. It answers only for a
 `FileUpload` the user can see and edit, whose remove button renders
 (`deletable()`), and it deletes only a path **the field's record holds in its
 persisted value** — never one that merely appears in the state, which the
 browser could have written. A form with no saved record behind it (a create
-form, a new repeater row) drops the reference and deletes nothing.
+form, a new repeater row) drops the reference and deletes nothing, unless its
+`deleteUsing()` says `verifiesPath: true`.
 
 ## Methods
 
@@ -277,7 +295,7 @@ form, a new repeater row) drops the reference and deletes nothing.
 | `signedUrlExpiration(int)` | Lifetime (minutes) of the signed URL for a private-disk preview (default `5`) |
 | `previewUrlUsing(Closure)` | Supply the preview URL yourself; receives the stored path, returns a URL/`data:` URI or `null` |
 | `deletesFromDisk(bool)` | Also delete the physical file when a stored file is removed (default `false`) |
-| `deleteUsing(Closure)` | Custom teardown on remove (implies `deletesFromDisk`); receives the stored path |
+| `deleteUsing(Closure, bool $verifiesPath = false)` | Custom teardown on remove (implies `deletesFromDisk`); receives the stored path. `verifiesPath: true` calls it without a record too — the callback then checks the path itself |
 | `preserveFilenames()` | Keep original filenames |
 | `fileNameUsing(Closure)` | Name the stored file; receives the `UploadedFile`, returns the filename |
 | `storeFileUsing(Closure)` | Own the whole store step; receives the `UploadedFile` and disk name, returns the stored path |
