@@ -23,8 +23,6 @@
     data-record-key="{{ $recordKey }}"
     data-column-name="{{ $columnName }}"
     data-testid="table-editable-{{ $columnName }}"
-    data-msg-error="{{ __('wire-table::messages.error') }}"
-    data-msg-save-failed="{{ __('wire-table::messages.save_failed') }}"
     :data-error-lines="errorLines || null"
     class="relative"
 >

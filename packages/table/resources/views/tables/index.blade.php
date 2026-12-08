@@ -217,6 +217,13 @@
                          Livewire sequences one scope (support/island-coordination.js). --}}
                     data-wire-islands="shared-state"
                     data-msg-unsaved-edits="{{ __('wire-table::messages.unsaved_edits') }}"
+                    {{-- What an editable cell says when its write fails. Here once
+                         rather than on every cell: wireEditableCell reads the
+                         nearest element carrying them, which on a page of fourteen
+                         editable columns was 1.3 kB a row of the same three words. --}}
+                    data-msg-error="{{ __('wire-table::messages.error') }}"
+                    data-msg-save-failed="{{ __('wire-table::messages.save_failed') }}"
+                    data-msg-invalid="{{ __('wire-table::messages.invalid') }}"
                     @if($isSelectable)
                         data-page-keys="{{ json_encode($pageRecordKeys) }}"
                         data-matching="{{ $recordCount }}"

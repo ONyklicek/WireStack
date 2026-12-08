@@ -7,7 +7,6 @@ namespace NyonCode\WireTable\Columns;
 use Closure;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Validator;
 use NyonCode\WireCore\Core\Capabilities\Capability;
 use NyonCode\WireCore\Core\Support\Deprecation;
@@ -18,6 +17,7 @@ use NyonCode\WireCore\Foundation\Contracts\HydratesState;
 use NyonCode\WireCore\Foundation\Support\EnumResolver;
 use NyonCode\WireCore\Foundation\ValueObjects\MoneyFormat;
 use NyonCode\WireCore\Foundation\View\CellSync;
+use NyonCode\WireCore\Foundation\View\Markup;
 use NyonCode\WireCore\Foundation\View\Primitives;
 use NyonCode\WireTable\Concerns\HasRecordVersion;
 use NyonCode\WireTable\Concerns\HasView;
@@ -736,37 +736,50 @@ class TextInputColumn extends Column implements DehydratesState, HydratesState, 
 
     public function renderEditableCellFast(Model $record): string
     {
-        $state = $this->getState($record);
-        $key = (string) $record->getKey();
+        return $this->renderEditableCell($this->getState($record), $record);
+    }
+
+    /**
+     * One record's editable cell: its three values spliced into the column's
+     * skeleton, so a page of rows renders the view once rather than once a row.
+     */
+    protected function renderEditableCell(mixed $state, Model $record): string
+    {
         $value = (string) ($state ?? '');
-        $version = $this->recordVersion($record);
 
         return strtr($this->editableSkeleton ??= $this->buildEditableSkeleton(), [
             e(json_encode(self::EDIT_VAL, JSON_THROW_ON_ERROR)) => e(json_encode($value, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE)),  // Alpine config
             e(self::EDIT_VAL) => e($value),                           // data-server-value
-            self::EDIT_KEY => e($key),                                // wire:key + data-record-key
-            self::EDIT_VER => $version,                               // version (numeric)
+            self::EDIT_KEY => e((string) $record->getKey()),          // wire:key + data-record-key
+            self::EDIT_VER => e($this->recordVersion($record)),       // version
         ]);
     }
 
+    /**
+     * The view rendered once, around sentinels, without the indentation of its
+     * source — the markup is repeated in every row. Squeezed here, before any
+     * value goes in, so a value is never touched: a line break the user typed
+     * stays a line break.
+     */
     private function buildEditableSkeleton(): string
     {
         $sentinel = new class extends Model
         {
             protected $guarded = [];
         };
-        $sentinel->forceFill([
-            'id' => self::EDIT_KEY,
-            'updated_at' => Carbon::createFromTimestamp((int) self::EDIT_VER),
-        ]);
+        $sentinel->forceFill(['id' => self::EDIT_KEY]);
 
-        return $this->renderEditableCell(self::EDIT_VAL, $sentinel);
+        // The version goes in as the sentinel itself, never through a timestamp:
+        // one built from `updated_at` is read back in the application's timezone,
+        // and outside UTC it came out hours away from the sentinel — so it was
+        // never spliced, and every cell carried the sentinel as its version.
+        return Markup::squeeze($this->renderEditableView(self::EDIT_VAL, $sentinel, self::EDIT_VER));
     }
 
-    protected function renderEditableCell(mixed $state, Model $record): string
+    protected function renderEditableView(mixed $state, Model $record, ?string $version = null): string
     {
         // Once per cell, not once per use — see SelectColumn.
-        $version = $this->recordVersion($record);
+        $version ??= $this->recordVersion($record);
 
         return $this->renderView('tables.columns.text-input-editable', [
             'column' => $this,

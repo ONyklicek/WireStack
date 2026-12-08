@@ -13,6 +13,7 @@ use NyonCode\WireCore\Actions\Support\FixedClickResolver;
 use NyonCode\WireCore\Actions\Support\MountActionClickResolver;
 use NyonCode\WireCore\Core\Support\Deprecation;
 use NyonCode\WireCore\Foundation\Concerns\InteractsWithClientNavigation;
+use NyonCode\WireCore\Foundation\View\Markup;
 use NyonCode\WireCore\Foundation\View\Primitives;
 use NyonCode\WireCore\Foundation\View\Skeleton;
 
@@ -348,11 +349,11 @@ class Action extends BaseAction implements RendersAsButton, RendersAsMenuItem
         // else the view reads is folded into the shape key, so an item that
         // differs in any other way lands on a skeleton of its own.
         $skeleton = $this->dropdownSkeletons[$this->dropdownShapeKey($record)] ??= Skeleton::compile(
-            view('wire-core::actions.dropdown-item', [
+            Markup::squeeze(view('wire-core::actions.dropdown-item', [
                 'action' => $this,
                 'record' => $record,
                 'click' => new FixedClickResolver(Skeleton::slot('click')),
-            ])->render(),
+            ])->render()),
             'click',
         );
 

@@ -176,10 +176,11 @@ it('renders a button cell with no per-row primitive view renders', function () {
     expect(primPerRow(PrimButtonComponent::class))->toBe(1);
 });
 
-it('renders an editable cell with no per-row primitive view renders', function () {
-    // One cell partial (tables.columns.text-input-editable) per row. Neither the
-    // saving spinner nor the success check may add a per-row view render.
-    expect(primPerRow(PrimEditableComponent::class))->toBe(1);
+it('renders an editable cell with no per-row view render at all', function () {
+    // The cell partial (tables.columns.text-input-editable) is rendered once for
+    // the column and spliced per row — and neither the saving spinner nor the
+    // success check may bring a per-row render back.
+    expect(primPerRow(PrimEditableComponent::class))->toBe(0);
 });
 
 it('still emits the primitive markup it now resolves as a cached string', function () {
@@ -233,12 +234,12 @@ final class CountingVersionColumn extends TextInputColumn
 }
 
 it('computes the record version once per cell, not once per use', function () {
-    primSeed(1);
+    primSeed(3);
 
     $column = CountingVersionColumn::make('title');
-    $column->renderCell(PrimRow::first());
+    PrimRow::all()->each(fn (PrimRow $row) => $column->renderCell($row));
 
-    expect($column->versionCalls)->toBe(1);
+    expect($column->versionCalls)->toBe(3);
 });
 
 it('holds its resolvers for the render instead of reaching for them per row', function () {

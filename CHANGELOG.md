@@ -4,6 +4,35 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+## [2.11.1]
+
+### Changed
+
+- **A page of editable rows is lighter on the server and in the browser.** Measured on a real order detail with
+  100 rows and fourteen editable columns:
+  - the response is 21% smaller (4.7 MB → 3.7 MB);
+  - the server render takes about a third less time;
+  - the table has 49% fewer DOM nodes (37 900 → 19 400) for Livewire to walk on every update.
+
+  How:
+  - **A `TextInputColumn` cell renders its view once per column** and splices each record into it, the way the
+    other cells already did. It rendered a Blade view for every cell before.
+  - **Markup repeated in every row has its source indentation taken out:**
+    - the editable text and select cells;
+    - the selection cell;
+    - the row context menu and its items.
+
+    Between two tags that indentation was a whitespace text node: about fourteen in one text-input cell,
+    18 959 on that page. `Foundation\View\Markup::squeeze()` takes them out. It removes only line breaks inside
+    a tag and whitespace between tags, and it runs before any value goes in, so text a user typed is never
+    touched.
+  - **The loading spinner is a sprite reference** wherever icons are sprited (`wire-core.icons.sprite`), so its
+    body is sent once instead of in every editable cell. It is built from the rendered `partials.spinner`
+    view, so a published spinner is the one sprited.
+  - **The messages an editable cell shows on a failed write are said once, on the table's wrapper,** instead of
+    on every cell. `wireEditableCell` reads the nearest element that carries them. A table view published
+    before this release falls back to English texts. Republish `tables/index` to get the translated ones back.
+
 ## [2.11.0]
 
 ### Security

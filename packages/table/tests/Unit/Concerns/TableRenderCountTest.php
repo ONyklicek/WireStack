@@ -11,6 +11,7 @@ use Livewire\Livewire;
 use NyonCode\WireCore\Actions\Action;
 use NyonCode\WireTable\Columns\TextColumn;
 use NyonCode\WireTable\Columns\TextInputColumn;
+use NyonCode\WireTable\Columns\ToggleColumn;
 use NyonCode\WireTable\Concerns\WithTable;
 use NyonCode\WireTable\Table;
 
@@ -96,11 +97,11 @@ class RcComponent extends Component
         $columns = [];
 
         for ($i = 0; $i < $this->cols; $i++) {
-            // An inline-edit column is the Rule 2 boundary: its per-record variation
-            // is structural (input value, wire:key, per-record Alpine commit config),
-            // so it renders a view per cell and is the fuse's negative control.
+            // A toggle still renders its view per cell (its on/off state is
+            // structure, not a value), so it is the fuse's negative control. It used
+            // to be the text input, until that cell became a skeleton too.
             if ($this->editable) {
-                $columns[] = TextInputColumn::make('name');
+                $columns[] = ToggleColumn::make('name');
 
                 continue;
             }
@@ -299,13 +300,11 @@ it('makes column count a one-time skeleton cost, not O(rows × cols) (§7)', fun
 
 it('still catches per-row renders in non-skeletonable cells (the fuse lives)', function () {
     // The fuse is only worth anything if it can still trip, so it needs a cell that
-    // genuinely renders per row. That is the inline-edit column, and deliberately so:
-    // its per-record variation is STRUCTURAL (input value, wire:key, the per-record
-    // Alpine commit config), which a value-splice cannot express — the Rule 2
-    // boundary documented in render-engine-htmlable-first.md §7.
+    // genuinely renders per row. That is the toggle column: its on/off state changes
+    // the markup's structure, which a value-splice cannot express.
     //
-    // It used to be the copyable column. That stopped working as a control when the
-    // copy value became a slot, which is the point of the assertion below it.
+    // It used to be the copyable column, then the text input. Each stopped working as
+    // a control when its per-record values became slots.
     rcSeed(4);
     $plainSmall = rcRenderCount(rcRender(2, editable: false));
     $editSmall = rcRenderCount(rcRender(2, editable: true));
