@@ -241,6 +241,15 @@ it('keeps raw markup in html mode through the text partial', function () {
     expect($html)->toContain('<b>bold</b>');
 });
 
+it('rings a focused ToggleColumn in the primary accent, not a literal blue', function () {
+    // The form toggle and the infolist toggle both ring in `primary`; the table
+    // cell carried `focus:ring-blue-500`, which no theme could move.
+    $html = ToggleColumn::make('active')->renderCell(partialRecord(['id' => 1, 'active' => true]));
+
+    expect($html)->toContain('focus:ring-primary-500')
+        ->and($html)->not->toContain('ring-blue-500');
+});
+
 it('renders ToggleColumn through its partial', function () {
     $html = ToggleColumn::make('active')->renderCell(partialRecord(['id' => 1, 'active' => true]));
 

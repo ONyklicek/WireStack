@@ -45,6 +45,12 @@ test('rating star color classes use the bright scale', function () {
         ->and(Rating::make('s')->getColorClasses())->toBe('text-amber-400');
 });
 
+test('a gray rating star is gray under either of its names', function () {
+    // `secondary` is gray's alias everywhere else; here it fell to the amber default.
+    expect(Rating::make('s')->color('secondary')->getColorClasses())->toBe('text-gray-500')
+        ->and(Rating::make('s')->color('gray')->getColorClasses())->toBe('text-gray-500');
+});
+
 test('rating stars follow every hue a role can point at', function () {
     // `info` used to fall through to the amber default, and a role moved in
     // wire-core.colors to a hue with no arm did the same.

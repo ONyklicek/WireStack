@@ -32,10 +32,10 @@ use NyonCode\WireCore\Foundation\Concerns\HasColor;
  * **Every resolver normalizes, including the alert.** `info` used to render as
  * the alert banner's blue on three surfaces and cyan on sixteen — one role
  * wearing two colours, which reads as two meanings rather than one in two
- * tones. It is one hue now. The alert keeps the other half of its contract:
- * a caller naming a decorative hue directly still gets the neutral
- * informational blue, because an alert carries meaning rather than decoration,
- * and {@see self::isRole()} is how it tells the two apart.
+ * tones. It is one hue now — and so is the alert's fallback: a caller naming a
+ * decorative hue directly is drawn as the `info` role rather than as a second,
+ * fixed blue, because an alert carries meaning rather than decoration, and
+ * {@see self::isRole()} is how it tells the two apart.
  */
 final class SemanticPalette
 {
