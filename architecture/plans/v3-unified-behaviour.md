@@ -267,6 +267,16 @@ v `StateHydrator` (`filter_var(FILTER_VALIDATE_BOOLEAN)`) `false`, v
   míří do jiných balíčků): `Foundation/View/RichContent.php` → wire-forms,
   `Foundation/Routing/Zone.php` → wire-panels, `Foundation/Icons/WireIconSet.php` → wire-forms. Ve v3 kontrakt ve
   `Foundation/Contracts` a implementace v balíčku nahoře.
+- Akce podřádku nese podřádek v klíči řádku: `SubRowKey::encode()` skládá
+  `rodič~sub~dítě` a `SubRowKey::decode()` pozná podřádek jen podle toho, že
+  klíč `~sub~` obsahuje. Řádek, jehož vlastní textový primární klíč `~sub~`
+  obsahuje, se tak čte jako podřádek: `findRowAction()` hledá v
+  `subRowActions()` a `resolveRowActionRecord()` volá `findSubRowRecord()`, akce
+  míří na jiný záznam. Celočíselné, UUID ani ULID klíče to nepotkají, proto to
+  ve 2.x zůstává. Ve v3 předávat podřádek samostatně (klíč rodiče a klíč dítěte
+  jako dva argumenty volání akce a dvě pole rámce modalu), ne zakódovaný v
+  jednom řetězci. Mění to volání z prohlížeče (`SubRowActionClickResolver`) i
+  stav rámce, proto až v BC okně.
 
 ## 5. Pořadí
 
