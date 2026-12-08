@@ -4,6 +4,21 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+## [2.11.4]
+
+### Fixed
+
+- **A sheet opened from a stacked modal is drawn above it.** On a phone a select, a dropdown or a picker opens
+  as a bottom sheet with a backdrop, and both sat at the base layer. Opened from a modal that was itself opened
+  from another, the sheet stayed behind that modal: it could not be seen or tapped, and its backdrop dimmed
+  nothing. The sheet and its backdrop now sit just above the modal they were opened from.
+- **The touch wheel of a date and time keeps a time before a `minTime()` with seconds off the wheel.** With
+  `minTime('06:00:30')` the wheel still offered 06:00, and Done wrote 06:00:00, which the server then refused.
+  The wheel now compares each time as it would save it, seconds included. `maxTime()` likewise.
+- **`modalContent()` on a bulk action is handed no record.** The closure is promised the action's record, or
+  null on a header or bulk action, but a bulk action's modal passed it the selected records. A closure typed
+  `?Model` threw a `TypeError` while the modal rendered.
+
 ## [2.11.3]
 
 ### Fixed
