@@ -4,6 +4,8 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+## [2.11.3]
+
 ### Fixed
 
 - **A `FileUpload` with no record can tear a removed file down again, when its callback checks the path.**
