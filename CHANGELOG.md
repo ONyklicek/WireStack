@@ -4,6 +4,8 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+## [2.11.9]
+
 ### Changed
 
 - **An editable text cell starts four times lighter.** A `TextInputColumn` cell drew its spinner, saved tick
