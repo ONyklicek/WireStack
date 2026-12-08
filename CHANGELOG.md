@@ -4,6 +4,8 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+## [2.11.6]
+
 ### Fixed
 
 - **"Does not contain", "is not", "is none of" and "is empty" filter a table over a custom data source.**
