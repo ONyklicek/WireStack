@@ -344,6 +344,28 @@ it('sorts numbers as numbers, nothing first, and enums by their value', function
         ->toBe([3, 2, 1, 4]);
 });
 
+it('sorts integers beyond float precision exactly, as ints or as digit strings', function () {
+    // 2^53 and 2^53 + 1 are one float: compared as floats they tie, and the
+    // order of the two rows is then whatever the sort left it.
+    $rows = new CollectionDataSource([
+        ['id' => 1, 'n' => 9007199254740993, 's' => '9007199254740993'],
+        ['id' => 2, 'n' => 9007199254740992, 's' => '9007199254740992'],
+        ['id' => 3, 'n' => -9007199254740993, 's' => '99999999999999999999999'],
+        ['id' => 4, 'n' => -9007199254740992, 's' => '-99999999999999999999999'],
+        ['id' => 5, 'n' => 0, 's' => '00099999999999999999998'],
+        ['id' => 6, 'n' => 1.5, 's' => '-0'],
+    ]);
+
+    $of = fn (string $column, string $direction = 'asc'): array => $rows
+        ->get(new QueryPlan(sortClauses: [new SortClause($column, $direction)]))
+        ->pluck('id')
+        ->all();
+
+    expect($of('n'))->toBe([3, 4, 5, 6, 2, 1])
+        ->and($of('n', 'desc'))->toBe([1, 2, 6, 5, 4, 3])
+        ->and($of('s'))->toBe([4, 6, 2, 1, 5, 3]);
+});
+
 it('still orders text the Collator refuses, and values of no common kind', function () {
     // Invalid UTF-8 makes Collator::compare() answer false: the order falls back
     // to comparing without accents, then byte for byte.

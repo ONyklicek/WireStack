@@ -205,13 +205,14 @@ trait HasDataSource
      * action clicked on a row, its modal, the halt that asks before it runs,
      * a cell edit. Unwrapping the source's record alone answers with an array
      * for a non-Eloquent source, and everything downstream is typed `Model`.
-     * An Eloquent source's model is kept as it is.
+     * An Eloquent source's model is kept as it is, and a record with no native
+     * row to unwrap is read from the contract, the way the list read it.
      */
     public function findRecord(int|string $key): ?Model
     {
         $record = $this->getDataSource()->resolveRecord($key);
 
-        return $record === null ? null : CollectionRow::from($record->unwrap(), $this->getPrimaryKey());
+        return $record === null ? null : CollectionRow::from($record->unwrap() ?? $record, $this->getPrimaryKey());
     }
 
     /**

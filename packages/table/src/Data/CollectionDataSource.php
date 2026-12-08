@@ -326,7 +326,7 @@ final class CollectionDataSource implements DataSource
         }
 
         if (is_numeric($a) && is_numeric($b)) {
-            return (float) $a <=> (float) $b;
+            return self::compareNumbers($a, $b);
         }
 
         if ((is_string($a) || $a instanceof \Stringable) && (is_string($b) || $b instanceof \Stringable)) {
@@ -334,6 +334,50 @@ final class CollectionDataSource implements DataSource
         }
 
         return $a <=> $b;
+    }
+
+    /**
+     * Order two numbers exactly where they are whole: a float holds 53 bits,
+     * so 2^53 and 2^53 + 1 — as ints or as digit strings, which an id or an
+     * amount in cents read from JSON often is — would tie. Integers compare as
+     * integers, digit strings by sign, then length, then digit by digit, and
+     * only a decimal or an exponent goes through a float.
+     */
+    private static function compareNumbers(int|float|string $a, int|float|string $b): int
+    {
+        if (is_int($a) && is_int($b)) {
+            return $a <=> $b;
+        }
+
+        $x = self::wholeNumber($a);
+        $y = self::wholeNumber($b);
+
+        if ($x === null || $y === null) {
+            return (float) $a <=> (float) $b;
+        }
+
+        if ($x[0] !== $y[0]) {
+            return $x[0] <=> $y[0];
+        }
+
+        $magnitude = (strlen($x[1]) <=> strlen($y[1])) ?: (strcmp($x[1], $y[1]) <=> 0);
+
+        return $x[0] * $magnitude;
+    }
+
+    /**
+     * A whole number as its sign and its digits without leading zeros, or null
+     * when it carries a decimal point or an exponent.
+     *
+     * @return array{0: int, 1: string}|null
+     */
+    private static function wholeNumber(int|float|string $value): ?array
+    {
+        if (is_float($value) || preg_match('/^\s*([+-]?)0*(\d+)\s*$/', (string) $value, $match) !== 1) {
+            return null;
+        }
+
+        return [$match[1] === '-' && $match[2] !== '0' ? -1 : 1, $match[2]];
     }
 
     private static function collate(string $a, string $b): int

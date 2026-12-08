@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -13,6 +14,7 @@ use NyonCode\WireCore\Actions\Action;
 use NyonCode\WireCore\Foundation\Support\RecordVersion;
 use NyonCode\WireTable\Columns\TextColumn;
 use NyonCode\WireTable\Concerns\WithTable;
+use NyonCode\WireTable\Support\SubRowKey;
 use NyonCode\WireTable\Table;
 use NyonCode\WireTable\Tests\Support\ServerSideCall;
 
@@ -71,6 +73,53 @@ class ActionLockHost extends Component
     }
 }
 
+/** The same lock on a child row: its frame is keyed parent~sub~child. */
+class ActionLockDocWithLines extends ActionLockDoc
+{
+    public function lines(): HasMany
+    {
+        return $this->hasMany(ActionLockLine::class, 'doc_id');
+    }
+}
+
+class ActionLockLine extends Model
+{
+    protected $table = 'action_lock_lines';
+
+    protected $guarded = [];
+}
+
+class ActionLockSubRowHost extends Component
+{
+    use WithTable;
+
+    public string $ranWith = '';
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->model(ActionLockDocWithLines::class)
+            ->columns([TextColumn::make('title')])
+            ->subRows('lines')
+            ->subRowColumns([TextColumn::make('label')])
+            ->subRowActions([
+                Action::make('approve')
+                    ->modalHeading('Approve line')
+                    ->form(fn () => [])
+                    ->optimisticLock()
+                    ->action(function (ActionLockLine $record): void {
+                        $this->ranWith = $record->label;
+                        $record->update(['status' => 'approved']);
+                    }),
+            ]);
+    }
+
+    public function render()
+    {
+        return $this->getTableProperty();
+    }
+}
+
 beforeEach(function () {
     config()->set('app.key', 'base64:'.base64_encode(random_bytes(32)));
 
@@ -81,10 +130,20 @@ beforeEach(function () {
         $t->timestamps();
     });
 
+    Schema::create('action_lock_lines', function (Blueprint $t) {
+        $t->id();
+        $t->foreignId('doc_id');
+        $t->string('label');
+        $t->string('status')->default('draft');
+        $t->timestamps();
+    });
+
     ActionLockDoc::create(['id' => 1, 'title' => 'Invoice 1']);
+    ActionLockLine::create(['id' => 7, 'doc_id' => 1, 'label' => 'Line 7']);
 });
 
 afterEach(function () {
+    Schema::dropIfExists('action_lock_lines');
     Schema::dropIfExists('action_lock_docs');
 });
 
@@ -202,4 +261,34 @@ it('still refuses when the frame is for the record being submitted', function ()
     $c->callServerSide('executeTableActionWithData', '1', 'approve', []);
 
     expect(ActionLockDoc::find(1)->status)->toBe('draft');
+});
+
+it('refuses a locked sub-row action whose child row moved while the modal was open', function () {
+    // The frame is keyed by the sub-row key, the record handed to the action is
+    // the child: the baseline is the child's, and so is the comparison.
+    $key = SubRowKey::encode(1, 7);
+
+    $c = Livewire::test(ActionLockSubRowHost::class)->call('openActionModal', $key, 'approve');
+
+    DB::table('action_lock_lines')->where('id', 7)->update([
+        'label' => 'Line 7 (edited by someone else)',
+        'updated_at' => now()->addMinutes(5),
+    ]);
+
+    $c->callServerSide('executeTableActionWithData', $key, 'approve', []);
+
+    expect(ActionLockLine::find(7)->status)->toBe('draft')
+        ->and($c->get('ranWith'))->toBe('')
+        ->and($c->get('tableState')->get('modal.actions'))->toBe([]);
+});
+
+it('runs a locked sub-row action when nothing touched the child row', function () {
+    $key = SubRowKey::encode(1, 7);
+
+    $c = Livewire::test(ActionLockSubRowHost::class)
+        ->call('openActionModal', $key, 'approve')
+        ->callServerSide('executeTableActionWithData', $key, 'approve', []);
+
+    expect(ActionLockLine::find(7)->status)->toBe('approved')
+        ->and($c->get('ranWith'))->toBe('Line 7');
 });
