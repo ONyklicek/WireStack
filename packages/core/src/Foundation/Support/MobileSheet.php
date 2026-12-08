@@ -34,6 +34,11 @@ final class MobileSheet
      * stayed undimmed and took the taps, and in dark mode the sheet's
      * `gray-800` ran straight into the modal's.
      *
+     * `z-50` is the floor, not the whole answer: a stacked modal is drawn at
+     * `ModalStack::zIndexForDepth()` (60 and up), so a teleported backdrop and
+     * sheet panel carry `x-sheet-layer`, which lifts them just above the modal
+     * they were opened from.
+     *
      * The tint and the blur are the modal's own: a sheet over a modal reads as
      * one more level of the same stack, not as a second design.
      */

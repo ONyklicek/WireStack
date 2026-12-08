@@ -66,6 +66,7 @@
                         x-transition:leave-end="opacity-0"
                         @click="close()"
                         data-sheet-backdrop
+                        x-sheet-layer
                         class="{{ MobileSheet::BACKDROP }} {{ MobileSheet::backdropHide($sheetBp) }}"
                     ></div>
                 @endif

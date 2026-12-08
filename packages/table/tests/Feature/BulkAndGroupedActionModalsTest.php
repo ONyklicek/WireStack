@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\HtmlString;
 use Livewire\Component;
 use Livewire\Livewire;
 use NyonCode\WireCore\Actions\Action;
@@ -83,6 +84,11 @@ class BgaComponent extends Component
                     ->form([TextInput::make('note')])
                     ->fillFormUsing(fn ($records): array => ['note' => 'for '.$records->count()])
                     ->action(fn () => null),
+                // Typed for a record or nothing, as the API promises a bulk
+                // action: handed the selection, it threw a TypeError.
+                BulkAction::make('bulkReport')
+                    ->modalContent(fn (?Model $record) => new HtmlString('<p>report for '.($record === null ? 'the selection' : 'one').'</p>'))
+                    ->action(fn () => null),
                 BulkAction::make('bulkNoModal')
                     ->action(function ($records): void {
                         $this->log = 'ran on '.$records->count();
@@ -140,6 +146,17 @@ it('opens a modal for a bulk action, carrying the selection into its form', func
         ->and($state->get('modal.actions.0.recordKey'))->toBeNull()
         // The defaults are computed from the selection, not from an empty set.
         ->and($state->get('modal.actions.0.data.note'))->toBe('for 2');
+});
+
+it('hands a bulk action\'s modal content no record, not the selection', function () {
+    $content = Livewire::test(BgaComponent::class)
+        ->call('toggleRecordSelection', '1')
+        ->call('toggleRecordSelection', '2')
+        ->call('openBulkActionModal', 'bulkReport')
+        ->instance()
+        ->getActionModalContent();
+
+    expect($content?->toHtml())->toBe('<p>report for the selection</p>');
 });
 
 it('passes arguments through to the bulk action frame', function () {

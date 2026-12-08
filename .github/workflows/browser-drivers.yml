@@ -22,6 +22,9 @@ on:
       - 'workbench/**'
       - 'scripts/verify-drivers.sh'
       - 'testbench.yaml'
+      # The preview layout loads these through Vite, and the job builds them.
+      - 'resources/**'
+      - 'vite.config.js'
       - 'package.json'
       - 'package-lock.json'
       - 'composer.json'
@@ -32,6 +35,9 @@ on:
       - 'workbench/**'
       - 'scripts/verify-drivers.sh'
       - 'testbench.yaml'
+      # The preview layout loads these through Vite, and the job builds them.
+      - 'resources/**'
+      - 'vite.config.js'
       - 'package.json'
       - 'package-lock.json'
       - 'composer.json'

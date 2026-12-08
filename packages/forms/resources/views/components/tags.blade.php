@@ -87,6 +87,7 @@
                         x-transition:leave-end="opacity-0"
                         @click="focused = false"
                         data-sheet-backdrop
+                        x-sheet-layer
                         class="{{ \NyonCode\WireCore\Foundation\Support\MobileSheet::BACKDROP }} {{ $sheetBackdrop }}"
                     ></div>
                 @endif

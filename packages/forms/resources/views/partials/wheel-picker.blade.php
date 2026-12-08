@@ -86,12 +86,14 @@
                 x-cloak
                 x-transition.opacity.duration.150ms
                 @click="cancel()"
+                x-sheet-layer
                 class="{{ MobileSheet::BACKDROP }}"
             ></div>
 
             <div
                 x-ref="sheet"
                 x-show="open"
+                x-sheet-layer
                 x-cloak
                 x-trap.noscroll.noautofocus="open"
                 role="dialog"

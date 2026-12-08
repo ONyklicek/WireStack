@@ -1174,7 +1174,12 @@ trait InteractsWithActions
 
         [$action, $context] = $this->resolveCurrentModalAction();
 
-        return $action?->getModalContent($context);
+        // The content is handed the frame's record: a bulk frame's context is
+        // the selection and a header frame has none, so both get null, as
+        // modalContent() promises.
+        $isRecordless = $this->getMountedActionState('isBulk') || $this->getMountedActionState('isHeaderAction');
+
+        return $action?->getModalContent($isRecordless ? null : $context);
     }
 
     /**

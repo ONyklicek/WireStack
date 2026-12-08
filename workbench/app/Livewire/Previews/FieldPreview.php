@@ -112,6 +112,7 @@ class FieldPreview extends Component
             'urgency' => null,
             'starts_at' => null,
             'closes_at' => null,
+            'shift_at' => null,
             'touch_city' => null,
             'touch_tags' => [],
             'due_on' => null,
@@ -261,6 +262,9 @@ class FieldPreview extends Component
             return [
                 TimePicker::make('opens_at')->label('Opens at')->minDate('08:00')->maxDate('18:00')->touchOnMobile(),
                 DateTimePicker::make('closes_at')->label('Closes at')->asTime()->minutesStep(5)->touchOnMobile(),
+                // A bound with seconds on a datetime, whose slots the wheel builds
+                // itself: 06:00 would commit 06:00:00, before it.
+                DateTimePicker::make('shift_at')->label('Shift from')->minTime('06:00:30')->maxTime('18:00')->minutesStep(15)->touchOnMobile(),
                 DateTimePicker::make('due_on')->label('Due on')->asDate()
                     ->minDate('2026-01-10')->maxDate('2027-12-31')->disabledDates(['2026-03-01'])->touchOnMobile(),
                 DateTimePicker::make('starts_at')->label('Starts at')->minutesStep(15)

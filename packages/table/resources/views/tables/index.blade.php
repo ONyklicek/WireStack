@@ -372,6 +372,7 @@
                                                         x-transition:leave-end="opacity-0"
                                                         @click="close()"
                                                         data-sheet-backdrop
+                                                        x-sheet-layer
                                                         class="{{ \NyonCode\WireCore\Foundation\Support\MobileSheet::BACKDROP }} {{ $sheetBackdrop }}"
                                                 ></div>
                                                 @endif
@@ -498,6 +499,7 @@
                                                         x-transition:leave-end="opacity-0"
                                                         @click="close()"
                                                         data-sheet-backdrop
+                                                        x-sheet-layer
                                                         class="{{ \NyonCode\WireCore\Foundation\Support\MobileSheet::BACKDROP }} {{ $sheetBackdrop }}"
                                                 ></div>
                                                 @endif
