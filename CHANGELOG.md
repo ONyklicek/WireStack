@@ -4,6 +4,8 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+## [2.11.1]
+
 ### Changed
 
 - **A page of editable rows is lighter on the server and in the browser.** Measured on a real order detail with
