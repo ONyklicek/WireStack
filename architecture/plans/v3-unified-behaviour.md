@@ -277,6 +277,15 @@ v `StateHydrator` (`filter_var(FILTER_VALIDATE_BOOLEAN)`) `false`, v
   jako dva argumenty volání akce a dvě pole rámce modalu), ne zakódovaný v
   jednom řetězci. Mění to volání z prohlížeče (`SubRowActionClickResolver`) i
   stav rámce, proto až v BC okně.
+- Vlastní zdroj dat (`DataSource`) dostává od 2.x negace `!=`, `NOT LIKE` a
+  `NOT IN` s významem „řádek bez hodnoty se ponechá" (`FilterOperator::toSourceClause()`),
+  tedy jinak, než ta slova znamenají v SQL. Zdroj nad SQL, který operátor
+  předá dál beze změny, řádky s NULL potichu zahodí; ve 2.x to říká jen
+  kontrakt, dokumentace a CHANGELOG. Ve v3 dát negacím, které NULL ponechávají,
+  vlastní jména (např. `NOT LIKE OR NULL`, `!= OR NULL`, `NOT IN OR NULL`),
+  aby je zdroj, který je nezná, odmítl (`UnsupportedQueryAspectException`)
+  místo vrácení špatných řádků. Mění to operátory, které dostávají už napsané
+  zdroje aplikací, proto až v BC okně.
 
 ## 5. Pořadí
 
