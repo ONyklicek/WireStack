@@ -4,6 +4,8 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+## [2.11.11]
+
 ### Changed
 
 - **An editable table cell starts on the first event inside it, not with the page.** A text, select, toggle
