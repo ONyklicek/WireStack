@@ -112,6 +112,7 @@ class FieldPreview extends Component
             'urgency' => null,
             'starts_at' => null,
             'closes_at' => null,
+            'shift_at' => null,
             'touch_city' => null,
             'touch_tags' => [],
             'due_on' => null,
