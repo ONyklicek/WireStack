@@ -137,6 +137,25 @@ export const floatingAnchor = (reference, floating, config = {}) => {
 
     let stopAutoUpdate = null
     let observer = null
+    let resized = null
+    let resizeFrame = 0
+
+    // An element resize repositions in the next frame, not inside the observer.
+    // Repositioning writes maxHeight / maxWidth / overflowY onto the panel (the
+    // `size` middleware above), and when that changes the panel's own size — a
+    // scrollbar appearing, a cap kicking in — the browser has to report the
+    // panel again within the same frame. It gives up and fires "ResizeObserver
+    // loop completed with undelivered notifications" as a window error, which
+    // is what a picked filter option or a growing option list ran into now and
+    // then. One frame of delay on a resize is invisible; scrolling and the
+    // window resizing still reposition at once through autoUpdate.
+    const repositionNextFrame = () => {
+        if (resizeFrame) return
+        resizeFrame = requestAnimationFrame(() => {
+            resizeFrame = 0
+            reposition()
+        })
+    }
 
     // Below the sheet breakpoint the panel is a CSS bottom sheet (max-sm: classes
     // in the view), so Floating UI must not run — clear any inline positioning it
@@ -166,7 +185,13 @@ export const floatingAnchor = (reference, floating, config = {}) => {
             floating.style.zIndex = `${panelZ}`
         }
 
-        stopAutoUpdate = autoUpdate(reference, floating, reposition)
+        stopAutoUpdate = autoUpdate(reference, floating, reposition, { elementResize: false })
+
+        if (typeof ResizeObserver === 'function') {
+            resized = new ResizeObserver(repositionNextFrame)
+            resized.observe(reference)
+            resized.observe(floating)
+        }
 
         // Livewire DOM morphs strip the inline left/top Floating UI writes (they
         // are absent from the server HTML), so any re-render while the panel is
@@ -199,6 +224,14 @@ export const floatingAnchor = (reference, floating, config = {}) => {
         if (observer) {
             observer.disconnect()
             observer = null
+        }
+        if (resized) {
+            resized.disconnect()
+            resized = null
+        }
+        if (resizeFrame) {
+            cancelAnimationFrame(resizeFrame)
+            resizeFrame = 0
         }
     }
 

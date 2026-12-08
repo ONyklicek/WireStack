@@ -4,6 +4,18 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+## [2.11.5]
+
+### Fixed
+
+- **A floating panel no longer occasionally raises "ResizeObserver loop completed with undelivered
+  notifications".** When a panel's content changed size (a picked filter option, an option list
+  being drawn), it was repositioned inside the `ResizeObserver` callback. Repositioning writes the
+  panel's `maxHeight`/`maxWidth`/`overflowY`, and when that changed the panel's own size the browser
+  gave up and reported it as a window error. That error failed every `assertNoJavaScriptErrors()`
+  that happened to catch it, about once in eight filter picks. A resize now repositions in the
+  next frame. Scrolling and window resizes still reposition at once.
+
 ## [2.11.4]
 
 ### Fixed
