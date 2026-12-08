@@ -5,6 +5,8 @@ declare(strict_types=1);
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use Livewire\Attributes\On;
+use Livewire\Attributes\Renderless;
 use Livewire\Component;
 use Livewire\Livewire;
 use NyonCode\WireCore\Actions\Action;
@@ -157,4 +159,68 @@ it('renders as usual when a tick shares the request with something else', functi
 })->with([
     'a field typed in the modal' => [['tableState.modal.actions.0.data.note' => 'typed'], ['refreshTable']],
     'a page size picked' => [['tableState.pagination.perPage' => '10'], ['refreshTable']],
+]);
+
+class PkcStatusHost extends PkcHost
+{
+    public bool $online = false;
+
+    #[On('client-status')]
+    #[Renderless]
+    public function receiveStatus(bool $online = false): void
+    {
+        $this->online = $online;
+    }
+
+    #[On('client-ping')]
+    public function receivePing(): void {}
+}
+
+/**
+ * @param  list<array<string, mixed>>  $calls
+ * @return array<string, mixed>
+ */
+function pkcCalls(array $snapshot, array $calls): array
+{
+    $response = test()->withHeader('X-Livewire', 'true')->postJson(
+        app('livewire')->getUpdateUri(),
+        ['components' => [[
+            'snapshot' => json_encode($snapshot),
+            'updates' => [],
+            'calls' => array_map(
+                fn (array $call) => $call + ['params' => [], 'path' => '', 'id' => (string) random_int(1, 99999)],
+                $calls,
+            ),
+        ]]],
+    );
+
+    $response->assertOk();
+
+    return $response->json('components.0.effects');
+}
+
+it('stays small beside a call that asks for no render of its own', function (array $companion) {
+    // A page reports a client status to every component right after it loads, and
+    // Livewire pools that report with the first tick. Counting it re-rendered the
+    // whole component — 5 MB on an order of a hundred editable rows — for nothing.
+    $test = Livewire::test(PkcStatusHost::class);
+
+    foreach ([[['method' => 'refreshTable'], $companion], [$companion, ['method' => 'refreshTable']]] as $calls) {
+        $effects = pkcCalls($test->snapshot, $calls);
+
+        expect($effects['html'] ?? null)->toBeNull();
+    }
+})->with([
+    'a renderless event listener' => [['method' => '__dispatch', 'params' => ['client-status', ['online' => true]]]],
+    'a call sent as renderless' => [['method' => 'receivePing', 'metadata' => ['renderless' => true]]],
+]);
+
+it('still renders beside a call that wants a render', function (array $companion) {
+    $test = Livewire::test(PkcStatusHost::class);
+
+    $effects = pkcCalls($test->snapshot, [['method' => 'refreshTable'], $companion]);
+
+    expect($effects['html'] ?? null)->not->toBeNull();
+})->with([
+    'an ordinary event listener' => [['method' => '__dispatch', 'params' => ['client-ping', []]]],
 ]);

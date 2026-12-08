@@ -4,6 +4,22 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The first poll after a page renders no longer sends the whole table again.** With `rowPartials()`, a
+  poll compares the page with the rows it last sent, but it recorded them only on a poll. So the first
+  poll after the page opened, and after every page-size change or sort, found nothing to compare
+  against and sent the whole data region again, even when nothing had moved. On an order detail with
+  100 editable rows that was 3.9 MB, a second after every visit. Every render that sends rows now
+  records them, and that first poll answers with nothing.
+- **A poll stays small when a request also carries a call that asks for no render of its own.** That
+  is a method or event listener marked `#[Renderless]`, or a call sent as renderless. Such a call
+  used to count as "something else in the request", so the poll rendered the whole component. A
+  typical case is a client status that a page reports to every component right after it loads, which
+  Livewire bundles with the first poll. A renderless call that does need a render must ask for one
+  itself (`forceRender()`). If it may run after the poll has already skipped the render, it also has
+  to take that skip back.
+
 ## [2.11.1]
 
 ### Changed

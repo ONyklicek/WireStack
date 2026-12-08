@@ -414,7 +414,7 @@ trait WithTable
         // A host that is no Livewire component has no request to share.
         $id = method_exists($this, 'getId') ? $this->getId() : null;
 
-        if ($id !== null && ! PollCommit::isAlone($id, ['refreshTable'])) {
+        if ($id !== null && ! PollCommit::isAlone($id, ['refreshTable'], component: $this instanceof Component ? $this : null)) {
             $this->tableInstance = null;
 
             return;
@@ -524,15 +524,8 @@ trait WithTable
             return false;
         }
 
-        $key = $table->getPrimaryKey();
-
-        $ordered = [];
-
-        foreach ($this->getTableRecords() as $record) {
-            $ordered[(string) $record->{$key}] = $record;
-        }
-
-        $stamps = RowStamps::of($ordered, $key);
+        $ordered = $this->pageRecordsByKey();
+        $stamps = RowStamps::of($ordered, $table->getPrimaryKey());
         $changed = RowStamps::changed($this->tableState->get('polling.rows'), $stamps);
 
         $this->tableState->set('polling.rows', $stamps);
@@ -571,6 +564,44 @@ trait WithTable
         }
 
         return true;
+    }
+
+    /**
+     * The page's records keyed by primary key, in display order.
+     *
+     * @return array<array-key, Model>
+     */
+    private function pageRecordsByKey(): array
+    {
+        $key = $this->getTable()->getPrimaryKey();
+        $ordered = [];
+
+        foreach ($this->getTableRecords() as $record) {
+            $ordered[(string) $record->{$key}] = $record;
+        }
+
+        return $ordered;
+    }
+
+    /**
+     * Remember the rows this render sends, as the poll would.
+     *
+     * The poll compares the page against the rows it last SENT, and a render
+     * sends rows too — the first one of the page, a page-size change, a sort.
+     * Stamped only on a tick, the first tick after any of those found nothing
+     * to compare against, took the page for a different one and sent the whole
+     * data region again: 3.9 MB a second after an order of a hundred rows
+     * opened, on every visit, with nothing changed.
+     */
+    private function stampRenderedRows(): void
+    {
+        $table = $this->getTable();
+
+        if (! $table->usesRowPartials() || ! $table->isPolling()) {
+            return;
+        }
+
+        $this->tableState->set('polling.rows', RowStamps::of($this->pageRecordsByKey(), $table->getPrimaryKey()));
     }
 
     /**
@@ -880,6 +911,7 @@ trait WithTable
             $this->resolveDatePresets();
             $this->syncTableFilterDraft();
             $this->countFilterOptions();
+            $this->stampRenderedRows();
         }
 
         return $this->renderPlan ??= TableRenderPlan::build(
