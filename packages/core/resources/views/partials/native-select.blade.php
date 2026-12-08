@@ -57,7 +57,7 @@
         'hover:border-gray-400 dark:hover:border-gray-500 transition-colors duration-150',
         'disabled:opacity-50 disabled:cursor-not-allowed',
         'dark:bg-gray-800 dark:border-gray-600 dark:text-white',
-        'border-red-500' => $hasError,
+        \NyonCode\WireCore\Foundation\View\Palette::getFieldStateBorderClasses() => $hasError,
     ])
 >
     {{-- A single select always has an empty row. Without one the browser shows

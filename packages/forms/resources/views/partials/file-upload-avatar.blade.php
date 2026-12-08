@@ -29,7 +29,7 @@
         @class([
             'relative h-20 w-20 shrink-0 overflow-hidden rounded-full ring-2 ring-offset-2 transition',
             'ring-gray-200 dark:ring-gray-600 dark:ring-offset-gray-800',
-            'ring-red-500' => $errors->has($field->getStatePath()),
+            \NyonCode\WireCore\Foundation\View\Palette::getFieldStateRingClasses() => $errors->has($field->getStatePath()),
         ])
     >
         @if ($avatarUrl)
@@ -72,7 +72,7 @@
                     type="button"
                     wire:click="removeUploadedFile('{{ $field->getStatePath() }}', {{ (int) ($avatarPreview['index'] ?? 0) }})"
                     data-testid="form-file-{{ $field->getStatePath() }}-remove-{{ (int) ($avatarPreview['index'] ?? 0) }}"
-                    class="rounded-md px-3 py-1.5 text-sm font-medium text-gray-500 transition hover:text-red-600 dark:text-gray-400 dark:hover:text-red-400"
+                    class="rounded-md px-3 py-1.5 text-sm font-medium text-gray-500 transition dark:text-gray-400 {{ \NyonCode\WireCore\Foundation\View\Palette::getDestructiveHoverClasses() }}"
                 >
                     {{ __('Remove') }}
                 </button>

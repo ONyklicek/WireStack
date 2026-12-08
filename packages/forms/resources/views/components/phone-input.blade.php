@@ -35,7 +35,7 @@
             'focus:border-primary-500 focus:ring-1 focus:ring-primary-500',
             'disabled:opacity-50 disabled:cursor-not-allowed',
             'dark:bg-gray-700 dark:border-gray-600 dark:text-gray-300',
-            'border-red-500' => $hasError,
+            \NyonCode\WireCore\Foundation\View\Palette::getFieldStateBorderClasses() => $hasError,
         ])
     >
         @foreach($field->getCountryOptions() as $option)
@@ -61,7 +61,7 @@
             'placeholder:text-gray-500 dark:placeholder:text-gray-400',
             'hover:border-gray-400 dark:hover:border-gray-500 transition-colors duration-150',
             'dark:bg-gray-800 dark:border-gray-600 dark:text-white',
-            'border-red-500 focus:border-red-500 focus:ring-red-500' => $hasError,
+            \NyonCode\WireCore\Foundation\View\Palette::getFieldStateClasses() => $hasError,
         ])
     />
 </div>

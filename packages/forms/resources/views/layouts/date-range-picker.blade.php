@@ -32,7 +32,7 @@
         <label for="{{ $controlId }}" @class(['block text-sm font-medium text-gray-700 dark:text-gray-300', MobileSheet::hideBelow($breakpoint)])>
             {{ $layout->getLabel() }}
             @if($layout->isRequired())
-                <span class="text-red-600 dark:text-red-400">*</span>
+                <span class="{{ \NyonCode\WireCore\Foundation\View\Palette::getStatusMessageClasses() }}">*</span>
             @endif
         </label>
         <span @class(['block text-sm font-medium text-gray-700 dark:text-gray-300', MobileSheet::showBelow($breakpoint)])>{{ $layout->getLabel() }}</span>
@@ -105,7 +105,7 @@
                         'focus:border-primary-500 focus:ring-primary-500',
                         'hover:border-gray-400 dark:hover:border-gray-500 transition-colors duration-150',
                         'dark:bg-gray-800 dark:border-gray-600 dark:text-white text-base sm:text-sm',
-                        'border-red-500 focus:border-red-500 focus:ring-red-500' => $hasError,
+                        \NyonCode\WireCore\Foundation\View\Palette::getFieldStateClasses() => $hasError,
                     ])
                 />
                 <button
@@ -285,7 +285,7 @@
 
         @foreach([$fromPath, $untilPath] as $path)
             @error($path)
-                <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p>
+                <p class="mt-1 text-xs {{ \NyonCode\WireCore\Foundation\View\Palette::getStatusMessageClasses() }}">{{ $message }}</p>
             @enderror
         @endforeach
     </div>

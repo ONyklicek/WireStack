@@ -165,7 +165,7 @@
                                 type="button"
                                 wire:click="removeRepeaterItem('{{ $statePath }}', {{ $index }})" data-testid="form-repeater-{{ $statePath }}-remove-{{ $index }}"
                                 aria-label="{{ __('Remove') }}"
-                                class="p-1 text-red-500 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
+                                class="p-1 {{ \NyonCode\WireCore\Foundation\View\Palette::getDestructiveIconClasses() }}"
                             >
                                 {!! icon('trash', 'w-4 h-4') !!}
                             </button>

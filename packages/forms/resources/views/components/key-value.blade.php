@@ -46,7 +46,7 @@
                 />
                 @if($field->isDeletable())
                     <button type="button" @click="removePair(index)" :data-testid="'form-keyvalue-{{ $field->getStatePath() }}-remove-' + index"
-                        class="flex items-center justify-center w-9 h-full text-gray-500 hover:text-red-500 dark:hover:text-red-400 transition-colors">
+                        class="flex items-center justify-center w-9 h-full text-gray-500 {{ \NyonCode\WireCore\Foundation\View\Palette::getDestructiveHoverClasses() }} transition-colors">
                         {!! icon('x-mark', 'w-4 h-4') !!}
                     </button>
                 @else

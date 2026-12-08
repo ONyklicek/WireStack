@@ -207,3 +207,17 @@ it('has no permissions to compare on an account without the permission layer', f
 
     expect(Impersonation::mayImpersonate($plain))->toBeTrue();
 });
+
+it('draws the impersonation banner in the warning role', function () {
+    $this->be($this->support);
+    Impersonation::start($this->customer);
+
+    expect(view('wire-module-users::impersonation-banner')->render())->toContain('bg-amber-100');
+
+    config()->set('wire-core.colors.warning', 'violet');
+
+    expect(view('wire-module-users::impersonation-banner')->render())
+        ->toContain('bg-violet-100 text-violet-900')
+        ->toContain('bg-violet-400 text-gray-950')
+        ->not->toContain('amber-');
+});
