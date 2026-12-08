@@ -51,28 +51,22 @@
 
     {{-- Input wrapper --}}
     <div class="relative">
+        {{-- Bound by wireEditableCell::bindInput() — value, the lock while a
+             write is out, focus / blur / Enter / Escape and the state colours —
+             rather than by nine Alpine directives per cell, which on a grid of a
+             thousand cells were half a second of start-up. --}}
         <input {!! $attrs !!}
-               x-model="value"
-               :readonly="saving"
-               :aria-busy="saving"
-               @focus="onFocus()"
-               @blur="onBlur()"
-               @keydown.enter.prevent="onEnter()"
-               @keydown.escape="onEscape()"
-               :class="{'{{ \NyonCode\WireCore\Foundation\View\Palette::getFieldStateClasses() }}': error, '{{ \NyonCode\WireCore\Foundation\View\Palette::getFieldStateClasses('success') }}': success}"
-               x-ref="input"
+               data-cell-input
                class="{{ $inputClasses }}"
         >
 
-        {{-- Saving spinner --}}
-        <span x-show="saving" x-cloak class="absolute inset-y-0 right-0 flex items-center pr-2 pointer-events-none">
-            {!! $spinnerHtml !!}
-        </span>
-
-        {{-- Success check --}}
-        <span x-show="success" x-cloak x-transition class="absolute inset-y-0 right-0 flex items-center pr-2 pointer-events-none">
-            {!! $checkHtml !!}
-        </span>
+        {{-- The spinner, the check and the validation message are drawn once
+             per column (text-input-decor, beside the rows) and put here by
+             wireEditableCell the first time the cell needs one of them — most
+             cells never save, and every one of those elements was a node and
+             Alpine directives on each cell of the page for nothing. The slot is
+             left alone by the morph once filled (see decorate()). --}}
+        <span data-cell-decor="{{ $column->getCellPanelKey() }}" class="contents"></span>
 
         {{-- Suffix --}}
         @if($hasSuffix)
@@ -81,21 +75,6 @@
             </span>
         @endif
 
-        {{-- The error: plain text under the input, as wide as it and wrapping
-             inside it — the cell is `whitespace-nowrap`, so `w-0` takes the text
-             out of the column's intrinsic width and `min-w-full` gives the
-             input's width back. On a card it is simply in the flow. In a table
-             row that would move things: a cell is aligned to the middle of its
-             row, so a row grown by one cell shifts every other cell's content
-             down by half of it, and its own input up where the row was already
-             taller. There it is laid out of the flow instead and the ROW makes
-             the room, the same in every cell, so nothing in it moves — see
-             `tables.partials.cell-error-styles` and `data-error-lines` on the
-             root, which says how much room. --}}
-        <p x-show="error" x-cloak x-text="error" x-ref="error"
-           data-cell-error
-           data-testid="table-editable-error"
-           class="mt-1 w-0 min-w-full whitespace-normal break-words text-xs {{ \NyonCode\WireCore\Foundation\View\Palette::getStatusMessageClasses() }}"></p>
     </div>
 
     {{-- Helper text wraps inside the input's width instead of widening the

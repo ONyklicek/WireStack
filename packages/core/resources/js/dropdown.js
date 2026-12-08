@@ -720,6 +720,15 @@ const wireEditableCell = (config = {}) => ({
     // answer for a value already typed over is dropped (see validate()).
     _validateTimer: null,
     _validateSeq: 0,
+    // The state markup has been put into this cell (see decorate()), and the
+    // cell's root — `$el` is the event target inside a handler-called method.
+    _decorated: false,
+    _root: null,
+    // The input bound by bindInput(), its effect, and the state colours the
+    // column's template names (read in decorate()).
+    _input: null,
+    _inputEffect: null,
+    _stateClasses: null,
 
     get dirty() {
         return ! sameCellValue(this.value, this.serverValue)
@@ -770,10 +779,106 @@ const wireEditableCell = (config = {}) => ({
 
     messages: {},
 
+    /**
+     * Put the spinner, the success check and the message into this cell — the
+     * first time it needs one of them, never before.
+     *
+     * A table draws that markup once per column, inside a <template> beside the
+     * rows (`data-cell-decor-template`), and leaves an empty slot in each cell
+     * (`data-cell-decor`): most cells of a grid are never saved, and drawing
+     * the three in every one of them cost a measured 0.6 s of Alpine start-up on
+     * a hundred-row page. Called right before `saving`, `success` or `error`
+     * becomes true, so the elements are there when their `x-show` first reads it.
+     *
+     * The filled slot is marked as Livewire marks a `wire:ignore` element, so
+     * neither a render nor a row partial puts the server's empty slot back over
+     * it — the attribute itself would cost a component lookup per cell at
+     * start-up. A cell drawn without a slot (an editable panel entry, a view
+     * published before the slot existed) carries its markup inline already.
+     */
+    decorate() {
+        if (this._decorated) return
+        this._decorated = true
+
+        const root = this._root ?? this.$el
+        const slot = root.querySelector('[data-cell-decor]')
+        if (! slot || slot.firstChild) return
+
+        const id = slot.getAttribute('data-cell-decor')
+        const template = root.closest('[wire\\:id]')
+            ?.querySelector(`template[data-cell-decor-template="${CSS.escape(id)}"]`)
+        if (! template) return
+
+        const classes = (name) => (template.getAttribute(name) ?? '').split(/\s+/).filter(Boolean)
+        this._stateClasses = { error: classes('data-error-class'), success: classes('data-success-class') }
+
+        slot.__livewire_ignore = true
+        slot.append(template.content.cloneNode(true))
+
+        // Initialised now rather than by Alpine's observer a microtask later:
+        // the caller is about to set the state these elements show.
+        for (const child of slot.children) window.Alpine.initTree(child)
+    },
+
+    /**
+     * Bind the text input of a table cell — what `x-model`, `:readonly`,
+     * `:aria-busy`, `:class`, `@focus`, `@blur`, `@keydown.enter.prevent`,
+     * `@keydown.escape` and `x-ref` did, as native listeners and ONE effect.
+     *
+     * Nine directives per cell were measured at half a second of Alpine
+     * start-up on a hundred-row grid; the listeners and the effect do the same
+     * work for a fraction of it. Only for an input marked `data-cell-input`:
+     * a view that still says the directives (an editable panel entry, a view
+     * published before this) keeps them, and is left to them.
+     *
+     * Each binding does what its directive did: the value is written to the
+     * input only when it differs (the caret stays put while typing), the lock
+     * is the `readonly` attribute and `aria-busy="true"`, which goes away when
+     * the write ends, and a state's colours are removed before the other
+     * state's are added, as Alpine's class object does.
+     */
+    bindInput(input) {
+        this._input = input
+
+        input.addEventListener('input', () => { this.value = input.value })
+        input.addEventListener('focus', () => this.onFocus())
+        input.addEventListener('blur', () => this.onBlur())
+        input.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter') {
+                event.preventDefault()
+                this.onEnter()
+            } else if (event.key === 'Escape') {
+                this.onEscape()
+            }
+        })
+
+        this._inputEffect = window.Alpine.effect(() => {
+            const next = this.value === null || this.value === undefined ? '' : String(this.value)
+            if (input.value !== next) input.value = next
+
+            const saving = !! this.saving
+            input.toggleAttribute('readonly', saving)
+            if (saving) input.setAttribute('aria-busy', 'true')
+            else input.removeAttribute('aria-busy')
+
+            const states = this._stateClasses
+            if (! states) return
+
+            const on = [], off = []
+            ;(this.error ? on : off).push(...states.error)
+            ;(this.success ? on : off).push(...states.success)
+            input.classList.remove(...off.filter((c) => ! on.includes(c)))
+            input.classList.add(...on)
+        })
+    },
+
     init() {
         // Read record identity + messages from data-* on the root here, where $el
         // is reliably the x-data element (inside event-triggered methods $el can be
         // the event target instead).
+        this._root = this.$el
+        const input = this.$el.querySelector('input[data-cell-input]')
+        if (input) this.bindInput(input)
         this.recordKey = this.$el.dataset.recordKey
         this.columnName = this.$el.dataset.columnName
 
@@ -886,6 +991,7 @@ const wireEditableCell = (config = {}) => ({
     },
 
     destroy() {
+        if (this._inputEffect) window.Alpine.release(this._inputEffect)
         this._errorSize?.disconnect()
         this._observer?.disconnect()
         window.removeEventListener('wire-editable-committed', this._onSiblingCommit)
@@ -945,7 +1051,7 @@ const wireEditableCell = (config = {}) => ({
 
         this.value = this.serverValue
         this.error = null
-        this.$refs.input?.blur()
+        ;(this._input ?? this.$refs.input)?.blur()
     },
 
     save() {
@@ -975,6 +1081,7 @@ const wireEditableCell = (config = {}) => ({
         this.error = null
         clearTimeout(this._validateTimer)
         this._validateSeq++                     // an answer still out is stale now
+        this.decorate()
         this.saving = true
 
         this._writing = this.write(next).finally(() => {
@@ -1029,6 +1136,7 @@ const wireEditableCell = (config = {}) => ({
             })
         } catch (e) {
             this.value = this.serverValue       // rollback
+            this.decorate()
             this.error = this.messages.saveFailed
 
             return false
@@ -1036,6 +1144,7 @@ const wireEditableCell = (config = {}) => ({
 
         if (r?.success === false) {
             this.value = this.serverValue       // rollback to last confirmed
+            this.decorate()
             this.error = r.message || r.errors?.[0] || this.messages.error
             if (r?.conflict) {                  // someone else won the race
                 this.value = this.parse(r.currentValue)
@@ -1048,6 +1157,7 @@ const wireEditableCell = (config = {}) => ({
 
         this.serverValue = next
         this.setRecordVersion(r?.version)
+        this.decorate()
         this.success = true
         setTimeout(() => { this.success = false }, 1500)
         // Tell sibling cells of the same record their optimistic-lock
@@ -1079,7 +1189,9 @@ const wireEditableCell = (config = {}) => ({
             // Typed over, or a write started meanwhile: this answer is about a
             // value nobody is looking at any more.
             if (seq !== this._validateSeq || this.saving || this.value !== checked) return
-            this.error = (r && !r.valid) ? (r.errors?.[0] || this.messages.invalid) : null
+            const error = (r && !r.valid) ? (r.errors?.[0] || this.messages.invalid) : null
+            if (error) this.decorate()
+            this.error = error
         } catch (e) {}
     },
 })

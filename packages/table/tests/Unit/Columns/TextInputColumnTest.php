@@ -6,6 +6,7 @@ use Illuminate\Auth\GenericUser;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Support\Facades\Gate;
+use NyonCode\WireCore\Foundation\View\Palette;
 use NyonCode\WireTable\Columns\TextInputColumn;
 use Workbench\App\Models\User;
 
@@ -405,21 +406,56 @@ function editableCell(): string
 }
 
 it('lays the validation message under the input as plain text, no wider than it', function () {
-    $html = editableCell();
+    $column = TextInputColumn::make('name')->helperText('Nápověda');
+    $panel = $column->renderCellPanel();
 
-    preg_match('/<p[^>]*x-ref="error"[^>]*>/', $html, $message);
+    preg_match('/<p[^>]*x-ref="error"[^>]*>/', $panel, $message);
 
-    // In the cell, so the row can grow around it; `w-0 min-w-full` is what keeps
-    // a long message from widening the column. What the row does with it — and
-    // that nothing in the row moves — is a browser fact the driver checks.
+    // In the column's template, copied into the cell the first time it needs it,
+    // so the row can grow around it; `w-0 min-w-full` is what keeps a long
+    // message from widening the column. What the row does with it — and that
+    // nothing in the row moves — is a browser fact the driver checks.
     expect($message[0] ?? '')->toContain('data-cell-error')
         ->toContain('data-testid="table-editable-error"')
         ->toContain('w-0 min-w-full whitespace-normal break-words')
         ->not->toContain('shadow')
         ->not->toContain('bg-')
-        ->and($html)->not->toContain('x-teleport')
-        ->and(strpos($html, 'x-ref="input"'))->toBeLessThan(strpos($html, 'x-ref="error"'));
+        ->and($panel)->not->toContain('x-teleport')
+        ->toContain('<template data-cell-decor-template="text-input:name"');
 });
+
+it('leaves the cell an empty slot for its state markup, after the input', function () {
+    $html = editableCell();
+
+    expect($html)->toContain('<span data-cell-decor="text-input:name" class="contents"></span>')
+        ->not->toContain('x-ref="error"')
+        ->not->toContain('x-show="saving"')
+        ->not->toContain('x-show="success"')
+        ->and(strpos($html, 'data-cell-input'))->toBeLessThan(strpos($html, 'data-cell-decor='));
+});
+
+it('binds the input from the cell controller, not with a directive per attribute', function () {
+    preg_match('/<input[^>]*>/', editableCell(), $input);
+
+    // wireEditableCell::bindInput() owns all of these now — a directive left
+    // behind would bind twice. The state colours ride on the column's template.
+    expect($input[0] ?? '')->toContain('data-cell-input')
+        ->not->toContain('x-model')
+        ->not->toContain(':readonly')
+        ->not->toContain(':class')
+        ->not->toContain('@blur')
+        ->not->toContain('@keydown')
+        ->and(TextInputColumn::make('name')->renderCellPanel())
+        ->toContain('data-error-class="'.Palette::getFieldStateClasses().'"')
+        ->toContain('data-success-class="'.Palette::getFieldStateClasses('success').'"');
+});
+
+it('draws no state template for a column with a view of its own, nor for one nobody may see', function (string $case) {
+    $column = TextInputColumn::make('name');
+    $column = $case === 'own view' ? $column->view('custom.cell') : $column->hidden();
+
+    expect($column->renderCellPanel())->toBe('');
+})->with(['own view', 'hidden']);
 
 it('tells the row how many lines the message takes', function () {
     expect(editableCell())->toContain(':data-error-lines="errorLines || null"');
@@ -453,4 +489,22 @@ it('takes a Closure for the helper text and for required()', function () {
         ->and($column->getRules((clone $record)->forceFill(['strict' => true])))->toBe(['required', 'max:5'])
         ->and($column->getRules((clone $record)->forceFill(['strict' => false])))->toBe(['max:5'])
         ->and(TextInputColumn::make('a')->required()->required(fn () => true)->getRules($record))->toBe(['required']);
+});
+
+it('keeps an editable cell to its value and four directives', function () {
+    $record = new class extends Model
+    {
+        protected $guarded = [];
+    };
+    $record->forceFill(['id' => 1, 'name' => 'Alice']);
+    $html = (string) TextInputColumn::make('name')->renderCell($record);
+
+    preg_match_all('/\s(x-[a-z.:-]+|:[a-z-]+|@[a-z.-]+|wire:[a-z.:-]+)=?/', $html, $directives);
+
+    // Each directive is start-up work on every cell of the page, and a grid has
+    // thousands: the spinner, check and message live in the column's template
+    // and the input is bound from the controller (see wireEditableCell). Was
+    // ~2 kB and seventeen directives a cell before that.
+    expect($directives[1])->toBe(['wire:key', 'wire:ignore.self', 'x-data', ':data-error-lines'])
+        ->and(strlen($html))->toBeLessThan(950);
 });

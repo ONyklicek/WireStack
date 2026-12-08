@@ -4,6 +4,16 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- **An editable text cell starts four times lighter.** A `TextInputColumn` cell drew its spinner, saved tick
+  and error line into every row, and each started its own Alpine bindings when the page loaded: 17 directives
+  and about 2 kB per cell. The three now live in one `<template>` per column, drawn beside the rows like the
+  select panel, and `wireEditableCell` clones them into a cell the first time it saves or fails; the input is
+  bound by the controller with native listeners and one effect. A cell is 4 directives and 818 B, and a
+  104-row editable page in a real application loads in 2.2 s instead of 3.2 s. Look and behaviour are
+  unchanged; a column with its own `view()` keeps drawing what its view draws.
+
 ## [2.11.8]
 
 ### Changed
