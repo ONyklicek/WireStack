@@ -23,8 +23,9 @@ use NyonCode\WireTable\Concerns\HasRecordVersion;
 use NyonCode\WireTable\Concerns\HasView;
 use NyonCode\WireTable\Concerns\InteractsWithRecordDisabledState;
 use NyonCode\WireTable\Contracts\InheritsRecordState;
+use NyonCode\WireTable\Contracts\RendersCellPanel;
 
-class TextInputColumn extends Column implements DehydratesState, HydratesState, InheritsRecordState
+class TextInputColumn extends Column implements DehydratesState, HydratesState, InheritsRecordState, RendersCellPanel
 {
     use CanBeNullable;
     use HasHelperText;
@@ -791,10 +792,35 @@ class TextInputColumn extends Column implements DehydratesState, HydratesState, 
             // timestamp column something else.
             'recordVersion' => $version,
             'syncHtml' => $this->cellSync()->node((string) ($state ?? ''), $version),
-            // Record-invariant primitives resolved once per request (not @included per row).
+        ]);
+    }
+
+    /**
+     * The spinner, the success check and the validation message of this
+     * column's cells, drawn once beside the rows. A cell carries an empty slot
+     * and wireEditableCell copies this in the first time the cell needs it —
+     * on a hundred-row grid of fifteen editable columns that was 1 500 sets of
+     * nodes and Alpine directives initialised for cells nobody edits.
+     */
+    public function renderCellPanel(): string
+    {
+        // A column drawn by a view of its own carries no slot to fill.
+        if (! $this->canView() || $this->getView() !== null) {
+            return '';
+        }
+
+        return Markup::squeeze(view('wire-table::tables.columns.text-input-decor', [
+            'panelId' => $this->getCellPanelKey(),
+            // Record-invariant primitives resolved once per request.
             'spinnerHtml' => app(Primitives::class)->spinner(),
             'checkHtml' => app(Primitives::class)->successCheck(),
-        ]);
+        ])->render());
+    }
+
+    /** The key a cell's decoration slot and this column's template agree on. */
+    public function getCellPanelKey(): string
+    {
+        return 'text-input:'.$this->getName();
     }
 
     // ─── Getters for Blade templates ──────────────────────────
