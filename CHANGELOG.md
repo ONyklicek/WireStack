@@ -4,6 +4,14 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A table over a collection sorts large whole numbers exactly.** Numbers were compared as floats, which hold
+  only 53 bits, so 9007199254740992 and 9007199254740993 — as ints or as digit strings, the way a long id
+  often arrives from JSON — compared equal, and their rows came out in whatever order the sort left them,
+  on a page boundary sometimes on the wrong page. Whole numbers are now compared exactly, digit strings longer
+  than an int included; only a decimal or an exponent is compared as a float.
+
 ## [2.11.5]
 
 ### Fixed
