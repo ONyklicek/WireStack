@@ -70,9 +70,35 @@ fi
 # A preview server holds the application this is about to delete underneath it,
 # and testbench swaps `bootstrap/cache/testbench.yaml` while it serves. Cleaning
 # around a live one leaves both halves wrong, so say so rather than race it.
-if pgrep -f "testbench serve" >/dev/null 2>&1; then
-    echo "A 'testbench serve' is running. Stop it first — cleaning under a live" >&2
-    echo "preview server leaves the skeleton and the running app disagreeing." >&2
+#
+# Only a server of *this* checkout counts. A worktree has its own vendor/ and so
+# its own skeleton; a server another checkout runs serves a different directory
+# and cannot see this one change. Asking "is any testbench serving?" blocked
+# every parallel worktree for as long as one other had a preview up. A server's
+# checkout is its working directory — `vendor/bin/testbench` is started from the
+# root — and that is matched exactly, or `table` would claim `table-previews`.
+serving_here() {
+    local pid cwd
+    for pid in $(pgrep -f "testbench serve" 2>/dev/null); do
+        if [[ -e "/proc/$pid/cwd" ]]; then
+            cwd="$(readlink "/proc/$pid/cwd" 2>/dev/null)"
+        else
+            cwd="$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | head -n 1)"
+        fi
+        # Unknown is treated as ours: refusing a clean costs a retry, cleaning
+        # under a live server costs an afternoon.
+        if [[ -z "$cwd" || "$(cd "$cwd" 2>/dev/null && pwd -P)" == "$(pwd -P)" ]]; then
+            echo "$pid"
+            return 0
+        fi
+    done
+    return 1
+}
+
+if pid="$(serving_here)"; then
+    echo "A 'testbench serve' of this checkout is running (pid $pid). Stop it first —" >&2
+    echo "cleaning under a live preview server leaves the skeleton and the running" >&2
+    echo "app disagreeing." >&2
     exit 1
 fi
 
