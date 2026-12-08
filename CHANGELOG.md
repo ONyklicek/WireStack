@@ -4,6 +4,13 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Appending to a state container no longer overwrites an existing entry.** `$state[] = $value` took
+  the number of entries as its index, so on `[1 => 'existing']` it replaced `existing`, and after an
+  `unset()` in the middle of a list it replaced the last entry. An append now takes the index after the
+  highest integer key, as a PHP array would, and is still tracked as a change.
+
 ## [2.11.5]
 
 ### Fixed
