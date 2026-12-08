@@ -130,6 +130,35 @@ early when the callback returns `false`.
 failure: it means the source has no cheap way to know whether the data moved, so
 polling compares rows itself instead of short-circuiting on a token.
 
+### The filter operators a source receives
+
+Every `FilterClause` in `$plan->filters` carries one of these operators, in
+whatever case the filter wrote it. On a model, the four negatives and the
+emptiness checks never reach the planner — the filter constrains the query
+itself, because one SQL clause cannot keep the rows with no value. A source has
+no query to constrain, so they arrive as clauses with the meaning the user
+picked, not the meaning of the SQL keyword:
+
+| Operator | Value | Matches |
+|----------|-------|---------|
+| `=`, `>`, `>=`, `<`, `<=` | a scalar | the comparison; a missing value matches none |
+| `!=` / `<>` | a scalar | a different value, **or no value at all** |
+| `LIKE` | an escaped pattern | `%` any run, `_` one character, `!` makes the next literal |
+| `NOT LIKE` | an escaped pattern | what `LIKE` does not, **no value included** |
+| `IN` | a list | one of the values |
+| `NOT IN` | a list | none of the values, **no value included** |
+| `BETWEEN` | `[min, max]` | within the bounds; either may be `null` |
+| `IS NULL` / `IS NOT NULL` | — | no value / any value (a select's "is empty") |
+| `IS EMPTY` / `IS NOT EMPTY` | — | `null` or `''` / neither (a text filter's "is empty") |
+
+`TextFilter` sends `NOT LIKE`, `!=`, `IS EMPTY` and `IS NOT EMPTY` once its
+operator picker offers "does not contain", "is not" or emptiness; `SelectFilter`
+sends `NOT IN`, `IS NULL` and `IS NOT NULL` the same way. A source that
+translates to SQL adds the `IS NULL OR …` to the negatives itself. One that has
+no meaning for an operator throws `UnsupportedQueryAspectException` for it,
+never skips it: a skipped clause draws every row as if it matched.
+`CollectionDataSource` understands all of them.
+
 ## Records
 
 The source hands rows back as `RecordContract` — `getKey()`, `get('dot.path')`,

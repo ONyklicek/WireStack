@@ -129,6 +129,35 @@ dřív, když callback vrátí `false`.
 znamená, že zdroj nemá levný způsob, jak zjistit, že se data pohnula — polling
 tedy porovná řádky sám místo zkratky přes token.
 
+### Operátory filtrů, které zdroj dostane
+
+Každá `FilterClause` v `$plan->filters` nese jeden z těchto operátorů, ve
+velikosti písmen, jakou ho filtr napsal. Nad modelem se čtyři negace a testy
+prázdnoty k planneru nikdy nedostanou — filtr omezí dotaz sám, protože jedna SQL
+klauzule neumí ponechat řádky bez hodnoty. Zdroj žádný dotaz k omezení nemá,
+takže dorazí jako klauzule s významem, který zvolil uživatel, ne s významem
+SQL klíčového slova:
+
+| Operátor | Hodnota | Odpovídá |
+|----------|---------|----------|
+| `=`, `>`, `>=`, `<`, `<=` | skalár | porovnání; chybějící hodnota neodpovídá ničemu |
+| `!=` / `<>` | skalár | jiná hodnota, **nebo žádná hodnota** |
+| `LIKE` | escapovaný vzor | `%` libovolný úsek, `_` jeden znak, `!` dělá další znak doslovným |
+| `NOT LIKE` | escapovaný vzor | co `LIKE` nepropustí, **včetně žádné hodnoty** |
+| `IN` | seznam | jedna z hodnot |
+| `NOT IN` | seznam | žádná z hodnot, **včetně žádné hodnoty** |
+| `BETWEEN` | `[min, max]` | v mezích; kterákoli smí být `null` |
+| `IS NULL` / `IS NOT NULL` | — | žádná hodnota / jakákoli hodnota („je prázdné“ u selectu) |
+| `IS EMPTY` / `IS NOT EMPTY` | — | `null` nebo `''` / ani jedno („je prázdné“ u textového filtru) |
+
+`TextFilter` posílá `NOT LIKE`, `!=`, `IS EMPTY` a `IS NOT EMPTY`, jakmile jeho
+výběr operátoru nabídne „neobsahuje“, „není“ nebo prázdnotu; `SelectFilter`
+stejně posílá `NOT IN`, `IS NULL` a `IS NOT NULL`. Zdroj, který překládá do SQL,
+si k negacím `IS NULL OR …` doplní sám. Zdroj, který pro operátor nemá význam,
+pro něj vyhodí `UnsupportedQueryAspectException`, nikdy ho nepřeskočí:
+přeskočená klauzule vykreslí každý řádek, jako by odpovídal.
+`CollectionDataSource` rozumí všem.
+
 ## Záznamy
 
 Zdroj vrací řádky jako `RecordContract` — `getKey()`, `get('dot.path')`,
