@@ -22,6 +22,49 @@ All notable changes to the Wire ecosystem will be documented in this file.
   date or yes/no header filter, or one with its own `query()`, has no clause to give a source; set, it
   was dropped and the user saw every row. It now throws `CustomDataSourceException` naming the column,
   as the same filter in the filter panel already did.
+- **Appending to a state container no longer overwrites an existing entry.** `$state[] = $value` took
+  the number of entries as its index, so on `[1 => 'existing']` it replaced `existing`, and after an
+  `unset()` in the middle of a list it replaced the last entry. An append now takes the index after the
+  highest integer key, as a PHP array would, and is still tracked as a change.
+- **A Laravel closure rule works whatever its third parameter is called.** A field told a closure rule from a
+  closure that builds the rule only by a parameter named `$fail`, so `function ($attribute, $value, $reject)`
+  was called as a builder and the form died with "Unable to resolve dependency". A closure with exactly three
+  parameters, none of which the field can supply, is now handed to the validator as a rule. A closure that
+  asks only for `$get`, `$set`, `$state` and the like is still called to build the rule.
+- **An outlined white button in a modal footer can be seen.** `ModalFooterAction::make()->color('white')->outlined()`
+  drew white text and a white border on the modal's white panel, so the button was invisible in light mode and
+  dark gray on dark gray in dark mode. It now has gray-900 text and border in light mode and white in dark mode.
+- **`wire-admin:install` no longer overwrites a `ShowOverview` page the application wrote itself.** The step
+  that writes the overview dashboard checked only for `app/Dashboards/OverviewDashboard.php`, then wrote that and
+  `app/Livewire/Dashboards/ShowOverview.php`, replacing a page of the same name the application already had. If
+  either file exists, neither is written now, and a dashboard that was not written is not registered either.
+- **Escape pressed while an editable text cell is saving no longer brings the old value back.** The cell stays
+  focused while it saves, so Escape still reached it and put back the value from before the edit. The save then
+  went through, but the cell kept showing the old value, and the next Enter or blur wrote that old value back over
+  the new one. Escape now does nothing until the save has finished. This applies to editable text columns and to
+  editable text entries.
+- **A tour's "Later" count no longer loses a postponement saved by a request running at the same time.**
+- **A table over a collection sorts large whole numbers exactly.** Numbers were compared as floats, which hold
+  only 53 bits, so 9007199254740992 and 9007199254740993 — as ints or as digit strings, the way a long id
+  often arrives from JSON — compared equal, and their rows came out in whatever order the sort left them,
+  on a page boundary sometimes on the wrong page. Whole numbers are now compared exactly, digit strings longer
+  than an int included; only a decimal or an exponent is compared as a float.
+- **A row from a custom data source with no native row behind it reaches actions with its attributes.** A
+  record may answer `unwrap()` with null when its source has nothing native to give. The list drew such a row
+  from the record itself, but a lookup by key — the row action that was clicked, its prefilled form, the
+  selection lock of a row on another page — built a model from that null and got one with no attributes: the
+  form opened empty, the action saw blank fields, and a row whose selection is withheld could still be ticked.
+  The lookup now reads the record itself when there is nothing to unwrap.
+- **A date filter named by a relation path shows the dates of its preset.** A `DateFilter` named
+  `customer.created_at`, or a date column filter on such a column, keeps its state nested under `customer`, but
+  the dates of a chosen preset (last 7 days, this month…) were looked up and written under the flat name. They
+  were never worked out, so the picker showed empty or yesterday's from and to. They are now read and written
+  at the filter's own state path.
+- **`optimisticLock()` holds on a sub-row action too.** A sub-row action's modal remembers its row by the parent's
+  key and the child's together, and the check compared that pair with the child's key alone. It never matched,
+  so the check found no version to compare and let the action run, even when the child row had been changed
+  since the modal opened. The child's key is now read from the pair, and the action is refused and its modal
+  closed the same way a row action's is.
 
 ## [2.11.5]
 

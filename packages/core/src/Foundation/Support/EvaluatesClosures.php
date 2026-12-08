@@ -6,6 +6,7 @@ namespace NyonCode\WireCore\Foundation\Support;
 
 use Closure;
 use NyonCode\WireCore\Foundation\Contracts\HasStateAccessors;
+use ReflectionParameter;
 
 /**
  * Trait EvaluatesClosures
@@ -32,12 +33,33 @@ trait EvaluatesClosures
             return $value;
         }
 
+        return app()->call($value, $this->evaluationArguments($namedArgs));
+    }
+
+    /**
+     * Whether {@see evaluate()} can supply the given closure parameter.
+     *
+     * @param  array<string, mixed>  $namedArgs
+     */
+    protected function canEvaluateParameter(ReflectionParameter $parameter, array $namedArgs = []): bool
+    {
+        return ClosureParameters::resolvable($parameter, $this->evaluationArguments($namedArgs));
+    }
+
+    /**
+     * The named arguments {@see evaluate()} hands a Closure.
+     *
+     * @param  array<string, mixed>  $namedArgs
+     * @return array<string, mixed>
+     */
+    private function evaluationArguments(array $namedArgs): array
+    {
         $defaults = ['component' => $this];
 
         if ($this instanceof HasStateAccessors) {
             $defaults = array_merge($defaults, $this->getStateAccessors());
         }
 
-        return app()->call($value, array_merge($defaults, $namedArgs));
+        return array_merge($defaults, $namedArgs);
     }
 }

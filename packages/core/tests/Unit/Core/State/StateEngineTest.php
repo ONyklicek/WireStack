@@ -158,6 +158,23 @@ it('tracks dirty state when setting values', function () {
     expect($tracker->isDirty('name'))->toBeTrue();
 });
 
+it('appends after the highest integer key instead of overwriting one', function () {
+    $sparse = new StateContainer([1 => 'existing']);
+    $sparse[] = 'appended';
+
+    $gapped = new StateContainer(['a', 'b', 'c']);
+    unset($gapped[1]);
+    $gapped[] = 'd';
+
+    $empty = new StateContainer(['name' => 'John']);
+    $empty[] = 'first';
+
+    expect($sparse->all())->toBe([1 => 'existing', 2 => 'appended'])
+        ->and($gapped->all())->toBe([0 => 'a', 2 => 'c', 3 => 'd'])
+        ->and($empty->all())->toBe(['name' => 'John', 0 => 'first'])
+        ->and($sparse->getDirtyTracker()->isDirty('2'))->toBeTrue();
+});
+
 it('returns falsy values correctly from get() instead of default', function () {
     $container = new StateContainer(['zero' => 0, 'empty' => '', 'false' => false, 'null' => null]);
 

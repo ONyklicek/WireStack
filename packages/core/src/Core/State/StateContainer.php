@@ -22,7 +22,7 @@ use NyonCode\WireCore\Foundation\Support\StateWriter;
 /** @implements \ArrayAccess<string, mixed> */
 final class StateContainer implements \ArrayAccess, WritableStateBag
 {
-    /** @var array<string, mixed> */
+    /** @var array<array-key, mixed> */
     private array $state;
 
     private DirtyStateTracker $dirtyTracker;
@@ -222,11 +222,24 @@ final class StateContainer implements \ArrayAccess, WritableStateBag
     {
         // An append (`$state[] = …`) has no path of its own; it takes the next
         // index and goes through set() like any other write, so it is tracked.
-        $this->set((string) ($offset ?? count($this->state)), $value);
+        $this->set((string) ($offset ?? $this->nextIndex()), $value);
     }
 
     public function offsetUnset(mixed $offset): void
     {
         $this->forget((string) $offset);
+    }
+
+    /**
+     * The index an append takes: one past the highest integer key, or 0 when
+     * there is none. PHP's own `[]` also remembers a highest key that has since
+     * been removed; this looks only at the keys present now, which is enough
+     * for state that is rebuilt from an array on every request anyway.
+     */
+    private function nextIndex(): int
+    {
+        $indexes = array_filter(array_keys($this->state), is_int(...));
+
+        return $indexes === [] ? 0 : max($indexes) + 1;
     }
 }

@@ -210,7 +210,7 @@ trait HasFormValidation
         $resolved = [];
 
         foreach ($rules as $rule) {
-            $rule = $rule instanceof Closure && ! self::isLaravelClosureRule($rule) ? $this->evaluate($rule) : $rule;
+            $rule = $rule instanceof Closure && ! $this->isLaravelClosureRule($rule) ? $this->evaluate($rule) : $rule;
 
             if (is_array($rule)) {
                 foreach ($rule as $nested) {
@@ -230,19 +230,32 @@ trait HasFormValidation
      * Whether a rule entry is Laravel's closure rule rather than a rule factory.
      *
      * The validator calls such a closure with `$attribute, $value, $fail`; a
-     * factory is evaluated here with `$get` / `$set` and returns the rule. The
-     * `$fail` parameter is what only the former has, and evaluating it as a
+     * factory is evaluated here with `$get` / `$set` and returns the rule. A
+     * parameter named `$fail` marks the former, and so do exactly three
+     * parameters of which evaluate() can supply none: evaluating that as a
      * factory would ask the container for `$attribute` and die.
      */
-    private static function isLaravelClosureRule(Closure $rule): bool
+    private function isLaravelClosureRule(Closure $rule): bool
     {
-        foreach ((new ReflectionFunction($rule))->getParameters() as $parameter) {
+        $parameters = (new ReflectionFunction($rule))->getParameters();
+
+        foreach ($parameters as $parameter) {
             if ($parameter->getName() === 'fail') {
                 return true;
             }
         }
 
-        return false;
+        if (count($parameters) !== 3) {
+            return false;
+        }
+
+        foreach ($parameters as $parameter) {
+            if ($this->canEvaluateParameter($parameter)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

@@ -96,9 +96,18 @@ final class ButtonPalette
             return $neutral;
         }
 
-        return $outlined
-            ? 'bg-white dark:bg-gray-700 '.self::outlined($color)
-            : 'text-white '.self::modalSubmit($color);
+        if (! $outlined) {
+            return 'text-white '.self::modalSubmit($color);
+        }
+
+        // Outlined white is drawn for a dark ground, and this button sits on the
+        // modal's white panel (gray-700 in dark mode): white on white cannot be
+        // seen. It takes the panel's own ink instead — gray-900, white in dark.
+        if (SemanticPalette::hue($color) === 'white') {
+            return 'bg-white dark:bg-gray-700 border border-gray-900 text-gray-900 hover:bg-gray-100 focus:ring-gray-500 dark:border-white dark:text-white dark:hover:bg-white/10';
+        }
+
+        return 'bg-white dark:bg-gray-700 '.self::outlined($color);
     }
 
     /**
