@@ -255,13 +255,31 @@ FileUpload::make('photo')
 Plná URL ani `data:` URI (externí reference, kterou pole nikdy neuložilo) se
 nesmaže nikdy, ani s `deletesFromDisk()`.
 
+Stav pole patří prohlížeči, takže odebraná cesta se smaže, jen když se za ni
+pole může zaručit. Se záznamem je to cesta, kterou záznam drží. Bez něj
+(obrazovka nastavení, modální okno nad soubory uloženými jinde) se nesmaže nic
+— reference jen zmizí z pole. Když vaše vlastní záznamy vědí, které soubory jsou
+vaše, předejte `verifiesPath: true` a callback cestu dostane i tam. Příznak je
+slib: cesta přišla z prohlížeče, takže ji vyhledejte mezi svými soubory a nikdy
+ji nemažte tak, jak přišla:
+
+```php
+FileUpload::make('documents')
+    ->multiple()
+    ->deleteUsing(
+        fn (string $path) => $project->documents()->firstWhere('path', $path)?->delete(),
+        verifiesPath: true,
+    )
+```
+
 Tlačítko pro odebrání je volání, které prohlížeč posílá s cestou stavu a indexem,
 takže ho server před jakýmkoli mazáním zkontroluje. Odpoví jen pro `FileUpload`,
 který uživatel vidí a smí upravit a jehož tlačítko pro odebrání se vykresluje
 (`deletable()`), a smaže jen cestu, **kterou záznam pole drží ve své uložené
 hodnotě** — nikdy takovou, která se jen objeví ve stavu, protože ten mohl
 napsat prohlížeč. Formulář bez uloženého záznamu (formulář pro vytvoření, nový
-řádek repeateru) referenci zahodí a nic nesmaže.
+řádek repeateru) referenci zahodí a nic nesmaže, pokud `deleteUsing()` nemá
+`verifiesPath: true`.
 
 ## Metody
 
@@ -273,7 +291,7 @@ napsat prohlížeč. Formulář bez uloženého záznamu (formulář pro vytvoř
 | `signedUrlExpiration(int)` | Životnost (minuty) podepsané URL pro náhled z privátního disku (výchozí `5`) |
 | `previewUrlUsing(Closure)` | Dodej URL náhledu sám; dostane uloženou cestu, vrátí URL/`data:` URI nebo `null` |
 | `deletesFromDisk(bool)` | Při odebrání zároveň smazat fyzický soubor (výchozí `false`) |
-| `deleteUsing(Closure)` | Vlastní teardown při odebrání (implikuje `deletesFromDisk`); dostane uloženou cestu |
+| `deleteUsing(Closure, bool $verifiesPath = false)` | Vlastní teardown při odebrání (implikuje `deletesFromDisk`); dostane uloženou cestu. `verifiesPath: true` ho volá i bez záznamu — callback pak cestu ověřuje sám |
 | `preserveFilenames()` | Zachovat původní názvy souborů |
 | `fileNameUsing(Closure)` | Pojmenovat uložený soubor; dostane `UploadedFile`, vrátí název |
 | `storeFileUsing(Closure)` | Ovládnout celé ukládání; dostane `UploadedFile` a název disku, vrátí uloženou cestu |

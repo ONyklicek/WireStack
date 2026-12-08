@@ -86,14 +86,19 @@ trait InteractsWithFileUploads
 
     /**
      * Physically tear down a just-removed stored file when its field opts into
-     * disk cleanup — and only a file the record held.
+     * disk cleanup — and only a file the field may vouch for.
      *
      * A pending {@see TemporaryUploadedFile} or an empty slot is never a stored
-     * reference, so it is left alone. A path is deleted only when the field's
-     * record carries it in its persisted value: the state is the browser's, and
-     * a path put there by hand would otherwise name any file on the disk. A
-     * field with no record to compare against (a create form, a row of a
-     * repeater) deletes nothing; the reference still leaves the state.
+     * reference, so it is left alone. With a record, a path is deleted only when
+     * the record carries it in its persisted value: the state is the browser's,
+     * and a path put there by hand would otherwise name any file on the disk.
+     *
+     * Without a record (a create form, a repeater row, a settings screen or a
+     * modal over files the application keeps elsewhere) there is nothing to
+     * compare against, so nothing is deleted — the reference still leaves the
+     * state. The one exception is a {@see FileUpload::deleteUsing()} callback
+     * declared with `verifiesPath: true`: it has said it checks the path against
+     * the files it owns, so it is handed the path to decide.
      */
     protected function deleteRemovedStoredFile(string $statePath, mixed $removed): void
     {
@@ -103,7 +108,11 @@ trait InteractsWithFileUploads
             return;
         }
 
-        if (in_array($removed, $this->persistedFilePaths($field), true)) {
+        $vouched = $field->getRecord() === null
+            ? $field->deleteVerifiesPath()
+            : in_array($removed, $this->persistedFilePaths($field), true);
+
+        if ($vouched) {
             $field->deleteStoredFile($removed);
         }
     }

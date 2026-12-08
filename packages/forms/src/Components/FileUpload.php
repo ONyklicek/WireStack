@@ -60,6 +60,8 @@ class FileUpload extends Field implements DehydratesState, ProvidesImplicitValid
     /** @var (Closure(string): void)|null */
     protected ?Closure $deleteUsing = null;
 
+    protected bool $deleteUsingVerifiesPath = false;
+
     /** @var (Closure(UploadedFile): (string|null))|null */
     protected ?Closure $fileNameUsing = null;
 
@@ -314,11 +316,18 @@ class FileUpload extends Field implements DehydratesState, ProvidesImplicitValid
      * the stored file down", and your callback owns exactly how. The callback
      * receives the stored `$path` and fully replaces the built-in disk delete.
      *
+     * On a field with a record it runs only for a path the record holds. A
+     * field without a record has nothing to vouch with, and the path it would
+     * pass on is the browser's, so there the callback is not called — unless
+     * `verifiesPath: true` says it looks the path up among the files it owns
+     * (or deletes by a key of its own) and never deletes the path as given.
+     *
      * @param  Closure(string): void  $callback
      */
-    public function deleteUsing(Closure $callback): static
+    public function deleteUsing(Closure $callback, bool $verifiesPath = false): static
     {
         $this->deleteUsing = $callback;
+        $this->deleteUsingVerifiesPath = $verifiesPath;
 
         return $this;
     }
@@ -825,6 +834,15 @@ class FileUpload extends Field implements DehydratesState, ProvidesImplicitValid
     public function shouldDeleteFromDisk(): bool
     {
         return $this->deletesFromDisk || $this->deleteUsing !== null;
+    }
+
+    /**
+     * Whether a {@see deleteUsing()} callback checks the path it is handed
+     * itself, so it may receive one no record vouches for.
+     */
+    public function deleteVerifiesPath(): bool
+    {
+        return $this->deleteUsing !== null && $this->deleteUsingVerifiesPath;
     }
 
     /**

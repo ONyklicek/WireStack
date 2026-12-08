@@ -4,6 +4,16 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A `FileUpload` with no record can tear a removed file down again, when its callback checks the path.**
+  2.11.0 deleted a removed file only when the field's record held it, so a field with no record — a settings
+  screen, a modal over files the application keeps elsewhere — dropped the reference and never called its
+  `deleteUsing()` callback, and the file came back on the next visit. `deleteUsing($callback, verifiesPath: true)`
+  now says the callback looks the browser-sent path up among the files it owns, and such a callback is called
+  without a record. Without the flag nothing changes: no record, no delete. With a record the callback still
+  runs only for a path the record holds.
+
 ## [2.11.2]
 
 ### Fixed
