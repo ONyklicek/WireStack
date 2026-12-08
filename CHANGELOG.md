@@ -10,6 +10,11 @@ All notable changes to the Wire ecosystem will be documented in this file.
   the number of entries as its index, so on `[1 => 'existing']` it replaced `existing`, and after an
   `unset()` in the middle of a list it replaced the last entry. An append now takes the index after the
   highest integer key, as a PHP array would, and is still tracked as a change.
+- **A Laravel closure rule works whatever its third parameter is called.** A field told a closure rule from a
+  closure that builds the rule only by a parameter named `$fail`, so `function ($attribute, $value, $reject)`
+  was called as a builder and the form died with "Unable to resolve dependency". A closure with exactly three
+  parameters, none of which the field can supply, is now handed to the validator as a rule. A closure that
+  asks only for `$get`, `$set`, `$state` and the like is still called to build the rule.
 
 ## [2.11.5]
 

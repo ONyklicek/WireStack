@@ -71,6 +71,38 @@ test('a rule factory may still return a Laravel closure rule', function () {
     expect(validator(['name' => 'x'], ['name' => $field->getValidationRules()])->errors()->first('name'))->toBe('Never.');
 });
 
+test('rules() keeps a Laravel closure rule whose third parameter is not named $fail', function () {
+    $rule = function ($attribute, $value, $reject): void {
+        if ($value !== 'ok') {
+            $reject('Not ok.');
+        }
+    };
+    $typed = function (string $attribute, mixed $value, Closure $reject): void {
+        $reject('Never.');
+    };
+    $field = TextInput::make('name')->rules([$rule, $typed]);
+
+    $rules = $field->getValidationRules();
+
+    expect($rules)->toBe([$rule, $typed])
+        ->and(validator(['name' => 'nope'], ['name' => [$rule]])->errors()->first('name'))->toBe('Not ok.')
+        ->and(validator(['name' => 'x'], ['name' => [$typed]])->errors()->first('name'))->toBe('Never.');
+});
+
+test('a closure the evaluator can resolve stays a rule factory', function () {
+    $host = new HasFormValidationHost;
+    $field = TextInput::make('company')
+        ->statePath('data')
+        ->livewire($host)
+        ->rules([
+            fn ($get): string => $get('type') === 'business' ? 'required' : 'nullable',
+            fn (callable $get, $set, $state): string => $state === 'ACME' ? 'string' : 'integer',
+            fn ($component, $get, $state = null): string => $component instanceof TextInput ? 'max:10' : 'min:1',
+        ]);
+
+    expect($field->getValidationRules())->toBe(['required', 'string', 'max:10']);
+});
+
 test('rules() Closure can read live sibling state via $get', function () {
     $field = TextInput::make('company')
         ->statePath('data')
