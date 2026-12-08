@@ -17,6 +17,11 @@ All notable changes to the Wire ecosystem will be documented in this file.
   selection lock of a row on another page — built a model from that null and got one with no attributes: the
   form opened empty, the action saw blank fields, and a row whose selection is withheld could still be ticked.
   The lookup now reads the record itself when there is nothing to unwrap.
+- **A date filter named by a relation path shows the dates of its preset.** A `DateFilter` named
+  `customer.created_at`, or a date column filter on such a column, keeps its state nested under `customer`, but
+  the dates of a chosen preset (last 7 days, this month…) were looked up and written under the flat name. They
+  were never worked out, so the picker showed empty or yesterday's from and to. They are now read and written
+  at the filter's own state path.
 
 ## [2.11.5]
 

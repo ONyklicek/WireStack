@@ -946,8 +946,10 @@ trait WithTable
             $changed = false;
 
             foreach ($filters as $name => $filter) {
+                // At the filter's state path: a dotted (relation) name is nested
+                // state, the way the filter binds it and the query reads it.
                 $stateKey = $key === 'columnFilters' ? $table->getColumns()[$name]->getName() : $filter->getName();
-                $value = $state[$stateKey] ?? null;
+                $value = data_get($state, $stateKey);
 
                 if (! $filter instanceof DateFilter || $filter->presetFromState($value) === null) {
                     continue;
@@ -956,7 +958,7 @@ trait WithTable
                 $range = $filter->resolveRange($value);
 
                 if (($value['from'] ?? null) !== $range['from'] || ($value['to'] ?? null) !== $range['to']) {
-                    $state[$stateKey] = array_merge($value, $range);
+                    data_set($state, $stateKey, array_merge($value, $range));
                     $changed = true;
                 }
             }
