@@ -178,7 +178,7 @@
     @class([
         'rounded-md border overflow-hidden',
         'border-gray-300 dark:border-gray-600',
-        'border-red-500' => $errors->has($statePath),
+        \NyonCode\WireCore\Foundation\View\Palette::getFieldStateBorderClasses() => $errors->has($statePath),
     ])
 >
     {{-- ─── Toolbar ─────────────────────────────────────────────── --}}

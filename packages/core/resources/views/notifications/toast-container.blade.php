@@ -4,10 +4,13 @@
     // The toast's types are palette roles under this surface's own names:
     // `error` is what a notification calls `danger`. Resolved in PHP so an application
     // that re-points a role moves the toast with everything else — the map is
-    // static per request, so Alpine still receives plain strings.
+    // static per request, so Alpine still receives plain strings. `danger` is
+    // listed beside `error`: an action coloured `danger` is danger in the
+    // notification panel, and must not fall back to the toast's own type here.
     $toastRoles = [
         'success' => 'success',
         'error' => 'danger',
+        'danger' => 'danger',
         'warning' => 'warning',
         'info' => 'info',
         'primary' => 'primary',

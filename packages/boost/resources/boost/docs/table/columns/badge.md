@@ -61,19 +61,24 @@ Four more things worth knowing before writing the chain:
 The map is keyed by the **state**, and each value is the colour to wear for it:
 
 ```php
-BadgeColumn::make('status')
-    ->colors([
-        'active' => 'success',      // green badge for 'active'
-        'banned' => 'danger',       // red badge for 'banned'
-        'pending' => 'warning',     // yellow badge for 'pending'
-        'draft' => 'gray',          // gray badge for 'draft'
-        'featured' => 'primary',    // blue badge for 'featured'
-        'processing' => 'info',     // cyan badge for 'processing'
-    ])
+->columns([
+    TextColumn::make('title')->label('Task'),
+    BadgeColumn::make('status')
+        ->label('Status')
+        ->colors([                        // [tl! focus:start]
+            'todo' => 'gray',             // gray badge for 'todo'
+            'in_progress' => 'info',      // cyan badge for 'in_progress'
+            'review' => 'primary',        // blue badge for 'review'
+            'blocked' => 'danger',        // red badge for 'blocked'
+            'done' => 'success',          // green badge for 'done'
+        ]),                               // [tl! focus:end]
+])
 ```
 
+<!-- preview: table-badge-colors -->
+
 A state the map does not mention falls through the ladder above. Values may also
-be given as the `Color` enum (`'active' => Color::Success`), and the whole
+be given as the `Color` enum (`'done' => Color::Success`), and the whole
 Tailwind palette is available — see [Theming](../../start/theming.md).
 
 ## With Icons
@@ -84,20 +89,24 @@ icon. An enum state implementing the `HasIcon` contract picks its own icon with
 no map at all.
 
 ```php
-BadgeColumn::make('priority')
-    ->colors([
-        'critical' => 'danger',
-        'high' => 'warning',
-        'medium' => 'info',
-        'low' => 'gray',
-    ])
-    ->icons([
-        'critical' => 'exclamation',
-        'high' => 'arrow-up',
-        'medium' => 'minus',
-        'low' => 'arrow-down',
-    ])
+->columns([
+    TextColumn::make('title')->label('Task'),
+    BadgeColumn::make('priority')
+        ->label('Priority')
+        ->colors([
+            'high' => 'danger',
+            'medium' => 'warning',
+            'low' => 'gray',
+        ])
+        ->icons([                         // [tl! focus:start]
+            'high' => 'arrow-up',
+            'medium' => 'minus',
+            'low' => 'arrow-down',
+        ]),                               // [tl! focus:end]
+])
 ```
+
+<!-- preview: table-badge-icons -->
 
 ## Dynamic Colors
 
@@ -189,9 +198,14 @@ BadgeColumn::make('role')
 ## Size
 
 ```php
-BadgeColumn::make('tag')
-    ->size('xs')     // xs, sm, md, lg — default md
+->columns([
+    TextColumn::make('title')->label('Task'),
+    BadgeColumn::make('status')->label('Status')->size('xs'),   // xs, sm, md, lg — default md
+    BadgeColumn::make('priority')->label('Priority')->size('lg'),
+])
 ```
+
+<!-- preview: table-badge-size -->
 
 `->xl()` exists on the shared size API, but the badge surface renders it with
 the `md` padding; `lg` is the largest pill.

@@ -1,7 +1,7 @@
 {{-- Custom modal footer actions (Action::modalFooterActions()).
      Expects: $footerActions (array of config), $position ('before'|'after'). --}}
 @php
-    use NyonCode\WireCore\Foundation\Concerns\HasColor;
+    use NyonCode\WireCore\Foundation\View\Palette;
 
     $footerActions = $footerActions ?? [];
     $position = $position ?? 'before';
@@ -16,7 +16,7 @@
         $color = $footerAction['color'] ?? 'gray';
         $outlined = (bool) ($footerAction['outlined'] ?? false);
         $buttonClasses = 'rounded-xl px-4 py-2.5 text-sm font-semibold shadow-sm '
-            .HasColor::getModalFooterActionClasses($color, $outlined);
+            .Palette::getModalFooterActionClasses($color, $outlined);
     @endphp
     <button
         type="button"

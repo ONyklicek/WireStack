@@ -47,6 +47,11 @@ class ActionModalPartialRenderComponent extends Component
         return null;
     }
 
+    public function getActionModalContent(): null
+    {
+        return null;
+    }
+
     public function getActionModalFormInstanceForDepth(int $depth): null
     {
         return null;

@@ -10,7 +10,7 @@
     $placeholder = $column->getPlaceholder() ?? __('wire-table::messages.select_placeholder');
     // The cell's own state, never a Livewire property: wireEditableCell writes
     // it through updateTableCell(), whichever control the user touched.
-    $cellAttributes = ':aria-busy="saving" :title="error" :class="{ \'border-red-500 focus:border-red-500 focus:ring-red-500\': error }"';
+    $cellAttributes = ':aria-busy="saving" :title="error" :class="{ \''.\NyonCode\WireCore\Foundation\View\Palette::getFieldStateClasses().'\': error }"';
 @endphp
 <div
     wire:key="sel-{{ $recordKey }}-{{ $columnName }}"
@@ -65,5 +65,5 @@
     <p x-show="error" x-cloak x-text="error" x-ref="error"
        data-cell-error
        data-testid="table-editable-error"
-       class="mt-1 w-0 min-w-full whitespace-normal break-words text-xs text-red-600 dark:text-red-400"></p>
+       class="mt-1 w-0 min-w-full whitespace-normal break-words text-xs {{ \NyonCode\WireCore\Foundation\View\Palette::getStatusMessageClasses() }}"></p>
 </div>

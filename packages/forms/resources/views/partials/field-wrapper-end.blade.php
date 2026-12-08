@@ -5,6 +5,6 @@
     @endif
 
     @error($field->getStatePath())
-        <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p>
+        <p class="mt-1 text-xs {{ \NyonCode\WireCore\Foundation\View\Palette::getStatusMessageClasses() }}">{{ $message }}</p>
     @enderror
 </div>

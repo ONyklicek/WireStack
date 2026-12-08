@@ -5,8 +5,10 @@ declare(strict_types=1);
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\HtmlString;
 use Livewire\Component;
 use Livewire\Livewire;
+use NyonCode\WireCore\Actions\Action;
 use NyonCode\WireCore\Actions\HeaderAction;
 use NyonCode\WireCore\Actions\ModalStep;
 use NyonCode\WireCore\Actions\ViewAction;
@@ -68,6 +70,27 @@ class AmfComponent extends Component
                     ->modalHeading('Inspect')
                     ->slideOver()
                     ->infolist([TextEntry::make('name')]),
+
+                // Content of the action's own: read-only alone, and a form
+                // beside it keeps its submit.
+                Action::make('history')
+                    ->modalHeading('History')
+                    ->modalContent(new HtmlString('<p>history</p>')),
+                Action::make('historySlide')
+                    ->modalHeading('History')
+                    ->slideOver()
+                    ->modalContent(new HtmlString('<p>history</p>')),
+                Action::make('annotate')
+                    ->modalHeading('Annotate')
+                    ->modalContent(new HtmlString('<p>history</p>'))
+                    ->form([TextInput::make('note')])
+                    ->action(fn () => null),
+                Action::make('annotateSlide')
+                    ->modalHeading('Annotate')
+                    ->slideOver()
+                    ->modalContent(new HtmlString('<p>history</p>'))
+                    ->form([TextInput::make('note')])
+                    ->action(fn () => null),
             ]);
     }
 
@@ -191,4 +214,27 @@ it('renders cancel only for an infolist action, with nothing to submit', functio
         ->call('openActionModal', (string) $user->id, 'inspect'.$shell);
 
     assertTableFooterButtons($test, ['modal-cancel']);
+})->with('modal shells');
+
+// ─── Content of the action's own ─────────────────────────────────
+
+it('renders cancel only for an action that shows content, with nothing to submit', function (string $shell) {
+    $user = AmfUser::create(['name' => 'Jane']);
+
+    $test = Livewire::test(AmfComponent::class)
+        ->call('openActionModal', (string) $user->id, 'history'.$shell)
+        ->assertSeeHtml('<p>history</p>')
+        ->assertDontSee(__('wire-core::actions.confirm_description'));
+
+    assertTableFooterButtons($test, ['modal-cancel']);
+})->with('modal shells');
+
+it('keeps the submit of a form that sits beside the content', function (string $shell) {
+    $user = AmfUser::create(['name' => 'Jane']);
+
+    $test = Livewire::test(AmfComponent::class)
+        ->call('openActionModal', (string) $user->id, 'annotate'.$shell)
+        ->assertSeeHtml('<p>history</p>');
+
+    assertTableFooterButtons($test, ['modal-cancel', 'modal-submit']);
 })->with('modal shells');

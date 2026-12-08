@@ -67,6 +67,8 @@ Pokud chcete vestavěné vykreslování toastů, přidejte kontejner do layoutu:
 <x-wire-notifications::toast-container />
 ```
 
+<!-- preview: core-toasts -->
+
 Bez něj lze notifikace stále odesílat přes vlastní driver, ale výchozí vizuální kontejner se nevykreslí.
 
 ## Drivery

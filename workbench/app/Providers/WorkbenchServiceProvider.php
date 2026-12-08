@@ -313,6 +313,10 @@ class WorkbenchServiceProvider extends ServiceProvider
         // what an application that has not set one up gets.
         config()->set('wire-core.notifications.default', ['session', 'database', 'broadcast']);
         config()->set('wire-core.audit.enabled', true);
+        // The actor model, which an application has as `App\Models\User` and
+        // the workbench does not: without this every entry names "Unknown user"
+        // on the audit screen and in a row's trail slide-over.
+        config()->set('wire-core.audit.user_model', User::class);
         // What is left for the application to declare: the one group no single
         // module owns. The dashboard lives in operations, but "Insights" is the
         // application's own heading above everything, which is exactly the split

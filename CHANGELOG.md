@@ -241,6 +241,52 @@ removed in 3.0.
 
 ### Fixed
 
+- **A picker or dropdown closed and reopened quickly no longer logs "Uncaught (in promise)".** Alpine cancels a leave transition that is interrupted by showing the element again, and rejects its promise with a marker it catches and ignores — a tick later. Reopened inside that tick, the browser reported the rejection as an unhandled error. Nothing broke, but the console filled and any check for a clean console failed. The core bundle now marks exactly that rejection as handled; every other unhandled rejection is reported as before.
+- **Footer totals over a paginated table count every filtered row.** Once the page's rows were fetched, the
+  `query`-scope totals ran over that one page: a sub-row column's grand total added up only the children of the
+  parents on screen, and a parent column's total read zero past the first page. An expanded parent's
+  panel also showed the sub-row grand total, counted over that parent alone; it now shows only its `subRows`
+  summaries.
+- **A modal footer action with no colour is neutral.** `ModalFooterAction` defaults to gray, but a filled one was
+  drawn with the modal submit's colours, whose gray is the primary accent, so "Save & Close" beside "Save" read
+  as a second primary button. A gray, `secondary` or unknown footer action now draws the neutral footer button,
+  filled or outlined. The modal's own submit still turns a gray action primary, on purpose.
+- **"Informational" is one colour.** A callout or alert given a hue it does not own (`purple`, `primary`, a typo)
+  fell back to a fixed blue while `info` itself was cyan. The fallback is now the `info` role, so
+  `wire-core.colors.info` moves both. A `gray` callout is gray instead of blue.
+- **Colour odds and ends.** A toast action coloured `danger` is danger instead of the toast's own colour, a
+  `Rating` coloured `secondary` is gray instead of amber, and a focused `ToggleColumn` rings in `primary` instead
+  of a literal blue.
+- **Field errors, the unread count and the page banners follow the colour roles.** A rejected field's border,
+  ring, message and required asterisk, the notification bell's unread count, the remove and delete controls, the
+  unsaved-draft and impersonation banners and a few status lines were literal `red`, `amber` and `green` classes,
+  so re-pointing `danger`, `warning` or `success` in `wire-core.colors` repainted the buttons and left them as they
+  were. They are drawn in their role now, through one status palette, and look the same with the shipped roles.
+  Three small visible changes come with it: an inline cell that saved, a `TextInputEntry` that saved and
+  `Primitives::successCheck()` are drawn in `success` (emerald) instead of a literal green; the remove buttons of
+  `KeyValue` and `FileUpload` take the same `-600` hover as every other remove; and the media manager's error strip
+  uses the alert shades.
+- **A rejected field shows its border in dark mode, and in any role.** The error border sat on top of the control's
+  own `dark:border-gray-600`, which won in dark mode, so a field with an error had no coloured border there at all.
+  In light mode it won only by luck of Tailwind's ordering: `red` and `rose` sort after `gray`, but a role pointed at
+  `amber`, `cyan` or `emerald` lost to it as well. A field's error border, ring and switch track are now marked
+  important, so they win in both modes whatever the role.
+- **No deprecation notice per coloured render.** About thirty call sites asked a colour resolver as
+  `HasColor::getX()`, a static call on the trait itself, which PHP 8.1 deprecated. They ask
+  `Foundation\View\Palette`, as Blade views are meant to.
+- **A file an action returns is downloaded, and the toolbar's Export button exports.** A callback returning `response()->download()`, `streamDownload()` or `Storage::download()` had its file thrown away on every surface — row, bulk and header actions, a modal submit, a confirmed halt, a standalone `WithActions` host — and a returned `RedirectResponse` was not followed. `ExportAction` had no callback at all; it now asks for one of its formats and downloads through `exportTable()`.
+- **An echoed action draws its button.** `Action` and `ActionGroup` are `Htmlable`, but `toHtml()` returned an
+  empty string, so `{{ $action }}` and an action given to an empty state's `actions()` drew nothing while
+  `render()` drew the button. `toHtml()` now returns what `render()` does. The button calls `mountAction()` by
+  name, so its click runs only on a host that declares the action, such as `actions()` on a `WithActions`
+  component.
+- **`AuditTrailAction` shows the record's history.** It opened an empty slide-over asking *Are you sure you want
+  to perform this action?* with a Confirm button, because nothing filled the modal and an empty modal is a
+  confirmation. It now draws the row's audit entries, newest first, read-only with only a *Close* button. The
+  body comes from the new `->modalContent()` on every action: any `Htmlable`, or a Closure given the record,
+  shown in a read-only modal (a form beside it keeps its submit). The trail names each actor the way the audit
+  log screen does, and no longer fails where `wire-core.audit.user_model` is not a class: it shows *Unknown
+  user* with the key instead of calling a deleted user *System*.
 - **Restoring a form draft no longer loses what is typed straight after.** The draft reached the server a
   roundtrip after it appeared in the form, and the answer was written over anything typed in between; a save sent
   in that moment wrote the draft instead of what was on screen. The form is inert until the restore is answered.

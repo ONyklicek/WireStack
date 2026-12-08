@@ -39,8 +39,12 @@ Provide a list of predefined colours the user can click to select instantly.
 
 ```php
 ColorPicker::make('brand_color')
-    ->swatches(['#ef4444', '#f97316', '#eab308', '#22c55e', '#3b82f6', '#a855f7'])
+    ->label('Brand color')
+    ->helperText('Used across buttons, links, and highlights.')
+    ->swatches(['#ef4444', '#f97316', '#f59e0b', '#22c55e', '#3b82f6', '#a855f7'])
 ```
+
+<!-- preview: field-color-picker-swatches -->
 
 Dynamic swatches from a closure:
 

@@ -29,6 +29,7 @@ use NyonCode\WireCore\Foundation\Routing\ClientNavigation;
 use NyonCode\WireCore\Foundation\Support\EvaluatesClosures;
 use NyonCode\WireCore\Foundation\Support\IslandViewScope;
 use NyonCode\WireCore\Foundation\ValueObjects\ShortcutHint;
+use NyonCode\WireCore\Foundation\View\Palette;
 use NyonCode\WireCore\Foundation\View\Skeleton;
 use NyonCode\WireCore\Notifications\Contracts\NotificationDriver;
 use NyonCode\WireTable\Actions\TableActionClickResolver;
@@ -1415,7 +1416,7 @@ class Table implements Htmlable, Polls
         if ($tint !== null) {
             // A tinted row keeps its own same-hue hover; the record-action hover
             // override applies only to otherwise-neutral rows.
-            $base = HasColor::getRowTintClasses($tint);
+            $base = Palette::getRowTintClasses($tint);
         } else {
             $stripe = $this->isStriped() && $rowIndex % 2 === 1 ? 'bg-gray-50/50 dark:bg-gray-800/30' : '';
             $base = trim($this->getRowHoverClasses().' '.$stripe);
@@ -1468,7 +1469,7 @@ class Table implements Htmlable, Polls
         $recordHover = $this->getRecordActionHover();
 
         if ($this->hasRecordActionPointer() && $recordHover !== null) {
-            return HasColor::getRowHoverClasses($recordHover);
+            return Palette::getRowHoverClasses($recordHover);
         }
 
         return $this->isHoverable() ? 'hover:bg-gray-50 dark:hover:bg-gray-700/30' : '';

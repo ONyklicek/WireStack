@@ -64,7 +64,25 @@ public function table(Table $table): Table
 }
 ```
 
-Stahování stále probíhá přes `exportTable('csv')`, `exportTable('xlsx')` nebo `exportTable('pdf')`. První `ExportAction` na tabulce poskytuje výchozí nastavení exportu.
+Akce je zároveň tlačítkem. Kliknutí otevře modal, který se zeptá na jeden z
+jejích `formats()` (první je předvybraný), a stáhne soubor přes `exportTable()`
+— tlačítko v liště a ručně zapojené `wire:click="exportTable('csv')"` tak
+vyrobí stejný soubor a podléhají stejným kontrolám. S
+`requiresConfirmation(false)` kliknutí modal přeskočí a rovnou stáhne první
+formát, což export s jediným formátem obvykle chce:
+
+```php
+ExportAction::makeExport()
+    ->formats([ExportFormat::Csv])
+    ->requiresConfirmation(false), // jeden formát, není na co se ptát
+```
+
+<!-- preview: table-export-defaults -->
+
+První `ExportAction` na tabulce poskytuje výchozí nastavení exportu pro každou
+cestu ke stažení, včetně vašich vlastních tlačítek. Patří do `headerActions()`
+tabulky: kliknutá na komponentě bez tabulky — třeba v hlavičce stránky — vyhodí
+`ExportException`, místo aby nic neudělala.
 
 ### Kdo smí exportovat
 

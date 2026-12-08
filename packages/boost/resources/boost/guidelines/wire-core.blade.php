@@ -19,6 +19,10 @@ Row, header and bulk actions are objects with a fluent API and lifecycle hooks:
   record-less surface (a header action, the table's empty state): a string resolves with or without a
   record, a Closure needs one and stays unresolved — the action then renders as a plain button, not a
   link. `Action::render()` / `getUrl()` therefore take an optional record, matching `RendersAsButton`.
+- An action (and an `ActionGroup`) is `Htmlable`: `toHtml()` is `render()`, so `@{{ $action }}` or an action given to
+  an `EmptyState`'s `actions([...])` draws the button. The button calls `mountAction('name')`, so the click runs only
+  if the host declares that action too — list it in `actions()` on a `WithActions` component (or a panel page's
+  header actions); one that lives only in a slot draws a dead button.
 - **`wire:navigate` is one switch, `config('wire-core.navigate')` (default `true`), owned by
   `Foundation\Routing\ClientNavigation`.** Never hardcode `wire:navigate` on a link in a view: write
   `@@wireNavigate($url)` (second argument = the link's own `?bool`), and redirect with
@@ -474,6 +478,12 @@ default, so emptying `wire-core.audit.exclude_columns` does not bring them back.
 application-specific columns on top and accepts `*` (`'billing_*'`). Do not add the credential names
 to it "to be safe"; do add your own (`salary`, `national_id`). The entries are rendered old-value
 beside new-value on the audit module's screen, so anything you leave in is on a page.
+
+To show one record's trail from a table row, add `Audit\Actions\AuditTrailAction::make()` to
+`->actions([...])`: a read-only slide-over of that row's entries, newest first, with only a Close
+button. Its body is `->modalContent()`, which any action can use for read-only markup of its own —
+an `Htmlable`, or a Closure given the record. A modal with only a heading is a confirmation, so
+read-only content goes through `modalContent()` or `infolist()`, never a bare `modalHeading()`.
 
 ### Tours
 

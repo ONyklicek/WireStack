@@ -38,9 +38,9 @@
         :class="{
             '{{ $onColorClass }}': value && ! error,
             '{{ $offColorClass }}': ! value && ! error,
-            'bg-red-100 dark:bg-red-900/30 ring-2 ring-red-500': error,
+            'ring-2 {{ \NyonCode\WireCore\Foundation\View\Palette::getFieldStateTrackClasses() }}': error,
         }"
-        class="relative inline-flex h-6 w-11 flex-shrink-0 {{ $cursorClass }} rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+        class="relative inline-flex h-6 w-11 flex-shrink-0 {{ $cursorClass }} rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2"
     >
         <span class="sr-only">Toggle</span>
         <span
@@ -60,5 +60,5 @@
     </button>
 
     {{-- Inline error (e.g. optimistic-lock conflict) — self-contained, no toast needed. --}}
-    <p x-show="error" x-cloak x-text="error" class="mt-1 text-xs text-red-600 dark:text-red-400"></p>
+    <p x-show="error" x-cloak x-text="error" class="mt-1 text-xs {{ \NyonCode\WireCore\Foundation\View\Palette::getStatusMessageClasses() }}"></p>
 </div>

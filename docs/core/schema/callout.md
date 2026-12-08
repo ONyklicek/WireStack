@@ -34,11 +34,15 @@ children are `Htmlable`, so their markup is emitted as-is, while `content()` is
 text. Markup in a callout goes through a child component, not through `content()`.
 
 **The colour vocabulary is shorter than it looks.** `getAlertColorClasses()` is a
-closed `match` over `success`/`emerald`, `green`, `warning`/`amber`, `yellow`,
-`danger`/`red`, `black` and `white` — and **everything it does not recognise
-falls through to informational blue**. `->color('primary')` and
-`->color('purple')` are both blue, without an error. In practice: use the four
-shortcuts, and treat anything else as a request that may not be honoured.
+closed `match` over the four roles, `emerald`, `green`, `amber`, `yellow`, `red`,
+`cyan`, `gray`, `black` and `white` — and **everything it does not recognise is
+drawn as the `info` role**. `->color('primary')` and `->color('purple')` both
+render as info, without an error. Info is cyan unless `wire-core.colors.info`
+says otherwise, so the default callout and the fallback are always the same
+colour, and one setting moves both — see
+[Theming → Semantic roles](../../start/theming.md#semantic-roles). In practice:
+use the four shortcuts, and treat anything else as a request that may not be
+honoured.
 
 **Dismissing is Alpine and is not remembered.** `dismissible()` wraps the box in
 `x-data="{ show: true }"` and hides it with `x-show`, so the dismiss costs no
@@ -63,15 +67,17 @@ Callout::make()
 ## Colours
 
 ```php
-Callout::make()->info();      // the default — same as ->color('info')
-Callout::make()->success();
-Callout::make()->warning();
-Callout::make()->danger();
+Callout::make()->info()->icon('outline:information-circle')->heading('A new version is available')->content('Version 2.4 brings faster exports.');
+Callout::make()->success()->icon('outline:check-circle')->heading('Changes saved')->content('Your profile is up to date.');
+Callout::make()->warning()->icon('outline:exclamation-triangle')->heading('Your trial ends in three days')->content('Add a card to keep your projects.');
+Callout::make()->danger()->icon('outline:x-circle')->heading('This cannot be undone')->content('Deleting the project removes every file in it.');
 ```
 
+<!-- preview: core-callout-colors -->
+
 The four shortcuts are the whole practical vocabulary. `->color()` also takes
-`emerald`, `green`, `yellow`, `red`, `amber`, `black` and `white`; every other
-value renders as info blue.
+`emerald`, `green`, `yellow`, `red`, `amber`, `cyan`, `gray`, `black` and
+`white`; every other value renders as the `info` role.
 
 ## A Body With Markup In It
 
@@ -99,6 +105,8 @@ Callout::make()
     ->heading('Payment failed')
     ->content('We could not charge your card.')
 ```
+
+<!-- preview: core-callout-dismissible -->
 
 ## Extended Example
 
@@ -171,7 +179,7 @@ field-style alias of this component, and the
 ->heading(string|Closure|null $heading)   // bold line above the body
 ->title(string|Closure|null $title)       // alias of heading()
 ->content(string|Closure|null $content)   // plain-text body, ESCAPED, ignored when a schema renders
-->color(string|Color $color)              // 'info' (default)|'success'|'warning'|'danger'|'emerald'|'green'|'amber'|'yellow'|'red'|'black'|'white' — anything else falls through to info blue
+->color(string|Color $color)              // 'info' (default)|'success'|'warning'|'danger'|'emerald'|'green'|'amber'|'yellow'|'red'|'cyan'|'gray'|'black'|'white' — anything else renders as the info role
 ->info()                                  // shortcut for color('info')
 ->success()                               // shortcut for color('success')
 ->warning()                               // shortcut for color('warning')

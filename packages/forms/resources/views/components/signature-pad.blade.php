@@ -27,7 +27,7 @@
     @class([
         'relative overflow-hidden rounded-md border bg-white dark:bg-gray-800',
         'border-gray-300 dark:border-gray-600' => ! $errors->has($statePath),
-        'border-red-500' => $errors->has($statePath),
+        \NyonCode\WireCore\Foundation\View\Palette::getFieldStateBorderClasses() => $errors->has($statePath),
         'opacity-50' => $locked,
     ])
 >

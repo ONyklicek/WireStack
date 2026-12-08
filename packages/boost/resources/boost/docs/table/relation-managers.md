@@ -10,20 +10,23 @@ A relation manager is a relationship-scoped table rendered as a standalone Livew
 ## Define a Manager
 
 ```php
+use NyonCode\WireTable\Columns\MoneyColumn;
 use NyonCode\WireTable\Columns\TextColumn;
 use NyonCode\WireTable\RelationManagers\RelationManager;
 use NyonCode\WireTable\Table;
 
-class PostsRelationManager extends RelationManager
+class InvoiceItemsRelationManager extends RelationManager
 {
-    protected string $relationship = 'posts';
+    protected string $relationship = 'items';   // [tl! focus]
 
-    protected ?string $title = 'Posts';
+    protected ?string $title = 'Line items';
 
     public function table(Table $table): Table
     {
         return $table->columns([
-            TextColumn::make('title')->searchable()->sortable(),
+            TextColumn::make('product'),
+            TextColumn::make('quantity'),
+            MoneyColumn::make('unit_price', 'Kč'),
         ]);
     }
 }
@@ -36,8 +39,10 @@ Everything a `WithTable` component can do works here — columns, filters, actio
 Pass the owner record from the parent view:
 
 ```blade
-@livewire(App\Livewire\PostsRelationManager::class, ['ownerRecord' => $author])
+@livewire(App\Livewire\InvoiceItemsRelationManager::class, ['ownerRecord' => $invoice])
 ```
+
+<!-- preview: resource-relation-manager -->
 
 The component renders an optional heading (`$title`) above the scoped table.
 

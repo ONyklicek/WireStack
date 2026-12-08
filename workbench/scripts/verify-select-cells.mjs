@@ -14,7 +14,7 @@ import { openPage, checker, sleep } from './lib/cdp.mjs';
 
 const url = process.env.PREVIEW_URL ?? `${process.env.PREVIEW_ORIGIN ?? 'http://127.0.0.1:8085'}/previews/table-select-cells`;
 const db = process.env.PREVIEW_DB ?? 'vendor/orchestra/testbench-core/laravel/database/database.sqlite';
-const sql = (query) => execFileSync('sqlite3', [db, query], { encoding: 'utf8' }).trim();
+const sql = (query) => execFileSync('sqlite3', ['-cmd', '.timeout 5000', db, query], { encoding: 'utf8' }).trim();
 
 // Before the page loads: the cells start from what the database holds.
 const firstIdAtStart = Number(sql('select min(id) from tasks'));

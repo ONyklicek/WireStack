@@ -51,8 +51,16 @@ BadgeColumn, včetně samobarvicích enumů (viz [Casty](casts.md)):
 
 ```php
 TagsColumn::make('tags')
-    ->colors(['urgent' => 'danger', 'later' => 'gray'])
+    ->label('Tags')
+    ->limitList(3)
+    ->colors([
+        'design' => 'primary',
+        'sales' => 'success',
+        'archive' => 'gray',
+    ])
 ```
+
+<!-- preview: table-column-surfaces -->
 
 ## TagsColumn API
 

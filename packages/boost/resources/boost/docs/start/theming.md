@@ -81,8 +81,17 @@ Wire components are built on two Tailwind color scales: **`primary`** (accent �
 buttons, focus rings, active states) and **`gray`** (surfaces, borders, text).
 `primary` is **required** — without it, interactive elements render invisibly.
 
-Define it in your Tailwind config as shown in
+Define it in your Tailwind theme as shown in
 [Getting Started → Primary Color](getting-started.md#primary-color). In short:
+
+```css
+/* resources/css/app.css (Tailwind 4) */
+@theme {
+    --color-primary-50: var(--color-indigo-50);
+    /* …one line per step, 100 to 900… */
+    --color-primary-950: var(--color-indigo-950);
+}
+```
 
 ```js
 // tailwind.config.js (Tailwind 3)
@@ -98,7 +107,8 @@ module.exports = {
 ```
 
 To restyle neutrals (for example a warmer UI), point `gray` at another Tailwind
-scale such as `colors.zinc` or `colors.slate` the same way.
+scale the same way — `--color-gray-50: var(--color-zinc-50)` and so on for each
+step in `@theme`, or `gray: colors.zinc` in `tailwind.config.js`.
 
 > Because the palette is driven entirely by your Tailwind config, a custom theme
 > is a config change — you do not edit package CSS.
@@ -109,7 +119,8 @@ scale such as `colors.zinc` or `colors.slate` the same way.
 
 `success`, `danger`, `warning` and `info` are roles, not colours. What each one
 renders as is a hue you choose, and every surface follows it — buttons, badges,
-alerts, modal icons, toasts, table row tints and the audit timeline:
+alerts, modal icons, toasts, table row tints, the audit timeline, field errors
+and the page banners:
 
 ```php
 // config/wire-core.php
@@ -120,6 +131,24 @@ alerts, modal icons, toasts, table row tints and the audit timeline:
     'info' => 'cyan',
 ],
 ```
+
+With that config, every role a component names renders in the new hue — here
+one button and one badge per role, `primary` and `gray` beside them unchanged:
+
+```blade
+<div class="flex flex-wrap gap-2">
+    @foreach (['primary', 'success', 'danger', 'warning', 'info', 'gray'] as $role)
+        <x-wire::button :color="$role">{{ ucfirst($role) }}</x-wire::button>
+    @endforeach
+</div>
+<div class="flex flex-wrap gap-2">
+    @foreach (['primary', 'success', 'danger', 'warning', 'info', 'gray'] as $role)
+        <x-wire::badge :color="$role">{{ ucfirst($role) }}</x-wire::badge>
+    @endforeach
+</div>
+```
+
+<!-- preview: core-semantic-roles -->
 
 The value is a **hue this framework already ships classes for**, never a class
 name and never a CSS variable. A class named in a config file is not a file
@@ -134,7 +163,36 @@ a typo costs you the change and not the colour.
 `primary` is deliberately not here: re-point `--color-primary-*` in your own
 `@theme` block, as [Colors](#colors) shows.
 
+**Tailwind has to see the classes.** A role resolves to class strings that live
+in the package's PHP source (`src/Foundation/Colors`), not in its views. If your
+`@source` lines or `content` paths name only `resources/views`, a re-pointed role
+never compiles, and neither do some shipped ones — a field error's border and
+ring are written nowhere else. Scan `src/` too, as
+[Getting Started](getting-started.md) lists.
+
+**`info` is the one informational colour.** A callout or alert asked for a hue it
+does not own — `purple`, `primary`, a typo — is drawn as the `info` role, so the
+default callout and that fallback move together when you change `info`.
+
+**What follows which role.** Beyond the buttons and badges, the chrome that
+reports a state is drawn in a role too:
+
+- **`danger`** — a field the server rejected: its border, its ring, the message
+  under it and a required field's asterisk, in a form and in an editable table
+  cell alike. Also the unread count on the notification bell, and the remove and
+  delete controls that turn red under the pointer.
+- **`warning`** — the banner offering back an unsaved draft and the one shown
+  while you impersonate another user, with their buttons.
+- **`success`** — an inline table cell that just saved, and the line marking the
+  session you are signed in from.
+
+Each of these is one method of `Foundation\Colors\StatusPalette`, so re-pointing
+`danger` to `rose` turns every field error rose with the buttons. A bright hue —
+`amber`, `lime`, `emerald` — moves a message to its `-700` shade so it keeps its
+contrast on white.
+
 ---
+
 
 ## Shape
 

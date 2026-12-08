@@ -6,6 +6,7 @@ namespace NyonCode\WireCore\Panels\Components;
 
 use NyonCode\WireCore\Foundation\Colors\Color;
 use NyonCode\WireCore\Foundation\Concerns\HasColor;
+use NyonCode\WireCore\Foundation\View\Palette;
 
 /**
  * Toggle entry — an inline switch that writes a boolean directly to the record.
@@ -46,12 +47,12 @@ class ToggleEntry extends EditableEntry
 
     public function getOnColorClass(): string
     {
-        return HasColor::getSolidBgClass($this->onColor ?? 'primary');
+        return Palette::getSolidBgClass($this->onColor ?? 'primary');
     }
 
     public function getOffColorClass(): string
     {
-        return HasColor::getSoftBgClass($this->offColor ?? 'gray');
+        return Palette::getSoftBgClass($this->offColor ?? 'gray');
     }
 
     protected function viewName(): string

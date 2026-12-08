@@ -93,8 +93,10 @@ export async function openPage({ url, shotPrefix, width = 1200, height = 1200, m
   const shotDir = process.env.SHOT_DIR ?? join(tmpdir(), `wire-${shotPrefix}-shots`);
   await mkdir(shotDir, { recursive: true });
 
-  const userDataDir = join(tmpdir(), `wire-${shotPrefix}-${Date.now()}`);
-  const chrome = spawn(chromeBin, [
+  // The profile and the process are per attempt: a Chrome that never brought its
+  // DevTools endpoint up is killed and started once more on a fresh profile
+  // (see launchChrome()).
+  const chromeArgs = (dir) => [
     '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
     // Off by default because a scrollbar is 15px of the screenshot every visual
     // driver would otherwise have to allow for. `showScrollbars: true` is for the
@@ -112,8 +114,11 @@ export async function openPage({ url, shotPrefix, width = 1200, height = 1200, m
     '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows',
     '--disable-renderer-backgrounding',
     `--remote-debugging-port=${devtoolsPort}`,
-    `--user-data-dir=${userDataDir}`, 'about:blank',
-  ], { stdio: 'ignore' });
+    `--user-data-dir=${dir}`, 'about:blank',
+  ];
+
+  let chrome;
+  let userDataDir;
 
   const consoleErrors = [];
   const badResponses = [];
@@ -125,14 +130,15 @@ export async function openPage({ url, shotPrefix, width = 1200, height = 1200, m
   let cdp;
   const abandon = async (error) => {
     cdp?.close();
-    chrome.kill('SIGTERM');
-    await rm(userDataDir, { recursive: true, force: true }).catch(() => {});
+    chrome?.kill('SIGTERM');
+    if (userDataDir) await rm(userDataDir, { recursive: true, force: true }).catch(() => {});
     throw error;
   };
 
   let sessionId;
   try {
-    const wsUrl = await waitForDevtools(devtoolsPort);
+    let wsUrl;
+    ({ chrome, userDataDir, wsUrl } = await launchChrome(chromeBin, chromeArgs, devtoolsPort, shotPrefix));
     cdp = await connect(wsUrl);
     const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank' });
     ({ sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true }));
@@ -156,10 +162,11 @@ export async function openPage({ url, shotPrefix, width = 1200, height = 1200, m
 
   cdp.on((msg) => {
     if (msg.method === 'Runtime.exceptionThrown') {
-      consoleErrors.push(msg.params?.exceptionDetails?.exception?.description ?? 'exception');
+      const details = msg.params?.exceptionDetails;
+      consoleErrors.push(describeRemote(details?.exception, details?.text ?? 'exception'));
     }
     if (msg.method === 'Runtime.consoleAPICalled' && msg.params?.type === 'error') {
-      consoleErrors.push((msg.params.args ?? []).map((a) => a.value ?? a.description ?? '').join(' '));
+      consoleErrors.push((msg.params.args ?? []).map((a) => describeRemote(a, '')).join(' '));
     }
     if (msg.method === 'Network.responseReceived') {
       const status = msg.params?.response?.status;
@@ -230,8 +237,68 @@ export function checker() {
   return { check, finish, results };
 }
 
-async function waitForDevtools(port) {
-  for (let i = 0; i < 60; i++) {
+/*
+ * Start Chrome and wait for its DevTools endpoint, twice if need be.
+ *
+ * On a CI runner a cold Chrome now and then never brings the endpoint up: three
+ * jobs on one day failed with nothing but "DevTools endpoint never came up",
+ * each in a different workflow, each green on a rerun. So a launch that dies,
+ * or stays silent for 30s, is killed and started once more on a fresh profile;
+ * and when the second one fails too, the error carries what Chrome said on
+ * stderr and how it exited, which the old one threw away.
+ */
+async function launchChrome(chromeBin, chromeArgs, port, shotPrefix, attempts = 2) {
+  let last;
+
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    const userDataDir = join(tmpdir(), `wire-${shotPrefix}-${Date.now()}-${attempt}`);
+    const chrome = spawn(chromeBin, chromeArgs(userDataDir), { stdio: ['ignore', 'ignore', 'pipe'] });
+
+    // The tail of stderr, for the error only; Chrome writes a line or two on
+    // every start, so the pipe is drained whether or not anyone reads it.
+    let stderr = '';
+    chrome.stderr.on('data', (chunk) => { stderr = (stderr + chunk).slice(-2000); });
+    let exited = null;
+    chrome.on('exit', (code, signal) => { exited = signal ?? `code ${code}`; });
+    chrome.on('error', (error) => { exited = error.message; });
+
+    try {
+      const wsUrl = await waitForDevtools(port, () => exited);
+      chrome.stderr.removeAllListeners('data');
+      chrome.stderr.resume();
+      return { chrome, userDataDir, wsUrl };
+    } catch (error) {
+      chrome.kill('SIGKILL');
+      await rm(userDataDir, { recursive: true, force: true }).catch(() => {});
+      last = new Error(`${error.message} (attempt ${attempt} of ${attempts}${exited ? `, Chrome exited: ${exited}` : ''})`
+        + (stderr.trim() ? `\nChrome stderr:\n${stderr.trim()}` : ''));
+      if (attempt < attempts) console.error(`NOTE  ${last.message.split('\n')[0]}; starting Chrome again`);
+    }
+  }
+
+  throw last;
+}
+
+/*
+ * A thrown or logged value, as text. An Error has a description worth reading;
+ * a plain object (a promise rejected with `{ status: null, … }`, which is what
+ * Livewire rejects a cancelled request's action with) describes itself only as
+ * "Object", which told nobody anything when time-picker went red in CI. Its
+ * preview carries the properties.
+ */
+function describeRemote(remote, fallback) {
+  if (! remote) return fallback;
+  if (remote.value !== undefined) return typeof remote.value === 'string' ? remote.value : JSON.stringify(remote.value);
+  if (remote.subtype !== 'error' && remote.preview?.properties) {
+    const props = remote.preview.properties.map((p) => `${p.name}: ${p.value}`).join(', ');
+    return `${remote.description ?? remote.className ?? 'Object'} { ${props}${remote.preview.overflow ? ', …' : ''} }`;
+  }
+  return remote.description ?? fallback;
+}
+
+async function waitForDevtools(port, exited = () => null) {
+  for (let i = 0; i < 120; i++) {
+    if (exited()) throw new Error('DevTools endpoint never came up');
     try {
       const res = await fetch(`http://127.0.0.1:${port}/json/version`);
       const json = await res.json();

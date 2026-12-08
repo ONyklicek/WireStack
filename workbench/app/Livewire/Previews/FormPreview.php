@@ -370,7 +370,7 @@ class FormPreview extends Component
                     Tab::make('Preferences')->schema([
                         Toggle::make('is_active')->label('Account active'),
                     ]),
-                    Tab::make('Notes & long tab label')->schema([
+                    Tab::make('Notes')->schema([
                         Textarea::make('bio')->label('Internal note')->rows(3),
                     ]),
                 ]),

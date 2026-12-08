@@ -14,7 +14,10 @@
         $modalData = $component->getActionModalData();
         $actionFormInstance = $component->getActionModalFormInstance();
         $actionInfolistInstance = $component->getActionModalInfolistInstance();
+        $actionModalContent = $component->getActionModalContent();
         $hasInfolist = $modalData['hasInfolist'] ?? false;
+        // Only shows something — an infolist, or content with no form: no submit.
+        $isReadOnly = $modalData['isReadOnly'] ?? $hasInfolist;
         $isSlideOver = $modalData['slideOver'] ?? false;
         $isSlideOverOnMobile = $modalData['slideOverOnMobile'] ?? false;
         $isFullScreenMobile = $modalData['fullScreenOnMobile'] ?? false;

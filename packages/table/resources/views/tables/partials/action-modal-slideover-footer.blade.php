@@ -1,14 +1,14 @@
 {{-- Footer of the table action SLIDE-OVER: wizard navigation, or the
      cancel/submit buttons + footer actions. Rendered via the SlideOver object's
      footerView (Rule 5). Expects $isWizard, $wizardCurrentStep, $wizardTotalSteps,
-     $modalData, $hasInfolist in scope (passed as footerData). --}}
+     $modalData, $isReadOnly in scope (passed as footerData). --}}
 @if($isWizard)
     @include('wire-table::tables.partials.wizard-footer', [
         'currentStep' => $wizardCurrentStep,
         'totalSteps' => $wizardTotalSteps,
         'modalData' => $modalData,
         'secondaryClasses' => 'rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 px-4 py-2.5 text-sm font-semibold text-gray-700 dark:text-gray-300 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-600',
-        'primaryClasses' => 'rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow-sm inline-flex items-center gap-2 '.($modalData['submitButtonClasses'] ?? \NyonCode\WireCore\Foundation\Concerns\HasColor::getModalSubmitButtonClasses($modalData['actionColor'] ?? 'primary')),
+        'primaryClasses' => 'rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow-sm inline-flex items-center gap-2 '.($modalData['submitButtonClasses'] ?? \NyonCode\WireCore\Foundation\View\Palette::getModalSubmitButtonClasses($modalData['actionColor'] ?? 'primary')),
     ])
 @else
 <div class="flex justify-end gap-3">
@@ -23,7 +23,7 @@
     >
         {{ $modalData['cancelLabel'] }}
     </button>
-    @unless($hasInfolist)
+    @unless($isReadOnly)
     <button
         type="button"
         wire:click="submitActionModal" data-testid="modal-submit" @wireEl('modal-submit')
@@ -31,7 +31,7 @@
         wire:target="submitActionModal"
         @class([
             'rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow-sm inline-flex items-center gap-2',
-            $modalData['submitButtonClasses'] ?? \NyonCode\WireCore\Foundation\Concerns\HasColor::getModalSubmitButtonClasses($modalData['actionColor'] ?? 'primary'),
+            $modalData['submitButtonClasses'] ?? \NyonCode\WireCore\Foundation\View\Palette::getModalSubmitButtonClasses($modalData['actionColor'] ?? 'primary'),
         ])
     >
         @include('wire-core::partials.spinner', ['wireTarget' => 'submitActionModal', 'class' => 'h-4 w-4'])

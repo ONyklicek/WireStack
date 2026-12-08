@@ -14,16 +14,19 @@ use NyonCode\WireTable\Columns\TextColumn;
 ## Basic Usage
 
 ```php
-TextColumn::make('name')
-    ->sortable()
-    ->searchable()
-
-TextColumn::make('email')
-    ->searchable()
-    ->copyable()
-    ->copyMessage('Copied!')
-    ->icon('mail')
+->columns([
+    TextColumn::make('name')
+        ->sortable()
+        ->searchable(),
+    TextColumn::make('email')
+        ->searchable()
+        ->copyable()
+        ->copyMessage('Copied!')
+        ->icon('mail'),
+])
 ```
+
+<!-- preview: table-text-column -->
 
 ## Date/Time Formatting
 

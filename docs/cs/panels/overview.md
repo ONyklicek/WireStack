@@ -112,6 +112,8 @@ To je funkční výpis. Doplnění formuláře rozjede založení a editaci, dop
 `navigation()` ho dá do menu, deklarace `pages()` mu dá URL — každé zvlášť a v
 tomhle pořadí.
 
+<!-- preview: landing-invoices -->
+
 ## Co tenhle balíček nedělá
 
 Neveze žádný layout, žádné markup sidebaru a žádný chrome dashboardu. Celostránková

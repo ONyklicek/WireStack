@@ -116,6 +116,10 @@ edit form that drift apart is the failure this shape prevents. Where they must
 genuinely differ, the page passes a form the resource then shapes, rather than
 the resource declaring two.
 
+<!-- preview: landing-invoice-form -->
+
+<!-- preview: landing-invoice-view -->
+
 ## How A Record Reaches The Page
 
 Edit and view show one record, and it arrives as a **key**:
@@ -416,6 +420,8 @@ whole page — arrives unchanged. As with the resource pages, writing the widget
 on the page and declaring no dashboard is equally first class. See
 [Widgets](../core/widgets/index.md) for what a dashboard declares and what a widget is.
 
+<!-- preview: landing-dashboard -->
+
 ## Header Actions
 
 A page puts actions beside its heading by declaring them:
@@ -535,6 +541,8 @@ the guard: whoever may open the page may manage its records. It is deliberately
 not a check that answers yes, because every authorization callback refuses a
 request with no signed-in user, and an unguarded page would list records with
 no way to change them.
+
+<!-- preview: resource-manage -->
 
 ## Trashed Records
 
@@ -706,6 +714,8 @@ against the record. Nothing about
 directly still works exactly as before; this only removes the need to repeat that
 wiring on every page. A resource declaring none renders none, which is ordinary
 rather than an error.
+
+<!-- preview: resource-relation-manager -->
 
 ## Where A Page Sits
 

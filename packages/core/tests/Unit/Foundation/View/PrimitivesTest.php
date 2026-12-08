@@ -47,12 +47,12 @@ it('memoises each distinct spinner once', function () {
 it('renders the success check by delegating to the icon owner', function () {
     $svg = app(Primitives::class)->successCheck();
 
-    // check-circle icon, green by default — the same markup IconManager produces,
-    // so it is themeable and memoised there.
+    // check-circle icon, in the success role by default — the same markup
+    // IconManager produces, so it is themeable and memoised there.
     expect($svg)
         ->toContain('<svg')
-        ->toContain('text-green-600')
-        ->toBe(app(IconManager::class)->render('check-circle', 'h-4 w-4', 'text-green-600'));
+        ->toContain('text-emerald-700 dark:text-emerald-400')
+        ->toBe(app(IconManager::class)->render('check-circle', 'h-4 w-4', 'text-emerald-700 dark:text-emerald-400'));
 });
 
 it('is bound as a singleton so its memo spans the whole request', function () {

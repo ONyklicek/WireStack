@@ -61,16 +61,21 @@ Toggle::make('notifications_enabled')
     ->offIcon('outline:x-mark')  // [tl! focus:end]
 ```
 
+<!-- preview: field-toggle-colours -->
+
 ## Slova pro každý stav
 
 Nastavte **oba**, nebo žádný:
 
 ```php
-Toggle::make('visibility')
-    ->label('Zveřejnění')
-    ->onLabel('Veřejné')       // [tl! focus]
-    ->offLabel('Soukromé')     // [tl! focus]
+Toggle::make('notifications')
+    ->label('Email notifications')
+    ->helperText('Send a summary whenever a record changes.')
+    ->onLabel('On')            // [tl! focus]
+    ->offLabel('Off')          // [tl! focus]
 ```
+
+<!-- preview: field-toggle -->
 
 ## Reakce na něj
 

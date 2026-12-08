@@ -41,14 +41,14 @@
         <label for="{{ $labelFor }}" @class([$labelVisibility, 'text-sm font-medium text-gray-700 dark:text-gray-300 mb-1'])>
             {{ $field->getLabel() }}
             @if($field->isRequired())
-                <span class="text-red-600 dark:text-red-400">*</span>
+                <span class="{{ \NyonCode\WireCore\Foundation\View\Palette::getStatusMessageClasses() }}">*</span>
             @endif
         </label>
         @endforeach
     @endif
 
     @php
-        use NyonCode\WireCore\Foundation\Concerns\HasColor;
+        use NyonCode\WireCore\Foundation\View\Palette;
 
         $hintAction = method_exists($field, 'getHintAction') ? $field->getHintAction() : null;
         $hintText = method_exists($field, 'getHint') ? $field->getHint() : null;
@@ -57,7 +57,7 @@
         $hintIcon = method_exists($field, 'getHintIcon') ? $field->getHintIcon() : null;
         $hintColor = method_exists($field, 'getHintColor') ? $field->getHintColor() : null;
         $hintClass = $hintColor !== null
-            ? HasColor::getTextColorClasses($hintColor)
+            ? Palette::getTextColorClasses($hintColor)
             : 'text-gray-500 dark:text-gray-400';
     @endphp
     @if($hintText || $hintAction)

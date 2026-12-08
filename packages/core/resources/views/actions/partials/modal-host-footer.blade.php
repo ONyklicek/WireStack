@@ -1,6 +1,6 @@
 {{-- Footer of the action modal-host: custom footer actions, cancel, and the
      submit / wizard navigation buttons. Expects $component, $modalData,
-     $hasInfolist, $isWizard, $currentStep, $totalSteps, $isLastStep,
+     $isReadOnly, $isWizard, $currentStep, $totalSteps, $isLastStep,
      $primaryButtonClasses, $secondaryButtonClasses and the configured
      $submitAction / $closeAction / $nextStepAction / $prevStepAction. --}}
 @php
@@ -33,7 +33,7 @@
         <button type="button" wire:click="{{ $nextStepAction }}" data-testid="modal-next" @wireEl('modal-next') class="{{ $primaryButtonClasses }}">
             {{ $modalData['nextLabel'] ?? __('Next') }}
         </button>
-    @elseif(! $hasInfolist)                                                                                                                                                                                                {{-- Submit (single-step form, wizard last step, or confirmation-in-shell) --}}
+    @elseif(! $isReadOnly)                                                                                                                                                                                                {{-- Submit (single-step form, wizard last step, or confirmation-in-shell) --}}
         <button
             type="button"
             wire:click="{{ $submitAction }}"

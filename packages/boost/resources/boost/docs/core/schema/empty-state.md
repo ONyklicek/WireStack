@@ -30,21 +30,20 @@ button row. An `EmptyState::make()` with nothing set renders an empty centred
 description on its own sits where the heading would have been rather than
 floating below a gap.
 
-**Actions are pre-rendered HTML, not action objects.** This is the part that
-surprises people, and it is worth being precise about: the setter is typed
-`Htmlable|string`, but the render path casts each entry with `(string) $action`.
-An object is therefore only accepted if it has `__toString()` — and the
-framework's `Action` implements `Htmlable` **without** being `Stringable`, so
-passing one directly throws:
+**An action goes in as itself, and is clicked through its host.** Each entry is
+an `Htmlable` or a string. An `Action` is `Htmlable`, so it renders as the very
+button its `render()` draws — one whose click is `wire:click="mountAction('invite')"`.
+That button carries the action's **name** and nothing else: the label, the
+closure and the authorization are found again, by that name, on the Livewire
+component the empty state renders in. So the action must also be declared where
+that component looks for it — in `actions()` on a component using `WithActions`,
+or among a panel page's header actions. An action that exists only inside
+`->actions([...])` draws a button that does nothing when clicked.
 
-```text
-Error: Object of class NyonCode\WireCore\Actions\Action could not be converted to string
-```
-
-Hand it over rendered instead — `->toHtml()`, or a Blade string of your own:
+A string is echoed as it is, for markup of your own:
 
 ```php
-->actions([$action->toHtml()])
+->actions(['<a href="/orders/import">Import orders</a>'])
 ```
 
 The table's "no records" state and the standalone `<x-wire::empty-state>` tag
@@ -69,12 +68,16 @@ EmptyState::make()
     ->heading('No team members')
     ->description('Invite someone to collaborate on this project.')
     ->actions([
-        Action::make('invite')->label('Invite a teammate')->toHtml(),   // [tl! focus]
+        Action::make('invite')->label('Invite a teammate'),   // [tl! focus]
     ])
 ```
 
-Note the `->toHtml()`. Buttons wrap onto more rows if you pass several, and the
-row is centred under the description.
+<!-- preview: core-empty-state -->
+
+The action is passed as it is — no `->toHtml()` needed, though calling it draws
+the same button. Buttons wrap onto more rows if you pass several, and the row is
+centred under the description. For the click to run anything, the host has to
+know the action by name; the next example shows the whole of it.
 
 ## A Closure Instead Of A String
 
@@ -91,21 +94,37 @@ EmptyState::make()
 ## Extended Example
 
 A dashboard panel that shows either its content or an empty state, inside a real
-Livewire host:
+Livewire host. The invite action is declared once and used twice: `actions()`
+is where a click finds it, the empty state is where it is drawn.
 
 ```php
 use Livewire\Component;
 use NyonCode\WireCore\Actions\Action;
 use NyonCode\WireCore\Foundation\Schema\EmptyState;
 use NyonCode\WireCore\Foundation\Schema\Section;
+use NyonCode\WireForms\Concerns\WithActions;
 use NyonCode\WireForms\Forms\Form;
 use NyonCode\WireForms\Forms\WithForms;
 
 class ProjectOverview extends Component
 {
+    use WithActions;
     use WithForms;
 
     public ?array $data = [];
+
+    /** @return array<int, Action> */
+    protected function actions(): array
+    {
+        return [$this->inviteAction()];                             // [tl! focus]
+    }
+
+    public function inviteAction(): Action
+    {
+        return Action::make('invite')
+            ->label('Invite a teammate')
+            ->action(fn () => $this->invite());
+    }
 
     public function form(Form $form): Form
     {
@@ -119,12 +138,7 @@ class ProjectOverview extends Component
                             ->icon('outline:users')
                             ->heading('No team members yet')
                             ->description('Invite someone to collaborate on this project.')
-                            ->actions([
-                                Action::make('invite')
-                                    ->label('Invite a teammate')
-                                    ->action(fn () => $this->invite())
-                                    ->toHtml(),
-                            ])
+                            ->actions([$this->inviteAction()])
                             ->visible(fn (): bool => $this->members->isEmpty()),
                     ]),                                                      // [tl! focus:end]
             ]);
@@ -136,6 +150,10 @@ class ProjectOverview extends Component
     }
 }
 ```
+
+The same holds anywhere an action is echoed rather than given its own tag —
+`{{ $this->inviteAction() }}` in this component's view draws the same button,
+and the click lands in the same `actions()`.
 
 `visible()` comes from the shared layout surface, so the empty state is absent
 from the markup entirely once there is something to show.
@@ -157,7 +175,7 @@ see [Tables](../../table/overview.md).
 ->icon(string|Icon|null $icon)                     // shown in a soft circle above the heading
 ->heading(string|Closure|null $heading)            // the primary line
 ->description(string|Closure|null $description)    // the secondary line under it
-->actions(array $actions)                          // pre-rendered HTML strings — see How It Works
+->actions(array $actions)                          // Htmlable (an Action) or HTML strings — see How It Works
 ->getIcon(): ?string
 ->getHeading(): ?string
 ->getDescription(): ?string

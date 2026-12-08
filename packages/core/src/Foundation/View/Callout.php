@@ -6,7 +6,6 @@ namespace NyonCode\WireCore\Foundation\View;
 
 use Illuminate\Contracts\View\View;
 use Illuminate\View\Component;
-use NyonCode\WireCore\Foundation\Concerns\HasColor;
 
 /**
  * Standalone callout: <x-wire::callout color="warning" heading="…" icon="…">…</x-wire::callout>.
@@ -24,7 +23,7 @@ class Callout extends Component
         public ?string $icon = null,
         public bool $dismissible = false,
     ) {
-        $this->colorClasses = HasColor::getAlertColorClasses($color);
+        $this->colorClasses = Palette::getAlertColorClasses($color);
     }
 
     public function render(): View

@@ -116,6 +116,18 @@ final class ExportException extends RuntimeException implements WireException
     }
 
     /**
+     * An export action clicked on a component that has no table to export —
+     * a page's header, say, rather than a table's toolbar. Said out loud,
+     * because the alternative is a button that does nothing.
+     */
+    public static function hostHasNoTable(string $host): self
+    {
+        return new self(
+            "[{$host}] has no table to export: an ExportAction belongs in the headerActions() of a table whose component uses WithTable."
+        );
+    }
+
+    /**
      * The user a queued export was asked for by cannot be signed in on the
      * worker — the account is gone. Running as nobody would export whatever an
      * anonymous visitor's query returns, so it does not run.

@@ -113,9 +113,12 @@ DateFilter::make('created_at')
 ## Presets
 
 ```php
-DateFilter::make('created_at')
+DateFilter::make('issued_at')
+    ->label('Issued')
     ->presets()                                  // every preset; turns range() on
 ```
+
+<!-- preview: table-filter-date -->
 
 A select of named ranges appears beside the two dates. Offer only some, as
 `DatePreset` cases or their values:

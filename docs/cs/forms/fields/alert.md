@@ -33,12 +33,14 @@ nastavíte obojí, vyhraje to druhé. Ve formuláři se `message()` čte líp.
 na větu; markup patří do [`Html`](html.md) nebo [`ViewFieldu`](view-field.md).
 
 **Barevný slovník je kratší, než vypadá**, a tohle je ta past, kterou je dobré
-znát. Barvy se řeší přes sdílenou alert paletu, uzavřený `match` nad
-`success`/`emerald`, `green`, `warning`/`amber`, `yellow`, `danger`/`red`,
-`black` a `white`. **Všechno ostatní propadne na informační modrou** —
-`->color('primary')` i `->color('purple')` se vykreslí modře, bez jediné chyby.
-Používejte ty čtyři zkratky a cokoli jiného ber jako přání, které nemusí být
-vyslyšeno.
+znát. Barvy se řeší přes sdílenou alert paletu, uzavřený `match` nad čtyřmi
+rolemi, `emerald`, `green`, `amber`, `yellow`, `red`, `cyan`, `gray`, `black`
+a `white`. **Všechno ostatní se vykreslí jako role `info`** —
+`->color('primary')` i `->color('purple')` vypadají jako info, bez jediné chyby.
+Info je cyan, pokud `wire-core.colors.info` neříká jinak, takže výchozí alert
+a fallback mají vždy jednu barvu a jedno nastavení posune obojí — viz
+[Vzhled → Sémantické role](../../start/theming.md#semanticke-role). Používejte ty
+čtyři zkratky a cokoli jiného ber jako přání, které nemusí být vyslyšeno.
 
 **Zavření je Alpine a nepamatuje se.** Zavření skryje box na klientovi bez round
 tripu a při dalším renderu je alert zpátky — po `wire:navigate` nebo po jakémkoli
@@ -57,15 +59,30 @@ Alert::make('irreversible')
 
 ## Barvy
 
+Čtyři zkratky, každá s ikonou a titulkem:
+
 ```php
-Alert::make('a')->info();      // výchozí
-Alert::make('a')->success();
-Alert::make('a')->warning();
-Alert::make('a')->danger();
+Alert::make('alert_info')->info()->icon('outline:information-circle')            // [tl! focus]
+    ->title('Changes apply to every user')
+    ->message('The new role takes effect at the next sign-in.'),
+Alert::make('alert_success')->success()->icon('outline:check-circle')            // [tl! focus]
+    ->title('Domain verified')
+    ->message('Mail from this domain is now delivered.'),
+Alert::make('alert_warning')->warning()->icon('outline:exclamation-triangle')    // [tl! focus]
+    ->title('This cannot be undone')
+    ->message('Deleting the project removes every task in it.')
+    ->dismissible(),
+Alert::make('alert_danger')->danger()->icon('outline:x-circle')                  // [tl! focus]
+    ->title('Account suspended')
+    ->message('Billing failed three times. Update the card to restore access.'),
 ```
 
-`->color()` bere ještě `emerald`, `green`, `yellow`, `red`, `amber`, `black`
-a `white`. Cokoli mimo ten seznam je informační modrá.
+<!-- preview: field-alert -->
+
+`->info()` je výchozí.
+
+`->color()` bere ještě `emerald`, `green`, `yellow`, `red`, `amber`, `cyan`,
+`gray`, `black` a `white`. Cokoli mimo ten seznam se vykreslí jako role `info`.
 
 ## Zavíratelný
 
@@ -157,7 +174,7 @@ pozastavený, ne až při dalším round tripu.
 ->message(string|Closure|null $message)   // tělo — alias content(), a escapuje se
 ->content(string|Closure|null $content)   // totéž pod sdíleným názvem
 ->title(string|Closure|null $title)       // tučný řádek nad tělem
-->color(string|Color $color)              // 'info' (výchozí)|'success'|'warning'|'danger'|'emerald'|'green'|'amber'|'yellow'|'red'|'black'|'white' — cokoli jiného je informační modrá
+->color(string|Color $color)              // 'info' (výchozí)|'success'|'warning'|'danger'|'emerald'|'green'|'amber'|'yellow'|'red'|'cyan'|'gray'|'black'|'white' — cokoli jiného se vykreslí jako role info
 ->info()                                  // zkratka pro color('info')
 ->success()                               // zkratka pro color('success')
 ->warning()                               // zkratka pro color('warning')

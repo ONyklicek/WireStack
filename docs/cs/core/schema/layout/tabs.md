@@ -52,15 +52,20 @@ sloupcům; na cokoli dalšího předejte mapu breakpointů (`['default' => 1, 'l
 
 ```php
 Tabs::make()->schema([
-    Tab::make('Profile')->schema([
-        TextInput::make('name')->required(),
-        TextInput::make('email')->email()->required(),
+    Tab::make('Profile')->icon('user')->columns(2)->schema([  // [tl! focus]
+        TextInput::make('name')->label('Full name')->required(),
+        TextInput::make('email')->label('Email address')->required(),
     ]),
-    Tab::make('Preferences')->schema([
-        Toggle::make('newsletter'),
+    Tab::make('Preferences')->schema([  // [tl! focus]
+        Toggle::make('is_active')->label('Account active'),
+    ]),
+    Tab::make('Notes')->schema([  // [tl! focus]
+        Textarea::make('bio')->label('Internal note')->rows(3),
     ]),
 ])
 ```
+
+<!-- preview: forms-tabs -->
 
 ## Ikony, sloupce a výchozí záložka
 

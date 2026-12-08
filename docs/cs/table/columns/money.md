@@ -38,9 +38,19 @@ Všechny tři jsou výchozí hodnoty, ne pravidla — viz [Přepsání výchozí
 ## Základní použití
 
 ```php
-MoneyColumn::make('total')                    // 1 234,50 CZK
+->columns([
+    TextColumn::make('product')->label('Product'),
+    MoneyColumn::make('unit_price')->label('Unit price'),                           // 1 200,00 CZK
+    MoneyColumn::make('line_total')->label('Line total (CZK)')->withoutCurrency(), // 2 400,00
+])
+```
+
+<!-- preview: table-money-column -->
+
+Jinou měnu pojmenujete jejím kódem:
+
+```php
 MoneyColumn::make('total')->currency('EUR')   // 1 234,50 EUR
-MoneyColumn::make('total')->withoutCurrency() // 1 234,50
 ```
 
 ## Přesnost a oddělovače

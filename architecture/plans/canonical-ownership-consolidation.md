@@ -161,6 +161,26 @@ implementace může být `Foundation/Support/*`, malé value objekty typu
 - **Riziko:** nízké; nejdřív potvrdit surface klasifikaci, až potom případnou
   hue změnu.
 
+### L4 — Stavová chrome mimo `wire-core.colors` — UZAVŘENO
+- **Vyřešeno:** `Foundation/Colors/StatusPalette` je jediný vlastník stavové
+  chrome; každá metoda bere roli (`danger` pro chyby a destruktivní prvky,
+  `warning` pro bannery), překládá ji přes `SemanticPalette` a má literální
+  větev pro každý odstín. Blade volá dveře v `ResolvesColorClasses`
+  (`Palette::getFieldState*Classes()`, `getStatusMessageClasses()`,
+  `getCountBadgeClasses()`, `getDestructive*Classes()`, `getBanner*Classes()`).
+  `TextControl::rejected()` deleguje na `StatusPalette::control()`, stavové
+  texty (`two-factor`, `passkeys`, `widget-tray`, `verify-email`,
+  `browser-sessions`, `module-tenants/profile`) na `getTextColorClasses()`,
+  chybový pruh editoru médií na `getAlertColorClasses('danger')`, tlačítko
+  hromadného smazání médií na `getSolidButtonClasses('danger')`.
+- **Hlídá:** `core/tests/Unit/Architecture/StatusHueTest.php` — literální
+  barevný odstín v `src/` nebo `resources/views` mimo palety selže. Výjimky
+  (každá s důvodem v testu): `Foundation/Colors/`, safelist bar chartu,
+  hvězdičková mapa `Rating` (už jde přes `SemanticPalette::hue()`), tři tečky
+  „okna“ nad `CodeEditor`.
+- **Výchozí vzhled:** pixelově shodný (before/after screenshoty pole, banneru,
+  zvonku a inline editace v tabulce, light/dark, desktop/390 px).
+
 ---
 
 ## MEDIUM RISK

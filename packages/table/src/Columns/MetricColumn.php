@@ -6,24 +6,27 @@ namespace NyonCode\WireTable\Columns;
 
 use Closure;
 use Illuminate\Database\Eloquent\Model;
-use NyonCode\WireCore\Foundation\Concerns\HasColor;
+use NyonCode\WireCore\Foundation\View\Palette;
 use NyonCode\WireCore\Foundation\View\Sparkline;
 use NyonCode\WireTable\Concerns\RendersAsFigure;
+use NyonCode\WireTable\Services\AggregateSubqueries;
 
 /**
  * A figure read as a measurement: the number, and optionally where it came from.
  *
- * It aggregates nothing. The relation AST already turns a dotted path into a
- * `withCount` / `withSum` subquery, so `MetricColumn::make('orders.count')` is
- * the same one query it always was — see `docs/table/columns/relations.md`. What
- * this adds is how a measurement is *presented*:
+ * It aggregates nothing itself. A rollup is declared on the column —
+ * `->counts('orders')`, `->sums('items', 'line_total')` — and applied by
+ * {@see AggregateSubqueries} like on any column; a
+ * dotted name is read as a relation attribute, not counted. What this adds is
+ * how a measurement is *presented*:
  *
  * - the figure defaults of {@see RendersAsFigure}, shared with {@see MoneyColumn};
  * - an optional **trend** beside the number — a series per record, drawn as one
  *   `<polyline>` by {@see Sparkline}, the same geometry a stats widget uses.
  *
  * ```php
- * MetricColumn::make('orders.count')
+ * MetricColumn::make('orders_count')
+ *     ->counts('orders')
  *     ->label('Orders')
  *     ->trend(fn (Customer $record): array => $record->orders_per_month)
  * ```
@@ -108,7 +111,7 @@ class MetricColumn extends TextColumn
      */
     public function getTrendColorClass(): string
     {
-        return HasColor::getFillTextClasses($this->trendColor ?? $this->getColor() ?? 'primary');
+        return Palette::getFillTextClasses($this->trendColor ?? $this->getColor() ?? 'primary');
     }
 
     public function renderCell(Model $record): string

@@ -85,6 +85,8 @@ kterou z těch dvou věcí aplikace má: čte `middleware` každého panelového
 v `wire-core.routes.groups` a upozorní, když v něm `auth` chybí. Routy psané ručně dostanou tutéž
 připomínku — nic tady nedokáže přečíst, v jaké skupině jsou.
 
+<!-- preview: auth-login -->
+
 ## Konfigurace
 
 ```php
@@ -157,6 +159,10 @@ A k tomu **Odhlásit se** v uživatelském menu.
 Posledních pět jsou [jednorázové kódy](#jednorazove-kody) a každý z nich je
 vypnutý, dokud ho nezapnete: instalace, která nic neřekne, nemá v `route:list`
 řádek navíc.
+
+<!-- preview: auth-register -->
+
+<!-- preview: auth-verify-email -->
 
 ## Zapnutí jednotlivých funkcí
 
@@ -480,6 +486,8 @@ class AppServiceProvider extends ServiceProvider
 }
 ```
 
+<!-- preview: auth-code-challenge -->
+
 ### Potvrzení adresy kódem
 
 Vedle podepsaného odkazu, ne místo něj — pro poštovního klienta, který URL
@@ -505,6 +513,8 @@ tady middleware, ne nastavení:
     'admin' => ['uses' => 'panel', 'prefix' => 'admin', 'middleware' => ['web', 'auth', 'verified']],   // [tl! focus]
 ]],
 ```
+
+<!-- preview: auth-verify-email-code -->
 
 ### Nové heslo z kódu
 
@@ -561,6 +571,8 @@ class FortifyServiceProvider extends ServiceProvider
     }
 }
 ```
+
+<!-- preview: auth-reset-code -->
 
 ### Když žádný kód nedorazí
 
@@ -1011,6 +1023,8 @@ Správa na profilu:
 Karta patří `wire-module-users`, vedle karty s dvoufázovým ověřením, protože jde o
 vlastní účet přihlášeného člověka: viz [Týmy a dvoufázové
 ověření](teams-and-two-factor.md#passkeys-na-profilu).
+
+<!-- preview: auth-passkeys -->
 
 ### Když passkey nefunguje
 

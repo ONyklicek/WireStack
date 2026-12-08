@@ -82,8 +82,17 @@ Komponenty Wire stojí na dvou Tailwind škálách barev: **`primary`** (akcent 
 tlačítka, focus ringy, aktivní stavy) a **`gray`** (plochy, ohraničení, text).
 `primary` je **povinná** — bez ní se interaktivní prvky vykreslí neviditelně.
 
-Definujte ji v konfiguraci Tailwindu podle
+Definujte ji v tématu Tailwindu podle
 [Začínáme → Barva primary](getting-started.md#barva-primary). Stručně:
+
+```css
+/* resources/css/app.css (Tailwind 4) */
+@theme {
+    --color-primary-50: var(--color-indigo-50);
+    /* …jeden řádek na stupeň, 100 až 900… */
+    --color-primary-950: var(--color-indigo-950);
+}
+```
 
 ```js
 // tailwind.config.js (Tailwind 3)
@@ -99,7 +108,9 @@ module.exports = {
 ```
 
 Chcete-li přestylovat neutrály (například teplejší UI), nasměrujte `gray` na
-jinou Tailwind škálu jako `colors.zinc` nebo `colors.slate` stejným způsobem.
+jinou Tailwind škálu stejným způsobem — `--color-gray-50: var(--color-zinc-50)`
+a tak dál pro každý stupeň v `@theme`, nebo `gray: colors.zinc`
+v `tailwind.config.js`.
 
 > Protože je paleta řízena zcela vaší Tailwind konfigurací, vlastní téma je
 > změna konfigurace — neupravujete CSS balíčku.
@@ -111,7 +122,8 @@ jinou Tailwind škálu jako `colors.zinc` nebo `colors.slate` stejným způsobem
 
 `success`, `danger`, `warning` a `info` jsou role, ne barvy. Co se za každou
 vykreslí, je odstín, který si zvolíte, a následuje ho každá plocha — tlačítka,
-badge, alerty, ikony modalů, toasty, tinty řádků tabulky i audit timeline:
+badge, alerty, ikony modalů, toasty, tinty řádků tabulky, audit timeline,
+chyby polí i bannery stránek:
 
 ```php
 // config/wire-core.php
@@ -122,6 +134,25 @@ badge, alerty, ikony modalů, toasty, tinty řádků tabulky i audit timeline:
     'info' => 'cyan',
 ],
 ```
+
+S tímhle configem se každá role, kterou komponenta pojmenuje, vykreslí v novém
+odstínu — tady jedno tlačítko a jeden badge na roli, vedle nich beze změny
+`primary` a `gray`:
+
+```blade
+<div class="flex flex-wrap gap-2">
+    @foreach (['primary', 'success', 'danger', 'warning', 'info', 'gray'] as $role)
+        <x-wire::button :color="$role">{{ ucfirst($role) }}</x-wire::button>
+    @endforeach
+</div>
+<div class="flex flex-wrap gap-2">
+    @foreach (['primary', 'success', 'danger', 'warning', 'info', 'gray'] as $role)
+        <x-wire::badge :color="$role">{{ ucfirst($role) }}</x-wire::badge>
+    @endforeach
+</div>
+```
+
+<!-- preview: core-semantic-roles -->
 
 Hodnota je **odstín, na který tenhle framework už třídy dodává**, nikdy název
 třídy a nikdy CSS proměnná. Třída pojmenovaná v config souboru není soubor, který
@@ -136,9 +167,38 @@ takže překlep vás stojí tu změnu, ne barvu.
 `primary` tu záměrně není: přesměrujte `--color-primary-*` ve vlastním bloku
 `@theme`, jak ukazují [Barvy](#barvy).
 
+**Tailwind ty třídy musí vidět.** Role se překládá na řetězce tříd, které bydlí
+v PHP zdrojácích balíčku (`src/Foundation/Colors`), ne v jeho views. Pokud vaše
+řádky `@source` nebo cesty `content` jmenují jen `resources/views`, přesměrovaná
+role se nezkompiluje nikdy a některé dodávané také ne — rámeček a ring chyby pole
+nejsou napsané nikde jinde. Skenujte i `src/`, jak uvádí
+[Začínáme](getting-started.md).
+
+**`info` je jediná informační barva.** Callout nebo alert, který dostane odstín,
+jenž nevlastní — `purple`, `primary`, překlep — se vykreslí jako role `info`,
+takže výchozí callout a ten fallback se posunou spolu, když změníte `info`.
+
+**Co jde za kterou rolí.** Kromě tlačítek a badge se v roli kreslí i chrome,
+který hlásí stav:
+
+- **`danger`** — pole, které server odmítl: jeho rámeček, ring, zpráva pod ním
+  a hvězdička povinného pole, ve formuláři i v editovatelné buňce tabulky. Dál
+  počet nepřečtených na zvonku notifikací a ovládací prvky pro odebrání
+  a smazání, které pod kurzorem zčervenají.
+- **`warning`** — banner, který nabízí zpět neuložený koncept, a ten, který
+  svítí, když jste přihlášeni za jiného uživatele, i s jejich tlačítky.
+- **`success`** — inline buňka tabulky, která se právě uložila, a řádek
+  označující relaci, ze které jste přihlášeni.
+
+Každý z nich je jedna metoda `Foundation\Colors\StatusPalette`, takže když
+přesměrujete `danger` na `rose`, zrůžoví každá chyba pole spolu s tlačítky.
+Jasný odstín — `amber`, `lime`, `emerald` — posune zprávu na odstín `-700`, aby
+si na bílé udržela kontrast.
+
 ---
 
 <a id="shape"></a>
+
 ## Tvar
 
 Jak jsou seříznuté rohy. Dvě nastavení, `rounded` a `sharp`:

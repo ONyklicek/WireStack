@@ -22,6 +22,22 @@ an infolist, a page, or a component of your own.
 
 All extend `BaseAction` and share the same fluent API for label, icon, color, size, modal, lifecycle.
 
+A plain action, a preset and a preset with its label and colour changed, side by side:
+
+```php
+use NyonCode\WireCore\Actions\Action;
+use NyonCode\WireCore\Actions\DeleteAction;
+use NyonCode\WireCore\Actions\ViewAction;
+
+$actions = [
+    Action::make('create')->label('New action')->icon('plus')->color('primary'),
+    ViewAction::make()->label('Inspect')->outlined(),
+    DeleteAction::make()->label('Archive')->color('danger'),
+];
+```
+
+<!-- preview: core-overview -->
+
 ## Pre-built Actions
 
 | Class | Description |
@@ -153,22 +169,39 @@ see [mobile presentation](../../start/configuration.md#mobile).
 use NyonCode\WireCore\Actions\ActionGroup;
 
 $table->actions([
+    ActionGroup::make([
+        Action::make('view')->icon('outline:eye'),
+        Action::make('edit')->icon('pencil')->color('primary'),
+        Action::make('duplicate')->icon('outline:document-duplicate'),
+        DeleteAction::make(),
+    ]),
+]);
+```
+
+<!-- preview: table-actions-group -->
+
+Dividers separate the items, by hand with `Action::divider()` or between every pair with `->divided()`:
+
+```php
+use NyonCode\WireCore\Actions\ActionGroup;
+
+$table->actions([
     Action::make('edit')->icon('pencil'),
 
-    ActionGroup::make('more', [
+    ActionGroup::make([
         Action::make('duplicate')
             ->icon('copy')
             ->action(fn ($record) => $record->replicate()->save()),
         Action::make('archive')
             ->icon('archive')
             ->action(fn ($record) => $record->archive()),
-        Action::divider(),                    // visual separator
+        Action::divider(),                    // visual separator [tl! focus]
         Action::make('delete')
             ->icon('trash')
             ->color('danger')
             ->requiresConfirmation()
             ->action(fn ($record) => $record->delete()),
-    ])->divided(),                            // auto-insert dividers between items
+    ])->divided(),                            // auto-insert dividers between items [tl! focus]
 ]);
 ```
 
@@ -223,6 +256,8 @@ Shared across Action, BulkAction, HeaderAction:
 ->modalCancelActionLabel(string $label)
 ->slideOver()
 ->form(array $components)
+->infolist(array|Infolist|Closure $components)
+->modalContent(Htmlable|Closure|null $content)   // read-only body of your own
 ->fillFormUsing(Closure $fn)
 ->steps(array $steps)
 ->modal(ModalContract $modal)        // Modal | SlideOver | ConfirmationDialog | Wizard
@@ -254,7 +289,7 @@ Row-action (`Action`) presentation overrides, honored under `Table::actionsStyle
 
 | Page | What it covers |
 | --- | --- |
-| [Action Modals](modals.md) | Confirmation, slide-over, form and infolist modals, wizards, and stacking them |
+| [Action Modals](modals.md) | Confirmation, slide-over, form, infolist and content modals, wizards, and stacking them |
 | [Lifecycle And Queues](lifecycle.md) | The hooks around a run, halting it from inside one — or from a component with no actions at all — and handing the work to a queue |
 | [Buttons And Appearance](appearance.md) | Icon buttons, links, shortcuts, sizing, and the quiet row variant |
 | [Outside A Table](standalone.md) | `WithActions` on any Livewire component |

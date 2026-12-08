@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace NyonCode\WireCore\Widgets;
 
-use NyonCode\WireCore\Foundation\Concerns\HasColor;
 use NyonCode\WireCore\Foundation\Concerns\HasExtraAttributes;
 use NyonCode\WireCore\Foundation\Concerns\HasIcon;
 use NyonCode\WireCore\Foundation\Concerns\InteractsWithColor;
 use NyonCode\WireCore\Foundation\Support\EvaluatesClosures;
+use NyonCode\WireCore\Foundation\View\Palette;
 use NyonCode\WireCore\Foundation\View\Sparkline;
 
 /**
@@ -45,7 +45,7 @@ class ProgressItem
     use HasIcon;
 
     // $color + color() + getColor() come from the canonical colour-state owner;
-    // HasColor stays for the class-map resolvers (getSolidBgClass, …).
+    // the class-map resolvers (getSolidBgClass, …) are asked through Palette.
     use InteractsWithColor;
 
     protected float $value = 0.0;
@@ -142,14 +142,14 @@ class ProgressItem
      */
     public function getBarColorClass(): string
     {
-        return HasColor::getSolidBgClass($this->getColor() ?? 'primary');
+        return Palette::getSolidBgClass($this->getColor() ?? 'primary');
     }
 
     /** Accent text class for the printed value, matching the bar's hue. */
     public function getValueColorClass(): string
     {
         return $this->getColor() !== null
-            ? HasColor::getTextColorClasses($this->getColor())
+            ? Palette::getTextColorClasses($this->getColor())
             : 'text-gray-900 dark:text-white';
     }
 }

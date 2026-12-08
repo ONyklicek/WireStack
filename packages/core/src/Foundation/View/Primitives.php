@@ -46,10 +46,11 @@ final class Primitives
 
     /**
      * A success check icon as a ready-to-echo string. Delegates to the canonical
-     * icon owner, so it is themeable and its SVG is memoised there.
+     * icon owner, so it is themeable and its SVG is memoised there. Drawn in the
+     * `success` role unless the caller names its own colour classes.
      */
-    public function successCheck(string $class = 'h-4 w-4', string $color = 'text-green-600'): string
+    public function successCheck(string $class = 'h-4 w-4', ?string $color = null): string
     {
-        return $this->icons->render('check-circle', $class, $color);
+        return $this->icons->render('check-circle', $class, $color ?? Palette::getTextColorClasses('success'));
     }
 }

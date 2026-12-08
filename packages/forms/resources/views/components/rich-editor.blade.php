@@ -29,7 +29,7 @@
             'border-gray-300 dark:border-gray-600',
             'focus-within:border-primary-500 focus-within:ring-1 focus-within:ring-primary-500',
             'hover:border-gray-400 dark:hover:border-gray-500 transition-colors duration-150',
-            'border-red-500 focus-within:border-red-500 focus-within:ring-red-500' => $errors->has($field->getStatePath()),
+            \NyonCode\WireCore\Foundation\View\Palette::getFieldStateWithinClasses() => $errors->has($field->getStatePath()),
         ])
 >
     {{-- Toolbar --}}

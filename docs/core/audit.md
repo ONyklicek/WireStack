@@ -133,7 +133,28 @@ return $table
     ]);
 ```
 
-The action opens a slide-over with the record history.
+The action opens a read-only slide-over with the record's history: every entry
+for that row, newest first, each with who made it, when, the before and after of every field that moved, and the IP
+address it came from. It runs nothing, so it asks nothing — there is no
+confirmation sentence and no submit, only *Close*.
+
+The entries are read from `wire-core.audit.model`, the model the logger writes,
+with their users eager-loaded in one extra query, and only while the
+slide-over is open. The model does not need `HasAuditable` for this: the action looks the
+entries up by the row's morph class and key, so a record whose entries you
+dispatched by hand shows them too. The panel is drawn by the
+`wire-core::audit.trail` view, which you can publish and restyle; the same view
+renders an empty-state line for a record with no history yet.
+
+Who made an entry is named the same way here as on the audit module's log
+screen: *System* when nobody was signed in (a seeder, a queued job, a console
+command), the user's `name` or `email` when they are found, and *Unknown user*
+with the key kept beside it when the account is gone — or when
+`wire-core.audit.user_model` does not name a model class. Point that key at your
+user model if it is not `App\Models\User`; the trail never touches the user
+relation over a class that does not exist.
+
+<!-- preview: landing-audit -->
 
 ## Manual Audit Events
 

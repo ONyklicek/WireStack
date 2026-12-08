@@ -17,7 +17,7 @@
              the card says so. Without this the panel looks broken rather than
              careful: the QR simply is not there and nothing explains why. --}}
         @if ($needsPasswordConfirmation)
-            <p class="mb-4 text-sm text-amber-700 dark:text-amber-400" data-testid="passkeys-needs-password">
+            <p class="mb-4 text-sm {{ \NyonCode\WireCore\Foundation\View\Palette::getTextColorClasses('warning') }}" data-testid="passkeys-needs-password">
                 {{ __('wire-module-users::messages.password_confirmation_required') }}
                 @if ($passwordConfirmationUrl)
                     <a href="{{ $passwordConfirmationUrl }}" class="font-medium underline">
@@ -119,7 +119,7 @@
                         </x-wire::button>
                     </div>
 
-                    <p x-show="error" x-text="error" x-cloak class="text-sm text-red-600 dark:text-red-400" data-testid="passkey-error"></p>
+                    <p x-show="error" x-text="error" x-cloak class="text-sm {{ \NyonCode\WireCore\Foundation\View\Palette::getStatusMessageClasses() }}" data-testid="passkey-error"></p>
                 </div>
 
                 {{-- The browser, not the application, is what is missing here. --}}
@@ -127,7 +127,7 @@
                     {{ __('wire-module-users::messages.passkeys_unsupported') }}
                 </p>
             @else
-                <p class="text-sm text-amber-700 dark:text-amber-300" data-testid="passkeys-untraited">
+                <p class="text-sm {{ \NyonCode\WireCore\Foundation\View\Palette::getTextColorClasses('warning') }}" data-testid="passkeys-untraited">
                     {{ __('wire-module-users::messages.passkeys_trait_missing') }}
                 </p>
             @endif

@@ -98,12 +98,24 @@ gesture and asserts the state after the roundtrip.
 ## Basic Usage
 
 ```php
-Repeater::make('contacts')
+Section::make('Contacts')
+    ->description('Nested array state with add, remove, and reorder controls.')
     ->schema([
-        TextInput::make('name')->required(),
-        TextInput::make('email')->email(),
+        Repeater::make('contacts')                                       // [tl! focus:start]
+            ->schema([
+                Grid::make()->columns(2)->schema([
+                    TextInput::make('label')->label('Label')->required(),
+                    TextInput::make('value')->label('Value')->required(),
+                ]),
+            ])
+            ->reorderable()
+            ->collapsible()
+            ->minItems(1)
+            ->addButtonLabel('Add contact'),                             // [tl! focus:end]
     ])
 ```
+
+<!-- preview: forms-repeater -->
 
 ## Relationship Mode
 
@@ -211,7 +223,45 @@ Repeater::make('contacts')
 
 In the [table layout](#table-layout) the name gets a column of its own, headed
 once — and only when `itemLabel()` was configured at all, so a closure that
-resolves to nothing for one row does not make the heading come and go.
+resolves to nothing for one row does not make the heading come and go. Both
+layouts, with every row control switched on and only the last card open:
+
+```php
+Section::make('Contacts')
+    ->description('Named rows, duplication, keyboard moves, and only the last row open.')
+    ->compact()
+    ->schema([
+        Repeater::make('contacts')
+            ->schema([
+                Grid::make()->columns(2)->schema([
+                    TextInput::make('label')->label('Label')->required(),
+                    TextInput::make('value')->label('Value')->required(),
+                ]),
+            ])
+            ->reorderable()
+            ->cloneable()
+            ->expandLast()
+            ->itemLabel(fn (array $state) => $state['label'] ?? null)          // [tl! focus]
+            ->addButtonLabel('Add contact'),
+    ]),
+Section::make('Invoice lines')
+    ->description('The same controls in the table layout, where the name gets its own column.')
+    ->schema([
+        Repeater::make('lines')
+            ->table()
+            ->reorderable()
+            ->cloneable()
+            ->itemLabel(fn (array $state) => $state['description'] ?? null)    // [tl! focus]
+            ->addButtonLabel('Add line')
+            ->schema([
+                TextInput::make('description')->label('Description'),
+                TextInput::make('quantity')->label('Qty'),
+                TextInput::make('amount')->label('Amount'),
+            ]),
+    ]),
+```
+
+<!-- preview: forms-repeater-controls -->
 
 ## Limits And Emptiness
 
@@ -230,15 +280,22 @@ than as a card each. `table()` lays the rows out under one header: same state
 paths, same add/remove/duplicate/reorder wiring, only the arrangement differs.
 
 ```php
-Repeater::make('lines')
-    ->table()
-    ->reorderable()
-    ->cloneable()
+Section::make('Invoice lines')
+    ->description('Short uniform rows, laid out as a table instead of a card per item.')
     ->schema([
-        TextInput::make('description')->label('What'),
-        TextInput::make('amount')->label('How much'),
+        Repeater::make('lines')
+            ->table()                                                    // [tl! focus]
+            ->reorderable()
+            ->addButtonLabel('Add line')
+            ->schema([
+                TextInput::make('description')->label('Description'),
+                TextInput::make('quantity')->label('Qty'),
+                TextInput::make('amount')->label('Amount'),
+            ]),
     ])
 ```
+
+<!-- preview: forms-repeater-table -->
 
 Each schema field becomes a column headed by its own label, and the per-cell
 label is hidden so it is not repeated on every row. Per-item collapsing does not

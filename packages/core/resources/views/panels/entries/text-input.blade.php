@@ -49,11 +49,11 @@
             @keydown.escape="onEscape()"
             aria-label="{{ $field->getLabel() ?? $name }}"
             @if($disabled) disabled @endif
-            :class="{ 'border-red-500 focus:border-red-500 focus:ring-red-500': error, 'border-green-500': success }"
+            :class="{ '{{ \NyonCode\WireCore\Foundation\View\Palette::getFieldStateClasses() }}': error, '{{ \NyonCode\WireCore\Foundation\View\Palette::getFieldStateBorderClasses('success') }}': success }"
             x-ref="input"
             class="block w-full rounded-md border border-gray-300 bg-white shadow-sm text-base sm:text-sm focus:border-primary-500 focus:ring-1 focus:ring-primary-500 hover:border-gray-400 dark:hover:border-gray-500 transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed dark:bg-gray-800 dark:border-gray-600 dark:text-white"
         >
 
-        <p x-show="error" x-cloak x-text="error" class="mt-1 text-xs text-red-600 dark:text-red-400"></p>
+        <p x-show="error" x-cloak x-text="error" class="mt-1 text-xs {{ \NyonCode\WireCore\Foundation\View\Palette::getStatusMessageClasses() }}"></p>
     </div>
 </div>

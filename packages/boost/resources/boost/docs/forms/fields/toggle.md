@@ -63,16 +63,21 @@ Toggle::make('notifications_enabled')
     ->offIcon('outline:x-mark')  // [tl! focus:end]
 ```
 
+<!-- preview: field-toggle-colours -->
+
 ## Words For Each State
 
 Set **both**, or neither:
 
 ```php
-Toggle::make('visibility')
-    ->label('Listing')
-    ->onLabel('Public')        // [tl! focus]
-    ->offLabel('Private')      // [tl! focus]
+Toggle::make('notifications')
+    ->label('Email notifications')
+    ->helperText('Send a summary whenever a record changes.')
+    ->onLabel('On')            // [tl! focus]
+    ->offLabel('Off')          // [tl! focus]
 ```
+
+<!-- preview: field-toggle -->
 
 ## Reacting To It
 

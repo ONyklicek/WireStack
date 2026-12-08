@@ -23,7 +23,7 @@ class ImportAction extends HeaderAction
     {
         return static::make('import')
             ->label(Trans::get('wire-table::messages.import_label'))
-            ->icon('heroicon-o-arrow-up-tray')
+            ->icon('outline:arrow-up-tray')
             ->color('gray');
     }
 

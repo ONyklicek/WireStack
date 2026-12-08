@@ -238,7 +238,6 @@ $previewMeta = [
     'table-subrows' => ['title' => 'Sub-rows', 'caption' => 'Expanded invoice line items with sortable headers, row actions, and a per-invoice subtotal.'],
     'table-image-gallery' => ['title' => 'Image Gallery', 'caption' => 'A single image, an array state rendered as a gallery, and a stacked one capped with a “+N” chip.'],
     'table-summary' => ['title' => 'Summary Footer', 'caption' => 'Per-row rollup totals, a sum + average footer, and the page/all scope toggle.'],
-    'table-subrows-flatten' => ['title' => 'Flatten Mode', 'caption' => 'Every child record rendered inline as a regular table row.'],
     'table-subrows-limit' => ['title' => 'Show More', 'caption' => 'Limited child rows with the per-parent “show more” affordance.'],
     'table-subrows-filter' => ['title' => 'Sub-row Filters', 'caption' => 'A per-child interactive filter bar above the sub-row table.'],
     'sortable-overview' => ['title' => 'Sortable Table', 'caption' => 'Full reorderable table rendered through the sortable runtime.'],
@@ -254,48 +253,94 @@ $previewMeta = [
     'infolists-entries' => ['title' => 'Infolist Entries', 'caption' => 'Every built-in entry — text, badge, list, boolean icon, color, key-value, and repeatable — bound to one record.'],
 ];
 
-// Previews are attached only to pages where the screenshot is genuinely on
-// topic. Everything else (field pages aside) renders without a preview.
-$pagePreviews = [
-    'docs/forms/overview.md' => ['forms-overview', 'forms-repeater'],
-    'docs/forms/fields/repeater.md' => ['forms-repeater'],
-    'docs/forms/fields/builder.md' => ['forms-builder'],
-    'docs/table/overview.md' => ['table-overview', 'table-selection'],
-    'docs/table/actions.md' => ['table-selection'],
-    'docs/table/columns/image.md' => ['table-image-gallery'],
-    'docs/table/summaries.md' => ['table-summary', 'table-subrows'],
-    'docs/table/sub-rows.md' => ['table-subrows', 'table-subrows-limit', 'table-subrows-filter', 'table-subrows-flatten'],
-    'docs/sortable/overview.md' => ['sortable-overview', 'sortable-detail'],
-    'docs/sortable/row-sorting.md' => ['sortable-detail'],
-    'docs/core/actions/index.md' => ['core-overview'],
-    'docs/core/actions/appearance.md' => ['table-actions-quiet'],
-    'docs/core/foundation/colors.md' => ['palette'],
-    'docs/core/modals.md' => ['core-modal'],
-    'docs/core/notifications/toasts.md' => ['core-toasts'],
-    'docs/core/widgets/index.md' => ['widgets-overview'],
-    'docs/core/widgets/charts.md' => ['widgets-chart', 'widgets-bar-chart'],
-    'docs/core/infolists/index.md' => ['infolists-overview'],
-    'docs/core/infolists/entries.md' => ['infolists-entries'],
-    // The screens on the way in, and the card that manages a passkey. Captured
-    // from the running workbench like every other preview here — the passkey one
-    // through a virtual authenticator, because the platform's own dialog cannot
-    // be scripted and an empty card documents the state a reader is leaving.
-    'docs/modules/auth.md' => [
-        'auth-login', 'auth-register', 'auth-verify-email',
-        'auth-code-challenge', 'auth-reset-code',
-    ],
-    'docs/modules/teams-and-two-factor.md' => ['auth-two-factor', 'auth-passkeys'],
-];
-
-// Extra variant previews appended after a field page's primary preview, so one
-// field doc can showcase more than one rendering (e.g. Radio cards + buttons).
-$fieldExtraPreviews = [
-    'docs/forms/fields/radio.md' => [
-        ['slug' => 'field-radio-segmented', 'title' => 'Segmented Variant', 'caption' => 'A compact segmented control — a pill highlight slides over a shared track.'],
-        ['slug' => 'field-radio-buttons', 'title' => 'Buttons Variant', 'caption' => 'Separate buttons; the selected one is filled with the accent color.'],
-        ['slug' => 'field-radio-color', 'title' => 'Any Accent Color', 'caption' => 'Every variant tints the selected option with ->color() — here a row of danger-colored cards.'],
-        ['slug' => 'field-radio-sizes', 'title' => 'Sizes', 'caption' => 'The segmented and buttons variants scale with ->sm() / ->md() / ->lg().'],
-    ],
+// Field variant shots. A field page's first screenshot (field-<slug>.png) is its
+// hero; these are placed inline, under the section they show, through
+// `<!-- preview: slug -->` in the page's markdown (see placeInlinePreviews()).
+$previewMeta += [
+    'landing-dashboard' => ['title' => 'The Admin Dashboard', 'caption' => 'The admin shell: the sidebar with its groups, the top bar, and a dashboard of stats and charts.'],
+    'landing-dashboard-dark' => ['title' => 'Dark Mode', 'caption' => 'The same dashboard with the theme switched to dark.'],
+    'landing-invoices' => ['title' => 'A Resource List', 'caption' => 'The invoices resource: list tabs, search, filters, a status badge and row actions.'],
+    'landing-invoice-form' => ['title' => 'The Create Page', 'caption' => 'A resource form in sections, with the save and cancel actions in the footer.'],
+    'landing-invoice-view' => ['title' => 'The View Page', 'caption' => 'The record read-only, with a History tab, a header action, and its line items as an embedded relation manager.'],
+    'landing-users' => ['title' => 'The Users Screen', 'caption' => 'Users with an avatar and their roles as badges; the row actions follow what the signed-in user may do to each.'],
+    'landing-profile' => ['title' => 'The Profile Page', 'caption' => 'The signed-in user’s own account: the profile card with a photo, name and e-mail, and the password card under it.'],
+    'landing-audit' => ['title' => 'An Audit Entry', 'caption' => 'One entry: what happened, who did it and when, and the old and new value of every changed field.'],
+    'landing-notifications' => ['title' => 'Notifications', 'caption' => 'All, unread and read tabs, each entry coloured by its type and one carrying an action; the bell in the top bar counts the unread.'],
+    'landing-settings' => ['title' => 'The Settings Screen', 'caption' => 'Each settings group is a tab with its icon, and its description sits above its fields.'],
+    'landing-media' => ['title' => 'The Media Library', 'caption' => 'The folder tree beside the files, with search, a type filter, sorting and upload.'],
+    'landing-tenants' => ['title' => 'Members Of A Company', 'caption' => 'The members of the current company with their roles; a member is promoted or removed from the row, and invited from the header.'],
+    'landing-inline-edit' => ['title' => 'Inactive Rows', 'caption' => 'Cancelled records stay listed, muted, with their inline cells locked.'],
+    'landing-gestures' => ['title' => 'Selection And The Row Menu', 'caption' => 'A range selected from the keyboard, the active-row marker, and the row context menu open.'],
+    'field-checkbox-list-responsive' => ['title' => 'Columns Per Breakpoint', 'caption' => 'One column on a phone, two from md, four from xl.'],
+    'field-checkbox-list-permissions' => ['title' => 'Search, Bulk Toggle And Groups', 'caption' => 'A search box, select all / deselect all, and the options grouped under their headings.'],
+    'field-checkbox-list-choices' => ['title' => 'Segmented And Buttons', 'caption' => 'The same two looks as Radio, with several options active at once.'],
+    'field-tiptap-default' => ['title' => 'A Default Document', 'caption' => 'The editor opens on the default markup while the field is empty.'],
+    'field-tiptap-tables' => ['title' => 'Tables And Images', 'caption' => 'With ->withTables() and ->withImages(): two more buttons at the end of the toolbar.'],
+    'field-file-upload-document' => ['title' => 'Documents', 'caption' => 'A file field that is not an image field: a drop zone for contracts, exports and archives.'],
+    'forms-repeater-controls' => ['title' => 'Row Controls', 'caption' => 'Named rows with drag, move, duplicate and delete; only the last row is open.'],
+    'forms-repeater-table' => ['title' => 'Table Layout', 'caption' => 'Short uniform rows laid out as a table instead of a card per item.'],
+    'forms-grid-spans' => ['title' => 'Column Spans', 'caption' => 'Children spanning one, two, three and four columns of the grid.'],
+    'forms-tabs' => ['title' => 'Tabs', 'caption' => 'Tabs over one form, the first one carrying an icon.'],
+    'forms-wizard' => ['title' => 'Wizard', 'caption' => 'Numbered steps with a label and a description each, and Next to move on.'],
+    'table-column-surfaces' => ['title' => 'Display Columns', 'caption' => 'ColorColumn, RatingColumn with a half star, TagsColumn capped with “+N”, and CheckboxColumn in one table.'],
+    'table-select-cells' => ['title' => 'Select Cells', 'caption' => 'Editable select cells: a status list, a native control, the owner, and a multi-value labels column.'],
+    'table-split-columns' => ['title' => 'Split Columns', 'caption' => 'Two values in one cell: the name above, the e-mail under it.'],
+    'table-editable-fill' => ['title' => 'Inline Editing', 'caption' => 'Text, select and toggle cells edited in place, saved per cell.'],
+    'table-column-layout' => ['title' => 'Widths And Pinning', 'caption' => 'Columns the user can resize, with long text cut at the column edge.'],
+    'table-column-filters' => ['title' => 'Filters In A Row', 'caption' => 'A filter under every column header: an operator, then the value.'],
+    'table-column-filters-popover' => ['title' => 'Filters In A Popover', 'caption' => 'The funnel in the header opens the column’s filter.', 'note' => true],
+    'table-column-filters-row-operators' => ['title' => 'Operators On A Column', 'caption' => 'Each column offers the operators that fit its type.'],
+    'table-trashed-filter' => ['title' => 'The Trashed Filter', 'caption' => 'The filter button in the toolbar holds the with / only / without trashed choice.'],
+    'table-paginated' => ['title' => 'Pagination', 'caption' => 'The per-page select, the record count and the page links under the table.'],
+    'table-empty-state' => ['title' => 'The Empty State', 'caption' => 'An icon, a heading, a line of help and two actions where the rows would be.'],
+    'table-header-actions-many' => ['title' => 'Header Actions', 'caption' => 'Several header actions beside the search, each with its own colour and icon.'],
+    'table-actions-group' => ['title' => 'Action Groups', 'caption' => 'The row actions folded into one menu.', 'note' => true],
+    'table-list' => ['title' => 'A List Instead Of A Table', 'caption' => 'Every record as an entry: its fields stacked, its actions in the corner.'],
+    'widgets-progress-list' => ['title' => 'Progress And List Widgets', 'caption' => 'Targets with their fills, a feed of recent records, and an empty state.'],
+    'widgets-editable' => ['title' => 'Arranging A Dashboard', 'caption' => 'Edit mode: each widget gets move, resize and remove controls, and the tray lists what is left to add.', 'note' => true],
+    'infolists-order' => ['title' => 'An Infolist In Flex', 'caption' => 'A record page built from an infolist: sections side by side, entries with icons, badges and actions.'],
+    'sortable-columns' => ['title' => 'Reordering Columns', 'caption' => 'Columns the user drags into their own order, saved per user.'],
+    'sortable-everything' => ['title' => 'Rows And Columns Together', 'caption' => 'Reordering with everything else switched on: search, live polling and pagination on the same table.'],
+    'table-modal-form' => ['title' => 'A Form In A Modal', 'caption' => 'A header action opens its form in a modal over the table: fields, a toggle, Cancel and Confirm.'],
+    'table-modal-wizard' => ['title' => 'A Wizard In A Modal', 'caption' => 'The same action split into numbered steps, with Next moving on.'],
+    'table-modal-nested' => ['title' => 'A Modal On Top Of A Modal', 'caption' => 'A second modal opened from the first one’s footer; the first waits underneath.', 'note' => true],
+    'task-board' => ['title' => 'A Board', 'caption' => 'Lanes by status with a count each, and cards that are dragged between them.'],
+    'resource-manage' => ['title' => 'A Resource On One Page', 'caption' => 'The list, with create and edit opening in modals instead of pages of their own.'],
+    'panels-editable' => ['title' => 'An Editable Record Panel', 'caption' => 'Entries that save the moment they change: a text input, a select and a toggle, with no Save button.'],
+    'resource-relation-manager' => ['title' => 'A Relation Manager', 'caption' => 'The invoice’s line items, listed under its edit form as a table of their own.'],
+    'workspace' => ['title' => 'The Workspace Menu', 'caption' => 'Declared groups with their own heading, icon and order, badges on the entries, and the active one highlighted.'],
+    'zones' => ['title' => 'One Menu In Two Zones', 'caption' => 'The same navigation resolved in two zones, as registered and with linkedOnly: what a zone cannot reach is greyed out or gone.'],
+    'cluster-setup' => ['title' => 'A Cluster', 'caption' => 'The cluster’s members in a sub-navigation beside the page.'],
+    'menu-bar' => ['title' => 'The Menu As A Bar', 'caption' => 'The same groups as a bar under the top bar, each opening its entries.'],
+    'table-row-color' => ['title' => 'Row Colours', 'caption' => 'Each row tinted by its record’s state, and overdue rows set in bold.'],
+    'table-collapsible-groups' => ['title' => 'Collapsible Groups', 'caption' => 'Rows grouped by customer under headers that fold.'],
+    'table-subrows-fixed' => ['title' => 'Only Some Rows Have Children', 'caption' => 'An invoice with lines shows them under its row; an invoice without any shows nothing extra.'],
+    'table-filter-select' => ['title' => 'Select Filter', 'caption' => 'The filters panel opened, with the status select.', 'note' => true],
+    'table-filter-text' => ['title' => 'Text Filter', 'caption' => 'The filters panel opened, with the customer text filter.', 'note' => true],
+    'table-filter-date' => ['title' => 'Date Filter Presets', 'caption' => 'The filters panel and the date picker opened, the presets on the left.', 'note' => true],
+    'table-undoable-delete' => ['title' => 'Undoable Delete', 'caption' => 'Right after deleting two rows: the toast offers Undo while it counts down.', 'note' => true],
+    'table-selection-range' => ['title' => 'A Range Selection', 'caption' => 'A row clicked, then Shift+↓ four times: the range is selected and the bulk actions appear.', 'note' => true],
+    'core-tour-step' => ['title' => 'A Tour Step', 'caption' => 'The first step of a running tour, pointing at the Overview entry in the sidebar.', 'note' => true],
+    'core-tour-welcome' => ['title' => 'The Welcome Dialog', 'caption' => 'Shown once on the first visit, before the tour starts.', 'note' => true],
+    'widgets-dashboard-page' => ['title' => 'Rearranging The Dashboard', 'caption' => 'After Customise: each widget can be moved, resized or removed, then the layout saved.', 'note' => true],
+    'core-toasts-only' => ['title' => 'Toasts', 'caption' => 'A few toasts fired at once: titled ones with an action, a stack, and the queue past its limit.', 'note' => true],
+    'table-filters-above' => ['title' => 'The Query Builder', 'caption' => 'Field filters on top, then the condition builder with Add condition and Add group, applied with one button.', 'note' => true],
+    'global-search' => ['title' => 'The Search Palette', 'caption' => 'Opened with ⌘K: results grouped by resource, each with its details under the title.', 'note' => true],
+    'layout-tags' => ['title' => 'Standalone Tags', 'caption' => 'A callout, a section with a grid, flex panels, a fieldset and an empty state — the Blade tags on their own.'],
+    'field-tiptap-mentions' => ['title' => 'Mentions', 'caption' => 'Typing # opens the suggestion list, grouped by model and searched as you type.', 'note' => true],
+    'auth-verify-email-code' => ['title' => 'Confirming An Address By Code', 'caption' => 'Six boxes for the code that was mailed, with a way to send it again.'],
+    'profile-browser-sessions' => ['title' => 'Browser Sessions', 'caption' => 'Every device this account is signed in on, this one marked, and one button that signs out the rest.', 'note' => true],
+    'table-display-columns' => ['title' => 'Display Columns', 'caption' => 'A stacked customer over the invoice number with a generated avatar, an icon per state, a line count, a polled payment state and a button per row.'],
+    'table-ternary-range-filters' => ['title' => 'Yes/No And Range Filters', 'caption' => 'The filter panel with a ternary Published filter and a From–To score range.', 'note' => true],
+    'field-time-picker' => ['title' => 'Time Picker', 'caption' => 'Shown open: the clock dial, hours first.', 'note' => true],
+    'field-date-range-picker' => ['title' => 'Date Range Picker', 'caption' => 'Shown open: preset periods beside two months, the chosen range filled in.', 'note' => true],
+    'field-signature-pad' => ['title' => 'Signature Pad', 'caption' => 'Shown signed, with the pad’s clear button.', 'note' => true],
+    'field-morph-to-select' => ['title' => 'Morph-To Select', 'caption' => 'Shown filled: the type chosen first, then a record of that type.', 'note' => true],
+    'field-radio' => ['title' => 'Card Variant', 'caption' => 'Cards with an icon and a description; the selected card carries the accent ring.'],
+    'field-radio-segmented' => ['title' => 'Segmented Variant', 'caption' => 'A compact segmented control — a pill highlight slides over a shared track.'],
+    'field-radio-buttons' => ['title' => 'Buttons Variant', 'caption' => 'Separate buttons; the selected one is filled with the accent color.'],
+    'field-radio-color' => ['title' => 'Any Accent Color', 'caption' => 'Every variant tints the selected option with ->color() — here a row of danger-colored cards.'],
+    'field-radio-sizes' => ['title' => 'Sizes', 'caption' => 'The segmented and buttons variants scale with ->sm() / ->md() / ->lg().'],
 ];
 
 $renderedPages = [];
@@ -329,57 +374,24 @@ foreach ($pages as $page) {
     $currentFile = $versionRoot.'/'.$page['output'];
     $renderedPages[] = array_merge($page, $content);
 
-    $previewItems = [];
+    // Screenshots sit next to the text that explains them: a page places each
+    // one inline with `<!-- preview: slug -->`, under the code that draws it.
+    [$content['contentHtml'], $placedPreviews] = placeInlinePreviews(
+        $content['contentHtml'],
+        $page['sourceRelative'],
+        $currentFile,
+        $versionRoot,
+        $previewMeta,
+        $t,
+    );
 
-    // Field doc pages get their own single, on-topic preview captured from the
-    // runtime (assets/previews/field-<slug>.png) instead of a generic bundle.
-    $fieldPreviewImage = fieldPreviewImage($page['sourceRelative'], $versionRoot);
-
-    if ($fieldPreviewImage !== null) {
-        $previewItems[] = [
-            'image' => relativeAssetPath($currentFile, $versionRoot.'/'.$fieldPreviewImage),
-            'title' => $content['title'],
-            'caption' => trim($content['excerpt']) !== ''
-                ? $content['excerpt']
-                : $t('Rendered live through the Wire Forms runtime.'),
-        ];
-
-        // Optional additional variant previews for the same field doc page.
-        foreach ($fieldExtraPreviews[$page['sourceRelative']] ?? [] as $extra) {
-            $image = 'assets/previews/'.$extra['slug'].'.png';
-
-            if (! is_file($versionRoot.'/'.$image)) {
-                continue;
-            }
-
-            $previewItems[] = [
-                'image' => relativeAssetPath($currentFile, $versionRoot.'/'.$image),
-                'title' => $t($extra['title']),
-                'caption' => $t($extra['caption']),
-            ];
-        }
-    } else {
-        foreach ($pagePreviews[$page['sourceRelative']] ?? [] as $slug) {
-            $image = 'assets/previews/'.$slug.'.png';
-
-            if (! is_file($versionRoot.'/'.$image) || ! isset($previewMeta[$slug])) {
-                continue;
-            }
-
-            $previewItems[] = [
-                'image' => relativeAssetPath($currentFile, $versionRoot.'/'.$image),
-                'title' => $t($previewMeta[$slug]['title']),
-                'caption' => $t($previewMeta[$slug]['caption']),
-            ];
-        }
-    }
-
-    $previewUrl = $previewItems[0]['image'] ?? null;
+    // A shared link previews with the page's first screenshot.
+    $ogPreview = $placedPreviews !== [] ? 'assets/previews/'.$placedPreviews[0].'.png' : null;
 
     $html = renderTemplate($siteRoot.'/templates/page.php', [
         'siteTitle' => 'WireStack Docs',
         't' => $t,
-        'page' => array_merge($page, $content, ['previewUrl' => $previewUrl, 'previewItems' => $previewItems]),
+        'page' => array_merge($page, $content),
         'navSections' => buildNavSections($pages, $page['source'], $versionRoot),
         'versionMenu' => buildVersionMenu($siteVersions, $page['output'], $outputSubdir, $localeSubdir, $activeVersionLabel),
         'localeMenu' => buildLocaleMenu($locales, $page['output'], $localeSubdir, $activeLocaleCode),
@@ -390,8 +402,8 @@ foreach ($pages as $page) {
         'alternateUrls' => $alternatesFor($page['output']),
         'ogTitle' => $content['title'].' | '.'WireStack Docs',
         'ogDescription' => $content['excerpt'],
-        'ogImage' => $previewUrl !== null && $siteBaseUrl !== ''
-            ? $absoluteUrl('index.html', $localeSubdir).ltrim(preg_replace('#^(\.\./)+#', '', $previewUrl) ?? '', '/')
+        'ogImage' => $ogPreview !== null && $siteBaseUrl !== ''
+            ? $absoluteUrl('index.html', $localeSubdir).$ogPreview
             : $brandCardUrl,
         'searchIndexUrl' => relativeAssetPath($currentFile, $versionRoot.'/search-index.json'),
         'cssUrl' => relativeAssetPath($currentFile, $versionRoot.'/assets/site.css'),
@@ -947,15 +959,64 @@ function resolvePreviewKey(mixed $value): ?string
  * Resolve the per-field runtime preview image for a field doc page, if one
  * was captured (assets/previews/field-<slug>.png).
  */
-function fieldPreviewImage(string $sourceRelative, string $distRoot): ?string
+/**
+ * Replace every `<!-- preview: slug -->` in a rendered page with the screenshot
+ * it names, captioned, so the picture sits under the section it illustrates.
+ *
+ * A slug with no captured image fails the build: a reference that renders as
+ * nothing is exactly the broken page this exists to prevent.
+ *
+ * @param  array<string, array{title:string, caption:string}>  $previewMeta
+ * @return array{0:string, 1:list<string>}
+ */
+function placeInlinePreviews(string $html, string $sourceRelative, string $currentFile, string $versionRoot, array $previewMeta, callable $t): array
 {
-    if (preg_match('#^docs/forms/fields/([a-z0-9-]+)\.md$#', $sourceRelative, $matches) !== 1) {
-        return null;
-    }
+    $placed = [];
 
-    $relative = 'assets/previews/field-'.$matches[1].'.png';
+    $html = preg_replace_callback(
+        '#(?:<p>)?\s*<!--\s*preview:\s*([a-z0-9-]+)\s*-->\s*(?:</p>)?#',
+        static function (array $match) use (&$placed, $sourceRelative, $currentFile, $versionRoot, $previewMeta, $t): string {
+            $slug = $match[1];
+            $image = $versionRoot.'/assets/previews/'.$slug.'.png';
 
-    return is_file($distRoot.'/'.$relative) ? $relative : null;
+            if (! is_file($image)) {
+                throw new RuntimeException(sprintf('%s places preview "%s", but assets/previews/%s.png does not exist.', $sourceRelative, $slug, $slug));
+            }
+
+            $placed[] = $slug;
+            $meta = $previewMeta[$slug] ?? null;
+            $alt = $meta !== null ? $t($meta['caption'] ?? $meta['title']) : ucfirst(str_replace('-', ' ', $slug));
+
+            // A dark twin, when one was captured, swaps in with the site's theme.
+            $dark = $versionRoot.'/assets/previews/'.$slug.'-dark.png';
+            $figure = '<figure class="doc-preview">'
+                .previewImageTag($image, $currentFile, $alt, is_file($dark) ? 'shot-light' : null)
+                .(is_file($dark) ? previewImageTag($dark, $currentFile, $alt, 'shot-dark') : '');
+
+            // The shot sits under the code that draws it, so it needs no words.
+            // A caption stays only where it says what the code cannot: a panel
+            // opened, a second device signed in.
+            if ($meta !== null && ($meta['note'] ?? false) === true) {
+                $figure .= '<figcaption>'.htmlspecialchars($t($meta['caption']), ENT_QUOTES).'</figcaption>';
+            }
+
+            return $figure.'</figure>';
+        },
+        $html,
+    ) ?? $html;
+
+    return [$html, $placed];
+}
+
+function previewImageTag(string $image, string $currentFile, string $alt, ?string $class): string
+{
+    [$width, $height] = getimagesize($image) ?: [0, 0];
+
+    return '<img src="'.htmlspecialchars(relativeAssetPath($currentFile, $image), ENT_QUOTES).'"'
+        .($class !== null ? ' class="'.$class.'"' : '')
+        .' alt="'.htmlspecialchars($alt, ENT_QUOTES).'"'
+        .($width > 0 ? ' width="'.$width.'" height="'.$height.'"' : '')
+        .' loading="lazy" decoding="async">';
 }
 
 /**

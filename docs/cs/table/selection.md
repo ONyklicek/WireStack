@@ -94,6 +94,39 @@ zahodila zbytek výběru.
 Jednotlivé řádky z výběru vyřadíte tak, že na ně přejdete šipkami a stisknete
 `Space`, nebo je odkliknete `mod`+klikem.
 
+V tabulce níže se kliklo na řádek 2 a čtyřikrát stiskl `Shift`+`↓`: řádky 2–6
+jsou jeden rozsah a lišta hromadných akcí je počítá jako každý jiný výběr.
+
+```php
+->gestures()                                                // [tl! focus]
+->model(GestureRow::class)
+->columns([
+    TextColumn::make('name')->label('Name')->searchable()->sortable(),
+    BadgeColumn::make('status')
+        ->label('Status')
+        ->colors([
+            'new' => 'info',
+            'active' => 'success',
+            'paused' => 'warning',
+            'archived' => 'gray',
+        ]),
+    TextColumn::make('amount')->label('Amount')->sortable(),
+])
+->searchable()
+->selectable()                                              // [tl! focus]
+->stackedOnMobile()
+->bulkActions([
+    BulkAction::make('activate')->label('Activate')->icon('check')->color('success'),
+    BulkAction::make('archive')->label('Archive')->icon('outline:archive-box')->color('warning'),
+    BulkAction::make('export')->label('Export selected')->icon('outline:arrow-down-tray')->color('gray'),
+    DeleteBulkAction::make(),
+])
+->defaultSort('name')
+->paginated(false)
+```
+
+<!-- preview: table-selection-range -->
+
 ## Výběr přes hranici stránky
 
 Jakmile je vybraná celá stránka, nabídne lišta **Vybrat všech N** a výběr přejde

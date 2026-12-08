@@ -93,7 +93,7 @@
             type="button"
             wire:click="delete('{{ $item['id'] }}')"
             data-testid="notification-delete" @wireEl('notification-delete')
-            class="rounded-sm p-2 text-gray-500 hover:bg-red-50 hover:text-red-700 sm:p-1 dark:hover:bg-red-900/30 dark:hover:text-red-400"
+            class="rounded-sm p-2 text-gray-500 sm:p-1 {{ \NyonCode\WireCore\Foundation\View\Palette::getDestructiveTintClasses() }}"
             aria-label="{{ __('wire-core::messages.delete_notification') }}"
         >{!! icon('outline:trash', 'w-4 h-4') !!}</button>
     </div>
