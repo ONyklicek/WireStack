@@ -277,7 +277,9 @@ class CsoContact extends Model
     public $timestamps = false;
 }
 
-it('leaves the model path planning and constraining exactly as before', function (string $operator, ?string $value, string $sql, array $bindings, array $expected) {
+it('leaves the model path planning and constraining exactly as before', function (string $operator, ?string $value, array $bindings, array $expected) {
+    // A persistent test database (MySQL, PostgreSQL) keeps the table a failed run left.
+    Schema::dropIfExists('cso_contacts');
     Schema::create('cso_contacts', function (Blueprint $table) {
         $table->id();
         $table->string('name');
@@ -295,18 +297,18 @@ it('leaves the model path planning and constraining exactly as before', function
         filterValues: ['email' => $state],
     );
 
-    // Still no planner clause: the filter constrains the query itself.
+    // Still no planner clause: the filter constrains the query itself, with the
+    // NULL-keeping clauses the bindings and the rows below pin on every driver.
     expect($filter->forState($state)->toPlannerDefinitions($filter->extractValue($state)))->toBe([])
-        ->and($query->toSql())->toBe($sql)
         ->and($query->getBindings())->toBe($bindings)
         ->and($query->pluck('name')->all())->toBe($expected);
 
     Schema::dropIfExists('cso_contacts');
 })->with([
-    'does not contain' => ['not_contains', 'gmail', 'select * from "cso_contacts" where ("email" is null or "email" NOT LIKE ? ESCAPE \'!\') order by "cso_contacts"."id" asc', ['%gmail%'], ['Bo', 'Cy', 'Di']],
-    'does not equal' => ['not_equals', 'bo@example.com', 'select * from "cso_contacts" where ("email" is null or "email" != ?) order by "cso_contacts"."id" asc', ['bo@example.com'], ['Ada', 'Cy', 'Di']],
-    'is empty' => ['is_empty', null, 'select * from "cso_contacts" where ("email" is null or "email" = ?) order by "cso_contacts"."id" asc', [''], ['Cy', 'Di']],
-    'is not empty' => ['is_not_empty', null, 'select * from "cso_contacts" where "email" is not null and "email" != ? order by "cso_contacts"."id" asc', [''], ['Ada', 'Bo']],
+    'does not contain' => ['not_contains', 'gmail', ['%gmail%'], ['Bo', 'Cy', 'Di']],
+    'does not equal' => ['not_equals', 'bo@example.com', ['bo@example.com'], ['Ada', 'Cy', 'Di']],
+    'is empty' => ['is_empty', null, [''], ['Cy', 'Di']],
+    'is not empty' => ['is_not_empty', null, [''], ['Ada', 'Bo']],
 ]);
 
 it('keeps the planner mapping of every operator as it was', function () {
