@@ -155,7 +155,7 @@ it('fills each row into the skeleton, escaped in the encoding of its slot', func
 
     $html = Livewire::test(ScxTable::class)->html();
 
-    expect($html)->toContain('wire:key="sel-3-status"')
+    expect($html)->toContain('id="wc-sel-3-status"')
         ->and($html)->toContain('data-record-key="3"')
         ->and($html)->toContain('value: &quot;paid&quot;')
         ->and($html)->toContain('data-server-value="paid"')
@@ -167,8 +167,8 @@ it('fills each row into the skeleton, escaped in the encoding of its slot', func
 it('locks a disabled row through its own shape', function () {
     $html = Livewire::test(ScxTable::class, ['lockedRows' => true])->html();
 
-    preg_match('/wire:key="sel-2-status".*?<\/button>/s', $html, $two);
-    preg_match('/wire:key="sel-1-status".*?<\/button>/s', $html, $one);
+    preg_match('/id="wc-sel-2-status".*?<\/button>/s', $html, $two);
+    preg_match('/id="wc-sel-1-status".*?<\/button>/s', $html, $one);
 
     expect($two[0])->toMatch('/\sdisabled\s/')
         ->and($one[0])->not->toMatch('/\sdisabled\s/');
@@ -340,4 +340,55 @@ it('draws nothing for a row that may not see the cell', function () {
     $column = SelectColumn::make('status')->options(['open' => 'Open'])->visibleForRecord(fn (): bool => false);
 
     expect($column->renderCell(ScxRow::find(1)))->toBe('');
+});
+
+it('shows the selected label before Alpine starts', function (array $row, string $label, bool $muted) {
+    ScxRow::query()->delete();
+    ScxRow::create(['id' => 1, ...$row]);
+
+    $html = Livewire::test(ScxTable::class)->html();
+
+    preg_match('/id="cell-status-1".*?<span class="([^"]*)"[^>]*x-text="\$data\.selectedLabel[^>]*>([^<]*)<\/span>/s', $html, $m);
+
+    expect(trim($m[2] ?? ''))->toBe($label)
+        ->and(str_contains($m[1] ?? '', 'text-gray-500'))->toBe($muted);
+})->with([
+    'a chosen option' => [['status' => 'paid', 'tags' => []], 'Paid', false],
+    'nothing chosen: the placeholder, muted' => [['status' => null, 'tags' => []], 'Select...', true],
+]);
+
+it('names an option keyed by the empty string instead of the placeholder', function () {
+    $column = SelectColumn::make('status')->options(['' => 'None', 'paid' => 'Paid']);
+    $record = new ScxRow(['id' => 1, 'status' => null]);
+    $record->exists = true;
+
+    expect($column->renderCell($record))
+        ->toMatch('/<span class="min-w-0 flex-1 truncate\s*"[^>]*>None<\/span>/');
+});
+
+it('shows a multiple cell its labels joined before Alpine starts', function () {
+    ScxRow::query()->delete();
+    ScxRow::create(['id' => 1, 'status' => 'open', 'tags' => ['1', '2']]);
+
+    $html = Livewire::test(ScxTable::class)->html();
+
+    expect($html)->toMatch('/id="cell-tags-1".*?x-text="\$data\.selectedLabel[^>]*>Urgent, Later<\/span>/s');
+});
+
+it('leaves a cell combobox to Alpine only once it is touched', function (string $mode, bool $deferred) {
+    $html = Livewire::test(ScxTable::class, ['mode' => $mode])->html();
+
+    preg_match('/id="wc-sel-1-status".*?data-cell-error/s', $html, $cell);
+
+    expect(str_contains($cell[0] ?? '', 'x-ignore data-select-deferred'))->toBe($deferred);
+})->with([
+    'combobox' => ['combobox', true],
+    'browser select' => ['native', false],
+]);
+
+it('does not take the press that opens the list for one outside it', function () {
+    $html = Livewire::test(ScxTable::class)->html();
+
+    // The list is cloned on the first open, in the middle of that click.
+    expect($html)->toContain('dismiss($event, $clickedInside($event))');
 });

@@ -33,13 +33,17 @@ server through `updateTableCell()` — the same guard, validation, optimistic lo
 as any inline edit (see [Inline Editing](editing.md)). The combobox is bound to that
 component, not to a Livewire property, so nothing is entangled per row.
 
-Two costs stay off the rows:
+Three costs stay off the rows:
 
 - **One list per column.** The option list is drawn once per table, beside the rows. A
   cell carries only its trigger; the first time it opens, it clones the column's list into
   the page under its own row. A page of a hundred rows carries the options once.
 - **No view render per row.** The cell is rendered once per column as a skeleton and each
-  row's key, value and version are spliced into it.
+  row's key, value, version and label are spliced into it.
+- **No combobox per row until it is touched.** The trigger arrives showing its label as
+  text, and its combobox is left to Alpine only on the first press or focus (or when the cell
+  saves). A grid of select cells starts no combobox nobody opens, and the value is on screen
+  before Alpine has started at all.
 
 The server never trusts the list the browser was shown: a value that is not one of the
 options is refused, and the cell rolls back with the message under it.

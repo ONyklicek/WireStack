@@ -23,8 +23,7 @@
 {{-- Optimistic value + rollback + optimistic-lock conflict handling + poll sync
      all live in the shared wireEditableCell component; this cell adds live
      validation, save-on-blur/enter, escape-to-revert and prefix/suffix chrome. --}}
-<div wire:key="{{ $wireKey }}"
-     wire:ignore.self
+<div id="wc-{{ $wireKey }}"
      x-data="wireEditableCell({
         island: 'data-region',
         value: {{ $valueJson }},
@@ -56,6 +55,7 @@
              rather than by nine Alpine directives per cell, which on a grid of a
              thousand cells were half a second of start-up. --}}
         <input {!! $attrs !!}
+               value="{{ $value }}"
                data-cell-input
                class="{{ $inputClasses }}"
         >

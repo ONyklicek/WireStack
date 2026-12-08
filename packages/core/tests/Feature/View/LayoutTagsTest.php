@@ -69,7 +69,7 @@ it('renders <x-wire::empty-state> with the slot as its action row', function () 
         ->toContain('data-test="cta"');
 });
 
-it('renders <x-wire::tabs> with self-registering panels', function () {
+it('renders <x-wire::tabs> with the bar and panels drawn by the server', function () {
     $html = Blade::render(<<<'BLADE'
         <x-wire::tabs>
             <x-wire::tab label="Profile">Profile body</x-wire::tab>
@@ -79,10 +79,67 @@ it('renders <x-wire::tabs> with self-registering panels', function () {
 
     expect($html)->toContain('wireTabs(0)')
         ->toContain('role="tablist"')
-        ->toContain('registerTab(')
-        ->toContain('Profile')
+        ->toMatch('/role="tab"[^>]*>Profile<\/button>/')
+        ->toMatch('/role="tab"[^>]*>Security<\/button>/')
+        ->toContain('x-show="active === 0"')
+        ->toContain('x-show="active === 1"')
+        ->not->toContain('registerTab(')
         ->toContain('Profile body')
         ->toContain('Security body');
+});
+
+it('shows the active tab before Alpine starts and cloaks only the others', function (int $active, string $shown, string $hidden) {
+    $html = Blade::render(<<<BLADE
+        <x-wire::tabs :active="{$active}">
+            <x-wire::tab label="Profile">Profile body</x-wire::tab>
+            <x-wire::tab label="Security">Security body</x-wire::tab>
+        </x-wire::tabs>
+    BLADE);
+
+    $panel = fn (string $body) => preg_match('/<div([^>]*)>\s*'.$body.'/', $html, $m) ? $m[1] : '';
+
+    expect($panel($shown))->not->toContain('x-cloak')
+        ->and($panel($hidden))->toContain('x-cloak')
+        ->and($html)->toMatch('/aria-selected="true"[^>]*>'.str_replace(' body', '', $shown).'<\/button>/');
+})->with([
+    'first tab' => [0, 'Profile body', 'Security body'],
+    'second tab' => [1, 'Security body', 'Profile body'],
+]);
+
+it('gives a panel no Alpine component of its own', function () {
+    $html = Blade::render(<<<'BLADE'
+        <x-wire::tabs>
+            <x-wire::tab label="Profile">Profile body</x-wire::tab>
+        </x-wire::tabs>
+    BLADE);
+
+    expect(substr_count($html, 'x-data='))->toBe(1);
+});
+
+it('keeps a nested tab set to its own tabs', function () {
+    $html = Blade::render(<<<'BLADE'
+        <x-wire::tabs>
+            <x-wire::tab label="Outer A">
+                <x-wire::tabs>
+                    <x-wire::tab label="Inner A">inner a</x-wire::tab>
+                    <x-wire::tab label="Inner B">inner b</x-wire::tab>
+                </x-wire::tabs>
+            </x-wire::tab>
+            <x-wire::tab label="Outer B">outer b</x-wire::tab>
+        </x-wire::tabs>
+    BLADE);
+
+    preg_match_all('/role="tablist">(.*?)<template/s', $html, $bars);
+
+    expect($bars[1])->toHaveCount(2)
+        ->and($bars[1][0])->toContain('>Outer A<')->toContain('>Outer B<')->not->toContain('Inner')
+        ->and($bars[1][1])->toContain('>Inner A<')->toContain('>Inner B<')->not->toContain('Outer');
+});
+
+it('lets a panel outside a tab set fall back to registering itself', function () {
+    $html = Blade::render('<x-wire::tab label="Loose">loose body</x-wire::tab>');
+
+    expect($html)->toContain('registerTab(')->toContain('loose body');
 });
 
 it('renders <x-wire::wizard> with steps and Back/Next controls', function () {

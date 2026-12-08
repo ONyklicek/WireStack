@@ -723,6 +723,7 @@ const wireEditableCell = (config = {}) => ({
     // The state markup has been put into this cell (see decorate()), and the
     // cell's root — `$el` is the event target inside a handler-called method.
     _decorated: false,
+    _deferredSelect: null,
     _root: null,
     // The input bound by bindInput(), its effect, and the state colours the
     // column's template names (read in decorate()).
@@ -797,6 +798,9 @@ const wireEditableCell = (config = {}) => ({
      * published before the slot existed) carries its markup inline already.
      */
     decorate() {
+        // Whatever the cell is about to show (saving, a tick, an error) is bound
+        // inside a deferred combobox too, so that starts here as well.
+        this.wakeSelect()
         if (this._decorated) return
         this._decorated = true
 
@@ -872,13 +876,54 @@ const wireEditableCell = (config = {}) => ({
         })
     },
 
+    /**
+     * Start the combobox a select cell drew with `x-ignore`: on the first press
+     * or focus, or when the cell has something to show (saving, an error). A
+     * grid draws a combobox in every select cell and the user opens a handful,
+     * so starting them all with the page was most of a row's start-up work.
+     *
+     * Once started, the combobox is the cell's to draw: the label follows
+     * `value`, which the sync node keeps current, so the morph is told to leave
+     * it alone — it would otherwise put `x-ignore` back from the server's copy.
+     * Until then the morph keeps the label the server wrote up to date.
+     */
+    wakeSelect() {
+        const el = this._deferredSelect
+        if (! el || el._wireWoken || ! window.Alpine) return
+        el._wireWoken = true
+        window.Alpine.mutateDom(() => el.removeAttribute('x-ignore'))
+        delete el._x_ignore
+        el.__livewire_ignore = true
+        window.Alpine.initTree(el)
+    },
+
     init() {
         // Read record identity + messages from data-* on the root here, where $el
         // is reliably the x-data element (inside event-triggered methods $el can be
         // the event target instead).
         this._root = this.$el
+        // What `wire:ignore.self` on the root used to say, said as the property
+        // Livewire's morph and the row-partial applier both read. As an attribute
+        // it was a Livewire directive, and every element carrying one costs
+        // Livewire a walk back over each ancestor's earlier siblings at start-up
+        // to find its component — per cell, over every row above it: half a
+        // second on a 104-row editable grid. The cell is keyed by its `id` for
+        // the same reason; both morphs fall back to it when no `wire:key` is set.
+        this.$el.__livewire_ignore_self = true
         const input = this.$el.querySelector('input[data-cell-input]')
         if (input) this.bindInput(input)
+        const deferred = this.$el.querySelector('[data-select-deferred]')
+        if (deferred) {
+            this._deferredSelect = deferred
+            const wake = () => this.wakeSelect()
+            // Capture, so the combobox's own handlers are bound before the event
+            // reaches them. `click` and `keydown` as well as a press and a focus:
+            // a click made from code (`trigger.click()`, a shortcut acting on the
+            // row) brings neither of the first two.
+            for (const type of ['pointerdown', 'focusin', 'click', 'keydown']) {
+                deferred.addEventListener(type, wake, { once: true, capture: true })
+            }
+        }
         this.recordKey = this.$el.dataset.recordKey
         this.columnName = this.$el.dataset.columnName
 
@@ -927,7 +972,7 @@ const wireEditableCell = (config = {}) => ({
         }
 
         // The channel the server keeps current: a child node, because this root
-        // carries `wire:ignore.self` and Livewire therefore stops refreshing its
+        // is ignored by the morph and Livewire therefore stops refreshing its
         // own attributes after the first render. See editable/sync.js.
         this._sync = syncNodeOf(this.$el)
 

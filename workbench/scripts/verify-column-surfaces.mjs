@@ -94,7 +94,7 @@ try {
     window.freshChecked = async () => {
       const key = box().getAttribute('data-record-key');
       const html = await fetch('${url}', { headers: { 'X-Requested-With': 'fetch' } }).then((r) => r.text());
-      const re = new RegExp('wire:key="chk-' + key + '-is_published"[\\\\s\\\\S]{0,900}?data-server-value="([^"]*)"');
+      const re = new RegExp('id="wc-chk-' + key + '-is_published"[\\\\s\\\\S]{0,900}?data-server-value="([^"]*)"');
       const m = html.match(re);
       return m ? m[1] : null;
     };

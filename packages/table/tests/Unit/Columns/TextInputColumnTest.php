@@ -504,7 +504,8 @@ it('keeps an editable cell to its value and four directives', function () {
     // Each directive is start-up work on every cell of the page, and a grid has
     // thousands: the spinner, check and message live in the column's template
     // and the input is bound from the controller (see wireEditableCell). Was
-    // ~2 kB and seventeen directives a cell before that.
-    expect($directives[1])->toBe(['wire:key', 'wire:ignore.self', 'x-data', ':data-error-lines'])
+    // ~2 kB and seventeen directives a cell before that. No `wire:` attribute
+    // either: each one costs Livewire a sibling walk per cell at start-up.
+    expect($directives[1])->toBe(['x-data', ':data-error-lines'])
         ->and(strlen($html))->toBeLessThan(950);
 });

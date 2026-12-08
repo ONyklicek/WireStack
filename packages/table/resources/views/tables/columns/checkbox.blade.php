@@ -11,8 +11,7 @@
 @endphp
 
 <div
-    wire:key="{{ $wireKey }}"
-    wire:ignore.self
+    id="wc-{{ $wireKey }}"
     x-data="wireEditableCell({
         island: 'data-region',
         value: {{ $state ? 'true' : 'false' }},
@@ -27,6 +26,7 @@
 
     <input
         type="checkbox"
+        @checked($state)
         :checked="value"
         :title="error"
         aria-label="{{ $columnName }}"

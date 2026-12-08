@@ -297,6 +297,45 @@ it('opens the group of the page you are on, and remembers how you left the other
         ->toContain('x-show="expanded || $store.wireAdmin?.filtering"');
 });
 
+it('draws the branch of the current page open before Alpine starts', function () {
+    app(PluginManager::class)->hook(
+        Hook::NavigationBuilding,
+        function (NavigationBuildingPayload $payload) {
+            $payload->items['sb-system'] = NavigationItem::make('System')->group('billing')->url('/admin/sb-system')->children([
+                NavigationItem::make('PHP Info')->url('/admin/sb-system/php-info'),
+            ]);
+
+            return $payload;
+        },
+    );
+    Route::get('/admin/sb-system/php-info', fn () => sbRender())->name('wire.sb-system.php-info');
+    Route::get('/admin/elsewhere', fn () => sbRender())->name('wire.sb-elsewhere');
+
+    $branch = function (string $url): array {
+        $html = $this->get($url)->getContent();
+        preg_match('/<li[^>]*data-nav-sub="[^"]*"([^>]*)>.*?<span[^>]*data-nav-sub-chevron[^>]*class="([^"]*)".*?<ul([^>]*data-nav-sub-list[^>]*)>/s', $html, $m);
+
+        return ['current' => str_contains($m[1] ?? '', 'data-nav-sub-current'), 'folded' => str_contains($m[2] ?? '', '-rotate-90'), 'cloaked' => str_contains($m[3] ?? '', 'x-cloak')];
+    };
+
+    // In the branch: open as drawn, nothing for Alpine to change.
+    expect($branch('/admin/sb-system/php-info'))->toBe(['current' => true, 'folded' => false, 'cloaked' => false])
+        // Elsewhere: folded as drawn; the script below the menu opens it if the visitor left it open.
+        ->and($branch('/admin/elsewhere'))->toBe(['current' => false, 'folded' => true, 'cloaked' => true]);
+});
+
+it('unfolds a branch the visitor left open before the page paints', function () {
+    app(ResourceRegistry::class)->register(SbCatalogueResource::class);
+
+    $html = sbRender();
+
+    expect($html)->toContain('<script data-wire-admin-subnav>')
+        ->toContain('[data-nav-sub]:not([data-nav-sub-current])')
+        // The chevron's binding takes the server's class off again when unfolded.
+        ->toContain("x-bind:class=\"{ '-rotate-90': ! expanded }\"")
+        ->and(strpos($html, 'data-wire-admin-subnav'))->toBeGreaterThan(strrpos($html, 'x-show="expanded ||'));
+});
+
 it('lets an entry say for itself which pages it belongs to', function () {
     // The one thing the conventions cannot answer: a hand-written entry points
     // at a page, and its section has pages underneath it that the entry has no

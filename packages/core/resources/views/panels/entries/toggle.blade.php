@@ -20,8 +20,7 @@
     @endif
 
     <div
-        wire:key="panel-tgl-{{ $name }}"
-        wire:ignore.self
+        id="wc-panel-tgl-{{ $name }}"
         x-data="wireEditableCell({
             value: {{ $state ? 'true' : 'false' }},
             recordVersion: '{{ $field->getRecordVersion() }}',
