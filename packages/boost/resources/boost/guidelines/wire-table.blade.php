@@ -529,9 +529,11 @@ A write answers with **everything it moved**, not just the row: the record's car
   `ToggleColumn` / `SelectColumn` commit through `updateTableCell`, which renders — everything
   derived from the written value (summaries, rollups, a badge computed from the same column, the
   row's position under the current sort) is stale otherwise. The cell keeps its own Alpine state
-  because its root carries `wire:ignore.self`, which is also why the fresh value cannot reach it
-  through that root: Livewire stops updating an ignored element's own attributes after the first
-  render. It arrives on a **sync node**, a child element the morph does update and the cell
+  because `wireEditableCell` sets `__livewire_ignore_self` on its root (never `wire:ignore.self` /
+  `wire:key` as attributes on a cell: each `wire:` attribute costs Livewire a walk over every row
+  above it at start-up — half a second on a 104-row grid; the root is keyed by its `id`), which is
+  also why the fresh value cannot reach it through that root: Livewire stops updating an ignored
+  element's own attributes after the first render. It arrives on a **sync node**, a child element the morph does update and the cell
   watches. Never move `data-server-value` / `data-record-version` back onto the ignored root, and
   never write one without the other — that wakes the observer against a frozen partner and the
   edit vanishes from the screen a second after it reached the database.

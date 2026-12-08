@@ -3,7 +3,7 @@
      (SelectColumn::renderCell()), so nothing here may branch on the record:
      $recordKey, $value and $recordVersion are slots, not data. --}}
 {{-- Variables: $column, $recordKey, $value, $recordVersion, $syncHtml, $disabled,
-     $nativeMode, $panelId, $nativeOptions, $mobileBreakpoint --}}
+     $nativeMode, $panelId, $nativeOptions, $mobileBreakpoint, $label, $labelTone --}}
 @php
     $columnName = $column->getName();
     $multiple = $column->isMultiple();
@@ -13,8 +13,7 @@
     $cellAttributes = ':aria-busy="saving" :title="error" :class="{ \''.\NyonCode\WireCore\Foundation\View\Palette::getFieldStateClasses().'\': error }"';
 @endphp
 <div
-    wire:key="sel-{{ $recordKey }}-{{ $columnName }}"
-    wire:ignore.self
+    id="wc-sel-{{ $recordKey }}-{{ $columnName }}"
     x-data="wireEditableCell({
         island: 'data-region',
         value: {{ json_encode($value) }},
@@ -53,6 +52,13 @@
         'selectedValues' => [],
         'ariaLabel' => $column->getLabel(),
         'testId' => 'table-select-'.$columnName,
+        // Slots too: the selected label and its placeholder tone, so the cell
+        // shows its value before Alpine starts instead of an empty box.
+        'triggerText' => $label,
+        'triggerTextClass' => $labelTone,
+        // The combobox starts on the first touch, not with the page. The
+        // browser's own <select> needs no starting.
+        'deferred' => ! $nativeMode->rendersNative(),
     ])
 
     {{-- The error, as on a TextInputColumn: under the control and as wide as

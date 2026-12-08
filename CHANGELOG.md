@@ -4,6 +4,33 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A detail page no longer redraws itself after it loads.** Several surfaces drew their state only once
+  Alpine had started — seconds after the HTML on a page with a large editable table — so the first paint
+  showed the wrong one and then jumped:
+  - `<x-wire::tabs>` drew its bar with an `x-for` and cloaked every panel, so the whole section (often the
+    table itself) was blank until then. The bar and the active panel now come from the server; each
+    `<x-wire::tab>` records itself in a `TabRegistry` the tab set hands down through `@aware`, nested sets
+    included, and a panel needs no Alpine component of its own.
+  - A `SelectColumn` cell showed an empty trigger: the label, or the muted placeholder, is now written into
+    it (an option keyed by `''` counts as a choice). A `TextInputColumn` input now carries its `value`, and
+    `ToggleColumn` / `CheckboxColumn` their position and colour.
+  - In `wire-admin`, the menu branch holding the current page is drawn open, and a branch the visitor left
+    open is unfolded by a script below the menu before the page paints.
+- **The first press on a `SelectColumn` cell opens its list.** The list is cloned from the column's template
+  on the first open, and its `@click.outside` was registered during that very click and closed it again.
+
+### Changed
+
+- **An editable cell carries no `wire:` attribute.** Livewire resolves the component of every element that
+  has one when it starts, walking back over each ancestor's earlier siblings — for a cell, every row above
+  it. The cell root is now keyed by its `id` (`wc-…`, which both morphs fall back to without a `wire:key`)
+  and `wireEditableCell` marks it ignored for the morph itself (`__livewire_ignore_self`). Measured on a
+  104-row editable page in an application: about half a second less start-up.
+- **A `SelectColumn` cell starts its combobox when it is first touched** (press, focus, click, key) or when
+  the cell saves, not with the page; until then the trigger shows the label the server wrote.
+
 ## [2.11.9]
 
 ### Changed

@@ -147,7 +147,9 @@ Stejné layouty jsou také vystaveny jako slot-based `wire::` tagy pro prosté B
 Jako tagy existují i záložky a wizard. Obojí řídí Alpine: aktivní záložka nebo
 krok je jen client-side stav, bez validace jednotlivých kroků. Každý
 `<x-wire::tab>` pojmenuje svou záložku přes `label` a tag z těch popisků
-vykreslí lištu záložek:
+vykreslí lištu záložek. Lištu i aktivní panel (`:active`, výchozí první) kreslí
+server, takže jsou vidět ještě před startem Alpine; ostatní panely do té doby
+skrývá `x-cloak`:
 
 ```blade
 <x-wire::tabs>

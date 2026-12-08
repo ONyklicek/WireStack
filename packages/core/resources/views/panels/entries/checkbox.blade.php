@@ -15,8 +15,7 @@
 
 <div class="{{ $spanClass }}">
     <div
-        wire:key="panel-chk-{{ $name }}"
-        wire:ignore.self
+        id="wc-panel-chk-{{ $name }}"
         x-data="wireEditableCell({
             value: {{ $state ? 'true' : 'false' }},
             recordVersion: '{{ $field->getRecordVersion() }}',

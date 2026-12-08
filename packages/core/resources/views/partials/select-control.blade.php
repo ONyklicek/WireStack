@@ -213,6 +213,11 @@
         touchBreakpoint: @js($sheetBpPx),
     })"
     @class(['relative', \NyonCode\WireCore\Foundation\Support\MobileSheet::hideBelow($mobileBreakpoint) => $responsive])
+    {{-- $deferred: Alpine leaves the combobox alone until the cell wakes it on
+         the first touch (wireEditableCell::wakeSelect), so a grid of them does
+         not start hundreds of comboboxes nobody opens. Until then the trigger
+         shows the label the server wrote into it. --}}
+    @if ($deferred ?? false) x-ignore data-select-deferred @endif
     @select-option-created.window="upsertOption($event.detail)"
     @select-option-updated.window="upsertOption($event.detail)"
 >
@@ -251,7 +256,10 @@
         {{-- Truncated, never wrapped or stretched: a long label — or a multi-select's
              comma-joined list — would otherwise widen the trigger past a phone's
              edge. --}}
-        <span class="min-w-0 flex-1 truncate" x-text="$data.selectedLabel || $data.placeholder" :class="{ 'text-gray-500 dark:text-gray-400': ! $data.selectedLabel }"></span>
+        {{-- $triggerText / $triggerTextClass: what the trigger says before Alpine
+             starts. A caller that knows the selection passes it, so the first
+             paint is not an empty box; x-text takes over once Alpine runs. --}}
+        <span class="min-w-0 flex-1 truncate {{ $triggerTextClass ?? '' }}" x-text="$data.selectedLabel || $data.placeholder" :class="{ 'text-gray-500 dark:text-gray-400': ! $data.selectedLabel }">{{ $triggerText ?? '' }}</span>
         {!! icon('chevron-down', 'w-4 h-4', 'text-gray-500 dark:text-gray-400 shrink-0 transition-transform duration-150', '', [':class' => "{ 'rotate-180': \$data.open }"]) !!}
     </button>
 
@@ -290,8 +298,13 @@
                 x-ref="panel"
                 x-show="$data.open"
                 {{-- On a phone in touch mode this panel is hidden and the touch
-                     sheet is open instead; a tap in that sheet is not "outside". --}}
-                @click.outside="if (! touchNow && ! $clickedInside($event)) { open = false; activeIndex = -1 }"
+                     sheet is open instead; a tap in that sheet is not "outside".
+                     Nor is a press on the trigger, which toggles by itself: a
+                     panel cloned from the column's template on the first open
+                     registers this listener in the middle of that very click, and
+                     took the click that opened it for one outside it — the first
+                     press on a select cell opened and shut it again. --}}
+                @click.outside="if (! touchNow && ! $clickedInside($event) && ! $refs.trigger?.contains($event.target)) { open = false; activeIndex = -1 }"
                 @contextmenu.outside="if (! touchNow && ! $clickedInside($event)) { open = false; activeIndex = -1 }"
                 @if($sheetOnMobile) x-focus-trap="$data.open" tabindex="-1" data-sheet-bp="{{ $sheetBpPx }}" @endif
                 x-transition:enter="transition ease-out duration-150"

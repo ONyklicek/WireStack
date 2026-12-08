@@ -77,6 +77,10 @@
     @if ($isChild) data-nav-child @endif
     data-nav-label="{{ mb_strtolower($item->getLabel() ?? '') }}"
     @if ($children)
+        {{-- Read by the script at the foot of the sidebar, which unfolds a branch
+             the visitor left open before the page paints (see sidebar.blade.php). --}}
+        data-nav-sub="wire-admin.sub.{{ md5($item->getLabel() ?? '') }}"
+        @if ($hasActiveChild) data-nav-sub-current @endif
         x-data="{
             expanded: {{ $hasActiveChild ? 'true' : 'false' }},
             key: 'wire-admin.sub.{{ md5($item->getLabel() ?? '') }}',
@@ -259,8 +263,11 @@
         @if ($children)
             <span
                 data-rail-hide
-                x-bind:class="expanded || '-rotate-90'"
-                class="text-gray-500 dark:text-gray-400 transition"
+                data-nav-sub-chevron
+                {{-- Object form: the string form never takes off the class the
+                     server drew, so an unfolded branch kept its folded chevron. --}}
+                x-bind:class="{ '-rotate-90': ! expanded }"
+                @class(['text-gray-500 dark:text-gray-400 transition', '-rotate-90' => ! $hasActiveChild])
             >{!! icon('outline:chevron-down', 'h-4 w-4 rtl:-scale-x-100') !!}</span>
         @endif
     </{{ $children ? 'button' : 'a' }}>
@@ -418,8 +425,11 @@
                  inside the 64-pixel column, where `overflow-x-hidden` showed it
                  as a stray vertical rule and a sliver of a highlighted row. --}}
             data-rail-hide
+            data-nav-sub-list
             x-show="expanded || $store.wireAdmin?.filtering"
-            x-cloak
+            {{-- Open on the server when it holds the current page, so the branch
+                 you are in is on screen before Alpine starts rather than after. --}}
+            @unless ($hasActiveChild) x-cloak @endunless
             class="ms-[1.4rem] mt-0.5 space-y-0.5 border-s border-gray-200 ps-2 dark:border-gray-800"
         >
             @foreach ($children as $sub)

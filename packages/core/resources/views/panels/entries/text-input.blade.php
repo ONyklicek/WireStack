@@ -22,8 +22,7 @@
          the shared wireEditableCell engine; this cell adds save-on-blur/enter and
          escape-to-revert. --}}
     <div
-        wire:key="panel-txt-{{ $name }}"
-        wire:ignore.self
+        id="wc-panel-txt-{{ $name }}"
         x-data="wireEditableCell({
             value: {{ \Illuminate\Support\Js::from($value) }},
             recordVersion: '{{ $field->getRecordVersion() }}',

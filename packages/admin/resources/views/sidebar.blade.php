@@ -237,6 +237,26 @@
         @endforelse
     </nav>
 
+    {{-- A branch the visitor unfolded on an earlier page, unfolded before this one
+         paints. The choice lives in localStorage, which the server cannot read,
+         and Alpine starts late on a heavy page — seconds, on a large table — so
+         waiting for each row's init() showed the menu folded and then jumped.
+         Runs as the parser reaches it, below the menu it touches; Alpine's init()
+         then reads the same stored value, so the two agree. The branch holding
+         the current page is open on the server already and is left alone, as
+         init() leaves it. --}}
+    <script data-wire-admin-subnav>
+        document.currentScript.parentElement.querySelectorAll('[data-nav-sub]:not([data-nav-sub-current])').forEach((row) => {
+            try {
+                if (window.localStorage.getItem(row.getAttribute('data-nav-sub')) !== '1') return;
+            } catch (e) {
+                return;
+            }
+            row.querySelector(':scope > [data-nav-sub-list]')?.removeAttribute('x-cloak');
+            row.querySelector('[data-nav-sub-chevron]')?.classList.remove('-rotate-90');
+        });
+    </script>
+
     {{-- The foot of the column: the account menu and the collapse button, when
          `wire-admin.layout` puts them here — the button under the account.
          `shrink-0`, so a long menu scrolls inside the nav above rather than

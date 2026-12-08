@@ -22,8 +22,7 @@
     @endif
 
     <div
-        wire:key="panel-sel-{{ $name }}"
-        wire:ignore.self
+        id="wc-panel-sel-{{ $name }}"
         x-data="wireEditableCell({
             value: {{ \Illuminate\Support\Js::from($stateString) }},
             recordVersion: '{{ $field->getRecordVersion() }}',

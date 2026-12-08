@@ -189,8 +189,11 @@ while that happens. Everything derived from the written value — a summary, a r
 computed from the same column, the row's position under the current sort — is stale the moment the
 edit lands, and only a render can put it right.
 
-The cell survives the morph because its root carries `wire:ignore.self`, so Livewire leaves its
-attributes and its Alpine state alone. That is also why the value the server just rendered cannot
+The cell survives the morph because `wireEditableCell` marks its root ignored for the morph (the
+`__livewire_ignore_self` property `wire:ignore.self` would set, set from the controller rather than
+as an attribute: a `wire:` attribute on every cell costs Livewire a walk over the rows above it at
+start-up), so Livewire leaves its attributes and its Alpine state alone. The root is keyed by its
+`id`, which both morphs fall back to without a `wire:key`. That is also why the value the server just rendered cannot
 reach the cell through that root: it is delivered on a **sync node**, a small child element the
 morph *does* update, which the cell watches. One shared Alpine component (`wireEditableCell`) does
 all of this — text inputs, selects and toggles use it, so they behave consistently.

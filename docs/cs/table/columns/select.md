@@ -33,13 +33,17 @@ server přes `updateTableCell()` — se stejnou ochranou, validací, optimistick
 hooky jako jakákoli inline úprava (viz [Inline editace](editing.md)). Combobox je navázaný
 na tuto komponentu, ne na Livewire property, takže se nic neprovazuje po řádcích.
 
-Dva náklady zůstávají mimo řádky:
+Tři náklady zůstávají mimo řádky:
 
 - **Jeden seznam na sloupec.** Seznam možností se vykreslí jednou za tabulku, vedle řádků.
   Buňka nese jen svůj spouštěč; při prvním otevření si seznam sloupce naklonuje do stránky
   pod svým řádkem. Stránka se stovkou řádků nese možnosti jednou.
 - **Žádný render view na řádek.** Buňka se vykreslí jednou za sloupec jako kostra a klíč,
-  hodnota a verze každého řádku se do ní doplní.
+  hodnota, verze a popisek každého řádku se do ní doplní.
+- **Žádný combobox na řádek, dokud se ho nikdo nedotkne.** Spouštěč přijde s popiskem jako
+  textem a jeho combobox Alpine spustí až při prvním stisku nebo fokusu (nebo když buňka
+  ukládá). Mřížka výběrových buněk nespouští comboboxy, které nikdo neotevře, a hodnota je
+  vidět ještě před startem Alpine.
 
 Server nevěří seznamu, který prohlížeč ukázal: hodnota, která není mezi možnostmi, se
 odmítne a buňka se vrátí zpět se zprávou pod sebou.

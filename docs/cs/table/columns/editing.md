@@ -188,8 +188,11 @@ Uložení buňky (`updateTableCell`) **překreslí tabulku** a buňka si přitom
 Všechno odvozené od zapsané hodnoty — summary, rollup, badge počítaný ze stejného sloupce, pozice
 řádku pod aktuálním řazením — je v okamžiku zápisu zastaralé a spravit to umí jen render.
 
-Buňka morph přežije proto, že její root nese `wire:ignore.self`, takže jí Livewire nesahá na
-atributy ani na Alpine stav. Právě proto se k ní ale nová hodnota nemůže dostat přes tento root:
+Buňka morph přežije proto, že `wireEditableCell` označí její root jako ignorovaný (vlastnost
+`__livewire_ignore_self`, kterou by nastavil `wire:ignore.self`, jen z controlleru místo atributu:
+`wire:` atribut na každé buňce stojí Livewire při startu průchod přes všechny řádky nad ní), takže
+jí Livewire nesahá na atributy ani na Alpine stav. Root je klíčovaný svým `id`, na které oba
+morphy přejdou, když chybí `wire:key`. Právě proto se k ní ale nová hodnota nemůže dostat přes tento root:
 doručuje se na **sync uzlu**, malém potomkovi, který morph aktualizuje a který si buňka hlídá.
 Všechno tohle dělá jedna sdílená Alpine komponenta (`wireEditableCell`): text inputy, selecty
 i toggly ji používají, takže se chovají konzistentně.

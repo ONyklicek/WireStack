@@ -291,6 +291,9 @@ class SelectColumn extends Column implements DehydratesState, InheritsRecordStat
             self::SLOT_VALUE => e($serverValue),
             self::SLOT_KEY => e((string) $record->getKey()),
             self::SLOT_VERSION => e($this->recordVersion($record)),
+            // What the trigger says before Alpine starts: the label, or the
+            // placeholder in its muted tone — what x-text will say once it runs.
+            ...$this->triggerLabelSlots($keys, $state),
         ];
 
         // The browser's <select> shows its first option until Alpine sets the
@@ -338,6 +341,10 @@ class SelectColumn extends Column implements DehydratesState, InheritsRecordStat
 
     private const SLOT_VERSION = 'wcSelectSlotVersion';
 
+    private const SLOT_LABEL = 'wcSelectSlotLabel';
+
+    private const SLOT_TONE = 'wcSelectSlotTone';
+
     /** @var array<string, string> One per shape: an enabled cell and a disabled one. */
     private array $cellSkeletons = [];
 
@@ -350,6 +357,8 @@ class SelectColumn extends Column implements DehydratesState, InheritsRecordStat
             'recordKey' => self::SLOT_KEY,
             'value' => self::SLOT_VALUE,
             'recordVersion' => self::SLOT_VERSION,
+            'label' => self::SLOT_LABEL,
+            'labelTone' => self::SLOT_TONE,
             'syncHtml' => $this->cellSync()->node(self::SLOT_VALUE, self::SLOT_VERSION),
             'disabled' => $disabled,
             'nativeMode' => $mode,
@@ -396,6 +405,28 @@ class SelectColumn extends Column implements DehydratesState, InheritsRecordStat
         }
 
         return $this->multiple ? array_values(array_unique($keys)) : array_slice($keys, 0, 1);
+    }
+
+    /**
+     * The trigger's text and tone before Alpine starts, said the way the
+     * combobox will say it: an option keyed by the empty string is a choice
+     * like any other (`'' => 'None'`), not the placeholder.
+     *
+     * @param  list<string>  $keys
+     * @return array<string, string>
+     */
+    private function triggerLabelSlots(array $keys, mixed $state): array
+    {
+        $options = $keys === [] && ! $this->multiple ? $this->getOptions() : [];
+
+        if (array_key_exists('', $options)) {
+            return [self::SLOT_LABEL => e((string) $options['']), self::SLOT_TONE => ''];
+        }
+
+        return [
+            self::SLOT_LABEL => e($this->displayLabel($state)),
+            self::SLOT_TONE => $keys === [] ? 'text-gray-500 dark:text-gray-400' : '',
+        ];
     }
 
     /** What a read-only cell shows: the labels, joined, or the placeholder. */

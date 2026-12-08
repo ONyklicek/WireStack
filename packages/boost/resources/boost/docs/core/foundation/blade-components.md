@@ -147,7 +147,9 @@ The same layouts are also exposed as slot-based `wire::` tags for plain Blade vi
 Tabs and a wizard come as tags too. Both are Alpine-driven: the active tab or
 step is client-side state only, with no per-step validation. Each
 `<x-wire::tab>` names its tab with `label`, and the tag draws the tab bar from
-those labels:
+those labels. The bar and the active panel (`:active`, default the first) come
+from the server, so they are on screen before Alpine starts; the other panels
+are cloaked until it does:
 
 ```blade
 <x-wire::tabs>

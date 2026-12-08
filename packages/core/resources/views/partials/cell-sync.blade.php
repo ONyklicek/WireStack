@@ -1,8 +1,9 @@
 {{-- The server→client channel of an inline-editable cell. --}}
 {{-- Variables: $serverValue (string), $recordVersion (string) --}}
 {{--
-    An editable cell mounts with `wire:ignore.self` so a Livewire morph cannot
-    stomp the optimistic state it is holding mid-edit. Livewire honours that by
+    An editable cell is ignored by the morph (`wireEditableCell` sets the
+    `__livewire_ignore_self` property `wire:ignore.self` would) so a Livewire
+    morph cannot stomp the optimistic state it is holding mid-edit. Livewire honours that by
     skipping the element's OWN attributes — children are still morphed — so
     anything the server needs to keep telling the cell has to hang off a child.
 
