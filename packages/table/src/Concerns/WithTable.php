@@ -90,6 +90,7 @@ use NyonCode\WireTable\Support\StateInvalidation;
 use NyonCode\WireTable\Support\TablePartials;
 use NyonCode\WireTable\Support\TableRenderPlan;
 use NyonCode\WireTable\Table;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
@@ -2589,15 +2590,18 @@ trait WithTable
     }
 
     /**
-     * Submit halt modal (confirm and re-execute action).
+     * Submit halt modal (confirm and re-execute action), returning a file the
+     * re-executed action produced so Livewire sends it.
+     *
+     * @return Response|null
      */
-    public function submitHaltModal(array $formData = []): void
+    public function submitHaltModal(array $formData = [])
     {
         $haltActionName = $this->tableState->get('modal.halt.actionName');
         if (! $haltActionName) {
             $this->closeHaltModal();
 
-            return;
+            return null;
         }
 
         $haltConfig = $this->tableState->get('modal.halt.config', []);
@@ -2638,20 +2642,20 @@ trait WithTable
         // halt's own skipBeforeOnConfirm() decides whether the action's before()
         // hooks run on this pass — the default skips them, because a halt raised
         // in a before hook would otherwise raise itself again.
-        $this->withHaltConfirmContext($haltContext, function () use ($actionType, $actionName, $data, $recordKey): void {
-            match ($actionType) {
-                'bulk' => $this->executeBulkActionWithData($actionName, $data, confirmed: true),
-                'header' => $this->executeHeaderActionWithData($actionName, $data, confirmed: true),
-                default => $recordKey !== null
-                    ? $this->executeTableActionWithData($recordKey, $actionName, $data, confirmed: true)
-                    : null,
-            };
+        $download = $this->withHaltConfirmContext($haltContext, fn (): ?Response => match ($actionType) {
+            'bulk' => $this->executeBulkActionWithData($actionName, $data, confirmed: true),
+            'header' => $this->executeHeaderActionWithData($actionName, $data, confirmed: true),
+            default => $recordKey !== null
+                ? $this->executeTableActionWithData($recordKey, $actionName, $data, confirmed: true)
+                : null,
         });
 
         // Redirect after successful confirm
         if ($redirectAfterConfirm) {
             $this->redirect($redirectAfterConfirm);
         }
+
+        return $download;
     }
 
     /**
@@ -2743,10 +2747,15 @@ trait WithTable
      * after the halt's own form validated; code that must run it directly
      * calls the `*WithData()` method with `confirmed: true`. The parameter
      * stays for the signature.
+     *
+     * Returns what the action returned for the browser — a file to download —
+     * because Livewire sends one only from the method the browser called.
+     *
+     * @return Response|null
      */
-    public function executeHeaderAction(string $actionName, bool $confirmed = false): void
+    public function executeHeaderAction(string $actionName, bool $confirmed = false)
     {
-        $this->executeHeaderActionWithData($actionName, []);
+        return $this->executeHeaderActionWithData($actionName, []);
     }
 
     // ==========================================

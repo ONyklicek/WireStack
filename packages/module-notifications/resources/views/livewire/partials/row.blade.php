@@ -92,7 +92,7 @@
 
             <hr class="my-1 border-gray-100 dark:border-gray-700">
 
-            <button type="button" role="menuitem" wire:click="delete('{{ $item['id'] }}')" x-on:click="open = false" data-testid="notification-delete" @wireEl('notification-delete') class="flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/30">
+            <button type="button" role="menuitem" wire:click="delete('{{ $item['id'] }}')" x-on:click="open = false" data-testid="notification-delete" @wireEl('notification-delete') class="flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm {{ \NyonCode\WireCore\Foundation\View\Palette::getDestructiveMenuItemClasses() }}">
                 {!! icon('outline:trash', 'w-4 h-4') !!}{{ __('wire-core::messages.delete_notification') }}
             </button>
         </div>

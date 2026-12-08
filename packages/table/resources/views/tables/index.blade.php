@@ -545,7 +545,7 @@
                                                                     data-testid="table-view-delete-{{ $savedView }}"
                                                                     title="{{ __('wire-table::messages.delete_view') }}"
                                                                     aria-label="{{ __('wire-table::messages.delete_view') }}"
-                                                                    class="shrink-0 rounded-md p-1.5 mr-1 text-gray-500 hover:text-red-600 dark:hover:text-red-400"
+                                                                    class="shrink-0 rounded-md p-1.5 mr-1 text-gray-500 {{ \NyonCode\WireCore\Foundation\View\Palette::getDestructiveHoverClasses() }}"
                                                             >{!! icon('outline:trash', 'h-4 w-4') !!}</button>
                                                         </div>
                                                     @endforeach
@@ -575,7 +575,7 @@
                                                                         data-testid="table-shared-view-delete-{{ $sharedView }}"
                                                                         title="{{ __('wire-table::messages.delete_view') }}"
                                                                         aria-label="{{ __('wire-table::messages.delete_view') }}"
-                                                                        class="shrink-0 rounded-md p-1.5 mr-1 text-gray-500 hover:text-red-600 dark:hover:text-red-400"
+                                                                        class="shrink-0 rounded-md p-1.5 mr-1 text-gray-500 {{ \NyonCode\WireCore\Foundation\View\Palette::getDestructiveHoverClasses() }}"
                                                                 >{!! icon('outline:trash', 'h-4 w-4') !!}</button>
                                                             @endif
                                                         </div>

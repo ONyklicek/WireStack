@@ -657,7 +657,7 @@
                                                  is read (ADR 0034). --}}
                                             wire:confirm="{{ $this->deleteWarning($usageCounts[$file->id] ?? 0) }}"
                                             data-testid="media-delete" @wireEl('media-delete')
-                                            class="rounded-sm p-1 text-gray-500 hover:text-red-600 dark:text-gray-400 dark:hover:text-red-400"
+                                            class="rounded-sm p-1 text-gray-500 dark:text-gray-400 {{ \NyonCode\WireCore\Foundation\View\Palette::getDestructiveHoverClasses() }}"
                                             title="{{ __('wire-module-media::messages.delete') }}"
                                         >
                                             <span class="sr-only">{{ __('wire-module-media::messages.delete') }} {{ $file->name }}</span>
@@ -765,7 +765,7 @@
                                     @unless ($picking)
                                         <td class="w-20 py-2 pe-2 text-end">
                                             <button type="button" wire:click="startRenaming({{ $file->id }})" data-testid="media-rename" @wireEl('media-rename') class="rounded-sm p-1 text-gray-500 dark:text-gray-400 hover:text-gray-700">{!! icon('outline:pencil-square', 'h-4 w-4') !!}</button>
-                                            <button type="button" wire:click="deleteOne({{ $file->id }})" wire:confirm="{{ $this->deleteWarning($usageCounts[$file->id] ?? 0) }}" data-testid="media-delete" @wireEl('media-delete') class="rounded-sm p-1 text-gray-500 dark:text-gray-400 hover:text-red-600">{!! icon('outline:trash', 'h-4 w-4') !!}</button>
+                                            <button type="button" wire:click="deleteOne({{ $file->id }})" wire:confirm="{{ $this->deleteWarning($usageCounts[$file->id] ?? 0) }}" data-testid="media-delete" @wireEl('media-delete') class="rounded-sm p-1 text-gray-500 dark:text-gray-400 {{ \NyonCode\WireCore\Foundation\View\Palette::getDestructiveHoverClasses() }}">{!! icon('outline:trash', 'h-4 w-4') !!}</button>
                                         </td>
                                     @endunless
                                 </tr>
@@ -811,7 +811,7 @@
                              disappears from a page nobody is looking at. --}}
                         wire:confirm="{{ $this->deleteWarning(collect($selected)->sum(fn ($id) => $usageCounts[$id] ?? 0)) }}"
                         data-testid="media-delete-selected" @wireEl('media-delete-selected')
-                        class="rounded-lg bg-red-600 px-3 py-1 text-white hover:bg-red-700"
+                        class="rounded-lg px-3 py-1 {{ \NyonCode\WireCore\Foundation\View\Palette::getSolidButtonClasses('danger') }}"
                     >{{ __('wire-module-media::messages.delete') }}</button>
                 </div>
             @endif

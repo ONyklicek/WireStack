@@ -129,6 +129,8 @@ return [
     'delete_view' => 'Smazat pohled',
     'expand_all_rows' => 'Rozbalit u všech řádků',
     'export_label' => 'Export',
+    'export_format_label' => 'Formát',
+    'export_submit' => 'Stáhnout',
     'import_queued' => 'Import běží na pozadí.',
     'import_label' => 'Import',
     'import_result' => 'Naimportováno :imported řádků, :failed selhalo.',

@@ -29,7 +29,7 @@
     @endphp
 
     @if($atWidgetLimit && ! $trayEmpty)
-        <p class="mb-3 text-sm text-amber-700 dark:text-amber-400" data-testid="widget-tray-limit" @wireEl('widget-tray-limit')>
+        <p class="mb-3 text-sm {{ \NyonCode\WireCore\Foundation\View\Palette::getTextColorClasses('warning') }}" data-testid="widget-tray-limit" @wireEl('widget-tray-limit')>
             {{ __('wire-core::messages.widget_limit_reached', ['max' => $maxWidgets ?? 0]) }}
         </p>
     @endif

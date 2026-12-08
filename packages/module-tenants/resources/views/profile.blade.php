@@ -17,7 +17,7 @@
     @if ($owner)
         <x-wire::section data-testid="tenants-delete">
             <div class="space-y-3">
-                <h2 class="text-base font-semibold text-red-700 dark:text-red-400">{{ __('wire-module-tenants::messages.delete_heading') }}</h2>
+                <h2 class="text-base font-semibold {{ \NyonCode\WireCore\Foundation\View\Palette::getTextColorClasses('danger') }}">{{ __('wire-module-tenants::messages.delete_heading') }}</h2>
                 <p class="text-sm text-gray-600 dark:text-gray-300">{{ __('wire-module-tenants::messages.delete_description', ['company' => $companyName]) }}</p>
                 <input
                     type="text"

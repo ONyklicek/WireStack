@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace NyonCode\WireCore\Foundation\Support;
 
 use NyonCode\WireCore\Foundation\Colors\ButtonPalette;
+use NyonCode\WireCore\Foundation\Colors\StatusPalette;
 
 /**
  * Canonical owner of the chrome on a bordered text control.
@@ -72,9 +73,6 @@ final class TextControl
      */
     private const CHROME = self::BASE.' '.self::FOCUS.' '.self::PLACEHOLDER.' '.self::HOVER.' '.self::DARK;
 
-    /** Red border and red ring, for a value the server rejected. */
-    private const REJECTED = 'border-red-500 focus:border-red-500 focus:ring-red-500';
-
     /**
      * The classes every bordered text control carries, whatever its state.
      *
@@ -96,6 +94,6 @@ final class TextControl
      */
     public static function rejected(): string
     {
-        return self::REJECTED;
+        return StatusPalette::control('danger');
     }
 }

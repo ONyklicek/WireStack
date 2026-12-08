@@ -13,7 +13,7 @@
              the card says so. Without this the panel looks broken rather than
              careful: the QR simply is not there and nothing explains why. --}}
         @if ($needsPasswordConfirmation)
-            <p class="mb-4 text-sm text-amber-700 dark:text-amber-400" data-testid="two-factor-needs-password">
+            <p class="mb-4 text-sm {{ \NyonCode\WireCore\Foundation\View\Palette::getTextColorClasses('warning') }}" data-testid="two-factor-needs-password">
                 {{ __('wire-module-users::messages.password_confirmation_required') }}
                 @if ($passwordConfirmationUrl)
                     <a href="{{ $passwordConfirmationUrl }}" class="font-medium underline">

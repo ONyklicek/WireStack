@@ -10,7 +10,7 @@
     :description="__('wire-module-auth::messages.verify_description')"
 >
     @if (session('status') === 'verification-link-sent')
-        <p class="mb-4 text-sm text-green-700 dark:text-green-300" data-testid="auth-verify-sent" @wireEl('auth-verify-sent')>
+        <p class="mb-4 text-sm {{ \NyonCode\WireCore\Foundation\View\Palette::getTextColorClasses('success') }}" data-testid="auth-verify-sent" @wireEl('auth-verify-sent')>
             {{ __('wire-module-auth::messages.verify_sent') }}
         </p>
     @endif

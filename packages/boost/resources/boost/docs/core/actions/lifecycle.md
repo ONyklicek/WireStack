@@ -43,6 +43,30 @@ Action::make('publish')
     ->failureNotification('Publish failed.');
 ```
 
+### Returning A File Or A Redirect
+
+What `action()` returns is read in one place, the same way on every surface that
+runs an action: a table's row, bulk and header actions, an action submitted from
+its modal, the run a confirmed halt resumes, and a standalone `WithActions` host.
+
+| The callback returns | What the browser gets |
+| --- | --- |
+| a file — `response()->download()`, `response()->streamDownload()`, `Storage::download()` | the file, downloaded |
+| a redirect — `redirect()->route(…)`, `back()`, a `RedirectResponse` | the redirect |
+| a `Responsable` | its response, read by the two rows above |
+| anything else | nothing more; the action succeeded |
+
+Livewire sends a download only from the return value of the method the browser
+called, so the file travels out of the pipeline and back through that method.
+A file is still a success: the success notification and the `after()` callbacks
+run as they would without it. A queued action has no browser to hand a file to
+— write it to a disk there instead (see [Running On A Queue](#running-on-a-queue)).
+
+```php
+Action::make('invoice')
+    ->action(fn (Order $record) => Storage::download($record->invoice_path, "invoice-{$record->number}.pdf"));
+```
+
 ## Halt Execution
 
 Halt pauses execution and shows a secondary modal for user confirmation:

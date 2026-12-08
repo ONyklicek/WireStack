@@ -530,3 +530,14 @@ it('clamps the limit an application mounts the bell with', function () {
         ->and(Livewire::test('wire-notification-bell', ['limit' => 0])->get('limit'))->toBe(1)
         ->and(Livewire::test('wire-notification-bell', ['limit' => 25])->get('limit'))->toBe(25);
 });
+
+it('draws the unread count in the danger role', function () {
+    $this->driver->send(Notification::error('Import failed'));
+
+    expect(Livewire::test('wire-notification-bell')->html())->toContain('bg-red-600 text-white');
+
+    config()->set('wire-core.colors.danger', 'rose');
+
+    expect(Livewire::test('wire-notification-bell')->html())->toContain('bg-rose-600 text-white')
+        ->not->toContain('bg-red-600');
+});

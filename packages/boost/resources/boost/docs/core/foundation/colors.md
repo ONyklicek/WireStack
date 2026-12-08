@@ -130,10 +130,10 @@ static resolvers. Never call `HasColor::getX()` on the trait itself: PHP 8.1
 deprecated calling a static method on a trait, so every such call is a notice on
 every render.
 
-The rules themselves live in five classes under `Foundation\Colors`, one per
-surface — `ButtonPalette`, `TintPalette`, `TextPalette`, `NoticePalette` and
-`ChartPalette` — because a decision about an alert is a different decision from
-one about a chart. **Keep calling `HasColor`**: the palettes are where a rule is
+The rules themselves live in six classes under `Foundation\Colors`, one per
+surface — `ButtonPalette`, `TintPalette`, `TextPalette`, `NoticePalette`,
+`ChartPalette` and `StatusPalette` — because a decision about an alert is a
+different decision from one about a chart. **Keep calling `HasColor`**: the palettes are where a rule is
 found and changed, not a second set of names to call.
 
 **A role is not a hue.** `success`, `danger`, `warning` and `info` render as
@@ -163,6 +163,21 @@ hues stay first-class: `green` is literal green, distinct from a re-pointable
 | `getRowTintClasses()` / `getRowHoverClasses()` | a clickable table row, at rest and under the pointer |
 | `getSoftTintClasses()` | the resting fill with no hover — a diff cell, a soft block |
 | `getAccentBgClass()` | the bright `-500` accent — a live dot, a progress bar, a filled star |
+| `getFieldStateClasses()` | a rejected bordered control — border, focus border and ring (`danger` by default) |
+| `getFieldStateBorderClasses()` / `getFieldStateWithinClasses()` | the border alone, or with a `focus-within` ring for a composite control |
+| `getFieldStateRingClasses()` / `getFieldStateTrackClasses()` | a rejected checkbox's ring, a rejected switch's track |
+| `getStatusMessageClasses()` | a field's error message and a required field's asterisk |
+| `getCountBadgeClasses()` | a solid count that asks to be seen — the bell's unread number |
+| `getDestructiveHoverClasses()` / `getDestructiveIconClasses()` | a remove button that reddens under the pointer, or carries the colour at rest |
+| `getDestructiveTintClasses()` / `getDestructiveMenuItemClasses()` | a quiet delete that takes a tint under the pointer; a delete menu item |
+| `getBannerClasses()` / `getBannerActionClasses()` / `getBannerLinkClasses()` | a page banner (`warning` by default; `strong: true` for the louder one), its button and its second choice |
+
+The five field-state methods return important utilities (`!border-red-500`,
+`dark:!bg-red-900/30`). They are laid over the control's own gray border and
+primary focus ring, and two utilities of one property otherwise fall to
+whichever Tailwind writes later — by name, so `amber` would lose to `gray`, and
+the border would vanish in dark mode. Put them on a control of your own the same
+way, beside its ordinary classes.
 
 When adding a color or surface, extend the palette that owns it once —
 downstream columns, badges, actions, and toggles pick it up automatically. Keep utility
