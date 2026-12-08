@@ -4,6 +4,8 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+## [2.11.7]
+
 ### Fixed
 
 - **A Laravel closure rule whose failure callback is optional works too.** A closure rule written as
