@@ -704,7 +704,7 @@ trait WithTable
             return null;
         }
 
-        $query = (clone $this->buildTableQuery())->reorder();
+        $query = $this->buildTableQuery()->reorder();
 
         if ($detector !== true) {
             return (string) $detector($query);
@@ -1550,9 +1550,15 @@ trait WithTable
 
         $query = $this->applyGroupOrdering($query);
 
+        // Every caller gets a copy, the first one included. Handing the first
+        // caller the cached instance let the paginator, which pages by mutating
+        // the builder it is given, write its limit and offset into the cache:
+        // every query built after the rows were fetched was then one page, and
+        // the query-scope footer totals and the sub-row grand totals added up
+        // the current page instead of the whole filtered set.
         $this->cachedQuery = $query;
 
-        return $query;
+        return clone $query;
     }
 
     /**
@@ -1964,10 +1970,13 @@ trait WithTable
 
         // Sub-rows summarise a parent's children, over the sub-row columns.
         // Already-fetched children are reused; only an unprovided set queries.
+        // Only the subRows-scoped summaries belong to the panel: a sub-row
+        // column's query-scoped one is the grand total in the main footer.
         if ($scope === 'subRows' && $parentRecord !== null && $table->hasSubRows()) {
             return $set->build(
                 $table->getSubRowColumns(),
                 $subRecords ?? $this->getSubRows($parentRecord),
+                scopes: ['subRows'],
             );
         }
 
@@ -2123,9 +2132,7 @@ trait WithTable
         } elseif ($scope === 'selection') {
             $childQuery->whereIn($foreignKey, $this->getSelectedRecords()->pluck($localKey));
         } else {
-            // buildTableQuery() may hand back its cached instance — clone before
-            // stripping orders/selects for the parent-id subquery.
-            $parents = (clone $this->buildTableQuery())->reorder();
+            $parents = $this->buildTableQuery()->reorder();
             $childQuery->whereIn($foreignKey, $parents->select($parents->qualifyColumn($localKey)));
         }
 

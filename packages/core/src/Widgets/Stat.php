@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace NyonCode\WireCore\Widgets;
 
-use NyonCode\WireCore\Foundation\Concerns\HasColor;
 use NyonCode\WireCore\Foundation\Concerns\HasExtraAttributes;
 use NyonCode\WireCore\Foundation\Concerns\HasIcon;
 use NyonCode\WireCore\Foundation\Concerns\InteractsWithColor;
 use NyonCode\WireCore\Foundation\Icons\Icon;
 use NyonCode\WireCore\Foundation\Support\EvaluatesClosures;
+use NyonCode\WireCore\Foundation\View\Palette;
 
 /**
  * @phpstan-consistent-constructor
@@ -21,7 +21,7 @@ class Stat
     use HasIcon;
 
     // $color + color() + getColor() come from the canonical colour-state owner;
-    // HasColor stays for the class-map resolvers (getTextColorClasses, …).
+    // the class-map resolvers (getTextColorClasses, …) are asked through Palette.
     use InteractsWithColor;
 
     protected string $label;
@@ -113,7 +113,7 @@ class Stat
     public function getValueColorClass(): string
     {
         return $this->getColor() !== null
-            ? HasColor::getTextColorClasses($this->getColor())
+            ? Palette::getTextColorClasses($this->getColor())
             : 'text-gray-900 dark:text-white';
     }
 
@@ -126,7 +126,7 @@ class Stat
     public function getDescriptionColorClass(): string
     {
         return $this->getColor() !== null
-            ? HasColor::getTextColorClasses($this->getColor())
+            ? Palette::getTextColorClasses($this->getColor())
             : 'text-gray-500 dark:text-gray-400';
     }
 
@@ -137,6 +137,6 @@ class Stat
      */
     public function getChartColorClass(): string
     {
-        return HasColor::getFillTextClasses($this->getColor() ?? 'primary');
+        return Palette::getFillTextClasses($this->getColor() ?? 'primary');
     }
 }

@@ -9,6 +9,7 @@ use NyonCode\WireCore\Foundation\Colors\Color;
 use NyonCode\WireCore\Foundation\Concerns\HasColor;
 use NyonCode\WireCore\Foundation\Concerns\HasExtraInputAttributes;
 use NyonCode\WireCore\Foundation\Icons\Icon;
+use NyonCode\WireCore\Foundation\View\Palette;
 
 /**
  * Toggle switch field with customizable colors, icons, and labels.
@@ -125,7 +126,7 @@ class Toggle extends Field
      */
     public function getOnColorClasses(): string
     {
-        return HasColor::getSolidBgClass($this->onColor);
+        return Palette::getSolidBgClass($this->onColor);
     }
 
     /**
@@ -134,7 +135,7 @@ class Toggle extends Field
      */
     public function getOffColorClasses(): string
     {
-        return HasColor::getSoftBgClass($this->offColor);
+        return Palette::getSoftBgClass($this->offColor);
     }
 
     public function isInline(): bool

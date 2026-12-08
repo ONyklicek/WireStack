@@ -80,23 +80,37 @@ final class ButtonPalette
      * A custom modal footer button (`ModalFooterAction`): filled like the
      * submit button, or `outlined()` in its own colour on the panel's surface.
      *
-     * An outlined button used to ignore its colour and draw the neutral grey
-     * one whatever was asked for. The neutral case keeps that exact look —
-     * it is the one every footer had — and only a hue changes it.
+     * A footer button sits beside the modal's own submit, so it is the second
+     * call to action, not the first. A neutral one — the `gray` its `getColor()`
+     * defaults to, `secondary`, or a name the palette does not know — is drawn
+     * as the neutral footer button whether or not it asked to be outlined. It
+     * used to borrow {@see self::modalSubmit()} when filled, whose neutral arm
+     * is the primary accent, so an uncoloured "Save & close" rendered as a
+     * second primary button. Only a hue changes the look.
      */
     public static function modalFooterAction(string $color, bool $outlined): string
     {
-        if (! $outlined) {
-            return 'text-white '.self::modalSubmit($color);
+        $neutral = 'border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-600';
+
+        if (self::isNeutral($color)) {
+            return $neutral;
         }
 
-        $border = self::outlined($color);
-
-        return $border === self::outlined('gray')
-            ? 'border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-600'
-            : 'bg-white dark:bg-gray-700 '.$border;
+        return $outlined
+            ? 'bg-white dark:bg-gray-700 '.self::outlined($color)
+            : 'text-white '.self::modalSubmit($color);
     }
 
+    /**
+     * The modal's own submit button, in the colour of the action that opened it.
+     *
+     * **A neutral action still gets a primary submit.** `gray`, `secondary` and
+     * a name the palette does not know resolve to the primary accent: a gray
+     * "Export" button is quiet in a toolbar, but the button that confirms the
+     * export inside its modal is the one thing the dialog asks you to do. This
+     * is the same rule Filament applies, and it is the reason a footer button
+     * does not call this for its neutral case.
+     */
     public static function modalSubmit(string $color): string
     {
         $color = SemanticPalette::hue($color);
@@ -125,6 +139,7 @@ final class ButtonPalette
             'stone' => 'bg-stone-600 hover:bg-stone-700 active:bg-stone-800 focus:ring-stone-500',
             'black' => 'bg-gray-900 hover:bg-black active:bg-black focus:ring-gray-500',
             'white' => 'bg-white !text-gray-900 border border-gray-200 hover:bg-gray-100 active:bg-gray-200 focus:ring-gray-300',
+            'primary', 'gray', 'secondary' => 'bg-primary-600 hover:bg-primary-700 active:bg-primary-800 focus:ring-primary-500',
             default => 'bg-primary-600 hover:bg-primary-700 active:bg-primary-800 focus:ring-primary-500',
         };
     }
@@ -341,5 +356,16 @@ final class ButtonPalette
             'gray', 'secondary' => "$rest hover:text-gray-900 hover:bg-gray-100 focus:ring-gray-500 dark:hover:text-white dark:hover:bg-gray-700",
             default => "$rest hover:text-gray-900 hover:bg-gray-100 focus:ring-gray-500 dark:hover:text-white dark:hover:bg-gray-700",
         };
+    }
+
+    /**
+     * Whether a colour asks for no colour at all: the neutral `gray`, its
+     * `secondary` alias, or a name the vocabulary does not know.
+     */
+    private static function isNeutral(string $color): bool
+    {
+        $hue = SemanticPalette::hue($color);
+
+        return $hue === 'gray' || $hue === 'secondary' || Color::tryResolve($hue) === null;
     }
 }

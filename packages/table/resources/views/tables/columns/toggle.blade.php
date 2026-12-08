@@ -40,7 +40,7 @@
             '{{ $offColorClass }}': ! value && ! error,
             'bg-red-100 dark:bg-red-900/30 ring-2 ring-red-500': error,
         }"
-        class="relative inline-flex h-6 w-11 flex-shrink-0 {{ $cursorClass }} rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+        class="relative inline-flex h-6 w-11 flex-shrink-0 {{ $cursorClass }} rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2"
     >
         <span class="sr-only">Toggle</span>
         <span

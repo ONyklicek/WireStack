@@ -9,6 +9,7 @@ use NyonCode\WireCore\Foundation\Concerns\CanBeCopyable;
 use NyonCode\WireCore\Foundation\Concerns\FormatsState;
 use NyonCode\WireCore\Foundation\Concerns\HasColor;
 use NyonCode\WireCore\Foundation\Concerns\InteractsWithFontWeight;
+use NyonCode\WireCore\Foundation\View\Palette;
 
 /**
  * Text entry — the default entry. Supports number/money/date formatting (shared
@@ -109,7 +110,7 @@ class TextEntry extends Entry
         $color = $this->getColor();
 
         return $color !== null
-            ? HasColor::getTextColorClasses($color)
+            ? Palette::getTextColorClasses($color)
             : 'text-gray-900 dark:text-white';
     }
 
@@ -121,7 +122,7 @@ class TextEntry extends Entry
      */
     public function getBadgeColorClass(): string
     {
-        return HasColor::getBadgeColorClasses($this->getColor() ?? 'gray');
+        return Palette::getBadgeColorClasses($this->getColor() ?? 'gray');
     }
 
     public function getFormattedState(): string

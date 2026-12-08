@@ -6,6 +6,7 @@ namespace NyonCode\WireCore\Foundation\Concerns;
 
 use Closure;
 use NyonCode\WireCore\Foundation\Colors\Color;
+use NyonCode\WireCore\Foundation\View\Palette;
 
 /**
  * The callout vocabulary — a soft, coloured notice with a heading, an icon and
@@ -90,7 +91,7 @@ trait InteractsWithCallout
      */
     public function getColorClasses(): string
     {
-        return HasColor::getAlertColorClasses($this->getColor());
+        return Palette::getAlertColorClasses($this->getColor());
     }
 
     public function isDismissible(): bool

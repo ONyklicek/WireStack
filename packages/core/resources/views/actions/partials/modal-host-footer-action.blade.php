@@ -1,7 +1,7 @@
 {{-- A single custom modal footer action (Action::modalFooterActions()).
      Expects $footerAction in scope. --}}
 @php
-    use NyonCode\WireCore\Foundation\Concerns\HasColor;
+    use NyonCode\WireCore\Foundation\View\Palette;
 
     $color = $footerAction['color'] ?? 'gray';
     $outlined = (bool) ($footerAction['outlined'] ?? false);
@@ -12,7 +12,7 @@
     // custom footer button beside it.
     $footerClick = "callModalFooterAction('".addslashes((string) $footerAction['name'])."')";
     $footerButtonClasses = 'inline-flex w-full sm:w-auto justify-center rounded-xl px-4 py-2.5 text-sm font-semibold shadow-sm '
-        .HasColor::getModalFooterActionClasses($color, $outlined);
+        .Palette::getModalFooterActionClasses($color, $outlined);
 @endphp
 
 @if(! empty($footerAction['disabled']))

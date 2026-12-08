@@ -9,6 +9,7 @@ use NyonCode\WireCore\Foundation\Colors\Color;
 use NyonCode\WireCore\Foundation\Concerns\HasColor;
 use NyonCode\WireCore\Foundation\Concerns\HasSize;
 use NyonCode\WireCore\Foundation\Support\EnumResolver;
+use NyonCode\WireCore\Foundation\View\Palette;
 
 /**
  * The shared visual vocabulary of a choice field — the `segmented` / `buttons`
@@ -164,7 +165,7 @@ trait HasChoiceVariants
      */
     public function getColorClasses(): array
     {
-        return HasColor::getChoiceColorClasses($this->color);
+        return Palette::getChoiceColorClasses($this->color);
     }
 
     /**
@@ -175,7 +176,7 @@ trait HasChoiceVariants
      */
     public function getColorClassesFor(string|int $value): array
     {
-        return HasColor::getChoiceColorClasses($this->getColors()[$value] ?? $this->color);
+        return Palette::getChoiceColorClasses($this->getColors()[$value] ?? $this->color);
     }
 
     /**
