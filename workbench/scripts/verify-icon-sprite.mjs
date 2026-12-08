@@ -179,17 +179,17 @@ try {
     // verify-cell-island). Unique per run — the column is unique.
     const address = 'sprite-' + Date.now() + '@example.test';
     const cell = [...document.querySelectorAll('[data-record-key][data-column-name="email"]')]
-      .find((c) => typeof (window.Alpine.$data(c) || {}).commit === 'function'
+      .find((c) => typeof ((window.wireEditableCells?.state ?? window.Alpine.$data)(c) || {}).commit === 'function'
         && ! c.closest('tr')?.querySelector('symbol[id^="wi-"]'));
     if (! cell) return JSON.stringify({ found: false });
     const row = cell.closest('tr');
     const before = row.querySelectorAll('symbol[id^="wi-"]').length;
-    await window.Alpine.$data(cell).commit(address);
+    await (window.wireEditableCells?.state ?? window.Alpine.$data)(cell).commit(address);
     await new Promise((r) => setTimeout(r, 1500));
     const now = document.querySelector('tr[data-row-key="' + row.dataset.rowKey + '"]');
     return JSON.stringify({
       found: true,
-      saved: window.Alpine.$data(cell).serverValue === address,
+      saved: (window.wireEditableCells?.state ?? window.Alpine.$data)(cell).serverValue === address,
       before,
       after: now ? now.querySelectorAll('symbol[id^="wi-"]').length : -1,
     });

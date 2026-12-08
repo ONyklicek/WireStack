@@ -392,7 +392,7 @@ try {
   check('Tab never leaves the dialog', escaped === null, escaped ?? 'stayed inside for 12 tabs');
 
   // ── 15. Nothing threw ─────────────────────────────────────────────────────
-  const alive = await eval_(`(() => { try { return typeof window.Alpine.$data(document.body) === 'object' ? 'ok' : 'ok'; } catch (e) { return String(e.message ?? e); } })()`);
+  const alive = await eval_(`(() => { try { return typeof (window.wireEditableCells?.state ?? window.Alpine.$data)(document.body) === 'object' ? 'ok' : 'ok'; } catch (e) { return String(e.message ?? e); } })()`);
   check('Alpine is still alive', alive === 'ok', alive);
 
   console.log('\nSummary: ' + results.filter(r => r.ok).length + '/' + results.length + ' checks passed');

@@ -57,7 +57,7 @@ try {
   await eval_(`
     window.$cell = (key, col) => [...document.querySelectorAll('tbody [data-record-key][data-column-name]')]
       .find((c) => c.dataset.recordKey === key && c.dataset.columnName === col);
-    window.$data = (key, col) => Alpine.$data(window.$cell(key, col));
+    window.$data = (key, col) => (window.wireEditableCells?.state ?? Alpine.$data)(window.$cell(key, col));
     window.$host = () => window.Livewire.find(document.querySelector('[wire\\\\:id]').getAttribute('wire:id'));
     window.$snap = (col) => { const c = window.$data('1', col);
       return JSON.stringify({ value: c.value, serverValue: c.serverValue, error: c.error, version: c.recordVersion, saving: c.saving }); };

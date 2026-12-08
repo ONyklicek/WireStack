@@ -58,7 +58,7 @@ const { check, finish } = checker();
 const install = () => eval_(`
   window.$cell = (key, col) => [...document.querySelectorAll('tbody [data-record-key][data-column-name]')]
     .find((c) => c.dataset.recordKey === key && c.dataset.columnName === col);
-  window.$data = (key, col) => Alpine.$data(window.$cell(key, col));
+  window.$data = (key, col) => (window.wireEditableCells?.state ?? Alpine.$data)(window.$cell(key, col));
   window.$snap = (col) => { const c = window.$data('1', col);
     return { value: c.value, serverValue: c.serverValue, error: c.error, version: c.recordVersion, saving: c.saving }; };
 
@@ -130,7 +130,7 @@ try {
     const root = $cell('1', 'email');
     const input = root.querySelector('input');
     input.focus();
-    const cell = Alpine.$data(root);
+    const cell = (window.wireEditableCells?.state ?? Alpine.$data)(root);
     cell.value = ${JSON.stringify(firstValue)};
     cell.onEnter();                                  // Enter saves and keeps the focus
     return true;
@@ -141,7 +141,7 @@ try {
   const during = JSON.parse(await eval_(`(() => {
     const root = $cell('1', 'email');
     const input = root.querySelector('input');
-    const cell = Alpine.$data(root);
+    const cell = (window.wireEditableCells?.state ?? Alpine.$data)(root);
     const refused = cell.commit('second-' + Date.now());   // a second commit while the first is out
     return JSON.stringify({ readonly: input.readOnly, busy: input.getAttribute('aria-busy'), disabled: input.disabled,
       focused: document.activeElement === input, saving: cell.saving, shown: input.value, value: cell.value });
@@ -180,7 +180,7 @@ try {
     const root = $cell('1', 'email');
     const input = root.querySelector('input');
     input.focus();
-    const cell = Alpine.$data(root);
+    const cell = (window.wireEditableCells?.state ?? Alpine.$data)(root);
     cell.value = ${JSON.stringify(escValue)};
     cell.onEnter();
     return true;
@@ -192,10 +192,10 @@ try {
   }
   await settled('email');
   const escaped = JSON.parse(await eval_(`(() => { const root = $cell('1', 'email');
-    const cell = Alpine.$data(root);
+    const cell = (window.wireEditableCells?.state ?? Alpine.$data)(root);
     return JSON.stringify({ shown: root.querySelector('input').value, value: cell.value, serverValue: cell.serverValue, dirty: cell.dirty }); })()`));
   // The next Enter in the cell: dirty, it would write the old value back.
-  await eval_(`(() => { const root = $cell('1', 'email'); root.querySelector('input').focus(); Alpine.$data(root).onEnter(); return true; })()`);
+  await eval_(`(() => { const root = $cell('1', 'email'); root.querySelector('input').focus(); (window.wireEditableCells?.state ?? Alpine.$data)(root).onEnter(); return true; })()`);
   await sleep(300);
   await settled('email');
   const escWrites = JSON.parse(await eval_('JSON.stringify(__net.writes)'));
@@ -212,8 +212,8 @@ try {
   const role3 = role2 === 'admin' ? 'viewer' : 'admin';
   const reverted = JSON.parse(await eval_(`(async () => {
     const root = $cell('1', 'role');
-    const list = Alpine.$data(root.querySelector('[x-data^="wireSearchableSelect"]'));
-    const cell = Alpine.$data(root);
+    const list = (window.wireEditableCells?.state ?? Alpine.$data)(root.querySelector('[x-data^="wireSearchableSelect"]'));
+    const cell = (window.wireEditableCells?.state ?? Alpine.$data)(root);
     cell.change(${JSON.stringify(role3)});
     await new Promise((r) => setTimeout(r, 150));
     list.select('editor' === ${JSON.stringify(role3)} ? 'viewer' : 'editor');

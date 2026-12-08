@@ -138,7 +138,7 @@ try {
   })()`);
   check('phone: the native pick reaches the shared state', await waitFor(`(() => {
     const el = document.querySelector('button[aria-haspopup="listbox"]')?.closest('[x-data]');
-    return !! el && String(window.Alpine.$data(el).selected) === '2';
+    return !! el && String((window.wireEditableCells?.state ?? window.Alpine.$data)(el).selected) === '2';
   })()`));
 
   // ─── Desktop ─────────────────────────────────────────────────────────

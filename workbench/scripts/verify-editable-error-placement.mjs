@@ -52,10 +52,10 @@ const fail = (which) => eval_(`(async () => {
   const tops = () => [input, neighbour, plain].map((el) => el.getBoundingClientRect().top - row.getBoundingClientRect().top);
   const before = { tops: tops(), height: row.getBoundingClientRect().height, width: input.getBoundingClientRect().width };
 
-  await window.Alpine.$data(cell).commit('not a number');
+  await (window.wireEditableCells?.state ?? window.Alpine.$data)(cell).commit('not a number');
   await new Promise((r) => setTimeout(r, 1500));
 
-  const message = window.Alpine.$data(cell).$refs.error;
+  const message = (window.wireEditableCells?.state ?? window.Alpine.$data)(cell).$refs.error;
   const first = message.getBoundingClientRect();
 
   // A re-render morphs the row; the message has to come out of it the same.
@@ -87,7 +87,7 @@ const fail = (which) => eval_(`(async () => {
     shifts: after.tops.map((top, k) => Math.round((top - before.tops[k]) * 10) / 10),
   };
 
-  window.Alpine.$data(cell).error = null;
+  (window.wireEditableCells?.state ?? window.Alpine.$data)(cell).error = null;
   await new Promise((r) => setTimeout(r, 300));
 
   return JSON.stringify({ ...result, restored: Math.abs(row.getBoundingClientRect().height - before.height) <= 0.5 });

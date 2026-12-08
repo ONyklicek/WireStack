@@ -85,13 +85,13 @@ try {
     window.$q = (sel) => document.querySelector(sel);
     window.$qa = (sel) => [...document.querySelectorAll(sel)];
     window.tbody = () => $q('tbody[x-data^="wireRecordActions"]');
-    window.ctrl = () => Alpine.$data(tbody());
+    window.ctrl = () => (window.wireEditableCells?.state ?? Alpine.$data)(tbody());
     window.rows = () => [...($q('tbody[x-data]') ?? $q('table tbody')).children].filter(el => el.matches('tr[data-row-key]'));
     window.key = (i) => rows()[i].dataset.rowKey;
     window.cell = (i) => rows()[i].querySelector('[data-testid="table-cell-name"]');
     window.clickRow = (i) => cell(i).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
     window.fireKey = (el, key, opts) => el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...(opts||{}) }));
-    window.sel = () => Alpine.$data($q('[data-selection-root]'));
+    window.sel = () => (window.wireEditableCells?.state ?? Alpine.$data)($q('[data-selection-root]'));
     window.vis = (el) => !!el && el.getClientRects().length > 0;
     window.cancelModal = () => $qa('button').find(b => ['Cancel','Zrušit'].includes(b.innerText.trim()))?.click();
     true;
@@ -689,7 +689,7 @@ try {
   })`));
   await drag([`rows()[1].querySelector('[data-select-cell]')`, `rows()[4].querySelector('[data-select-cell]')`]);
   await sleep(500);
-  const sortSwept = await eval_(`Alpine.$data($q('[data-selection-root]')).selected.length`);
+  const sortSwept = await eval_(`(window.wireEditableCells?.state ?? Alpine.$data)($q('[data-selection-root]')).selected.length`);
   check('the sweep coexists with sortable: checkbox-column drag selects, handles stay',
     sortableState.handles && sortableState.selectable && sortSwept === 4,
     JSON.stringify({ ...sortableState, swept: sortSwept }));
@@ -781,7 +781,7 @@ try {
     const el = help();
     if (! el) return null;
     return JSON.stringify({
-      mac: Alpine.$data(el.querySelector('[data-testid=shortcut-help]')).mac,
+      mac: (window.wireEditableCells?.state ?? Alpine.$data)(el.querySelector('[data-testid=shortcut-help]')).mac,
       sections: [...el.querySelectorAll('[data-testid=shortcut-help] section h4')].map(h => h.textContent.trim()),
       keys: [...el.querySelectorAll('[data-testid=shortcut-help] kbd')].map(k => k.textContent.trim()),
     });

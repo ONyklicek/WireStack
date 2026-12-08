@@ -4,6 +4,18 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- **An editable table cell starts on the first event inside it, not with the page.** A text, select, toggle
+  or checkbox cell arrives as `x-ignore data-cell-deferred` markup showing what the server rendered, and
+  becomes a `wireEditableCell` on the first press, focus, click, key, `input` or `change` inside it (one
+  capture-phase listener per event for the whole page, core `editable/deferred.js`), or when a fill writes
+  into it. The control's own state survives the start, so a checkbox clicked from code or a field filled by
+  a script or a password manager keeps what the event carried. A cell that has not started has no state:
+  controllers ask `cellState()`, and code outside the bundles `window.wireEditableCells.state(el)`, never
+  `Alpine.$data(el)`, which answers with the enclosing component. Measured on a 104-row editable page in an
+  application: load 2 322 → 1 849 ms and 1 118 → 703 ms of main-thread long tasks.
+
 ## [2.11.10]
 
 ### Fixed

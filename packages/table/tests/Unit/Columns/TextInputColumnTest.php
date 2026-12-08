@@ -505,7 +505,8 @@ it('keeps an editable cell to its value and four directives', function () {
     // thousands: the spinner, check and message live in the column's template
     // and the input is bound from the controller (see wireEditableCell). Was
     // ~2 kB and seventeen directives a cell before that. No `wire:` attribute
-    // either: each one costs Livewire a sibling walk per cell at start-up.
-    expect($directives[1])->toBe(['x-data', ':data-error-lines'])
+    // either: each one costs Livewire a sibling walk per cell at start-up. And
+    // `x-ignore`: the cell starts on the first event (core editable/deferred.js).
+    expect($directives[1])->toBe(['x-ignore', 'x-data', ':data-error-lines'])
         ->and(strlen($html))->toBeLessThan(950);
 });

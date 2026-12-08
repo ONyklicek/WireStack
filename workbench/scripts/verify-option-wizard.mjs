@@ -87,8 +87,8 @@ try {
     window.$qa = (sel) => [...document.querySelectorAll(sel)];
     window.tid = (name) => $q('[data-testid="' + name + '"]');
     window.shown = (el) => !!el && el.offsetParent !== null;
-    window.wizardData = () => Alpine.$data(tid('wizard'));
-    window.footerData = () => Alpine.$data(tid('select-create-next'));
+    window.wizardData = () => (window.wireEditableCells?.state ?? Alpine.$data)(tid('wizard'));
+    window.footerData = () => (window.wireEditableCells?.state ?? Alpine.$data)(tid('select-create-next'));
     window.labelInput = () => $q('[role="dialog"] input[type="text"], [role="dialog"] input:not([type])');
     window.setInput = (el, value) => { el.value = value; el.dispatchEvent(new Event('input', { bubbles: true })); };
     window.trigger = () => $qa('button[aria-haspopup="listbox"]')[0];

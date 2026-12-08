@@ -87,7 +87,7 @@ try {
   // ── CheckboxColumn ────────────────────────────────────────────────────
   await eval_(`
     window.box = () => rowFor('Brand guidelines').querySelector('[data-testid="table-editable-is_published"]');
-    window.boxData = () => Alpine.$data(box());
+    window.boxData = () => (window.wireEditableCells?.state ?? Alpine.$data)(box());
     // Read the row back by its record key rather than by scanning forward from
     // the title: the cell markup sits well past it, and a distance-bounded match
     // silently returns null instead of failing.

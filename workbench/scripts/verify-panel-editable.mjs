@@ -82,7 +82,7 @@ try {
   const helpers = `
     window.$q = (sel) => document.querySelector(sel);
     window.root = (name) => $q('[data-testid="panel-editable-'+name+'"]');
-    window.data = (name) => Alpine.$data(root(name));
+    window.data = (name) => (window.wireEditableCells?.state ?? Alpine.$data)(root(name));
     window.freshValue = async (name) => {
       const html = await fetch('${url}', { headers: { 'X-Requested-With': 'fetch' } }).then(r => r.text());
       const re = new RegExp('data-testid="panel-editable-'+name+'"[\\\\s\\\\S]{0,400}?data-server-value="([^"]*)"');

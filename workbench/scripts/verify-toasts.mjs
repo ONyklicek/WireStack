@@ -71,7 +71,7 @@ try {
     window.$qa = (sel) => [...document.querySelectorAll(sel)];
     window.containerFor = (needle) => $qa('[x-data]')
       .find(el => (el.getAttribute('x-data')||'').includes('toasts:') && (el.getAttribute('x-data')||'').includes(needle));
-    window.dataFor = (needle) => Alpine.$data(containerFor(needle));
+    window.dataFor = (needle) => (window.wireEditableCells?.state ?? Alpine.$data)(containerFor(needle));
     window.clickBtn = (text) => {
       const b = $qa('button').find(x => x.innerText.trim() === text || x.innerText.trim().startsWith(text));
       if (b) { b.click(); return true; } return false;

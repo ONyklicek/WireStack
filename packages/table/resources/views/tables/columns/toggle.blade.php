@@ -12,8 +12,12 @@
     $wireKey = "tgl-{$recordKey}-{$columnName}";
 @endphp
 
+{{-- x-ignore + data-cell-deferred: the cell becomes a component on the first
+     event inside it, not with the page (core editable/deferred.js), so until
+     then everything it shows is drawn here from the record. --}}
 <div
     id="wc-{{ $wireKey }}"
+    x-ignore data-cell-deferred
     x-data="wireEditableCell({
         island: 'data-region',
         value: {{ $state ? 'true' : 'false' }},

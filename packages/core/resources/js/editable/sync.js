@@ -1,9 +1,11 @@
+import { cellState } from './deferred'
+
 /**
  * The server→client channel of an inline-editable cell.
  *
  * Every editable surface — a table's text/select/toggle column, a panel entry —
- * mounts `wireEditableCell` on a root carrying `wire:ignore.self`, so a Livewire
- * morph cannot stomp the optimistic state it holds mid-edit. Livewire honours
+ * mounts `wireEditableCell` on a root the morph ignores (`__livewire_ignore_self`),
+ * so a Livewire morph cannot stomp the optimistic state it holds mid-edit. Livewire honours
  * that by leaving the element's OWN attributes alone (`childrenOnly()` in its
  * morph hook) while still morphing its children. So the two things the server
  * has to keep telling the cell — the value it now holds, and the optimistic-lock
@@ -41,10 +43,4 @@ export const serverValueOf = (el) => syncNodeOf(el)?.dataset?.serverValue ?? ''
  * cell that has no component — a plain, non-editable cell the fill handle passes
  * over.
  */
-export const versionOf = (el) => {
-    try {
-        return (window.Alpine.$data(el)?.recordVersion ?? syncNodeOf(el)?.dataset?.recordVersion) || null
-    } catch (e) {
-        return syncNodeOf(el)?.dataset?.recordVersion || null
-    }
-}
+export const versionOf = (el) => (cellState(el)?.recordVersion ?? syncNodeOf(el)?.dataset?.recordVersion) || null

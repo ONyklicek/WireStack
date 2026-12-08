@@ -67,7 +67,7 @@ try {
   };
   // The combobox of the n-th select on the page, and its own touch sheet.
   const root = (n) => `document.querySelectorAll('[data-testid="select-trigger"]')[${n}].closest('[x-data]')`;
-  const data = (n) => `Alpine.$data(${root(n)})`;
+  const data = (n) => `(window.wireEditableCells?.state ?? Alpine.$data)(${root(n)})`;
   const sheetOf = (n) => `[...document.querySelectorAll('[data-testid="select-touch-sheet"]')][${n}]`;
   const visible = (expr) => eval_(`(() => { const el = ${expr}; return !! el && el.getClientRects().length > 0; })()`);
   const stateOf = (name) => eval_(`(() => {

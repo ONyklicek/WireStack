@@ -114,7 +114,7 @@ try {
     await $wireHost().call('updateTableCell', key, col, ${JSON.stringify(soloValue)}, null);
     await new Promise(r => setTimeout(r, 600));
     stop && stop();
-    const after = Alpine.$data($cell());
+    const after = (window.wireEditableCells?.state ?? Alpine.$data)($cell());
     return JSON.stringify({
       rendered,
       rows: $rows(),

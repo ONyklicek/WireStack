@@ -69,7 +69,7 @@ try {
     window.$q = (sel) => document.querySelector(sel);
     window.$qa = (sel) => [...document.querySelectorAll(sel)];
     window.wizardRoot = () => $qa('[x-data]').find(el => (el.getAttribute('x-data')||'').includes('wizard:'));
-    window.wizardData = () => Alpine.$data(wizardRoot());
+    window.wizardData = () => (window.wireEditableCells?.state ?? Alpine.$data)(wizardRoot());
     window.visibleText = () => wizardRoot().innerText;
     window.stepButtons = () => $qa('ol button');
     window.nextBtn = () => $qa('button').find(b => b.innerText.trim().startsWith('Next') || b.innerText.trim().startsWith('Další'));

@@ -66,7 +66,7 @@ const consoleErrors = [];
 const helpers = `
   window.cell = (col, row = 0) =>
     document.querySelectorAll('[data-testid="table-editable-'+col+'"]')[row];
-  window.state = (col, row = 0) => Alpine.$data(cell(col, row));
+  window.state = (col, row = 0) => (window.wireEditableCells?.state ?? Alpine.$data)(cell(col, row));
   window.sync = (col, row = 0) => cell(col, row).querySelector('[data-cell-sync]');
   window.liveRoot = () => [...document.querySelectorAll('[x-data]')]
     .find(el => (el.getAttribute('x-data') || '').includes('wireTableLive'));

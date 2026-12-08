@@ -66,7 +66,7 @@ try {
 
     // A cell that really commits: its Alpine data exposes commit().
     window.$cell = () => Array.from(document.querySelectorAll('[data-record-key][data-column-name]'))
-      .find((c) => typeof (window.Alpine.$data(c) || {}).commit === 'function');
+      .find((c) => typeof ((window.wireEditableCells?.state ?? window.Alpine.$data)(c) || {}).commit === 'function');
     true;
   `);
 
@@ -90,11 +90,11 @@ try {
     const cell = window.$cell();
     window.__wire = [];
 
-    await window.Alpine.$data(cell).commit('driver-wrote-this@example.test');
+    await (window.wireEditableCells?.state ?? window.Alpine.$data)(cell).commit('driver-wrote-this@example.test');
     await new Promise((r) => setTimeout(r, 1500));
 
     return JSON.stringify({
-      value: window.Alpine.$data(cell).serverValue,
+      value: (window.wireEditableCells?.state ?? window.Alpine.$data)(cell).serverValue,
       wire: window.__wire,
     });
   })()`);

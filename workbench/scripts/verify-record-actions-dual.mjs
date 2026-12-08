@@ -85,7 +85,7 @@ try {
       window.$qa = (s) => [...document.querySelectorAll(s)];
       const tbody = $qa('[x-data]').find(el => (el.getAttribute('x-data')||'').includes('wireRecordActions'));
       if (!tbody) return { ok: false };
-      const data = Alpine.$data(tbody);
+      const data = (window.wireEditableCells?.state ?? Alpine.$data)(tbody);
 
       // Ground-truth sink: record every openActionModal that actually commits.
       window.__calls = [];

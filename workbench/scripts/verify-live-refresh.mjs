@@ -96,7 +96,7 @@ try {
       const el = cell(col, row);
       return el?.matches('[data-server-value]') ? el : el?.querySelector('[data-server-value]');
     };
-    window.state = (col, row = 0) => Alpine.$data(cell(col, row));
+    window.state = (col, row = 0) => (window.wireEditableCells?.state ?? Alpine.$data)(cell(col, row));
     window.serverValue = (col, row = 0) => sync(col, row)?.dataset.serverValue ?? null;
     window.recordKey = (col, row = 0) => cell(col, row)?.dataset.recordKey ?? null;
     window.type = async (col, text, row = 0) => {

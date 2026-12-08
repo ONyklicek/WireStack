@@ -87,7 +87,7 @@ try {
   const booted = await eval_(`(() => {
     const root = [...document.querySelectorAll('[x-data]')].find(e => e.getAttribute('x-data').includes('wireMarkdownEditor'));
     if (!root) return { found: false };
-    const d = window.Alpine.$data(root);
+    const d = (window.wireEditableCells?.state ?? window.Alpine.$data)(root);
     return { found: true, tab: d.tab, hasRender: typeof d.renderMd === 'function' };
   })()`);
   check('Alpine initialises the markdown component (the factory is registered)',
@@ -96,7 +96,7 @@ try {
   // Type markdown that carries raw HTML, switch to Preview, read what rendered.
   const preview = await eval_(`(() => {
     const root = [...document.querySelectorAll('[x-data]')].find(e => e.getAttribute('x-data').includes('wireMarkdownEditor'));
-    const d = window.Alpine.$data(root);
+    const d = (window.wireEditableCells?.state ?? window.Alpine.$data)(root);
     d.content = '## Nadpis\\n\\n**tučně** a [odkaz](https://example.com) plus <img src=x onerror=alert(1)>';
     d.tab = 'preview';
     return new Promise(r => setTimeout(() => {
@@ -118,7 +118,7 @@ try {
   const rich = await eval_(`(() => {
     const root = [...document.querySelectorAll('[x-data]')].find(e => e.getAttribute('x-data').includes('wireRichEditor'));
     if (!root) return { found: false };
-    const d = window.Alpine.$data(root);
+    const d = (window.wireEditableCells?.state ?? window.Alpine.$data)(root);
     return {
       found: true,
       initialised: typeof d.insertLink === 'function',

@@ -23,7 +23,11 @@
 {{-- Optimistic value + rollback + optimistic-lock conflict handling + poll sync
      all live in the shared wireEditableCell component; this cell adds live
      validation, save-on-blur/enter, escape-to-revert and prefix/suffix chrome. --}}
+{{-- x-ignore + data-cell-deferred: the cell becomes a component on the first
+     event inside it, not with the page (core editable/deferred.js), so until
+     then everything it shows is drawn here from the record. --}}
 <div id="wc-{{ $wireKey }}"
+     x-ignore data-cell-deferred
      x-data="wireEditableCell({
         island: 'data-region',
         value: {{ $valueJson }},

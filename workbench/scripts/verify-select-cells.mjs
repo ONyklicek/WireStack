@@ -61,7 +61,7 @@ try {
   await waitFor(`(${openPanel}).querySelectorAll('[role=option] [data-testid^=select-option-]').length === 1`).catch(() => {});
   check('the search narrows the list', (await eval_(`(${openPanel}).querySelectorAll('[data-testid^=select-option-]').length`)) === 1);
   await eval_(`(${openPanel}).querySelector('[data-testid=select-option-done]').click()`);
-  await waitFor(`Alpine.$data(${cellOf(firstId, 'status')}).saving === false && ${writes}.length === 1`).catch(() => {});
+  await waitFor(`(window.wireEditableCells?.state ?? Alpine.$data)(${cellOf(firstId, 'status')}).saving === false && ${writes}.length === 1`).catch(() => {});
   await sleep(300);
   check('a pick writes through updateTableCell', JSON.stringify(await eval_(writes)) === JSON.stringify([{ column: 'status', value: 'done' }]), JSON.stringify(await eval_(writes)));
   check('…and the database holds it', sql(`select status from tasks where id = ${firstId}`) === 'done');
@@ -77,7 +77,7 @@ try {
 
   // ── Refused on the server ─────────────────────────────────────────────
   const refused = await eval_(`(async () => {
-    const cell = Alpine.$data(${cellOf(firstId, 'status')});
+    const cell = (window.wireEditableCells?.state ?? Alpine.$data)(${cellOf(firstId, 'status')});
     await cell.commit('forged');
     return { value: cell.value, error: cell.error };
   })()`);
@@ -108,7 +108,7 @@ try {
   await sleep(400);
   check('closing the list writes the list once', JSON.stringify(await eval_(writes)) === JSON.stringify([{ column: 'labels', value: ['bug', 'docs'] }]), JSON.stringify(await eval_(writes)));
   check('…and the database holds it', sql(`select labels from tasks where id = ${firstId}`) === '["bug","docs"]', sql(`select labels from tasks where id = ${firstId}`));
-  check('the cell does not read as unsaved afterwards', (await eval_(`Alpine.$data(${cellOf(firstId, 'labels')}).dirty`)) === false);
+  check('the cell does not read as unsaved afterwards', (await eval_(`(window.wireEditableCells?.state ?? Alpine.$data)(${cellOf(firstId, 'labels')}).dirty`)) === false);
 
   // ── Native ─────────────────────────────────────────────────────────────
   await eval_(`${writes}.length = 0`);

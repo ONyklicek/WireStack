@@ -51,7 +51,9 @@ test('one module owns where a cell version lives and how it is read', function (
     expect($source('editable/sync.js'))
         ->toContain('export const syncNodeOf')
         ->toContain('export const versionOf')
-        ->toContain('window.Alpine.$data(el)?.recordVersion ?? syncNodeOf(el)?.dataset?.recordVersion');
+        // `cellState`, not `Alpine.$data`: a cell that has not started yet has
+        // no state, and `$data` would answer with the enclosing component's.
+        ->toContain('cellState(el)?.recordVersion ?? syncNodeOf(el)?.dataset?.recordVersion');
 
     // The fill grid's half of this — it re-exports `versionOf` rather than
     // re-deriving it — moved with the controller into wire-table's own bundle

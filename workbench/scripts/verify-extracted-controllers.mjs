@@ -28,7 +28,7 @@ const visit = async (slug) => {
   await waitFor(`typeof Alpine !== 'undefined' && typeof Livewire !== 'undefined' && !! document.querySelector('[x-data]')`, { timeout: 15000 });
   await eval_(`
     window.root = (name) => document.querySelector('[x-data^="' + name + '"]');
-    window.data = (name) => Alpine.$data(root(name));
+    window.data = (name) => (window.wireEditableCells?.state ?? Alpine.$data)(root(name));
     window.wire = () => Livewire.all()[0].$wire;
     true;
   `);

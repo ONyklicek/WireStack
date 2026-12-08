@@ -173,7 +173,7 @@ try {
   const restored = await waitFor(`document.querySelectorAll('[data-testid="table-row"]').length === ${before}`, { timeout: 8000 });
   check('clearing the search brings the rows back', !! restored, `${await rowCount()} of ${before}`);
 
-  const alive = await eval_(`(() => { try { window.Alpine.$data(document.querySelector('[data-testid="workspace-nav"]')); return 'ok'; } catch (e) { return String(e.message ?? e); } })()`);
+  const alive = await eval_(`(() => { try { (window.wireEditableCells?.state ?? window.Alpine.$data)(document.querySelector('[data-testid="workspace-nav"]')); return 'ok'; } catch (e) { return String(e.message ?? e); } })()`);
   check('Alpine is still alive after the hop', alive === 'ok', alive);
 
   // ── 6. And on to the third resource ──────────────────────────────────────

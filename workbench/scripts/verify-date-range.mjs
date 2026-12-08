@@ -39,7 +39,7 @@ try {
     window.trigger = (end) => document.querySelector(
       '[data-testid="form-datetime-data.valid_' + end + '-trigger"]'
     );
-    window.picker = (end) => Alpine.\$data(trigger(end).closest('[x-data]'));
+    window.picker = (end) => (window.wireEditableCells?.state ?? Alpine.\$data)(trigger(end).closest('[x-data]'));
     true;
   `);
 

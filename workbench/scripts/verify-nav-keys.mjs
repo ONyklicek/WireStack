@@ -61,7 +61,7 @@ try {
   // to keep every Escape, so the drawer could not be closed from the field —
   // which is where forty Tabs happened to leave the caret.
   await eval_(`(() => { const f = document.querySelector('[data-testid="admin-nav-filter"]'); f.focus(); f.value = 'zz'; f.dispatchEvent(new Event('input', { bubbles: true })); })()`);
-  await waitFor(`Alpine.$data(document.querySelector('[data-testid="admin-sidebar"]')).query === 'zz'`);
+  await waitFor(`(window.wireEditableCells?.state ?? Alpine.$data)(document.querySelector('[data-testid="admin-sidebar"]')).query === 'zz'`);
   await key('Escape', 'Escape', 27);
   await sleep(200);
   const afterClear = await eval_(`JSON.stringify({ open: Alpine.store('wireAdmin').mobile, query: document.querySelector('[data-testid="admin-nav-filter"]').value })`).then(JSON.parse);

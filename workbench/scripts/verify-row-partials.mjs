@@ -98,7 +98,7 @@ try {
     chrome.__witness = 'chrome';
 
     const cell = window.$cellIn(rows[0]);
-    const alpine = window.Alpine.$data(cell.closest('[data-record-key]'));
+    const alpine = (window.wireEditableCells?.state ?? window.Alpine.$data)(cell.closest('[data-record-key]'));
 
     // A value this run has not written before, so a leftover from the last run
     // cannot pass for a fresh morph — and an address, because the cell this
@@ -127,8 +127,8 @@ try {
       syncAfter: after[0].querySelector('[data-server-value]')?.getAttribute('data-server-value') ?? null,
       otherRowWitness: after[1].__witness ?? null,
       chromeWitness: chrome.__witness ?? null,
-      cellStillAlive: typeof window.Alpine.$data(after[0].querySelector('[data-record-key]'))?.commit === 'function',
-      serverValue: window.Alpine.$data(after[0].querySelector('[data-record-key]'))?.serverValue ?? null,
+      cellStillAlive: typeof (window.wireEditableCells?.state ?? window.Alpine.$data)(after[0].querySelector('[data-record-key]'))?.commit === 'function',
+      serverValue: (window.wireEditableCells?.state ?? window.Alpine.$data)(after[0].querySelector('[data-record-key]'))?.serverValue ?? null,
     });
   })()`);
 

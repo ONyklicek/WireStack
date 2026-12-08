@@ -48,7 +48,7 @@ const mouse = (type, x, y, buttons = 1) => page('Input.dispatchMouseEvent', {
 try {
   await eval_(`
     window.root = document.querySelector('[x-data*="wireSortable"]');
-    window.d = Alpine.$data(root);
+    window.d = (window.wireEditableCells?.state ?? Alpine.$data)(root);
     window.body = () => root.querySelector('table > tbody');
     window.direct = () => [...body().children];
     window.records = () => direct().filter((tr) => tr.matches('tr[data-row-key]'));
