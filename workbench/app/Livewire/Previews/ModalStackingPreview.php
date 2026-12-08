@@ -92,6 +92,8 @@ class ModalStackingPreview extends Component
                     // (depth 1) action modal — must render ABOVE this modal, not behind.
                     Select::make('assignee')->searchable()
                         ->options(fn () => $this->customerOptions())->placeholder('— nobody —')
+                        // A phone's touch sheet, opened from inside a stacked modal.
+                        ->touchOnMobile()
                         ->createOptionForm([TextInput::make('name')->required()])
                         ->createOptionUsing(function (array $data) {
                             $name = trim((string) ($data['name'] ?? '')) ?: 'New assignee';

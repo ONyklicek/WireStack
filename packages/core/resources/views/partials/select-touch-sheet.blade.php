@@ -25,12 +25,14 @@
     x-transition.opacity.duration.150ms
     @click="open = false; activeIndex = -1"
     data-sheet-backdrop
+    x-sheet-layer
     class="{{ MobileSheet::BACKDROP }} {{ MobileSheet::showBelow($mobileBreakpoint) }}"
 ></div>
 
 <div
     x-show="open"
     x-cloak
+    x-sheet-layer
     x-trap.noscroll.noautofocus="open && touchNow"
     role="dialog"
     aria-modal="true"

@@ -188,6 +188,70 @@ try {
     check(`[${slug}] is hit-testable`, pagePanel.found && pagePanel.hitInside === true);
   }
 
+  // ---- 4. the same select as a phone's sheet, inside the stacked modal -------
+  // Below the breakpoint the panel is a bottom sheet with a backdrop of its
+  // own, both teleported to <body>. Their `z-50` class alone put them behind
+  // the depth-1 modal (z 60): the sheet could not be seen or tapped, and the
+  // backdrop dimmed nothing.
+  const poll = async (expr, ms = 6000) => {
+    const until = Date.now() + ms;
+    while (Date.now() < until) {
+      if (await eval_(expr)) return true;
+      await sleep(100);
+    }
+    return false;
+  };
+
+  await page('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await page('Page.navigate', { url: `${base}/actions-modal-stacking` });
+  await poll(`!!window.Livewire && document.readyState === 'complete'`);
+  await eval_(helpers);
+  await eval_(`byWire('stackBasic').click()`);
+  await poll(`!!(byText('Add internal note') || byWire('stackNote'))`);
+  await eval_(`(byText('Add internal note') || byWire('stackNote')).click()`);
+  check('[phone] the nested action modal opens', await poll(`!!fixedChild('Add note')`));
+
+  await eval_(`fixedChild('Add note').querySelector('[data-testid="select-trigger"]').click()`);
+  const sheetShown = `(() => {
+    const sheet = $qa('[data-testid="select-touch-sheet"]').find(s => getComputedStyle(s).display !== 'none');
+    const backdrop = sheet?.previousElementSibling?.matches('[data-sheet-backdrop]') ? sheet.previousElementSibling : null;
+    return !! sheet && !! backdrop && sheet.getBoundingClientRect().top < innerHeight - 100;
+  })()`;
+  const opened = await poll(sheetShown);
+  await sleep(400); // the sheet's slide-up transition
+  await shot('04-select-sheet-in-stacked-modal-phone');
+
+  const sheet = await eval_(`(() => {
+    const p = $qa('[data-testid="select-touch-sheet"]').find(s => getComputedStyle(s).display !== 'none');
+    // The sheet's own backdrop, beside it — not the modal's, which wears the
+    // same marker for its own sheet gesture.
+    const backdrop = p?.previousElementSibling?.matches('[data-sheet-backdrop]') ? p.previousElementSibling : null;
+    const opt = p && [...p.querySelectorAll('*')].find(o => o.children.length === 0 && (o.innerText||'').includes('Turing'));
+    if (!p || !opt || !backdrop) return { found: false };
+    const modal = fixedChild('Add note');
+    const hit = hitAt(opt, 8);
+    // The backdrop's own top strip, above the sheet: a tap there must close
+    // the sheet, so it must land on the backdrop and not on the modal.
+    const top = document.elementFromPoint(195, 20);
+    return {
+      found: true,
+      sheetZ: parseInt(getComputedStyle(p).zIndex, 10),
+      backdropZ: parseInt(getComputedStyle(backdrop).zIndex, 10),
+      modalZ: parseInt(getComputedStyle(modal).zIndex, 10),
+      optionHit: hit ? opt.contains(hit) : false,
+      topHitsBackdrop: top === backdrop,
+    };
+  })()`);
+
+  check('[phone] the select opens as a sheet inside the stacked modal', opened && sheet.found);
+  check(
+    '[phone] the sheet and its backdrop outrank the modal',
+    sheet.found && sheet.sheetZ > sheet.modalZ && sheet.backdropZ > sheet.modalZ,
+    sheet.found ? `sheet z=${sheet.sheetZ}, backdrop z=${sheet.backdropZ}, modal z=${sheet.modalZ}` : '',
+  );
+  check('[phone] an option in the sheet takes the tap', sheet.found && sheet.optionHit === true);
+  check('[phone] the backdrop above the sheet takes the tap, not the modal', sheet.found && sheet.topHitsBackdrop === true);
+
   console.log(`\nscreenshots: ${shotDir}`);
 } catch (e) {
   console.error('DRIVER ERROR', e);

@@ -1,6 +1,7 @@
 import { computePosition, autoUpdate, flip, shift, offset, size } from '@floating-ui/dom'
 import { registerScrollLock } from './scroll-lock.js'
 import { registerSheetGesture } from './sheet.js'
+import { layerAbove, registerSheetLayer } from './support/layer.js'
 import { registerDeadMorphGuard } from './support/dead-morph.js'
 import { registerCancelledTransitionGuard } from './support/cancelled-transition.js'
 
@@ -22,45 +23,6 @@ import wireSearchableSelect from './select/controller'
  * with Floating UI. autoUpdate keeps them aligned through scroll/resize/layout
  * shifts until they close.
  */
-
-/**
- * How far a teleported panel sits above the surface that owns its trigger.
- * Deliberately +1, not +10: it must clear its own modal without ever reaching
- * the next modal depth (ModalStack::Z_INDEX_STEP), so a modal opened on top of
- * an open panel still covers it.
- */
-const LAYER_OFFSET = 1
-
-/**
- * The z-index a panel needs to clear the surface its `reference` lives in, or
- * null when the trigger sits on the page itself (no explicit layer → the view's
- * own `z-50` class is right).
- *
- * Teleporting to <body> is what lets a panel escape an ancestor's overflow, but
- * it also means the panel competes in the ROOT stacking context rather than its
- * trigger's local one — the wrapper the panel lands in is `position: static`, so
- * it establishes no stacking context of its own. A panel inside a stacked action
- * modal therefore renders *behind* it: the panel's `z-50` class loses to the
- * modal's `ModalStack::zIndexForDepth()` inline z-index (60 at depth 1).
- *
- * Takes the OUTERMOST explicit z-index on the trigger's ancestor chain, not the
- * nearest: the nearest match for a trigger inside a modal's sticky header would
- * be that header's `z-10`, which would pin the panel under the modal itself.
- * Only the root-level layer is comparable to where the panel actually lands.
- */
-const layerAbove = (reference) => {
-    let layer = null
-
-    for (let el = reference.parentElement; el && el !== document.body; el = el.parentElement) {
-        const z = parseInt(getComputedStyle(el).zIndex, 10)
-
-        if (! Number.isNaN(z)) {
-            layer = z
-        }
-    }
-
-    return layer === null ? null : layer + LAYER_OFFSET
-}
 
 /**
  * Position `floating` next to `reference` and keep it there until cleanup.
@@ -184,9 +146,12 @@ export const floatingAnchor = (reference, floating, config = {}) => {
     const startFloating = () => {
         if (isSheet()) {
             // A bottom sheet is viewport-pinned by its own `max-sm:` classes, so
-            // hand every inline style back — including the layer, which the sheet's
-            // own z-index class owns.
-            Object.assign(floating.style, { position: '', top: '', left: '', maxHeight: '', maxWidth: '', overflowY: '', minWidth: '', width: '', zIndex: '' })
+            // hand every inline style back — all but the layer: a sheet opened
+            // from a stacked modal must still clear it, as its backdrop does
+            // (`x-sheet-layer`). On the page itself the class keeps it.
+            const resolved = layerAbove(reference)
+            Object.assign(floating.style, { position: '', top: '', left: '', maxHeight: '', maxWidth: '', overflowY: '', minWidth: '', width: '' })
+            floating.style.zIndex = (resolved !== null && resolved > floorZ) ? `${resolved}` : ''
             panelZ = null
 
             return
@@ -1164,6 +1129,7 @@ const registerWireCoreDropdown = () => {
     // forms and table include `wire-core::partials.searchable-select`.
     window.Alpine.data('wireSearchableSelect', wireSearchableSelect)
     registerSheetGesture(window.Alpine)
+    registerSheetLayer(window.Alpine)
     registerFocusTrap(window.Alpine)
     registerScrollLock(window.Alpine)
     // Every page loads this bundle, so the one guard over every component lives here.
