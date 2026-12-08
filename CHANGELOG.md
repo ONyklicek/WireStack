@@ -11,6 +11,12 @@ All notable changes to the Wire ecosystem will be documented in this file.
   often arrives from JSON — compared equal, and their rows came out in whatever order the sort left them,
   on a page boundary sometimes on the wrong page. Whole numbers are now compared exactly, digit strings longer
   than an int included; only a decimal or an exponent is compared as a float.
+- **A row from a custom data source with no native row behind it reaches actions with its attributes.** A
+  record may answer `unwrap()` with null when its source has nothing native to give. The list drew such a row
+  from the record itself, but a lookup by key — the row action that was clicked, its prefilled form, the
+  selection lock of a row on another page — built a model from that null and got one with no attributes: the
+  form opened empty, the action saw blank fields, and a row whose selection is withheld could still be ticked.
+  The lookup now reads the record itself when there is nothing to unwrap.
 
 ## [2.11.5]
 

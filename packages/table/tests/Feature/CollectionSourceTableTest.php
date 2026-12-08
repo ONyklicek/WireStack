@@ -2,11 +2,19 @@
 
 declare(strict_types=1);
 
+use Illuminate\Contracts\Pagination\CursorPaginator;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Support\Collection;
 use Livewire\Component;
 use Livewire\Livewire;
 use NyonCode\WireCore\Actions\Action;
 use NyonCode\WireCore\Actions\BulkAction;
+use NyonCode\WireCore\Core\Capabilities\CapabilitySet;
+use NyonCode\WireCore\Core\Data\DataSource;
+use NyonCode\WireCore\Core\Data\PagingRequest;
+use NyonCode\WireCore\Core\Data\RecordContract;
+use NyonCode\WireCore\Core\Query\QueryPlan;
 use NyonCode\WireForms\Components\TextInput;
 use NyonCode\WireTable\Columns\TextColumn;
 use NyonCode\WireTable\Concerns\WithTable;
@@ -17,6 +25,7 @@ use NyonCode\WireTable\Filters\DateFilter;
 use NyonCode\WireTable\Filters\NumberRangeFilter;
 use NyonCode\WireTable\Filters\SelectFilter;
 use NyonCode\WireTable\Filters\TextFilter;
+use NyonCode\WireTable\Support\InactiveRow;
 use NyonCode\WireTable\Table;
 
 /*
@@ -332,4 +341,138 @@ it('ignores a row action for a key the source does not have', function () {
         ->call('executeTableAction', '99', 'greet');
 
     expect(CstPeople::$touched)->toBe([]);
+});
+
+/*
+ * A source whose records have no native row behind them: `unwrap()` answers
+ * null, which the contract allows. The list draws such a row from the contract
+ * itself, and every lookup by key has to do the same, or a row action, its
+ * prefilled form and the selection lock all see a model with no attributes.
+ */
+final class CstContractOnlyRecord implements RecordContract
+{
+    /** @param  array<string, mixed>  $row */
+    public function __construct(private array $row) {}
+
+    public function getKey(): int|string
+    {
+        return $this->row['id'];
+    }
+
+    public function get(string $path): mixed
+    {
+        return data_get($this->row, $path);
+    }
+
+    public function toArray(): array
+    {
+        return $this->row;
+    }
+
+    public function unwrap(): mixed
+    {
+        return null;
+    }
+}
+
+final class CstContractOnlySource implements DataSource
+{
+    private CollectionDataSource $rows;
+
+    public function __construct()
+    {
+        $this->rows = new CollectionDataSource(CstPeople::$rows);
+    }
+
+    public function paginate(QueryPlan $plan, PagingRequest $paging): LengthAwarePaginator|Paginator|CursorPaginator
+    {
+        return $this->rows->paginate($plan, $paging);
+    }
+
+    public function get(QueryPlan $plan): Collection
+    {
+        return $this->rows->get($plan);
+    }
+
+    public function chunk(QueryPlan $plan, int $size, callable $callback): void
+    {
+        $this->rows->chunk($plan, $size, $callback);
+    }
+
+    public function count(QueryPlan $plan): int
+    {
+        return $this->rows->count($plan);
+    }
+
+    public function resolveRecord(int|string $key): ?RecordContract
+    {
+        $found = $this->rows->resolveRecord($key);
+
+        return $found === null ? null : new CstContractOnlyRecord($found->toArray());
+    }
+
+    public function resolveRecords(array $keys): Collection
+    {
+        return $this->rows->resolveRecords($keys)->map(fn (RecordContract $found) => new CstContractOnlyRecord($found->toArray()));
+    }
+
+    public function capabilities(): CapabilitySet
+    {
+        return $this->rows->capabilities();
+    }
+
+    public function changeToken(QueryPlan $plan): ?string
+    {
+        return null;
+    }
+}
+
+class ContractOnlySourceTable extends Component
+{
+    use WithTable;
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->dataSource(new CstContractOnlySource)
+            ->columns([TextColumn::make('name'), TextColumn::make('team')])
+            ->actions([
+                Action::make('rename')
+                    ->form([TextInput::make('name')->required()])
+                    ->fillFormUsing(fn ($record) => ['name' => $record->name])
+                    ->action(function ($record, array $data): void {
+                        CstPeople::$touched = [$record->name.' -> '.$data['name']];
+                    }),
+            ])
+            ->selectable()
+            ->rowInactive(fn ($row) => $row->team === 'algo', fn (InactiveRow $row) => $row->selectable(false))
+            ->defaultSort('name')
+            ->paginated()
+            ->perPageOptions([2])
+            ->perPage(2);
+    }
+
+    public function render()
+    {
+        return $this->getTableProperty();
+    }
+}
+
+it('finds a row by key from the contract when the source has no native row to unwrap', function () {
+    Livewire::test(ContractOnlySourceTable::class)
+        ->call('openActionModal', '2', 'rename')
+        ->assertSet('tableState.modal.actions.0.data.name', 'Grace Hopper')
+        ->set('tableState.modal.actions.0.data.name', 'Grace B. Hopper')
+        ->call('submitActionModal')
+        ->assertHasNoErrors();
+
+    expect(CstPeople::$touched)->toBe(['Grace Hopper -> Grace B. Hopper']);
+});
+
+it('locks the selection of a row off the page when the source has no native row to unwrap', function () {
+    // Edsger (algo, inactive, selection withheld) sorts onto page 2, so the
+    // lock is decided from the source's lookup, not from the drawn page.
+    Livewire::test(ContractOnlySourceTable::class)
+        ->set('tableState.selection.records', ['4', '1'])
+        ->assertSet('tableState.selection.records', ['1']);
 });

@@ -419,7 +419,7 @@ trait CanSelectRecords
 
         if ($wanted !== []) {
             foreach ($table->getDataSource()->resolveRecords(array_map('strval', array_keys($wanted))) as $found) {
-                $record = CollectionRow::from($found->unwrap(), $primaryKey);
+                $record = CollectionRow::from($found->unwrap() ?? $found, $primaryKey);
                 $locked[(string) $record->{$primaryKey}] = $table->isRecordSelectionLocked($record);
             }
         }
