@@ -86,7 +86,7 @@
                     {{ __('wire-module-auth::messages.passkey_sign_in') }}
                 </x-wire::button>
 
-                <p x-show="error" x-text="error" x-cloak class="text-sm text-red-600 dark:text-red-400" data-testid="auth-passkey-error"></p>
+                <p x-show="error" x-text="error" x-cloak class="text-sm {{ \NyonCode\WireCore\Foundation\View\Palette::getStatusMessageClasses() }}" data-testid="auth-passkey-error"></p>
                 <p x-show="notice" x-text="notice" x-cloak class="text-sm text-gray-500 dark:text-gray-400" data-testid="auth-passkey-notice"></p>
             </div>
         @endif

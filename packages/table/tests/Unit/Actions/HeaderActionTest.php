@@ -79,3 +79,11 @@ it('caps badge display at 99+', function () {
 it('returns empty badge html when no badge', function () {
     expect(HeaderAction::make('test')->getBadgeHtml()->toHtml())->toBe('');
 });
+
+it('echoes the same toolbar button render() draws', function () {
+    $action = HeaderAction::make('import')->label('Import');
+
+    expect($action->toHtml())->not->toBe('')
+        ->toBe($action->render())
+        ->toContain('Import');
+});

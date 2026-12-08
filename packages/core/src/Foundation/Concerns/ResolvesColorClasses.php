@@ -8,6 +8,7 @@ use NyonCode\WireCore\Foundation\Colors\ButtonPalette;
 use NyonCode\WireCore\Foundation\Colors\ChartPalette;
 use NyonCode\WireCore\Foundation\Colors\NoticePalette;
 use NyonCode\WireCore\Foundation\Colors\SemanticPalette;
+use NyonCode\WireCore\Foundation\Colors\StatusPalette;
 use NyonCode\WireCore\Foundation\Colors\TextPalette;
 use NyonCode\WireCore\Foundation\Colors\TintPalette;
 use NyonCode\WireCore\Foundation\View\Palette;
@@ -35,6 +36,8 @@ use NyonCode\WireCore\Foundation\View\Palette;
  *   {@see TextPalette}    text that is only text — a value, a label, a link
  *   {@see NoticePalette}  a surface telling you something — alert banner, modal icon
  *   {@see ChartPalette}   a shape that *is* the value — bar, fill, live dot, progress
+ *   {@see StatusPalette}  chrome reporting a state — a rejected field, an unread count,
+ *                         a destructive control, a banner
  *
  * **This stays the one way to ask.** The palettes are where the rules live, not
  * a second vocabulary to call: two names for one answer is what this repository
@@ -170,5 +173,95 @@ trait ResolvesColorClasses
     public static function getRowHoverClasses(string $color): string
     {
         return TintPalette::rowHover($color);
+    }
+
+    /** @see ButtonPalette::solid() */
+    public static function getSolidButtonClasses(string $color): string
+    {
+        return ButtonPalette::solid($color);
+    }
+
+    /** @see StatusPalette::control() */
+    public static function getFieldStateClasses(string $color = 'danger'): string
+    {
+        return StatusPalette::control($color);
+    }
+
+    /** @see StatusPalette::border() */
+    public static function getFieldStateBorderClasses(string $color = 'danger'): string
+    {
+        return StatusPalette::border($color);
+    }
+
+    /** @see StatusPalette::within() */
+    public static function getFieldStateWithinClasses(string $color = 'danger'): string
+    {
+        return StatusPalette::within($color);
+    }
+
+    /** @see StatusPalette::ring() */
+    public static function getFieldStateRingClasses(string $color = 'danger'): string
+    {
+        return StatusPalette::ring($color);
+    }
+
+    /** @see StatusPalette::track() */
+    public static function getFieldStateTrackClasses(string $color = 'danger'): string
+    {
+        return StatusPalette::track($color);
+    }
+
+    /** @see StatusPalette::message() */
+    public static function getStatusMessageClasses(string $color = 'danger'): string
+    {
+        return StatusPalette::message($color);
+    }
+
+    /** @see StatusPalette::count() */
+    public static function getCountBadgeClasses(string $color = 'danger'): string
+    {
+        return StatusPalette::count($color);
+    }
+
+    /** @see StatusPalette::hoverText() */
+    public static function getDestructiveHoverClasses(string $color = 'danger'): string
+    {
+        return StatusPalette::hoverText($color);
+    }
+
+    /** @see StatusPalette::icon() */
+    public static function getDestructiveIconClasses(string $color = 'danger'): string
+    {
+        return StatusPalette::icon($color);
+    }
+
+    /** @see StatusPalette::hoverTint() */
+    public static function getDestructiveTintClasses(string $color = 'danger'): string
+    {
+        return StatusPalette::hoverTint($color);
+    }
+
+    /** @see StatusPalette::menuItem() */
+    public static function getDestructiveMenuItemClasses(string $color = 'danger'): string
+    {
+        return StatusPalette::menuItem($color);
+    }
+
+    /** @see StatusPalette::banner() and {@see StatusPalette::bannerStrong()} */
+    public static function getBannerClasses(string $color = 'warning', bool $strong = false): string
+    {
+        return $strong ? StatusPalette::bannerStrong($color) : StatusPalette::banner($color);
+    }
+
+    /** @see StatusPalette::bannerAction() */
+    public static function getBannerActionClasses(string $color = 'warning'): string
+    {
+        return StatusPalette::bannerAction($color);
+    }
+
+    /** @see StatusPalette::bannerLink() */
+    public static function getBannerLinkClasses(string $color = 'warning'): string
+    {
+        return StatusPalette::bannerLink($color);
     }
 }

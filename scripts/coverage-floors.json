@@ -1,8 +1,8 @@
 {
     "admin": 100,
     "boost": 100,
-    "core": 96,
-    "forms": 96,
+    "core": 97,
+    "forms": 97,
     "module-audit": 100,
     "module-auth": 100,
     "module-media": 100,
@@ -11,7 +11,7 @@
     "module-tenants": 100,
     "module-users": 100,
     "panels": 100,
-    "sortable": 97,
+    "sortable": 99,
     "suite": 100,
     "table": 95
 }

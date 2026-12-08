@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use NyonCode\WireCore\Foundation\Colors\StatusPalette;
 use NyonCode\WireCore\Foundation\Support\TextControl;
 
 /** Where this repository keeps its packages, from inside one of them. */
@@ -26,7 +27,7 @@ test('the base carries every always-on group, in the established order', functio
 });
 
 test('a rejected value gets red border and red ring, and nothing else', function () {
-    expect(TextControl::rejected())->toBe('border-red-500 focus:border-red-500 focus:ring-red-500');
+    expect(TextControl::rejected())->toBe('!border-red-500 focus:!border-red-500 focus:!ring-red-500');
 });
 
 test('the rejected group is not already in the base', function () {
@@ -39,11 +40,17 @@ test('the rejected group is not already in the base', function () {
 
 test('every utility is literal source text a scanner can find', function () {
     $source = file_get_contents((new ReflectionClass(TextControl::class))->getFileName());
+    // The rejected state is the status palette's, which spells every hue out.
+    $palette = file_get_contents((new ReflectionClass(StatusPalette::class))->getFileName());
 
     // Interpolation is the defect: Tailwind reads source, so `border-{$shade}`
     // is never generated and the control renders unstyled.
-    foreach (preg_split('/\s+/', TextControl::base().' '.TextControl::rejected()) as $utility) {
+    foreach (preg_split('/\s+/', TextControl::base()) as $utility) {
         expect($source)->toContain($utility);
+    }
+
+    foreach (preg_split('/\s+/', TextControl::rejected()) as $utility) {
+        expect($palette)->toContain($utility);
     }
 });
 

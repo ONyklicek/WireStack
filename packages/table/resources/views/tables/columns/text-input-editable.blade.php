@@ -62,7 +62,7 @@
                @blur="onBlur()"
                @keydown.enter.prevent="onEnter()"
                @keydown.escape="onEscape()"
-               :class="{'border-red-500 focus:border-red-500 focus:ring-red-500': error, 'border-green-500 focus:border-green-500 focus:ring-green-500': success}"
+               :class="{'{{ \NyonCode\WireCore\Foundation\View\Palette::getFieldStateClasses() }}': error, '{{ \NyonCode\WireCore\Foundation\View\Palette::getFieldStateClasses('success') }}': success}"
                x-ref="input"
                class="{{ $inputClasses }}"
         >
@@ -98,7 +98,7 @@
         <p x-show="error" x-cloak x-text="error" x-ref="error"
            data-cell-error
            data-testid="table-editable-error"
-           class="mt-1 w-0 min-w-full whitespace-normal break-words text-xs text-red-600 dark:text-red-400"></p>
+           class="mt-1 w-0 min-w-full whitespace-normal break-words text-xs {{ \NyonCode\WireCore\Foundation\View\Palette::getStatusMessageClasses() }}"></p>
     </div>
 
     {{-- Helper text wraps inside the input's width instead of widening the

@@ -161,35 +161,25 @@ implementace může být `Foundation/Support/*`, malé value objekty typu
 - **Riziko:** nízké; nejdřív potvrdit surface klasifikaci, až potom případnou
   hue změnu.
 
-### L4 — Stavová chrome mimo `wire-core.colors` (audit 2026-12-07)
-- **Co:** role `danger`/`warning`/`success` jsou konfigurovatelné
-  (`SemanticPalette` + `wire-core.colors`), ale stavová chrome je napsaná
-  literálně ve views a za konfigurací nejde:
-  - **validační chyba pole (`red-*`, ~150 tříd v ~55 souborech)** — `TextControl::REJECTED`,
-    `forms/.../partials/field-wrapper-{start,end}`, každé `components/*.blade.php`
-    s error borderem, `core/.../panels/entries/*`, `table/.../columns/{select,toggle,checkbox,text-input-editable}`,
-    `module-media`, `module-auth/login`, `module-tenants/profile`;
-  - **destruktivní hover / počítadla** — `notifications/bell` + `panel` (`bg-red-600` dot),
-    `panel-row` (smazat), `module-notifications` row, widget edit/layout controls;
-  - **warning bannery (`amber-*`)** — `panels/.../draft-banner`, `module-users/.../impersonation-banner`,
-    `two-factor`, `passkeys`, `widget-tray` limit;
-  - **success řádky (`green-*`)** — `module-auth/verify-email`, `module-users/browser-sessions`,
-    `Primitives::successCheck()` (`text-green-600` default), `text-input` entry / `text-input-editable` `border-green-500`.
-- **Proč není v 2.x opraveno teď:** není to BC break (výchozí odstíny jsou
-  stejné), ale je to ~60 Blade souborů, část v Alpine `:class` objektech
-  a v řádku tabulky (morph markery). Potřebuje vlastní surface resolver
-  „field state“ (`error`/`success` border + ring + text) v `Foundation/Colors`
-  a „banner“ (už existuje `NoticePalette::alert()` — ověřit, zda bannery nejsou
-  jen alert s akcemi), ne hromadné nahrazení řetězců.
-- **Refaktor:** 1) `FieldStatePalette::rejected()/accepted()/message()` nad
-  `SemanticPalette::hue('danger'|'success')` s literálními větvemi pro každý
-  odstín, na který jde roli nasměrovat; 2) `TextControl::REJECTED` a
-  field-wrapper delegují; 3) bannery přes `NoticePalette`; 4) test, který
-  přesměruje `danger` na `rose` a projde render každého pole s chybou.
-- **Dokumentace:** `docs/start/theming.md` § Semantic Roles to přiznává
-  („What a role does not reach“) — po opravě ten odstavec smazat.
-- **Riziko:** střední (rozsah, morph markery, coverage); vizuální změna nulová
-  při výchozí konfiguraci.
+### L4 — Stavová chrome mimo `wire-core.colors` — UZAVŘENO
+- **Vyřešeno:** `Foundation/Colors/StatusPalette` je jediný vlastník stavové
+  chrome; každá metoda bere roli (`danger` pro chyby a destruktivní prvky,
+  `warning` pro bannery), překládá ji přes `SemanticPalette` a má literální
+  větev pro každý odstín. Blade volá dveře v `ResolvesColorClasses`
+  (`Palette::getFieldState*Classes()`, `getStatusMessageClasses()`,
+  `getCountBadgeClasses()`, `getDestructive*Classes()`, `getBanner*Classes()`).
+  `TextControl::rejected()` deleguje na `StatusPalette::control()`, stavové
+  texty (`two-factor`, `passkeys`, `widget-tray`, `verify-email`,
+  `browser-sessions`, `module-tenants/profile`) na `getTextColorClasses()`,
+  chybový pruh editoru médií na `getAlertColorClasses('danger')`, tlačítko
+  hromadného smazání médií na `getSolidButtonClasses('danger')`.
+- **Hlídá:** `core/tests/Unit/Architecture/StatusHueTest.php` — literální
+  barevný odstín v `src/` nebo `resources/views` mimo palety selže. Výjimky
+  (každá s důvodem v testu): `Foundation/Colors/`, safelist bar chartu,
+  hvězdičková mapa `Rating` (už jde přes `SemanticPalette::hue()`), tři tečky
+  „okna“ nad `CodeEditor`.
+- **Výchozí vzhled:** pixelově shodný (before/after screenshoty pole, banneru,
+  zvonku a inline editace v tabulce, light/dark, desktop/390 px).
 
 ---
 

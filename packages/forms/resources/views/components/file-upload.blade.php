@@ -73,7 +73,7 @@
                     'relative flex flex-col items-center justify-center px-6 py-8 border-2 border-dashed rounded-lg cursor-pointer',
                     'hover:border-gray-400 dark:hover:border-gray-500 transition-colors duration-150',
                     'bg-white dark:bg-gray-800',
-                    'border-red-500' => $errors->has($field->getStatePath()),
+                    \NyonCode\WireCore\Foundation\View\Palette::getFieldStateBorderClasses() => $errors->has($field->getStatePath()),
                 ])
         >
             <div class="pointer-events-none text-center" wire:loading.remove
@@ -145,7 +145,7 @@
                             <button
                                     type="button"
                                     wire:click="removeUploadedFile('{{ $field->getStatePath() }}', {{ (int) $preview['index'] }})" data-testid="form-file-{{ $field->getStatePath() }}-remove-{{ (int) $preview['index'] }}"
-                                    class="shrink-0 p-1 text-gray-500 hover:text-red-500 dark:hover:text-red-400 transition-colors duration-150"
+                                    class="shrink-0 p-1 text-gray-500 {{ \NyonCode\WireCore\Foundation\View\Palette::getDestructiveHoverClasses() }} transition-colors duration-150"
                             >
                                 {!! icon('x-mark', 'h-4 w-4') !!}
                                 <span class="sr-only">{{ __('Remove') }}</span>

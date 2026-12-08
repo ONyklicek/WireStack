@@ -28,6 +28,7 @@ use Workbench\App\Livewire\Previews\SchemaPreview;
 use Workbench\App\Livewire\Previews\SortablePreview;
 use Workbench\App\Livewire\Previews\SpaPlainPreview;
 use Workbench\App\Livewire\Previews\SpaTablePreview;
+use Workbench\App\Livewire\Previews\StatusColorsPreview;
 use Workbench\App\Livewire\Previews\TablePreview;
 use Workbench\App\Livewire\Previews\WidgetPreview;
 use Workbench\App\Livewire\Resources\CreateInvoice;
@@ -304,6 +305,7 @@ $fieldPreviews = [
 $utilityPages = [
     'mobile' => ['Live mobile index', 'Curated phone/tablet walkthrough — open it over the LAN on a real device.'],
     'palette' => ['Colour palette', 'The full Tailwind palette rendered through the canonical HasColor resolvers.'],
+    'status-colors' => ['Status colours', 'Rejected fields and banners, drawn in the roles wire-core.colors names.'],
     'layout-tags' => ['Layout Blade tags', 'Standalone <x-wire::grid|split|section|fieldset|callout|empty-state>.'],
     'layout-live' => ['Layout tags · live', 'Interactive standalone Tabs + Wizard on a Livewire host.'],
 ];
@@ -367,6 +369,7 @@ $previewSections = [
     'zones' => 'Resources (owner layer)',
     'layout-' => 'Utility pages',
     'palette' => 'Utility pages',
+    'status-colors' => 'Utility pages',
     'mobile' => 'Utility pages',
 ];
 
@@ -428,6 +431,25 @@ Route::get('/previews/layout-tags', fn () => view('previews.layout-tags'));
 
 // Full Tailwind palette rendered through the canonical HasColor resolvers.
 Route::get('/previews/palette', fn () => view('previews.palette'));
+
+// The chrome that reports a state — rejected fields, banners — drawn through the
+// status palette, so re-pointing a role in `wire-core.colors` is visible here.
+Route::get('/previews/status-colors', function () {
+    // `?danger=rose&warning=violet` re-points a role for this one render, so the
+    // page shows a role moving without editing the workbench's config.
+    foreach (['success', 'danger', 'warning', 'info'] as $role) {
+        if (is_string($hue = request()->query($role))) {
+            config()->set("wire-core.colors.{$role}", $hue);
+        }
+    }
+
+    return view('previews.capture', [
+        'component' => StatusColorsPreview::class,
+        'variant' => 'all',
+        'title' => 'Status colours',
+        'subtitle' => 'Rejected fields and banners, in the roles wire-core.colors names',
+    ]);
+});
 
 // Interactive standalone Tabs + Wizard (Livewire host → Alpine + core JS bundle).
 Route::get('/previews/layout-live', fn () => view('previews.capture', [

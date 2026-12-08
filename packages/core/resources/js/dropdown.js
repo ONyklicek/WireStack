@@ -2,6 +2,7 @@ import { computePosition, autoUpdate, flip, shift, offset, size } from '@floatin
 import { registerScrollLock } from './scroll-lock.js'
 import { registerSheetGesture } from './sheet.js'
 import { registerDeadMorphGuard } from './support/dead-morph.js'
+import { registerCancelledTransitionGuard } from './support/cancelled-transition.js'
 
 import { syncNodeOf } from './editable/sync'
 import { laneKey, runInLane } from './editable/lanes'
@@ -1161,6 +1162,8 @@ const registerWireCoreDropdown = () => {
     registerScrollLock(window.Alpine)
     // Every page loads this bundle, so the one guard over every component lives here.
     registerDeadMorphGuard(window.Alpine)
+    // Alpine's own cancelled-transition rejection, caught a tick too late.
+    registerCancelledTransitionGuard(window)
 }
 
 if (window.Alpine) {

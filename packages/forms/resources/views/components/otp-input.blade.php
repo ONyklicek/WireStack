@@ -72,7 +72,7 @@
                     'border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white',
                     'focus:border-primary-500 focus:ring-1 focus:ring-primary-500 focus:outline-none',
                     'hover:border-gray-400 dark:hover:border-gray-500 transition-colors duration-150',
-                    'border-red-500 focus:border-red-500 focus:ring-red-500' => $errors->has($field->getStatePath()),
+                    \NyonCode\WireCore\Foundation\View\Palette::getFieldStateClasses() => $errors->has($field->getStatePath()),
                     'disabled:opacity-50 disabled:cursor-not-allowed' => $field->isDisabled(),
                 ])
             />
