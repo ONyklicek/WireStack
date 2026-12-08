@@ -22,6 +22,11 @@ All notable changes to the Wire ecosystem will be documented in this file.
   the dates of a chosen preset (last 7 days, this month…) were looked up and written under the flat name. They
   were never worked out, so the picker showed empty or yesterday's from and to. They are now read and written
   at the filter's own state path.
+- **`optimisticLock()` holds on a sub-row action too.** A sub-row action's modal remembers its row by the parent's
+  key and the child's together, and the check compared that pair with the child's key alone. It never matched,
+  so the check found no version to compare and let the action run, even when the child row had been changed
+  since the modal opened. The child's key is now read from the pair, and the action is refused and its modal
+  closed the same way a row action's is.
 
 ## [2.11.5]
 
