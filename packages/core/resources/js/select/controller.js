@@ -162,6 +162,22 @@ const wireSearchableSelect = (config = {}) => ({
      * A cell that refuses the change (its own write is still out) keeps the
      * value it had, and an unchanged value wakes no watcher.
      */
+    /**
+     * Close on a click (or right click) outside the list. `inside` is the
+     * panel's own answer, through its teleport. Not outside either: a tap in the
+     * touch sheet, which is open instead of this panel on a phone, and a press
+     * on the trigger, which toggles by itself — a panel cloned from the column's
+     * template on the first open registers its listener in the middle of that
+     * very click, and took the click that opened it for one outside it, so the
+     * first press on a select cell opened and shut the list again.
+     */
+    dismiss(event, inside) {
+        if (inside || this.touchNow || this.$refs.trigger?.contains(event?.target)) return
+
+        this.open = false
+        this.activeIndex = -1
+    },
+
     commitSelection(value) {
         // Only an editable table cell hands its selection on (`commit`). A select
         // entangled with a Livewire property already holds it in `selected`;

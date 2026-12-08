@@ -297,15 +297,11 @@
             <div
                 x-ref="panel"
                 x-show="$data.open"
-                {{-- On a phone in touch mode this panel is hidden and the touch
-                     sheet is open instead; a tap in that sheet is not "outside".
-                     Nor is a press on the trigger, which toggles by itself: a
-                     panel cloned from the column's template on the first open
-                     registers this listener in the middle of that very click, and
-                     took the click that opened it for one outside it — the first
-                     press on a select cell opened and shut it again. --}}
-                @click.outside="if (! touchNow && ! $clickedInside($event) && ! $refs.trigger?.contains($event.target)) { open = false; activeIndex = -1 }"
-                @contextmenu.outside="if (! touchNow && ! $clickedInside($event) && ! $refs.trigger?.contains($event.target)) { open = false; activeIndex = -1 }"
+                {{-- What counts as outside is the controller's (dismiss()); the
+                     containment is asked here, where $clickedInside reads this
+                     panel through its teleport. --}}
+                @click.outside="dismiss($event, $clickedInside($event))"
+                @contextmenu.outside="dismiss($event, $clickedInside($event))"
                 @if($sheetOnMobile) x-focus-trap="$data.open" tabindex="-1" data-sheet-bp="{{ $sheetBpPx }}" @endif
                 x-transition:enter="transition ease-out duration-150"
                 x-transition:enter-start="opacity-0 -translate-y-1 {{ $sheetOnMobile ? $sheetMotion : '' }}"

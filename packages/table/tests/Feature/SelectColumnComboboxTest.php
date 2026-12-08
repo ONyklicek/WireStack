@@ -390,5 +390,5 @@ it('does not take the press that opens the list for one outside it', function ()
     $html = Livewire::test(ScxTable::class)->html();
 
     // The list is cloned on the first open, in the middle of that click.
-    expect($html)->toContain('! $refs.trigger?.contains($event.target)');
+    expect($html)->toContain('dismiss($event, $clickedInside($event))');
 });
