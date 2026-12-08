@@ -6,6 +6,7 @@ namespace NyonCode\WireTable\Tests\Unit\Filters;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -35,6 +36,12 @@ class CfxPerson extends Model
     protected $guarded = [];
 
     protected $casts = ['active' => 'boolean'];
+
+    /** Itself, so a column can be named by a dotted relation path. */
+    public function profile(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'id');
+    }
 }
 
 class CfxTable extends Component
@@ -63,6 +70,31 @@ class CfxTable extends Component
                 TextColumn::make('role')->filterAsMultiSelect(['admin' => 'Admin', 'editor' => 'Editor'])->filterOperators()->filterWithCounts(),
                 BooleanColumn::make('active')->filterAsBoolean(),
                 TextColumn::make('joined_on')->filterPresets([DatePreset::Last7Days, 'this_year', 'nonsense']),
+            ])
+            ->paginated(false);
+    }
+
+    public function render(): string
+    {
+        return '<div>{{ $this->table }}</div>';
+    }
+}
+
+/** Date filters named by a dotted (relation) path: their state is nested, not flat. */
+class CfxDottedTable extends Component
+{
+    use WithTable;
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->model(CfxPerson::class)
+            ->columns([
+                TextColumn::make('profile.joined_on')
+                    ->filter(DateFilter::make('profile.joined_on')->range()->presets([DatePreset::Last7Days])->query(fn ($query) => $query)),
+            ])
+            ->filters([
+                DateFilter::make('profile.created_at')->range()->presets([DatePreset::Last7Days])->query(fn ($query) => $query),
             ])
             ->paginated(false);
     }
@@ -294,6 +326,19 @@ it('hides the value box for an operator that takes none, and shows the preset ra
         ->set('tableState.columnFilters.joined_on', ['from' => null, 'to' => null, 'preset' => 'last_7_days'])
         // The name is kept; the picker gets the dates it stands for today.
         ->assertSet('tableState.columnFilters.joined_on', ['from' => '2026-11-06', 'to' => '2026-11-12', 'preset' => 'last_7_days']);
+});
+
+it('works out the preset dates of a filter named by a dotted path, at its nested state', function () {
+    $preset = ['from' => null, 'to' => null, 'preset' => 'last_7_days'];
+    $dates = ['from' => '2026-11-06', 'to' => '2026-11-12', 'preset' => 'last_7_days'];
+
+    Livewire::test(CfxDottedTable::class)
+        ->set('tableState.filters.profile.created_at', $preset)
+        ->assertSet('tableState.filters.profile.created_at', $dates)
+        ->set('tableState.columnFilters.profile.joined_on', $preset)
+        ->assertSet('tableState.columnFilters.profile.joined_on', $dates)
+        // The state stays nested; no flat `profile.created_at` key appears beside it.
+        ->assertSet('tableState.filters', ['profile' => ['created_at' => $dates]]);
 });
 
 it('sets a header filter from a cell, reading the value from the record', function () {

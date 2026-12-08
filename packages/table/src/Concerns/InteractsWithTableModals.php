@@ -10,6 +10,7 @@ use NyonCode\WireCore\Actions\BaseAction;
 use NyonCode\WireCore\Foundation\Attributes\ServerOnly;
 use NyonCode\WireCore\Foundation\Support\RecordVersion;
 use NyonCode\WireCore\Notifications\Notification;
+use NyonCode\WireTable\Support\SubRowKey;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -417,10 +418,14 @@ trait InteractsWithTableModals
     /**
      * The version captured when the modal for $record opened, or null when the
      * mounted frame is not about that record (or there is no frame at all).
+     *
+     * A sub-row action's frame is keyed by its {@see SubRowKey} and its record
+     * is the child, so the child's half of the key is what names the record.
      */
     private function mountedActionBaselineFor(Model $record): ?string
     {
         $mountedKey = $this->getMountedActionState('recordKey');
+        $mountedKey = SubRowKey::decode($mountedKey)[1] ?? $mountedKey;
 
         if ($mountedKey === null || (string) $mountedKey !== (string) $record->getKey()) {
             return null;
