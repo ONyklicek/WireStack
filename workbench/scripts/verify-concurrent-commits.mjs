@@ -80,7 +80,7 @@ try {
     window.$cell = (key, col) => window.$cells().find(
       (c) => c.dataset.recordKey === key && c.dataset.columnName === col
     );
-    window.$data = (key, col) => Alpine.$data(window.$cell(key, col));
+    window.$data = (key, col) => (window.wireEditableCells?.state ?? Alpine.$data)(window.$cell(key, col));
     window.$host = () => window.Livewire.find(
       document.querySelector('[wire\\\\:id]').getAttribute('wire:id')
     );
@@ -202,7 +202,7 @@ try {
     window.$cell = (key, col) => window.$cells().find(
       (c) => c.dataset.recordKey === key && c.dataset.columnName === col
     );
-    window.$data = (key, col) => Alpine.$data(window.$cell(key, col));
+    window.$data = (key, col) => (window.wireEditableCells?.state ?? Alpine.$data)(window.$cell(key, col));
     true;
   `);
 

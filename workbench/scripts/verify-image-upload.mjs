@@ -65,12 +65,12 @@ try {
   check('the processing bundle loaded', await ev(`typeof window.Alpine !== 'undefined'`) === true);
 
   const rootSel = `document.querySelector('[data-testid$="-picker"]').closest('[x-data]')`;
-  const cfg = await ev(`(() => { const d = Alpine.$data(${rootSel}); return { hasPick: typeof d.onPick === 'function' }; })()`);
+  const cfg = await ev(`(() => { const d = (window.wireEditableCells?.state ?? Alpine.$data)(${rootSel}); return { hasPick: typeof d.onPick === 'function' }; })()`);
   check('the dropzone uses the image component', cfg.hasPick === true, JSON.stringify(cfg));
 
   // The point of this preview: no frame to place, so nothing waits for a user.
   check('this field crops from the centre, with no interactive frame',
-    await ev(`(() => { const d = Alpine.$data(${rootSel}); return d.cropping === false || d.cropping === undefined; })()`) === true);
+    await ev(`(() => { const d = (window.wireEditableCells?.state ?? Alpine.$data)(${rootSel}); return d.cropping === false || d.cropping === undefined; })()`) === true);
 
   // Build a real 1000x1000 PNG and push it through the picker exactly as a user would.
   const measured = await ev(`(async () => {

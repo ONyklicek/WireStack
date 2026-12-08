@@ -62,7 +62,7 @@ on((msg) => {
 const install = () => eval_(`
   window.$cell = (key, col) => [...document.querySelectorAll('tbody [data-record-key][data-column-name]')]
     .find((c) => c.dataset.recordKey === key && c.dataset.columnName === col);
-  window.$data = (key, col) => Alpine.$data(window.$cell(key, col));
+  window.$data = (key, col) => (window.wireEditableCells?.state ?? Alpine.$data)(window.$cell(key, col));
   true;
 `);
 

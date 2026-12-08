@@ -81,7 +81,7 @@ try {
 
   await eval_(`
     window.root = document.querySelector('[x-data*="wireSortable"]');
-    window.d = Alpine.$data(root);
+    window.d = (window.wireEditableCells?.state ?? Alpine.$data)(root);
     // Header order, and the body row's cells labelled by what they are.
     window.headerCols = () => [...document.querySelectorAll('thead th[data-sortable-column]')]
       .map((th) => th.getAttribute('data-sortable-column'));

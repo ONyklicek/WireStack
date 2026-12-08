@@ -115,7 +115,7 @@ try {
     const root = sortRoot();
     if (! root) return 'no-root';
 
-    const data = Alpine.$data(root);
+    const data = (window.wireEditableCells?.state ?? Alpine.$data)(root);
 
     // The whole point: an unregistered factory leaves x-data evaluating to
     // nothing, and a declared drag that never bound is the failure this

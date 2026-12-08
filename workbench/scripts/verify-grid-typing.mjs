@@ -65,9 +65,9 @@ const { check, finish } = checker();
 const install = () => eval_(`
   window.$rows = () => [...document.querySelectorAll('tbody tr[data-row-key]')];
   window.$input = (row, col) => window.$rows()[row].querySelector('[data-column-name="' + col + '"] input');
-  window.$cell = (row, col) => Alpine.$data(window.$input(row, col).closest('[data-record-key]'));
+  window.$cell = (row, col) => (window.wireEditableCells?.state ?? Alpine.$data)(window.$input(row, col).closest('[data-record-key]'));
   window.$order = (row) => [...window.$rows()[row].children].map((td) => td.getAttribute('data-column')).filter(Boolean);
-  window.$sortable = () => Alpine.$data(document.querySelector('.wire-sortable-wrapper'));
+  window.$sortable = () => (window.wireEditableCells?.state ?? Alpine.$data)(document.querySelector('.wire-sortable-wrapper'));
 
   // Every cell write's answer is held HOLD_MS; what it carried is kept.
   window.__net = { answers: [], out: 0 };

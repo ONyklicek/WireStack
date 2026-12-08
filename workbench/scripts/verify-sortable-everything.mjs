@@ -85,7 +85,7 @@ const wholeTable = async () => {
 try {
   await eval_(`
     window.root = document.querySelector('[x-data*="wireSortable"]');
-    window.d = Alpine.$data(root);
+    window.d = (window.wireEditableCells?.state ?? Alpine.$data)(root);
     window.cmp = Livewire.find(root.closest('[wire\\\\:id]').getAttribute('wire:id'));
 
     window.search = () => document.querySelector('[data-testid="table-search"]');

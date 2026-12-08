@@ -197,6 +197,14 @@ doručuje se na **sync uzlu**, malém potomkovi, který morph aktualizuje a kter
 Všechno tohle dělá jedna sdílená Alpine komponenta (`wireEditableCell`): text inputy, selecty
 i toggly ji používají, takže se chovají konzistentně.
 
+Buňka tabulky nestartuje se stránkou. Přijde jako značka, která ukazuje, co vykreslil server —
+hodnotu inputu, polohu přepínače, popisek výběru — a komponentou se stane při první události
+uvnitř (stisk, fokus, kliknutí nebo klávesa, i vyvolané kódem) nebo když do ní zapíše fill.
+Stránka se 104 editovatelnými řádky tak nespustí žádnou komponentu buňky, dokud se jí nikdo
+nedotkne. Kód mimo bundly, který buňku potřebuje jako komponentu, ji získá přes
+`window.wireEditableCells.state(el)`, které ji nejdřív spustí; `Alpine.$data()` na nespuštěné
+buňce vrátí data obklopující komponenty.
+
 - **Optimistic + rollback.** Buňka hned ukáže novou hodnotu, pak zavolá server; když uložení selže
   (validace, oprávnění, chyba), vrátí se na poslední serverem potvrzenou hodnotu a zobrazí zprávu.
 - **Optimistic locking.** Každý edit nese verzi řádku. Když se řádek od chvíle, kdy ho buňka

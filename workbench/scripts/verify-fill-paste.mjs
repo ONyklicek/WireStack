@@ -16,7 +16,7 @@ const { page, eval_, waitFor, shot, shotDir, consoleErrors, badResponses, close 
 const { check, finish } = checker();
 
 const ready = `document.querySelectorAll('tbody tr[data-row-key] td[data-column=role] [aria-haspopup=listbox]').length > 2`;
-const roles = `[...document.querySelectorAll('tbody tr[data-row-key] td[data-column=role] [data-column-name]')].slice(0, 3).map((c) => window.Alpine.$data(c).value)`;
+const roles = `[...document.querySelectorAll('tbody tr[data-row-key] td[data-column=role] [data-column-name]')].slice(0, 3).map((c) => (window.wireEditableCells?.state ?? window.Alpine.$data)(c).value)`;
 const actives = `[...document.querySelectorAll('tbody tr[data-row-key] td[data-column=is_active] input[type=checkbox], tbody tr[data-row-key] td[data-column=is_active] [role=switch]')].slice(0, 3).map((t) => t.checked ?? t.getAttribute('aria-checked') === 'true')`;
 const paste = (selector, text) => eval_(`(() => {
   const target = document.querySelector(${JSON.stringify(selector)});

@@ -43,8 +43,8 @@ try {
     const p = document.querySelector('[data-testid$="-picker"]');
     const dt = new DataTransfer(); dt.items.add(f); p.files = dt.files;
     p.dispatchEvent(new Event('change',{bubbles:true}));
-    for (let i=0;i<40 && !Alpine.\$data(${root}).cropping;i++) await new Promise(r=>setTimeout(r,100));
-    return Alpine.\$data(${root}).cropping;
+    for (let i=0;i<40 && !(window.wireEditableCells?.state ?? Alpine.\$data)(${root}).cropping;i++) await new Promise(r=>setTimeout(r,100));
+    return (window.wireEditableCells?.state ?? Alpine.\$data)(${root}).cropping;
   })()`);
   chk('picking an image opens the frame instead of uploading', opened === true, String(opened));
 
@@ -55,7 +55,7 @@ try {
   // below then measures a correct 320x180. Poll for the value, do not assume the
   // clock.
   await ev(`(async()=>{
-    for (let i=0;i<40 && !(Number(Alpine.\$data(${root}).frame.width) > 0);i++) {
+    for (let i=0;i<40 && !(Number((window.wireEditableCells?.state ?? Alpine.\$data)(${root}).frame.width) > 0);i++) {
       await new Promise(r=>setTimeout(r,100));
     }
     return true;
@@ -63,15 +63,15 @@ try {
 
   // Read primitives, not the reactive objects: CDP cannot serialise an Alpine
   // Proxy and silently hands back {} — which reads as a failure that is not one.
-  const fw = await ev(`Number(Alpine.\$data(${root}).frame.width)`);
-  const fh = await ev(`Number(Alpine.\$data(${root}).frame.height)`);
-  const oy = await ev(`Number(Alpine.\$data(${root}).cropOffset.y)`);
+  const fw = await ev(`Number((window.wireEditableCells?.state ?? Alpine.\$data)(${root}).frame.width)`);
+  const fh = await ev(`Number((window.wireEditableCells?.state ?? Alpine.\$data)(${root}).frame.height)`);
+  const oy = await ev(`Number((window.wireEditableCells?.state ?? Alpine.\$data)(${root}).cropOffset.y)`);
   chk('the frame is sized to the ratio and starts centred',
     fw > 0 && Math.abs(fw / fh - 16 / 9) < 0.05 && Math.abs(oy - 0.5) < 0.01, `${fw}x${fh} offsetY=${oy}`);
 
   // Přetáhni rámeček úplně nahoru → ořez musí být z ČERVENÉ půlky.
-  await ev(`Alpine.\$data(${root}).moveFrame({x:0.5, y:0})`); await sleep(150);
-  const top = await ev(`(async () => { const d = Alpine.\$data(${root}); await d.confirmCrop();
+  await ev(`(window.wireEditableCells?.state ?? Alpine.\$data)(${root}).moveFrame({x:0.5, y:0})`); await sleep(150);
+  const top = await ev(`(async () => { const d = (window.wireEditableCells?.state ?? Alpine.\$data)(${root}); await d.confirmCrop();
     const wi = [...document.querySelectorAll('input[type=file]')].find(i => !i.dataset.testid?.endsWith('-picker'));
     for (let i=0;i<40 && !wi.files.length;i++) await new Promise(r=>setTimeout(r,100));
     const bmp = await createImageBitmap(wi.files[0]);
@@ -95,7 +95,7 @@ try {
     const p = document.querySelector('[data-testid$="-picker"]');
     const dt = new DataTransfer(); dt.items.add(new File([blob],'tall.png',{type:'image/png'})); p.files = dt.files;
     p.dispatchEvent(new Event('change',{bubbles:true}));
-    const d = Alpine.$data(${root});
+    const d = (window.wireEditableCells?.state ?? Alpine.$data)(${root});
     for (let i=0;i<40 && !d.cropping;i++) await new Promise(r=>setTimeout(r,100));
     d.moveFrame({x:0.5, y:1});
     const wi = [...document.querySelectorAll('input[type=file]')].find(i => !i.dataset.testid?.endsWith('-picker'));
@@ -120,7 +120,7 @@ try {
     const p = document.querySelector('[data-testid$="-picker"]');
     const dt = new DataTransfer(); dt.items.add(new File([blob],'tall.png',{type:'image/png'})); p.files = dt.files;
     p.dispatchEvent(new Event('change',{bubbles:true}));
-    const d = Alpine.$data(${root});
+    const d = (window.wireEditableCells?.state ?? Alpine.$data)(${root});
     for (let i=0;i<40 && !d.cropping;i++) await new Promise(r=>setTimeout(r,100));
   })()`);
 
@@ -164,7 +164,7 @@ try {
 
   const returned = await ev(`(async () => {
     const before = document.activeElement;
-    Alpine.$data(${root}).cancelCrop();
+    (window.wireEditableCells?.state ?? Alpine.$data)(${root}).cancelCrop();
     await new Promise(r => setTimeout(r, 600));
     const b = document.querySelector('${box}');
     return { closed: !b || b.getClientRects().length === 0, focus: document.activeElement?.tagName, stillInside: !!b && b.contains(document.activeElement) };

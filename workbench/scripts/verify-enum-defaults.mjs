@@ -70,7 +70,7 @@ try {
     window.state = () => JSON.parse(JSON.stringify(wire().get('data')));
     // The combobox trigger for a given statePath, and its Alpine scope.
     window.combo = (path) => $qa('[x-data]').find(el => (el.getAttribute('x-data')||'').includes("'data." + path + "'"));
-    window.comboData = (path) => Alpine.$data(combo(path));
+    window.comboData = (path) => (window.wireEditableCells?.state ?? Alpine.$data)(combo(path));
     true;
   `);
 

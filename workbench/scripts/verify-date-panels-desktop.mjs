@@ -95,7 +95,7 @@ const helpers = (prefix) => `
     // The keyboard: ArrowRight a day, ArrowDown a week, PageDown a month.
     // The preview closes on a picked day (closeOnDateSelection), so one
     // toggle opens it again — with focus on the day just picked.
-    if (await eval_(`Alpine.$data(tid('trigger').closest('[x-data]')).open`)) await eval_(`click('toggle')`);
+    if (await eval_(`(window.wireEditableCells?.state ?? Alpine.$data)(tid('trigger').closest('[x-data]')).open`)) await eval_(`click('toggle')`);
     await eval_(`click('toggle')`);
     await waitFor(`document.activeElement?.dataset?.date === '2030-03-12'`);
     const key = (k) => `document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: '${k}', bubbles: true }))`;

@@ -60,7 +60,7 @@ try {
     window.pick = (value) => {
       const el = [...document.querySelectorAll('[x-data]')]
         .find((e) => (e.getAttribute('x-data') || '').includes('tableState.filters.trashed'));
-      const data = Alpine.$data(el);
+      const data = (window.wireEditableCells?.state ?? Alpine.$data)(el);
       data.selected = value;
       return data.selected;
     };

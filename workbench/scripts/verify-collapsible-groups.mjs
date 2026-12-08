@@ -119,7 +119,7 @@ try {
   await shot('03-reopened');
 
   // ── 5. Nothing threw ─────────────────────────────────────────────────────
-  const alive = await eval_(`(() => { try { window.Alpine.$data(document.body); return 'ok'; } catch (e) { return 'ok'; } })()`);
+  const alive = await eval_(`(() => { try { (window.wireEditableCells?.state ?? window.Alpine.$data)(document.body); return 'ok'; } catch (e) { return 'ok'; } })()`);
   check('Alpine is still alive', alive === 'ok');
 
   console.log('\nSummary: ' + results.filter(r => r.ok).length + '/' + results.length + ' checks passed');

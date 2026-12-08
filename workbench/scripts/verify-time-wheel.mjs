@@ -72,7 +72,7 @@ try {
     while (host && ! host.hasAttribute('wire:id')) host = host.parentElement;
     return window.Livewire.find(host.getAttribute('wire:id')).$get('data.${name}');
   })()`);
-  const wheel = (name) => `Alpine.$data(document.querySelector('[data-testid$="${name}-wheel"]'))`;
+  const wheel = (name) => `(window.wireEditableCells?.state ?? Alpine.$data)(document.querySelector('[data-testid$="${name}-wheel"]'))`;
   const itemsOf = (name, column) => eval_(`${wheel(name)}.columnOf('${column}').items.map((i) => i.value)`);
   // Turn a column the way a finger leaves it: set where it rests, then let the
   // controller settle on it.

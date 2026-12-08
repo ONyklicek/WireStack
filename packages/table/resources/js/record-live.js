@@ -1,3 +1,4 @@
+import { cellState } from '../../../core/resources/js/editable/deferred'
 /*
  * The push half of `Table::live(broadcast: true)`.
  *
@@ -170,13 +171,8 @@ function wireTableLive(config = {}) {
         /** Any cell of this table with a write in flight. */
         busy() {
             return [...this.$el.querySelectorAll('[data-record-key][data-column-name]')]
-                .some((cell) => {
-                    try {
-                        return window.Alpine.$data(cell)?.saving === true
-                    } catch (e) {
-                        return false
-                    }
-                })
+                // A cell that has not started has nothing in flight.
+                .some((cell) => cellState(cell)?.saving === true)
         },
     }
 }

@@ -67,7 +67,7 @@ try {
     window.$q = (sel) => document.querySelector(sel);
     window.$qa = (sel) => [...document.querySelectorAll(sel)];
     window.tbody = () => $q('tbody[x-data^="wireRecordActions"]');
-    window.ctrl = () => Alpine.$data(tbody());
+    window.ctrl = () => (window.wireEditableCells?.state ?? Alpine.$data)(tbody());
     window.rows = () => [...tbody().children].filter(el => el.matches('tr[data-row-key]'));
     window.activeRow = () => rows().find(r => r.getAttribute('tabindex') === '0') || rows()[0];
     window.fireKey = (row, key, opts) => row.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...(opts||{}) }));
@@ -154,20 +154,20 @@ try {
   await eval_(`rows()[0].focus(); ctrl().activeKey = rows()[0].dataset.rowKey;`);
   await eval_(`fireKey(rows()[0], ' ')`);
   await sleep(1200);
-  const spaceSel = JSON.parse(await eval_(`(() => { const s = Alpine.$data($q('[data-selection-root]')); return JSON.stringify({ selected: [...s.selected], anchor: s.anchorKey }); })()`));
+  const spaceSel = JSON.parse(await eval_(`(() => { const s = (window.wireEditableCells?.state ?? Alpine.$data)($q('[data-selection-root]')); return JSON.stringify({ selected: [...s.selected], anchor: s.anchorKey }); })()`));
   check('Space selects the active row and sets the anchor', spaceSel.selected.length === 1 && spaceSel.anchor === spaceSel.selected[0], JSON.stringify(spaceSel));
 
   // ── 6. Shift+ArrowDown extends a contiguous selection range from the anchor ─
   await eval_(`fireKey(activeRow(), 'ArrowDown', { shiftKey: true }); fireKey(activeRow(), 'ArrowDown', { shiftKey: true });`);
   await sleep(1200);
-  const range = JSON.parse(await eval_(`(() => { const s = Alpine.$data($q('[data-selection-root]')); return JSON.stringify({ selected: [...s.selected], activeIdx: rows().findIndex(r => r.getAttribute('tabindex') === '0') }); })()`));
+  const range = JSON.parse(await eval_(`(() => { const s = (window.wireEditableCells?.state ?? Alpine.$data)($q('[data-selection-root]')); return JSON.stringify({ selected: [...s.selected], activeIdx: rows().findIndex(r => r.getAttribute('tabindex') === '0') }); })()`));
   check('Shift+ArrowDown extends the selection to a 3-row range', range.selected.length === 3 && range.activeIdx === 2, JSON.stringify(range));
   await shot('06-shift-range');
 
   // ── 7. Ctrl/⌘+A selects every row on the page ──────────────────────────────
   await eval_(`fireKey(activeRow(), 'a', { ctrlKey: true })`);
   await sleep(1200);
-  const all = JSON.parse(await eval_(`(() => { const s = Alpine.$data($q('[data-selection-root]')); return JSON.stringify({ selected: s.selected.length, rows: rows().length }); })()`));
+  const all = JSON.parse(await eval_(`(() => { const s = (window.wireEditableCells?.state ?? Alpine.$data)($q('[data-selection-root]')); return JSON.stringify({ selected: s.selected.length, rows: rows().length }); })()`));
   check('Ctrl/Cmd+A selects every row on the page', all.selected === all.rows, JSON.stringify(all));
   await shot('07-select-all');
 

@@ -53,7 +53,7 @@ try {
     window.dead = () => rows().find((r) => r.dataset.inactive === 'true');
     window.live = () => rows().find((r) => r.dataset.inactive !== 'true');
     window.cellIn = (row, name) => row.querySelector('[data-column="' + name + '"]');
-    window.sel = () => Alpine.$data($q('[data-selection-root]'));
+    window.sel = () => (window.wireEditableCells?.state ?? Alpine.$data)($q('[data-selection-root]'));
     true;
   `);
 

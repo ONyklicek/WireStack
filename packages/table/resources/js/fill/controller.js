@@ -1,4 +1,5 @@
 import { syncNodeOf } from '../../../../core/resources/js/editable/sync'
+import { cellState } from '../../../../core/resources/js/editable/deferred'
 import { createAutoScroller } from '../../../../core/resources/js/support/autoscroll'
 import { createGrid, versionOf } from './grid'
 import { bounds, clampToColumn, isEmpty, makeRange, targets } from './range'
@@ -551,13 +552,13 @@ const wireFillHandle = () => ({
         }
     },
 
-    /** The cell's own Alpine state, or null when it has none. */
-    stateOf(el) {
-        try {
-            return window.Alpine.$data(el)
-        } catch (e) {
-            return null
-        }
+    /**
+     * The cell's own Alpine state, or null when it has none. Reading leaves a
+     * cell that has not started asleep (its sync node holds the value); `wake`
+     * starts it, for a write that has to show on screen.
+     */
+    stateOf(el, wake = false) {
+        return cellState(el, { wake })
     },
 
     /**
@@ -597,7 +598,7 @@ const wireFillHandle = () => ({
 
         if (sync) sync.dataset.serverValue = this.serialize(value)
 
-        const state = this.stateOf(el)
+        const state = this.stateOf(el, true)
 
         if (! state) return
 

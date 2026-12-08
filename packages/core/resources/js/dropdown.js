@@ -6,6 +6,7 @@ import { registerDeadMorphGuard } from './support/dead-morph.js'
 import { registerCancelledTransitionGuard } from './support/cancelled-transition.js'
 
 import { syncNodeOf } from './editable/sync'
+import { registerDeferredCells } from './editable/deferred'
 import { laneKey, runInLane } from './editable/lanes'
 import { guardCell } from './editable/leave-guard'
 import { targeting } from './support/island'
@@ -847,6 +848,11 @@ const wireEditableCell = (config = {}) => ({
         input.addEventListener('input', () => { this.value = input.value })
         input.addEventListener('focus', () => this.onFocus())
         input.addEventListener('blur', () => this.onBlur())
+        // A cell that starts on the focus that brought the user here (Tab from
+        // the previous cell, editable/deferred.js) is bound after that `focus`
+        // went by: say so now, or a sync arriving while the user types would be
+        // free to replace what they are typing.
+        if (document.activeElement === input) this.onFocus()
         input.addEventListener('keydown', (event) => {
             if (event.key === 'Enter') {
                 event.preventDefault()
@@ -975,6 +981,20 @@ const wireEditableCell = (config = {}) => ({
         // is ignored by the morph and Livewire therefore stops refreshing its
         // own attributes after the first render. See editable/sync.js.
         this._sync = syncNodeOf(this.$el)
+
+        // A cell that started late (editable/deferred.js) may have been written
+        // while it slept — a fill moves only its sync node — so it starts from
+        // the node rather than from the x-data the page was drawn with.
+        if (this._sync) {
+            const held = this.parse(this._sync.dataset.serverValue)
+
+            if (! sameCellValue(held, this.serverValue)) {
+                this.value = held
+                this.serverValue = held
+            }
+
+            if (this._sync.dataset.recordVersion) this.recordVersion = this._sync.dataset.recordVersion
+        }
 
         const observer = new MutationObserver((mutations) => {
             for (const m of mutations) {
@@ -1326,6 +1346,7 @@ const registerWireCoreDropdown = () => {
     // forms and table include `wire-core::partials.searchable-select`.
     window.Alpine.data('wireSearchableSelect', wireSearchableSelect)
     registerSheetGesture(window.Alpine)
+    registerDeferredCells()
     registerSheetLayer(window.Alpine)
     registerFocusTrap(window.Alpine)
     registerScrollLock(window.Alpine)

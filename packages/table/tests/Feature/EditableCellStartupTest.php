@@ -34,6 +34,7 @@ it('keys an editable cell by its id and gives Livewire nothing to resolve', func
     preg_match('/<div([^>]*x-data="wireEditableCell[^>]*)>/s', $html, $root);
 
     expect($root[1] ?? '')->toContain('id="'.$id.'"')
+        ->toContain('x-ignore data-cell-deferred')
         ->not->toMatch('/\swire:[a-z]/');
 })->with([
     'text input' => [fn () => TextInputColumn::make('name'), 'wc-tic-7-name'],
@@ -46,4 +47,24 @@ it('marks the cell ignored for the morph from its controller', function () {
     $js = file_get_contents(dirname(__DIR__, 3).'/core/resources/js/dropdown.js');
 
     expect($js)->toContain('this.$el.__livewire_ignore_self = true');
+});
+
+it('starts a deferred cell on any event made inside it, by a person or by code', function () {
+    $js = file_get_contents(dirname(__DIR__, 3).'/core/resources/js/editable/deferred.js');
+
+    expect($js)->toContain("['pointerdown', 'focusin', 'click', 'keydown', 'input', 'change']")
+        // Capture phase: the cell is a component before the event reaches its controls.
+        ->toContain('document.addEventListener(type, wake, true)')
+        // The event's own value survives the start (a checkbox clicked from code, a field
+        // filled by a script).
+        ->toContain('if (control.checked !== held.checked) control.checked = held.checked');
+});
+
+it('never hands a controller the enclosing component for a cell that has not started', function () {
+    $js = file_get_contents(dirname(__DIR__, 3).'/core/resources/js/editable/deferred.js');
+    $fill = file_get_contents(dirname(__DIR__, 2).'/resources/js/fill/controller.js');
+
+    expect($js)->toContain('if (! wake) return null')
+        ->and($fill)->toContain('return cellState(el, { wake })')
+        ->and($fill)->not->toContain('window.Alpine.$data(el)');
 });

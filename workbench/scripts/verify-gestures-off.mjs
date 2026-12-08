@@ -87,7 +87,7 @@ try {
     window.key = (i) => rows()[i].dataset.rowKey;
     window.cell = (i) => rows()[i].querySelector('[data-testid="table-cell-name"]');
     window.box = (i) => rows()[i].querySelector('[data-select-cell]');
-    window.sel = () => Alpine.$data($q('[data-selection-root]'));
+    window.sel = () => (window.wireEditableCells?.state ?? Alpine.$data)($q('[data-selection-root]'));
     window.vis = (el) => !!el && el.getClientRects().length > 0;
     window.cancelModal = () => $qa('button').find(b => ['Cancel','Zrušit'].includes(b.innerText.trim()))?.click();
     true;
@@ -175,7 +175,7 @@ try {
   check('the controller is still mounted for the declared bindings', semantics.controller === true);
 
   const flags = JSON.parse(await eval_(`(() => {
-    const c = Alpine.$data($q('tbody[x-data^="wireRecordActions"]'));
+    const c = (window.wireEditableCells?.state ?? Alpine.$data)($q('tbody[x-data^="wireRecordActions"]'));
     return JSON.stringify({ sweep: c.gestures.sweep, ranges: c.gestures.ranges, kb: c.kb });
   })()`));
   check('the controller reports every gesture off',

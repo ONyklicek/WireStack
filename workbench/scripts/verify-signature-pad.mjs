@@ -35,7 +35,7 @@ try {
     window.clearButton = () => document.querySelector('[data-testid="form-signature-data.signature-clear"]');
     window.wire = () => Livewire.all()[0].$wire;
     window.state = () => wire().get('data.signature');
-    window.pad = () => Alpine.\$data(canvas().closest('[x-data]'));
+    window.pad = () => (window.wireEditableCells?.state ?? Alpine.\$data)(canvas().closest('[x-data]'));
     // A stroke, as a pointer device sends one: down, a few moves, up.
     window.stroke = (points) => {
       const el = canvas();

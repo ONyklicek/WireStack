@@ -156,7 +156,7 @@ try {
   // ── 5. Nothing threw along the way ───────────────────────────────────────
   const broken = await eval_(`(() => {
     const el = document.querySelector('[data-testid="table-column-toggle"]');
-    try { return el && typeof window.Alpine.$data(el) === 'object' ? 'ok' : 'no scope'; }
+    try { return el && typeof (window.wireEditableCells?.state ?? window.Alpine.$data)(el) === 'object' ? 'ok' : 'no scope'; }
     catch (e) { return String(e.message ?? e); }
   })()`);
   check('Alpine is still alive on the view menu', broken === 'ok', broken);

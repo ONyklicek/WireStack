@@ -132,11 +132,11 @@ try {
     window.key = (i) => rows()[i].dataset.rowKey;
     window.cell = (i, col) => rows()[i].querySelector(':scope > td[data-column="' + col + '"]');
     window.nameCell = (i) => rows()[i].querySelector('[data-testid="table-cell-name"]');
-    window.sel = () => Alpine.$data($q('[data-selection-root]'));
-    window.ctrl = () => Alpine.$data($q('tbody[x-data^="wireRecordActions"]'));
+    window.sel = () => (window.wireEditableCells?.state ?? Alpine.$data)($q('[data-selection-root]'));
+    window.ctrl = () => (window.wireEditableCells?.state ?? Alpine.$data)($q('tbody[x-data^="wireRecordActions"]'));
     window.fireKey = (el, k, o) => el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...(o||{}) }));
     window.cancelModal = () => $qa('button').find(b => ['Cancel','Zrušit'].includes(b.innerText.trim()))?.click();
-    window.statusOf = (i) => Alpine.$data(cell(i, 'status').querySelector('[data-column-name]')).value;
+    window.statusOf = (i) => (window.wireEditableCells?.state ?? Alpine.$data)(cell(i, 'status').querySelector('[data-column-name]')).value;
 
     window.pointer = (type, x, y, target) => (target ?? window).dispatchEvent(new PointerEvent(type, {
       pointerId: 1, pointerType: 'mouse', isPrimary: true,
@@ -164,7 +164,7 @@ try {
     window.thIndex = (el) => [...el.parentElement.children].indexOf(el);
     window.dragHeader = (name, toEnd = true) => {
       const sortRoot = $q('[x-data*="wireSortable"]');
-      const d = Alpine.$data(sortRoot);
+      const d = (window.wireEditableCells?.state ?? Alpine.$data)(sortRoot);
       // The FIRST header row only — that is the row SortableJS is bound to
       // (initColumnSortable: \`this.$root.querySelector('thead tr')\`). A table with a
       // column-filter row has a second one, and a document-wide 'thead th' would drop
@@ -272,7 +272,7 @@ try {
   // `Alpine.data(name)` is a setter only, so "is it registered" is asked the way
   // it actually matters: did the element declaring that x-data end up with a
   // scope of its own? A factory that never registered leaves the expression
-  // throwing, and Alpine.$data() falls through to an ancestor's scope.
+  // throwing, and (window.wireEditableCells?.state ?? Alpine.$data)() falls through to an ancestor's scope.
   const mounted = JSON.parse(await eval_(`(() => {
     const probes = {
       wireRecordSelection: ['[data-selection-root]', 'selected'],
@@ -284,7 +284,7 @@ try {
     for (const [name, [sel, key]] of Object.entries(probes)) {
       const el = document.querySelector(sel);
       if (! el) { out[name] = 'no element'; continue; }
-      try { out[name] = key in Alpine.\$data(el); } catch (e) { out[name] = String(e.message ?? e); }
+      try { out[name] = key in (window.wireEditableCells?.state ?? Alpine.\$data)(el); } catch (e) { out[name] = String(e.message ?? e); }
     }
     return JSON.stringify(out);
   })()`));
@@ -307,7 +307,7 @@ try {
       const el = document.createElement('div');
       el.setAttribute('x-data', name + '({})');
       document.body.appendChild(el);
-      try { Alpine.initTree(el); out[name] = key in Alpine.\$data(el) ? 'registered' : 'missing'; }
+      try { Alpine.initTree(el); out[name] = key in (window.wireEditableCells?.state ?? Alpine.\$data)(el) ? 'registered' : 'missing'; }
       catch (e) { out[name] = 'missing'; }
       el.remove();
     }
@@ -353,7 +353,7 @@ try {
 
   // 2. the fill handle
   const filled = await probe(`(() => {
-    const src = Alpine.$data(cell(0, 'status').querySelector('[data-column-name]'));
+    const src = (window.wireEditableCells?.state ?? Alpine.$data)(cell(0, 'status').querySelector('[data-column-name]'));
     src.change(src.value === 'active' ? 'paused' : 'active');
     cell(0, 'status').querySelector('[aria-haspopup=listbox]').focus();
     if (! handle() || handle().hidden) return 'no handle';
@@ -438,7 +438,7 @@ try {
   await sleep(400);
 
   const coldFill = await probe(`(() => {
-    const src = Alpine.$data(cell(0, 'status').querySelector('[data-column-name]'));
+    const src = (window.wireEditableCells?.state ?? Alpine.$data)(cell(0, 'status').querySelector('[data-column-name]'));
     src.change(src.value === 'active' ? 'paused' : 'active');
     cell(0, 'status').querySelector('[aria-haspopup=listbox]').focus();
     if (! handle() || handle().hidden) return 'no handle';

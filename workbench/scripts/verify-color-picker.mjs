@@ -27,7 +27,7 @@ const { check, finish } = checker();
 try {
   await eval_(`
     window.root = () => document.querySelector('[x-data^="wireColorPicker"]');
-    window.picker = () => Alpine.$data(root());
+    window.picker = () => (window.wireEditableCells?.state ?? Alpine.$data)(root());
     window.swatch = () => root().querySelector('input[type="color"]');
     window.wire = () => Livewire.all()[0].$wire;
     window.state = () => wire().get('data.brand_color');

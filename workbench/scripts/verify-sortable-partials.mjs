@@ -95,7 +95,7 @@ try {
   const saved = await eval_(`(async () => {
     const rows = window.$rows();
     const cell = window.$cellIn(rows[0]);
-    const alpine = window.Alpine.$data(cell.closest('[data-record-key]'));
+    const alpine = (window.wireEditableCells?.state ?? window.Alpine.$data)(cell.closest('[data-record-key]'));
 
     // Stamped per run, so a leftover value cannot pass for a fresh morph.
     const written = 'sortable-partial-' + Date.now();

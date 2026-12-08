@@ -198,6 +198,14 @@ reach the cell through that root: it is delivered on a **sync node**, a small ch
 morph *does* update, which the cell watches. One shared Alpine component (`wireEditableCell`) does
 all of this — text inputs, selects and toggles use it, so they behave consistently.
 
+A table cell does not start with the page. It arrives as markup showing what the server rendered —
+the input's value, the switch's position, the select's label — and becomes a component on the first
+event inside it (a press, a focus, a click or a key, also one made from code) or when a fill writes
+into it. A 104-row editable page starts no cell component at all until one is touched. Code outside
+the bundles that needs a cell as a component reaches it through `window.wireEditableCells.state(el)`,
+which starts it first; `Alpine.$data()` on a cell that has not started answers with the enclosing
+component instead.
+
 - **Optimistic + rollback.** The cell shows the new value immediately, then calls the server; if
   the save fails (validation, permission, error) it rolls back to the last server-confirmed value
   and surfaces the message.

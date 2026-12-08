@@ -52,7 +52,7 @@ try {
   };
   const read = async (testid) => JSON.parse(await eval_(`(() => {
     const el = document.querySelector('[data-testid="${testid}"]');
-    const d = Alpine.$data(el.closest('[x-data]'));
+    const d = (window.wireEditableCells?.state ?? Alpine.$data)(el.closest('[x-data]'));
     return JSON.stringify({ value: d.value, shown: el.value, open: d.open });
   })()`));
 

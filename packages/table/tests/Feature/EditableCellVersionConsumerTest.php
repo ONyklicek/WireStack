@@ -66,6 +66,6 @@ test('the shipped fill bundle carries the state-first version read', function ()
     // `npm run build:table-assets` was not run.
     $bundle = file_get_contents(WireTableServiceProvider::ASSETS_PATH.'/wire-table-fill.js');
 
-    expect(preg_match('/\$data\([^)]*\)\??\.\w*[Rr]ecordVersion\s*\?\?/', $bundle))
+    expect(preg_match('/\w+\([^)]*\)\??\.recordVersion\s*\?\?\s*\w+\([^)]*\)\??\.dataset\??\.recordVersion/', $bundle))
         ->toBe(1, 'the shipped fill bundle no longer prefers the component version over the attribute');
 });

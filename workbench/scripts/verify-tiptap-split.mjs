@@ -95,7 +95,7 @@ try {
   // re-focuses and moves the selection) would clear the earlier stored marks.
   const v3Marks = await eval_(`(() => {
     const root = document.querySelector('[x-data^="tiptapEditor"]');
-    const d = window.Alpine.$data(root);
+    const d = (window.wireEditableCells?.state ?? window.Alpine.$data)(root);
     const pm = document.querySelector('.ProseMirror');
     const selectAll = () => { pm.focus(); document.execCommand('selectAll'); };
     selectAll(); d.toggleBold();      const bold = d.isActive('bold');

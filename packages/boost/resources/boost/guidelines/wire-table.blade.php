@@ -531,7 +531,11 @@ A write answers with **everything it moved**, not just the row: the record's car
   row's position under the current sort) is stale otherwise. The cell keeps its own Alpine state
   because `wireEditableCell` sets `__livewire_ignore_self` on its root (never `wire:ignore.self` /
   `wire:key` as attributes on a cell: each `wire:` attribute costs Livewire a walk over every row
-  above it at start-up — half a second on a 104-row grid; the root is keyed by its `id`), which is
+  above it at start-up — half a second on a 104-row grid; the root is keyed by its `id`). A table
+  cell also starts only on the first event inside it (`x-ignore data-cell-deferred`, core
+  `editable/deferred.js`): reach one from your own JS through `window.wireEditableCells.state(el)`,
+  never `Alpine.$data(el)`, which answers with the enclosing component for a cell not started yet.
+  That root is ignored for the morph, which is
   also why the fresh value cannot reach it through that root: Livewire stops updating an ignored
   element's own attributes after the first render. It arrives on a **sync node**, a child element the morph does update and the cell
   watches. Never move `data-server-value` / `data-record-version` back onto the ignored root, and

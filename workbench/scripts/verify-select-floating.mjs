@@ -106,7 +106,7 @@ try {
   await sleep(2600);
   const o = JSON.parse(await eval_(`(async () => {
     const trigger = document.querySelector('button[aria-haspopup="listbox"]');
-    const data = Alpine.$data(trigger.closest('[x-data]'));
+    const data = (window.wireEditableCells?.state ?? Alpine.$data)(trigger.closest('[x-data]'));
     const value = data.order[0];
     data.options = { ...data.options, [value]: 'Supercalifragilisticexpialidocious'.repeat(4) };
     data.select(value);

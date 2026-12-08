@@ -130,7 +130,7 @@ try {
   await eval_(`document.querySelector('[data-testid="form-time-data.opens_at-slot-09:30"]')?.click()`);
   await sleep(600);
   const picked = await probe();
-  const value = await eval_(`Alpine.$data(document.querySelector('[x-ref="trigger"]').closest('[x-data]')).value`);
+  const value = await eval_(`(window.wireEditableCells?.state ?? Alpine.$data)(document.querySelector('[x-ref="trigger"]').closest('[x-data]')).value`);
   await shot('02-time-picker-sheet-picked');
   check('picking a slot in the sheet commits it and closes', value === '09:30' && picked.open === false,
     `value=${value} open=${picked.open}`);

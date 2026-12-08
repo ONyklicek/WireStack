@@ -102,12 +102,12 @@ try {
     window.fillRoot = () => document.querySelector('[data-fill-root]');
     window.handle = () => document.querySelector('[data-fill-handle]');
     window.overlay = () => document.querySelector('[data-fill-overlay]');
-    window.sel = () => Alpine.\$data(selRoot());
+    window.sel = () => (window.wireEditableCells?.state ?? Alpine.\$data)(selRoot());
     window.rows = () => Array.from(fillRoot().querySelector('table').tBodies[0].children)
       .filter((el) => el.matches('tr[data-row-key]'));
     window.cell = (i, col) => rows()[i].querySelector(':scope > td[data-column="' + col + '"]');
     window.selectCell = (i) => rows()[i].querySelector(':scope > td[data-select-cell]');
-    window.roleOf = (i) => window.Alpine.$data(cell(i, 'role').querySelector('[data-column-name]')).value;
+    window.roleOf = (i) => (window.wireEditableCells?.state ?? window.Alpine.$data)(cell(i, 'role').querySelector('[data-column-name]')).value;
 
     /* The selection as the USER can see it: what each row's checkbox reports,
        not what the component thinks. A getter reading the wrong root returns a
@@ -192,7 +192,7 @@ try {
   // expression under it actually runs in. `$root` there is the fill root, so a
   // getter asking a magic for its element reads nothing.
   const throughFill = await eval_(`(() => {
-    const scoped = Alpine.\$data(fillRoot());
+    const scoped = (window.wireEditableCells?.state ?? Alpine.\$data)(fillRoot());
     return {
       pageKeys: (scoped.pageKeys || []).length,
       matching: scoped.matching,
@@ -397,7 +397,7 @@ try {
     // not dirty, so nothing is sent and the version never moves — which is
     // exactly what made this reproduce only on some runs.
     // Through the cell's own write, as a pick from its list makes it.
-    const box = () => Alpine.\$data(cell(1, 'role').querySelector('[data-column-name]'));
+    const box = () => (window.wireEditableCells?.state ?? Alpine.\$data)(cell(1, 'role').querySelector('[data-column-name]'));
     const want = box().value === 'viewer' ? 'editor' : 'viewer';
     await box().change(want);
     await new Promise((r) => setTimeout(r, 400));
@@ -407,9 +407,9 @@ try {
     return {
       want,
       shown: box().value,
-      state: String(Alpine.\$data(el).recordVersion),
+      state: String((window.wireEditableCells?.state ?? Alpine.\$data)(el).recordVersion),
       // The read path the fill actually takes, through its own grid.
-      asFillReadsIt: String(Alpine.\$data(fillRoot()).grid.describe(1, 0).version),
+      asFillReadsIt: String((window.wireEditableCells?.state ?? Alpine.\$data)(fillRoot()).grid.describe(1, 0).version),
     };
   })()`);
   check('a cell edited inline hands the fill its CURRENT lock version',
@@ -432,7 +432,7 @@ try {
     const want = 'admin';
     const baseline = 'editor';
     const setRole = async (i, value) => {
-      const box = Alpine.\$data(cell(i, 'role').querySelector('[data-column-name]'));
+      const box = (window.wireEditableCells?.state ?? Alpine.\$data)(cell(i, 'role').querySelector('[data-column-name]'));
       if (box.value === value) return;   // not dirty, nothing would be sent
       await box.change(value);
       await new Promise((r) => setTimeout(r, 200));
@@ -452,7 +452,7 @@ try {
     const src = cell(0, 'role').querySelector('[aria-haspopup=listbox]');
     src.focus();
     const calls = __calls;
-    const ctrl = Alpine.\$data(fillRoot());
+    const ctrl = (window.wireEditableCells?.state ?? Alpine.\$data)(fillRoot());
     grab();
     const grabbed = { hidden: handle().hidden, active: JSON.stringify(ctrl.active), dragging: ctrl.dragging };
     dragOver(cell(1, 'role'));

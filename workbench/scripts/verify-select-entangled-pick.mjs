@@ -39,13 +39,13 @@ for (const slug of pages) {
     // The comboboxes that own their value: no `commit:` hand-off, no shared column list.
     const roots = `[...document.querySelectorAll('[x-data]')].filter((el) => {
       const x = el.getAttribute('x-data');
-      return x.includes('wireSearchableSelect') && ! x.includes('commit:') && ! Alpine.$data(el).panelId;
+      return x.includes('wireSearchableSelect') && ! x.includes('commit:') && ! (window.wireEditableCells?.state ?? Alpine.$data)(el).panelId;
     })`;
     const count = await eval_(`${roots}.length`);
     check(`${slug}: has comboboxes that own their value`, count > 0, `${count}`);
 
     for (let i = 0; i < count; i++) {
-      const data = `Alpine.$data(${roots}[${i}])`;
+      const data = `(window.wireEditableCells?.state ?? Alpine.$data)(${roots}[${i}])`;
       const name = `${slug} #${i + 1}`;
       const before = opened.consoleErrors.length;
 
@@ -62,7 +62,7 @@ for (const slug of pages) {
       // The option's own button, wherever the list was teleported to.
       const clicked = await eval_(`(() => {
         const button = [...document.querySelectorAll('[data-testid="select-option-${target.value}"]')]
-          .find((b) => Alpine.$data(b).selectId === ${JSON.stringify(target.id)});
+          .find((b) => (window.wireEditableCells?.state ?? Alpine.$data)(b).selectId === ${JSON.stringify(target.id)});
         if (! button) return false;
         button.click();
         return true;
@@ -87,7 +87,7 @@ for (const slug of pages) {
 
     // The pick reaches the server too: a deferred entangle follows on the next roundtrip.
     if (slug === 'field-select') {
-      const data = `Alpine.$data(${roots}[0])`;
+      const data = `(window.wireEditableCells?.state ?? Alpine.$data)(${roots}[0])`;
       await eval_(`${data}.select('editor')`);
       await eval_(`${data}.$wire.$commit()`);
       check(`${slug}: the Livewire property holds the pick`, await eval_(

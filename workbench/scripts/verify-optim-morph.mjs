@@ -85,14 +85,14 @@ try {
   await shot('01-chart-initial');
 
   if (chartLoaded) {
-    const hasInstance = await eval_(`!!Alpine.$data(chartRoot()).chart`);
+    const hasInstance = await eval_(`!!(window.wireEditableCells?.state ?? Alpine.$data)(chartRoot()).chart`);
     check('chart instance created on init', hasInstance);
 
     // Directly exercise the fix: destroy() must free the canvas, and a following
     // init() must build a fresh chart WITHOUT "Canvas is already in use".
     const reinit = await eval_(`(() => {
       try {
-        const d = Alpine.$data(chartRoot());
+        const d = (window.wireEditableCells?.state ?? Alpine.$data)(chartRoot());
         d.destroy();
         const destroyed = d.chart === null;
         d.init();
@@ -130,7 +130,7 @@ try {
   // Collapse the first item.
   const collapsed0 = await eval_(`(() => {
     const root = repRoot();
-    const data = Alpine.$data(root);
+    const data = (window.wireEditableCells?.state ?? Alpine.$data)(root);
     if (typeof data.toggleCollapse !== 'function') return 'no-toggle';
     data.toggleCollapse(0);
     return String(data.isCollapsed(0));
@@ -152,7 +152,7 @@ try {
     xdataBefore === xdataAfter);
 
   const stillCollapsed = await eval_(`(() => {
-    const d = Alpine.$data(repRoot());
+    const d = (window.wireEditableCells?.state ?? Alpine.$data)(repRoot());
     return d && typeof d.isCollapsed === 'function' ? String(d.isCollapsed(0)) : 'no-data';
   })()`);
   check('first row STAYS collapsed after adding a row (morph-reset fixed)',

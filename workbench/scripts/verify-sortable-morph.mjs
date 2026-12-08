@@ -50,7 +50,7 @@ const type = async (text) => {
 try {
   await eval_(`
     window.root = document.querySelector('[x-data*="wireSortable"]');
-    window.d = Alpine.$data(root);
+    window.d = (window.wireEditableCells?.state ?? Alpine.$data)(root);
     window.cmp = Livewire.find(root.closest('[wire\\\\:id]').getAttribute('wire:id'));
 
     window.search = () => document.querySelector('[data-testid="table-search"]');
@@ -231,7 +231,7 @@ try {
     Alpine.destroyTree(root);
     window.stackWhileDestroyed = root._x_dataStack ? root._x_dataStack.length : -1;
     Alpine.initTree(root);
-    window.d = Alpine.$data(root);
+    window.d = (window.wireEditableCells?.state ?? Alpine.$data)(root);
     true;
   `);
   await sleep(800);

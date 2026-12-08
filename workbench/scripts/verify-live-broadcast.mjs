@@ -120,7 +120,7 @@ try {
   const helpers = `
     window.cell = (col, row = 0) =>
       document.querySelectorAll('[data-testid="table-editable-'+col+'"]')[row];
-    window.state = (col, row = 0) => Alpine.$data(cell(col, row));
+    window.state = (col, row = 0) => (window.wireEditableCells?.state ?? Alpine.$data)(cell(col, row));
     window.type = async (col, text, row = 0) => {
       const input = cell(col, row).querySelector('input');
       input.dispatchEvent(new Event('focus', { bubbles: true }));

@@ -52,7 +52,7 @@ try {
   };
   const state = async () => JSON.parse(await eval_(`(() => {
     const root = document.querySelector('[x-ref="trigger"]').closest('[x-data]');
-    const d = Alpine.$data(root);
+    const d = (window.wireEditableCells?.state ?? Alpine.$data)(root);
     const day = (n) => document.querySelector('[data-testid="form-datetime-data.slot_at-day-' + n + '"]');
     const enabled = (n) => { const b = day(n); return b ? !b.disabled : null; };
     return JSON.stringify({

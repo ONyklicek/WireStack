@@ -24,7 +24,7 @@ const page = await openPage({ url: `${origin}/previews/field-time-picker`, shotP
 const { eval_, waitFor, shot, shotDir, consoleErrors, badResponses, close } = page;
 
 const q = (id) => `document.querySelector('[data-testid="${T}-${id}"]')`;
-const dial = () => eval_(`(() => { const d = Alpine.$data(${q('dial')}); return JSON.parse(JSON.stringify({ unit: d.dialUnit, draft: d.draft, open: d.open, value: d.value })) })()`);
+const dial = () => eval_(`(() => { const d = (window.wireEditableCells?.state ?? Alpine.$data)(${q('dial')}); return JSON.parse(JSON.stringify({ unit: d.dialUnit, draft: d.draft, open: d.open, value: d.value })) })()`);
 // Press and lift on the face, where a label is drawn — the face, not the label,
 // takes the pointer.
 const press = (item) => eval_(`(() => {

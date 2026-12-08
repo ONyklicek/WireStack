@@ -25,7 +25,7 @@ try {
 
   await eval_(`(() => {
     window.trigger = (i) => document.querySelectorAll('[data-testid="table-editable-status"] [data-testid="select-trigger"]')[i];
-    window.isOpen = (i) => Alpine.$data(trigger(i)).open === true;
+    window.isOpen = (i) => (window.wireEditableCells?.state ?? Alpine.$data)(trigger(i)).open === true;
     window.rowCell = (i) => document.querySelectorAll('tbody tr[data-row-key] [data-testid="table-cell-name"]')[i];
     window.rightClick = (el) => {
       const r = el.getBoundingClientRect();
@@ -47,7 +47,7 @@ try {
 
   // ── 2. A right click inside its own panel leaves it open ─────────────────
   await eval_(`(() => {
-    const panel = Alpine.$data(trigger(0)).$refs?.panel ?? document.querySelector('[x-ref="panel"]:not([style*="display: none"])');
+    const panel = (window.wireEditableCells?.state ?? Alpine.$data)(trigger(0)).$refs?.panel ?? document.querySelector('[x-ref="panel"]:not([style*="display: none"])');
     if (panel) rightClick(panel);
   })()`);
   await new Promise((r) => setTimeout(r, 200));

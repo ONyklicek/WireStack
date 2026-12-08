@@ -81,14 +81,14 @@ const type = (eval_, selector, text) => eval_(`(() => {
       return true;
     })()`);
     await key('ArrowDown');
-    await waitFor(`Alpine.$data(root()).activeIndex === 0`, 3000);
-    check('the keyboard starts on the first option', await eval_(`Alpine.$data(root()).filteredKeys[Alpine.$data(root()).activeIndex] === 'invoices.view'`));
+    await waitFor(`(window.wireEditableCells?.state ?? Alpine.$data)(root()).activeIndex === 0`, 3000);
+    check('the keyboard starts on the first option', await eval_(`(window.wireEditableCells?.state ?? Alpine.$data)(root()).filteredKeys[(window.wireEditableCells?.state ?? Alpine.$data)(root()).activeIndex] === 'invoices.view'`));
     await key('ArrowDown');
     await key('ArrowDown');
-    await waitFor(`Alpine.$data(root()).filteredKeys[Alpine.$data(root()).activeIndex] === 'users.view'`, 3000);
+    await waitFor(`(window.wireEditableCells?.state ?? Alpine.$data)(root()).filteredKeys[(window.wireEditableCells?.state ?? Alpine.$data)(root()).activeIndex] === 'users.view'`, 3000);
     check('the keyboard skips the disabled option and the heading', true);
     await key('Enter');
-    await waitFor(`(Alpine.$data(root()).selected ?? []).includes('users.view')`, 3000);
+    await waitFor(`((window.wireEditableCells?.state ?? Alpine.$data)(root()).selected ?? []).includes('users.view')`, 3000);
     check('Enter picks the active option', true);
     await shot('picked');
   } finally {

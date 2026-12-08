@@ -62,12 +62,12 @@ try {
     window.$q = (sel) => document.querySelector(sel);
     window.$qa = (sel) => [...document.querySelectorAll(sel)];
     window.tbody = () => $q('tbody[x-data^="wireRecordActions"]');
-    window.ctrl = () => Alpine.$data(tbody());
+    window.ctrl = () => (window.wireEditableCells?.state ?? Alpine.$data)(tbody());
     window.rows = () => [...tbody().children].filter(el => el.matches('tr[data-row-key]'));
     window.cell = (i) => rows()[i].querySelector('[data-testid="table-cell-name"]');
     window.clickRow = (i) => cell(i).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
     window.fireKey = (row, key, opts) => row.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...(opts||{}) }));
-    window.sel = () => Alpine.$data($q('[data-selection-root]'));
+    window.sel = () => (window.wireEditableCells?.state ?? Alpine.$data)($q('[data-selection-root]'));
     window.marked = () => rows().findIndex(r => r.classList.contains('bg-primary-100'));
     window.bg = (i) => getComputedStyle(rows()[i]).backgroundColor;
     true;
@@ -242,8 +242,8 @@ try {
   await page('Input.dispatchMouseEvent', { type: 'mousePressed', x: boxOf.x, y: boxOf.y, button: 'left', clickCount: 1 });
   await page('Input.dispatchMouseEvent', { type: 'mouseReleased', x: boxOf.x, y: boxOf.y, button: 'left', clickCount: 1 });
   await sleep(1200);
-  check('a checkbox click anchors the next keyboard range', await eval_(`Alpine.$data($q('[data-selection-root]')).anchorKey`) === boxOf.key,
-    `anchor=${await eval_(`Alpine.$data($q('[data-selection-root]')).anchorKey`)} row=${boxOf.key}`);
+  check('a checkbox click anchors the next keyboard range', await eval_(`(window.wireEditableCells?.state ?? Alpine.$data)($q('[data-selection-root]')).anchorKey`) === boxOf.key,
+    `anchor=${await eval_(`(window.wireEditableCells?.state ?? Alpine.$data)($q('[data-selection-root]')).anchorKey`)} row=${boxOf.key}`);
 
   // ── J. The roving tabindex survives a table update ───────────────────────
   await eval_(`rows()[1].focus()`);

@@ -96,7 +96,7 @@ try {
       .filter((el) => el.matches('tr[data-row-key]'));
     window.cell = (i, col) => rows()[i].querySelector(':scope > td[data-column="' + col + '"]');
     window.painted = (col) => rows().map((_, i) => cell(i, col).classList.contains('wire-fill-target'));
-    window.roleOf = (i) => window.Alpine.$data(cell(i, 'role').querySelector('[data-column-name]')).value;
+    window.roleOf = (i) => (window.wireEditableCells?.state ?? window.Alpine.$data)(cell(i, 'role').querySelector('[data-column-name]')).value;
     window.activeOf = (i) => cell(i, 'is_active').querySelector('button').getAttribute('aria-checked');
 
     // Count Livewire round-trips so "no request while dragging" is measured, not assumed.
@@ -252,7 +252,7 @@ try {
   const filled = await eval_(`(async () => {
     // Make the source distinct from the rows below, so the fill is observable.
     // Through the cell's own write, as a pick from its list makes it.
-    const src = Alpine.\$data(cell(0, 'role').querySelector('[data-column-name]'));
+    const src = (window.wireEditableCells?.state ?? Alpine.\$data)(cell(0, 'role').querySelector('[data-column-name]'));
     await src.change(src.value === 'admin' ? 'viewer' : 'admin');
     await new Promise((r) => setTimeout(r, 300));
 
@@ -295,7 +295,7 @@ try {
   // boolean is the mistake this guards against.
   const toggled = await eval_(`(async () => {
     const el = cell(0, 'is_active').querySelector('[data-record-key]');
-    const type = typeof Alpine.$data(el).value;
+    const type = typeof (window.wireEditableCells?.state ?? Alpine.$data)(el).value;
     cell(0, 'is_active').querySelector('button').focus();
     const source = activeOf(0);
     grab();
@@ -317,7 +317,7 @@ try {
   // is a sub-response timing window, and a drag pair cannot hit it reliably.
   // write() is the very method a drag ends in.
   const raced = await eval_(`(async () => {
-    const ctrl = Alpine.$data(root());
+    const ctrl = (window.wireEditableCells?.state ?? Alpine.$data)(root());
     const editRoot = (i) => cell(i, 'role').querySelector('[data-record-key]');
     const describe = (i) => ({
       row: i, col: 0, cell: cell(i, 'role'), el: editRoot(i),
@@ -327,11 +327,11 @@ try {
     });
 
     // Settle on a known value first.
-    Alpine.\$data(editRoot(0)).value = 'admin';
+    (window.wireEditableCells?.state ?? Alpine.\$data)(editRoot(0)).value = 'admin';
     await ctrl.write('role', describe(0), [1, 2, 3].map(describe));
     await new Promise((r) => setTimeout(r, 400));
 
-    const src = Alpine.\$data(editRoot(0));
+    const src = (window.wireEditableCells?.state ?? Alpine.\$data)(editRoot(0));
     src.value = 'editor';
     ctrl.write('role', describe(0), [1, 2, 3].map(describe));
     await new Promise((r) => setTimeout(r, 30));   // first response not back yet

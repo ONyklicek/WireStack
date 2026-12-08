@@ -85,8 +85,8 @@ try {
     window.$q = (s) => document.querySelector(s);
     window.$qa = (s) => [...document.querySelectorAll(s)];
     window.tbody = () => $q('tbody[x-data^="wireRecordActions"]');
-    window.ctrl = () => Alpine.$data(tbody());
-    window.sel = () => Alpine.$data($q('[data-selection-root]'));
+    window.ctrl = () => (window.wireEditableCells?.state ?? Alpine.$data)(tbody());
+    window.sel = () => (window.wireEditableCells?.state ?? Alpine.$data)($q('[data-selection-root]'));
     window.rows = () => [...tbody().children].filter((el) => el.matches('tr[data-row-key]'));
     window.key = (i) => rows()[i].dataset.rowKey;
     window.cell = (i) => rows()[i].querySelector('[data-testid="table-cell-name"]');
@@ -356,7 +356,7 @@ try {
 
   await eval_(`(() => {
     const root = $q('[x-data*="wireSortable"]');
-    const d = Alpine.$data(root);
+    const d = (window.wireEditableCells?.state ?? Alpine.$data)(root);
     // Scoped to the FIRST header row, which is the row SortableJS is bound to
     // (initColumnSortable: \`this.$root.querySelector('thead tr')\`). This table has a
     // second header row for the column filters, and a document-wide 'thead th' used to

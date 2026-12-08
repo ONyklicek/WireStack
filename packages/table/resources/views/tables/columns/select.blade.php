@@ -12,8 +12,12 @@
     // it through updateTableCell(), whichever control the user touched.
     $cellAttributes = ':aria-busy="saving" :title="error" :class="{ \''.\NyonCode\WireCore\Foundation\View\Palette::getFieldStateClasses().'\': error }"';
 @endphp
+{{-- x-ignore + data-cell-deferred: the cell becomes a component on the first
+     event inside it, not with the page (core editable/deferred.js), so until
+     then everything it shows is drawn here from the record. --}}
 <div
     id="wc-sel-{{ $recordKey }}-{{ $columnName }}"
+    x-ignore data-cell-deferred
     x-data="wireEditableCell({
         island: 'data-region',
         value: {{ json_encode($value) }},
