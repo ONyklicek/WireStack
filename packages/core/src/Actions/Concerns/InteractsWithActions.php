@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace NyonCode\WireCore\Actions\Concerns;
 
 use Closure;
+use Illuminate\Contracts\Support\Htmlable;
 use NyonCode\WireCore\Actions\Action;
 use NyonCode\WireCore\Actions\ActionHalt;
 use NyonCode\WireCore\Actions\BaseAction;
@@ -1158,6 +1159,22 @@ trait InteractsWithActions
         }
 
         return $this->actionModalInfolistInstance;
+    }
+
+    /**
+     * The current action modal's own markup ({@see HasModal::modalContent()}),
+     * resolved against the frame's record, or null. Rendered fresh on every
+     * request: an Htmlable is not state a Livewire round trip carries.
+     */
+    public function getActionModalContent(): ?Htmlable
+    {
+        if (! $this->isActionModalVisible() || ! $this->getMountedActionState('name')) {
+            return null;
+        }
+
+        [$action, $context] = $this->resolveCurrentModalAction();
+
+        return $action?->getModalContent($context);
     }
 
     /**

@@ -1,6 +1,7 @@
-{{-- Body of the action modal-host: optional wizard step indicator + the form or
-     infolist instance. Expects $component, $isWizard, $wizardSteps,
-     $currentStep, $actionFormInstance, $actionInfolistInstance in scope. --}}
+{{-- Body of the action modal-host: optional wizard step indicator, the action's
+     own content, then the form or infolist instance. Expects $component,
+     $isWizard, $wizardSteps, $currentStep, $actionModalContent,
+     $actionFormInstance and $actionInfolistInstance in scope. --}}
 @if($isWizard)
     <ol class="mb-6 flex items-center gap-2" aria-label="{{ __('Steps') }}">
         @foreach($wizardSteps as $index => $step)
@@ -22,6 +23,10 @@
             </li>
         @endforeach
     </ol>
+@endif
+
+@if($actionModalContent)
+    {{ $actionModalContent }}
 @endif
 
 @if($actionFormInstance)

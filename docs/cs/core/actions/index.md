@@ -256,6 +256,8 @@ Sdílené napříč Action, BulkAction, HeaderAction:
 ->modalCancelActionLabel(string $label)
 ->slideOver()
 ->form(array $components)
+->infolist(array|Infolist|Closure $components)
+->modalContent(Htmlable|Closure|null $content)   // read-only body of your own
 ->fillFormUsing(Closure $fn)
 ->steps(array $steps)
 ->modal(ModalContract $modal)        // Modal | SlideOver | ConfirmationDialog | Wizard
@@ -287,7 +289,7 @@ Override prezentace řádkové akce (`Action`), respektované pod `Table::action
 
 | Stránka | Co pokrývá |
 | --- | --- |
-| [Modaly akcí](modals.md) | Potvrzení, slide-over, modaly s formulářem a infolistem, wizardy a jejich vrstvení |
+| [Modaly akcí](modals.md) | Potvrzení, slide-over, modaly s formulářem, infolistem a vlastním obsahem, wizardy a jejich vrstvení |
 | [Životní cyklus a fronty](lifecycle.md) | Hooky kolem běhu, zastavení běhu zevnitř — i na komponentě úplně bez akcí — a předání práce frontě |
 | [Tlačítka a vzhled](appearance.md) | Icon buttony, odkazy, zkratky, velikosti a tichá řádková varianta |
 | [Mimo tabulku](standalone.md) | `WithActions` na libovolné Livewire komponentě |

@@ -6,6 +6,7 @@ namespace Workbench\App\Resources;
 
 use NyonCode\WireCore\Actions\Action;
 use NyonCode\WireCore\Actions\TransitionAction;
+use NyonCode\WireCore\Audit\Actions\AuditTrailAction;
 use NyonCode\WireCore\Core\Resources\Concerns\DescribesRecords;
 use NyonCode\WireCore\Core\Resources\Contracts\DescribesResource;
 use NyonCode\WireCore\Core\Resources\Contracts\ProvidesNavigation;
@@ -254,6 +255,9 @@ final class InvoiceResource implements ConfiguresRoutes, DescribesResource, Glob
                 TransitionAction::to(InvoiceStatus::Paid)->workflow(self::workflow()),
                 TransitionAction::to(InvoiceStatus::Overdue)->workflow(self::workflow()),
                 TransitionAction::to(InvoiceStatus::Pending)->workflow(self::workflow()),
+                // The record's history in a read-only slide-over. The demo
+                // seeder gives the first invoice three entries to draw.
+                AuditTrailAction::make(),
             ])
             ->defaultSort('number');
     }

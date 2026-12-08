@@ -278,6 +278,13 @@ removed in 3.0.
   `render()` drew the button. `toHtml()` now returns what `render()` does. The button calls `mountAction()` by
   name, so its click runs only on a host that declares the action, such as `actions()` on a `WithActions`
   component.
+- **`AuditTrailAction` shows the record's history.** It opened an empty slide-over asking *Are you sure you want
+  to perform this action?* with a Confirm button, because nothing filled the modal and an empty modal is a
+  confirmation. It now draws the row's audit entries, newest first, read-only with only a *Close* button. The
+  body comes from the new `->modalContent()` on every action: any `Htmlable`, or a Closure given the record,
+  shown in a read-only modal (a form beside it keeps its submit). The trail names each actor the way the audit
+  log screen does, and no longer fails where `wire-core.audit.user_model` is not a class: it shows *Unknown
+  user* with the key instead of calling a deleted user *System*.
 - **Restoring a form draft no longer loses what is typed straight after.** The draft reached the server a
   roundtrip after it appeared in the form, and the answer was written over anything typed in between; a save sent
   in that moment wrote the draft instead of what was on screen. The form is inert until the restore is answered.

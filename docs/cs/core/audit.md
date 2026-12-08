@@ -133,7 +133,26 @@ return $table
     ]);
 ```
 
-Akce otevře slide-over s historií záznamu.
+Akce otevře read-only slide-over s historií záznamu: každý záznam pro daný
+řádek, od nejnovějšího, u každého kdo ho provedl, kdy, původní a nová hodnota každého pole, které se změnilo, a
+IP adresa, ze které přišel. Nic nespouští, takže se na nic neptá — žádná
+potvrzovací věta ani submit, jen *Zavřít*.
+
+Záznamy se čtou z `wire-core.audit.model`, tedy z modelu, do kterého logger
+zapisuje, s uživateli načtenými jedním dalším dotazem (eager loading), a jen dokud je
+slide-over otevřený. Model k tomu `HasAuditable` nepotřebuje: akce hledá záznamy podle
+morph třídy a klíče řádku, takže ukáže i záznamy, které jste odeslali ručně.
+Panel kreslí view `wire-core::audit.trail`, které si můžete publikovat a
+přestylovat; totéž view vykreslí prázdný stav pro záznam, který ještě žádnou
+historii nemá.
+
+Kdo záznam provedl, se tu jmenuje stejně jako na obrazovce logu audit modulu:
+*Systém*, když nikdo nebyl přihlášený (seeder, job ve frontě, konzolový
+příkaz), `name` nebo `email` uživatele, když se najde, a *Neznámý uživatel* s
+ponechaným klíčem, když účet už neexistuje — nebo když
+`wire-core.audit.user_model` neukazuje na třídu modelu. Pokud váš uživatelský
+model není `App\Models\User`, nastavte ten klíč na něj; trail se na vztah s
+uživatelem nad neexistující třídou nikdy nesahá.
 
 <!-- preview: landing-audit -->
 
