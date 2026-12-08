@@ -246,23 +246,31 @@ final class CollectionDataSource implements DataSource
 
         // Operators arrive as the filters write them — TextFilter says `LIKE`,
         // NumberRangeFilter `BETWEEN` — so they are compared case-insensitively.
+        //
+        // A missing value equals nothing and so is "not" everything: the
+        // negatives keep it, the way the model path's `whereNull(…) OR …`
+        // does. Said outright, because PHP's loose `==` holds null equal to
+        // '' and '0', and "is not 0" would drop the rows with no value.
         return match (strtolower($filter->operator)) {
-            '=' => $value == self::scalar($operand),
-            '!=', '<>' => $value != self::scalar($operand),
+            '=' => $value !== null && $value == self::scalar($operand),
+            '!=', '<>' => $value === null || $value != self::scalar($operand),
             '>' => $value > $operand,
             '>=' => $value >= $operand,
             '<' => $value < $operand,
             '<=' => $value <= $operand,
             'like' => self::like($value, (string) $operand),
             'not like' => ! self::like($value, (string) $operand),
-            'in' => is_array($operand) && in_array($value, array_map(self::scalar(...), $operand), false),
-            'not in' => is_array($operand) && ! in_array($value, array_map(self::scalar(...), $operand), false),
+            'in' => is_array($operand) && $value !== null && in_array($value, array_map(self::scalar(...), $operand), false),
+            'not in' => is_array($operand) && ($value === null || ! in_array($value, array_map(self::scalar(...), $operand), false)),
             // Either bound may be missing: "at least 100" is [100, null].
             'between' => is_array($operand)
                 && (($operand[0] ?? null) === null || $value >= $operand[0])
                 && (($operand[1] ?? null) === null || $value <= $operand[1]),
             'is null' => $value === null,
             'is not null' => $value !== null,
+            // A text filter's "is empty": no value, or a blank one.
+            'is empty' => $value === null || $value === '',
+            'is not empty' => $value !== null && $value !== '',
             default => throw UnsupportedQueryAspectException::notDeclared(
                 "filter operator [{$filter->operator}]",
                 self::class,

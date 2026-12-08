@@ -40,7 +40,11 @@ and a value rather than a closure. Footer summaries and "select all matching"
 work over it too. Anything written as an Eloquent callback — `DateFilter`,
 `Filter::query(fn …)`, a search or sort callback — throws
 `CustomDataSourceException` the moment it is used; give such a table plain
-Select/Text/NumberRange filters instead.
+Select/Text/NumberRange filters instead. Every operator those filters offer works
+there, the negatives and "is empty" included: they reach the source as `NOT LIKE`,
+`!=`, `NOT IN` (keeping rows with no value), `IS EMPTY` / `IS NOT EMPTY` (NULL or
+`''`) and `IS NULL` / `IS NOT NULL`. An app-written source must evaluate them or
+throw `UnsupportedQueryAspectException` — never skip one.
 
 **A source declares what it can do, and an undeclared aspect throws.** That is
 the safety property, not a limitation to route around: a table that sorts by

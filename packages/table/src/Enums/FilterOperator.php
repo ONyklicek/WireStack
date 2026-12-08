@@ -29,7 +29,9 @@ use NyonCode\WireTable\Filters\Filter;
  *   - the constraint itself, as a planner clause where the planner can say it
  *     ({@see toPlannerClause()}) and as a query callback where it cannot
  *     ({@see constrain()}): "does not contain" must keep NULLs, which one
- *     `NOT LIKE` clause drops.
+ *     `NOT LIKE` clause drops. A custom data source has no query, so it is
+ *     sent each comparison as a clause with constrain()'s meaning instead
+ *     ({@see toSourceClause()}).
  *
  * Negative operators ({@see isNegative()}) say "no related record matches"
  * across a relation — `whereDoesntHave`, not `whereHas(… NOT …)`, which would
@@ -173,6 +175,39 @@ enum FilterOperator: string
             // NOT LIKE / != / NOT IN drop NULL rows, and "is empty" is NULL or ''
             // — neither is one clause, so they constrain the query themselves.
             default => null,
+        };
+    }
+
+    /**
+     * The single clause this comparison is for a custom data source, or null
+     * when it cannot be one.
+     *
+     * A source gets no query to constrain — only the plan — so the four
+     * {@see toPlannerClause()} declines have to travel as clauses after all,
+     * meaning what {@see constrain()} means rather than what the SQL keyword
+     * would. The source evaluates them; one that does not know an operator
+     * refuses it (the `DataSource` contract), never drops it:
+     *
+     *   - `NOT LIKE` and `!=` keep a NULL value: nothing does not contain "x";
+     *   - `NOT IN` keeps NULL the same way;
+     *   - `IS EMPTY` is NULL or `''`, and `IS NOT EMPTY` neither of the two —
+     *     where blank counts as empty (`$blankIsEmpty`, a text column). Where it
+     *     does not, emptiness is `IS NULL` / `IS NOT NULL`, as in constrain().
+     *
+     * Kept apart from toPlannerClause() on purpose: the Eloquent planner reads
+     * those keywords as SQL, and a `NOT LIKE` there would drop the NULL rows.
+     *
+     * @return array{0: string, 1: mixed}|null [operator, value]
+     */
+    public function toSourceClause(mixed $value, bool $blankIsEmpty = false): ?array
+    {
+        return match ($this) {
+            self::NotContains => is_scalar($value) ? ['NOT LIKE', LikePattern::contains((string) $value)] : null,
+            self::NotEquals => is_scalar($value) ? ['!=', $value] : null,
+            self::NotIn => ['NOT IN', array_values((array) $value)],
+            self::IsEmpty => [$blankIsEmpty ? 'IS EMPTY' : 'IS NULL', null],
+            self::IsNotEmpty => [$blankIsEmpty ? 'IS NOT EMPTY' : 'IS NOT NULL', null],
+            default => $this->toPlannerClause($value),
         };
     }
 

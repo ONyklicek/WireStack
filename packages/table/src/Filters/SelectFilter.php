@@ -247,6 +247,26 @@ class SelectFilter extends Filter
     }
 
     /**
+     * For a custom data source "is none of" and emptiness are clauses too, with
+     * the meaning {@see apply()} gives them: NULL is none of the options, and
+     * only NULL is empty — `''` is a value a list can hold.
+     */
+    public function toSourceDefinitions(mixed $value): array
+    {
+        if (! $this->hasOperatorPicker() || $this->getActiveOperator() === FilterOperator::In) {
+            return $this->toPlannerDefinitions($value);
+        }
+
+        $operator = $this->getActiveOperator();
+
+        if ($this->queryCallback !== null || $value === null || $value === '' || $value === []) {
+            return [];
+        }
+
+        return $this->clauseDefinitions($operator->toSourceClause($operator->requiresValue() ? (array) $value : null));
+    }
+
+    /**
      * With a picker, "is any of" is one IN clause the planner can join and
      * qualify; "is none of" keeps NULL rows and emptiness is not a value, so
      * those go through {@see apply()}. Without one, the base mapping.
