@@ -39,7 +39,8 @@ them over the array, because `QueryPlan` states a filter as a column, an operato
 and a value rather than a closure. Footer summaries and "select all matching"
 work over it too. Anything written as an Eloquent callback — `DateFilter`,
 `Filter::query(fn …)`, a search or sort callback — throws
-`CustomDataSourceException` the moment it is used; give such a table plain
+`CustomDataSourceException` the moment it is used, in the filter panel and in a
+column header (`filterAsDate()`, `filterAsBoolean()`) alike; give such a table plain
 Select/Text/NumberRange filters instead. Every operator those filters offer works
 there, the negatives and "is empty" included: they reach the source as `NOT LIKE`,
 `!=`, `NOT IN` (keeping rows with no value), `IS EMPTY` / `IS NOT EMPTY` (NULL or
