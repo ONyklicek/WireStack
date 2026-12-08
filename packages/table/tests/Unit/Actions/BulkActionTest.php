@@ -165,3 +165,11 @@ it('table returns registered bulk actions', function () {
 
     expect($table->getBulkActions())->toHaveCount(2);
 });
+
+it('echoes the same bulk button render() draws', function () {
+    $action = BulkAction::make('archive')->label('Archive selected');
+
+    expect($action->toHtml())->not->toBe('')
+        ->toBe($action->render())
+        ->toContain('Archive selected');
+});

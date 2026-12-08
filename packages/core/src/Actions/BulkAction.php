@@ -42,12 +42,4 @@ class BulkAction extends BaseAction
 
         return view('wire-table::tables.actions.bulk-action', ['action' => $this])->render();
     }
-
-    /**
-     * @throws Throwable
-     */
-    public function toHtml(): string
-    {
-        return $this->render();
-    }
 }

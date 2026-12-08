@@ -273,6 +273,11 @@ removed in 3.0.
   `HasColor::getX()`, a static call on the trait itself, which PHP 8.1 deprecated. They ask
   `Foundation\View\Palette`, as Blade views are meant to.
 - **A file an action returns is downloaded, and the toolbar's Export button exports.** A callback returning `response()->download()`, `streamDownload()` or `Storage::download()` had its file thrown away on every surface — row, bulk and header actions, a modal submit, a confirmed halt, a standalone `WithActions` host — and a returned `RedirectResponse` was not followed. `ExportAction` had no callback at all; it now asks for one of its formats and downloads through `exportTable()`.
+- **An echoed action draws its button.** `Action` and `ActionGroup` are `Htmlable`, but `toHtml()` returned an
+  empty string, so `{{ $action }}` and an action given to an empty state's `actions()` drew nothing while
+  `render()` drew the button. `toHtml()` now returns what `render()` does. The button calls `mountAction()` by
+  name, so its click runs only on a host that declares the action, such as `actions()` on a `WithActions`
+  component.
 - **Restoring a form draft no longer loses what is typed straight after.** The draft reached the server a
   roundtrip after it appeared in the form, and the answer was written over anything typed in between; a save sent
   in that moment wrote the draft instead of what was on screen. The form is inert until the restore is answered.
