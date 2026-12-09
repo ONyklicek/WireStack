@@ -140,3 +140,16 @@ it('starts its store of worked-out labels over once it is full', function () {
 
     expect(NameLabel::for('field_0'))->toBe(Str::headline('field_0'));
 });
+
+it('forgets a kept closure label when the label is set again inside the pass', function () {
+    $field = readPassComponent()->label(fn (): string => 'Before');
+
+    $seen = ReadPass::run(function () use ($field): array {
+        $first = $field->getLabel();
+        $field->label(fn (): string => 'After');
+
+        return [$first, $field->getLabel()];
+    });
+
+    expect($seen)->toBe(['Before', 'After']);
+});

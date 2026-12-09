@@ -241,3 +241,16 @@ class RsrEventLine extends Model
     /** @var array<string, class-string> */
     protected $dispatchesEvents = ['saved' => RsrLineSaved::class];
 }
+
+it('leaves a key that is neither an integer nor a string to find()', function () {
+    [$order, $items] = rsrOrder(lines: 2);
+    // A float key still matches the row loosely, as it always did; it is no
+    // array key of the batch, so the row is read by find() on its own.
+    $items[0]['id'] = (float) $items[0]['id'];
+    $items[0]['label'] = 'Float key';
+
+    $sql = rsrSave($order, $items);
+
+    expect(RsrLine::query()->orderBy('id')->pluck('label')->all())->toBe(['Float key', 'L2'])
+        ->and(rsrRowReads($sql))->toBe(2); // the batch (both rows), then find(1.0)
+});
