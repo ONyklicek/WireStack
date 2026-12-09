@@ -14,9 +14,11 @@
  *
  * Pointer triggers dispatch through the table's existing `openActionModal`
  * endpoint — which itself runs the action directly when it has no modal — so this
- * controller owns no execution pipeline. The context menu reuses the per-row
- * teleported panel, opened, positioned and closed centrally from here instead of
- * from a per-row `wireContextMenu` component.
+ * controller owns no execution pipeline. The context menu is the row's own panel —
+ * teleported into <body> as the page starts, or, under `Table::lazyRowMenus()`,
+ * mounted there the first time it opens (see `mountRecordMenu`) — opened,
+ * positioned and closed centrally from here instead of from a per-row
+ * `wireContextMenu` component.
  */
 
 // Elements that keep the row inert: a click on any of these is theirs, not the
@@ -122,6 +124,31 @@ const installMorphGuards = () => {
         if (anySweeping()) skip()
     })
 
+    // A row's menu template keeps its markup in `content`, which a morph does
+    // not walk: an item hidden or shown by the server since the last render
+    // would otherwise stay as it was. Brought up to date here, and the panel
+    // mounted from it (if any) patched in place, as x-teleport's own panel is.
+    window.Livewire.hook('morph.updating', ({ el, toEl }) => {
+        if (el?.tagName !== 'TEMPLATE' || ! el.hasAttribute(MENU_TEMPLATE) || anySweeping()) return
+        if (! toEl || el.innerHTML === toEl.innerHTML) return
+
+        el.innerHTML = toEl.innerHTML
+
+        const panel = el._x_teleport
+        const fresh = el.content.firstElementChild?.cloneNode(true)
+        if (panel?.isConnected && fresh && window.Alpine?.morph) {
+            window.Alpine.morph(panel, fresh)
+        } else if (panel) {
+            unmountRecordMenu(panel)
+        }
+    })
+
+    // A mounted panel whose row left the page goes with it, as a teleported
+    // panel goes with its template. Before the restore below, so the menu the
+    // user still has open is re-mounted from the row that replaced it.
+    window.Livewire.hook('morphed', sweepRecordMenus)
+    window.Livewire.hook('island.morphed', sweepRecordMenus)
+
     // Put the open menu back after every morph. Deliberately a restore rather
     // than a skip: a menu can stay open indefinitely, and refusing the morph
     // for as long as it does would freeze the whole table behind it.
@@ -184,10 +211,96 @@ function restoreRecordMenu() {
  * re-creates either side.
  */
 function rowMenuPanel(row) {
-    const template = row?.querySelector(':scope > template[x-teleport]')
-    const panel = template?._x_teleport
+    const template = rowMenuTemplate(row)
+    if (! template) return null
+
+    if (template.hasAttribute(MENU_TEMPLATE)) return mountRecordMenu(template)
+
+    const panel = template._x_teleport
 
     return panel && panel.isConnected ? panel : null
+}
+
+/*
+ * A row's menu comes in one of two shapes, chosen per table on the server.
+ *
+ * By default it is `<template x-teleport="body">`: Alpine clones every row's
+ * menu into <body> and starts it as the page starts, and the panel is read off
+ * the template. That is a live panel per row — at 500 rows, a large share of
+ * start-up spent on menus nobody opened, all torn down and cloned again by
+ * every sort or page change.
+ *
+ * `Table::lazyRowMenus()` draws it as an inert
+ * `<template data-record-menu-template>` instead, and it becomes a panel in
+ * <body> only when it is first opened. Mounting is x-teleport's own step, taken
+ * at the first open: the same clone, under the same scope (the controller,
+ * through the template), with the same back link Livewire follows to find the
+ * component a `wire:click` belongs to. A mounted panel stays until its row
+ * leaves, exactly as a teleported one does. The trade is the table's to make:
+ * an unopened menu is absent from the DOM, and its first open pays the mount.
+ */
+const MENU_TEMPLATE = 'data-record-menu-template'
+const mountedMenus = new Set()
+
+function rowMenuTemplate(row) {
+    return row?.querySelector(`:scope > template[${MENU_TEMPLATE}], :scope > template[x-teleport]`) ?? null
+}
+
+/** Whether the row has a menu at all — without mounting it. */
+function rowHasMenu(row) {
+    const template = rowMenuTemplate(row)
+    if (! template) return false
+
+    return template.hasAttribute(MENU_TEMPLATE) || !! template._x_teleport?.isConnected
+}
+
+/** Whether the open menu is this row's. */
+function rowMenuIsOpen(row) {
+    const template = rowMenuTemplate(row)
+
+    return !! openRecordMenu && !! template && template._x_teleport === openRecordMenu
+}
+
+function mountRecordMenu(template) {
+    const existing = template._x_teleport
+    if (existing?.isConnected) return existing
+
+    const clone = template.content.firstElementChild?.cloneNode(true)
+    if (! clone || ! window.Alpine) return null
+
+    template._x_teleport = clone
+    clone._x_teleportBack = template
+    clone.setAttribute('data-teleport-target', true)
+    window.Alpine.addScopeToNode(clone, {}, template)
+    mountedMenus.add(clone)
+    window.Alpine.mutateDom(() => {
+        document.body.appendChild(clone)
+        window.Alpine.initTree(clone)
+    })
+
+    return clone
+}
+
+function unmountRecordMenu(panel) {
+    mountedMenus.delete(panel)
+
+    const template = panel._x_teleportBack
+    if (template && template._x_teleport === panel) template._x_teleport = null
+
+    window.Alpine?.mutateDom(() => {
+        panel.remove()
+        window.Alpine.destroyTree?.(panel)
+    })
+
+    if (openRecordMenu === panel) openRecordMenu = null
+}
+
+function sweepRecordMenus() {
+    for (const panel of [...mountedMenus]) {
+        const template = panel._x_teleportBack
+
+        if (! template?.isConnected || template._x_teleport !== panel) unmountRecordMenu(panel)
+    }
 }
 
 /** A record row of one Livewire component, found by its key. */
@@ -319,6 +432,13 @@ const wireRecordActions = (config = {}) => ({
         document.removeEventListener('pointerup', this._onSweepUp)
         document.removeEventListener('pointercancel', this._onSweepUp)
         hideRecordMenu(openRecordMenu)
+
+        // This table's mounted menus go with it (a teleported panel went with
+        // its template the same way).
+        for (const panel of [...mountedMenus]) {
+            const template = panel._x_teleportBack
+            if (! template?.isConnected || this.$el.contains(template)) unmountRecordMenu(panel)
+        }
     },
 
     // ── Touch: the mouse's gestures, for a finger ────────────────────
@@ -344,7 +464,7 @@ const wireRecordActions = (config = {}) => ({
             if (event.pointerType !== 'touch' || ! event.isPrimary) return
 
             const row = this.row(event)
-            if (! row || this.blocked(event, row, { menu: true }) || ! this.menuFor(row)) return
+            if (! row || this.blocked(event, row, { menu: true }) || ! this.hasMenu(row)) return
 
             const x = event.clientX
             const y = event.clientY
@@ -392,6 +512,10 @@ const wireRecordActions = (config = {}) => ({
 
     menuFor(row) {
         return rowMenuPanel(row)
+    },
+
+    hasMenu(row) {
+        return rowHasMenu(row)
     },
 
     // The row's menu with the touch items showing.
@@ -1112,13 +1236,13 @@ const wireRecordActions = (config = {}) => ({
         // the moment the press timer would. One menu, opened as a touch one.
         if (this._pointerType === 'touch') {
             const row = this.row(event)
-            if (! row || this.blocked(event, row, { menu: true }) || ! this.menuFor(row)) return
+            if (! row || this.blocked(event, row, { menu: true }) || ! this.hasMenu(row)) return
 
             event.preventDefault()
 
             // Only if the press timer has not opened it already — and then the
             // lift still owes a click, which must not reach the new menu.
-            if (openRecordMenu !== this.menuFor(row)) {
+            if (! rowMenuIsOpen(row)) {
                 this.cancelPress()
                 swallowNextClick()
                 this.openTouchMenu(row, event.clientX, event.clientY)

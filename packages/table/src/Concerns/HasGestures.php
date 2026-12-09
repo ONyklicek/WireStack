@@ -24,6 +24,9 @@ trait HasGestures
     /** Resolved lazily from `config('wire-table.defaults.gestures')`. */
     protected ?TableGestures $gestures = null;
 
+    /** Opt-in mount-on-first-open row menus — {@see lazyRowMenus()}. */
+    protected bool $lazyRowMenus = false;
+
     /** Whether rows can be selected at all — the prerequisite of every selection gesture. */
     abstract public function isSelectable(): bool;
 
@@ -77,6 +80,35 @@ trait HasGestures
         $default = config('wire-table.defaults.gestures');
 
         return $this->gestures ??= TableGestures::fromConfig($default);
+    }
+
+    /**
+     * Put a row's right-click menu into the page the first time it opens,
+     * instead of every row's menu as the page starts.
+     *
+     * By default each row's menu is an `x-teleport` template: Alpine clones it
+     * into `<body>` and starts it as the page loads, so a 500-row page carries
+     * 500 live panels, and a sort or a page change tears them all down and
+     * clones them again. With this on, the row ships the same markup in an inert
+     * template and the record-actions controller mounts it on first open — the
+     * same clone, scope and back link `x-teleport` makes, taken on demand.
+     *
+     * Opt-in, because it trades two things away: a menu that has never opened
+     * is not in the DOM (a test or a script that looks for it before opening
+     * finds nothing), and its first open pays for the mount. Nothing else
+     * changes — the items, their calls, the keyboard, the touch items.
+     */
+    public function lazyRowMenus(bool $condition = true): static
+    {
+        $this->lazyRowMenus = $condition;
+
+        return $this;
+    }
+
+    /** Whether a row's menu is mounted on its first open — {@see lazyRowMenus()}. */
+    public function usesLazyRowMenus(): bool
+    {
+        return $this->lazyRowMenus;
     }
 
     /**

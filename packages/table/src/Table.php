@@ -1882,6 +1882,9 @@ class Table implements Htmlable, Polls
      *
      * Memoised per table instance, which is per render — Livewire rebuilds the Table on
      * every request, so nothing goes stale.
+     *
+     * The template is an `x-teleport` one unless {@see lazyRowMenus()} is on, which
+     * draws the same panel in an inert template mounted on the menu's first open.
      */
     public function getRowContextMenuSkeleton(): Skeleton
     {
@@ -1893,6 +1896,7 @@ class Table implements Htmlable, Polls
             Markup::squeeze(view('wire-table::tables.partials.record-context-menu', [
                 'key' => Skeleton::slot('key'),
                 'menu' => Skeleton::slot('menu'),
+                'lazy' => $this->usesLazyRowMenus(),
                 'touch' => $touch
                     ? trim(view('wire-table::tables.partials.record-touch-menu', ['items' => Skeleton::slot('touch')])->render())
                     : '',
