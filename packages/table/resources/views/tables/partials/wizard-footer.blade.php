@@ -9,7 +9,7 @@
 @endphp
 <div class="flex w-full flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
     <div class="flex flex-col-reverse gap-3 sm:flex-row sm:items-center">
-        <button type="button" wire:click="closeActionModal" data-testid="modal-cancel" @wireEl('modal-cancel') class="{{ $secondaryClasses }}">
+        <button type="button" wire:click="closeActionModal" wire:island="action-modals" data-testid="modal-cancel" @wireEl('modal-cancel') class="{{ $secondaryClasses }}">
             {{ $modalData['cancelLabel'] }}
         </button>
         @include('wire-table::tables.partials.modal-footer-actions', [

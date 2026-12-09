@@ -7,6 +7,7 @@ import { registerCancelledTransitionGuard } from './support/cancelled-transition
 
 import { syncNodeOf } from './editable/sync'
 import { registerDeferredCells } from './editable/deferred'
+import { registerErrorRoom, syncErrorRoom } from './editable/error-room'
 import { laneKey, runInLane } from './editable/lanes'
 import { guardCell } from './editable/leave-guard'
 import { targeting } from './support/island'
@@ -758,12 +759,16 @@ const wireEditableCell = (config = {}) => ({
         const message = this.$refs.error
         if (! this.error || ! message || message.offsetHeight === 0) {
             this.errorLines = 0
+            syncErrorRoom(this.$el.closest('tr'), this.$el, 0)
 
             return
         }
 
         const line = parseFloat(getComputedStyle(message).lineHeight) || 16
         this.errorLines = Math.max(1, Math.min(6, Math.round(message.offsetHeight / line)))
+        // Told now, with the count, rather than after Alpine writes the cell's
+        // attribute a tick later (editable/error-room).
+        syncErrorRoom(this.$el.closest('tr'), this.$el, this.errorLines)
     },
 
     /**
@@ -1347,6 +1352,7 @@ const registerWireCoreDropdown = () => {
     window.Alpine.data('wireSearchableSelect', wireSearchableSelect)
     registerSheetGesture(window.Alpine)
     registerDeferredCells()
+    registerErrorRoom()
     registerSheetLayer(window.Alpine)
     registerFocusTrap(window.Alpine)
     registerScrollLock(window.Alpine)

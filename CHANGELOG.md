@@ -4,6 +4,23 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- **Dismissing a table's action modal renders the modal, not the table.** Escape, the backdrop, the X, the
+  sheet grabber and Cancel called `closeActionModal` on the whole component, so cancelling a dialog that
+  changed nothing answered with every row again — 2.6 MB on a 104-row page in an application, and three
+  seconds of main thread on a slower machine. They now target the `action-modals` island
+  (`$wire.$island('action-modals')`, `wire:island` on the Cancel buttons): 5 kB, about a tenth of the
+  blocking. Submitting still renders the component, because what the action wrote is drawn behind it. The
+  modal shells take this as `closeIsland` (`Modals\Html\Modal`, `SlideOver`, `Confirmation`; the call is
+  built by `Modals\Support\ModalClose`, which refuses anything but a plain method and island name).
+- **An editable cell's error room no longer uses `:has()`.** The row grew under a validation message through
+  `tr:has([data-error-lines]) > td::after`. Cheap alone, but `:has()` anchors are re-checked together: with
+  any `:has()` rule of an application's own, every DOM insertion and inline-style change re-evaluated it for
+  every row, 25–30 ms of style recalculation per `x-show` or animation frame on a 104-row page. The cell now
+  writes `data-row-error-lines` on its `<tr>` (core `editable/error-room.js`), again after a morph or a row
+  partial replaces the row's attributes.
+
 ## [2.11.12]
 
 ### Added

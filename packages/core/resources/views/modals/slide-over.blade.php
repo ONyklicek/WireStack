@@ -3,6 +3,9 @@
      fixed overlay's viewport positioning. (Floating UI N/A — slide-overs are
      edge-pinned to the viewport, not anchored to a trigger.) --}}
 @php
+    // What Escape, the backdrop, the X and the grabber call: the host's close
+    // action, aimed at its modal island when it names one (ModalClose).
+    $closeCall = \NyonCode\WireCore\Modals\Support\ModalClose::call($closeAction ?? null, $closeIsland ?? null);
     // wire:model comes from the <x-wire-modals::slide-over> tag's attribute bag
     // (consumer path) or the Htmlable SlideOver object, which passes $wireModel
     // (Rule 5). isset()/?? keep $attributes untouched off the component path.
@@ -40,7 +43,7 @@
     x-show="show"
     x-cloak
     style="display: none;@if($zIndex !== null) z-index: {{ $zIndex }};@endif"
-    @if($closeOnEscape) x-on:keydown.escape.window="setTimeout(() => $event.defaultPrevented || ! show || (show = false, {{ $closeAction ? "\$wire.{$closeAction}()" : 'null' }}))" @endif
+    @if($closeOnEscape) x-on:keydown.escape.window="setTimeout(() => $event.defaultPrevented || ! show || (show = false, {{ $closeCall ?? 'null' }}))" @endif
     class="fixed inset-0 z-50 overflow-hidden"
     @if($id) id="{{ $id }}" @endif
     aria-labelledby="{{ $titleId }}"
@@ -58,7 +61,7 @@
         x-transition:leave-start="opacity-100"
         x-transition:leave-end="opacity-0"
         data-sheet-backdrop class="fixed inset-0 bg-gray-500/75 dark:bg-gray-900/80 backdrop-blur-sm transition-opacity"
-        @if($closeOnClickAway) @click="show = false; {{ $closeAction ? "\$wire.{$closeAction}()" : '' }}" @endif
+        @if($closeOnClickAway) @click="show = false; {{ $closeCall }}" @endif
     ></div>
 
     <div class="fixed {{ $style->positionClasses() }} flex max-w-full">
@@ -75,7 +78,7 @@
         >
             <div class="flex flex-col bg-white dark:bg-gray-800 shadow-xl {{ $style->panelClasses() }}">
                 @if($style->hasGrabber())
-                    @include('wire-core::partials.sheet-grabber', ['dismiss' => 'show = false; '.($closeAction ? '$wire.'.$closeAction.'()' : ''), 'breakpoint' => $style->breakpoint(), 'detents' => 'large', 'class' => 'shrink-0'])
+                    @include('wire-core::partials.sheet-grabber', ['dismiss' => 'show = false; '.($closeCall ?? ''), 'breakpoint' => $style->breakpoint(), 'detents' => 'large', 'class' => 'shrink-0'])
                 @endif
                 {{-- Header --}}
                 <div @class([
@@ -103,7 +106,7 @@
                                  shifting the icon's visual position. --}}
                             <button
                                 type="button"
-                                @click="show = false; {{ $closeAction ? "\$wire.{$closeAction}()" : '' }}"
+                                @click="show = false; {{ $closeCall }}"
                                 data-testid="slide-over-close" data-focus-skip @wireEl('slide-over-close')
                                 aria-label="{{ __('Close') }}"
                                 class="-m-1.5 rounded-md p-1.5 text-gray-500 hover:text-gray-500 dark:hover:text-gray-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-500 touch-manipulation"

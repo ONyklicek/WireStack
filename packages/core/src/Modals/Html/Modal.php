@@ -63,6 +63,8 @@ final class Modal implements Htmlable
         public string|Htmlable|null $footer = null,
         public ?string $footerView = null,
         public array $footerData = [],
+        // Last, so a positional caller is not shifted. See ModalClose.
+        public ?string $closeIsland = null,
     ) {
         // Unset attributes follow config('wire-core.modals') — see ModalDefaults.
         $this->width ??= ModalDefaults::width();
@@ -91,6 +93,7 @@ final class Modal implements Htmlable
             'stickyHeader' => $this->stickyHeader,
             'id' => $this->id,
             'closeAction' => $this->closeAction,
+            'closeIsland' => $this->closeIsland,
             'zIndex' => $this->zIndex,
             'wireModel' => $this->wireModel,
             'openOn' => $this->openOn,
