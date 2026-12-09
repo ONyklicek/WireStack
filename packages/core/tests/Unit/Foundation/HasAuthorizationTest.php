@@ -287,3 +287,11 @@ it('answers a remembered check like isAuthorized when there is nothing or nobody
     auth()->guard()->logout();
     expect(makeAuthorizableObject()->permission('x')->isAuthorizedRemembered())->toBeFalse();
 });
+
+it('answers a remembered check like isAuthorized when the guard cannot be resolved', function () {
+    app('config')->set('auth.defaults.guard', 'missing-guard');
+
+    $obj = makeAuthorizableObject()->permission('orders.view');
+
+    expect($obj->isAuthorizedRemembered())->toBeFalse()->and($obj->isAuthorized())->toBeFalse();
+});
