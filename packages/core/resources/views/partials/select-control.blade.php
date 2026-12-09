@@ -244,11 +244,7 @@
         :aria-activedescendant="$data.activeDescendant"
         @if($disabled) disabled @endif
         @class([
-            'flex items-center justify-between gap-2 w-full rounded-md border border-gray-300 shadow-sm px-3 py-2 text-left text-sm',
-            'bg-white dark:bg-gray-800 dark:border-gray-600 dark:text-white',
-            'focus:border-primary-500 focus:ring-1 focus:ring-primary-500',
-            'hover:border-gray-400 dark:hover:border-gray-500 transition-colors duration-150',
-            'disabled:opacity-50 disabled:cursor-not-allowed',
+            \NyonCode\WireCore\Foundation\View\CoreClasses::get('wc-select-trigger'),
             \NyonCode\WireCore\Foundation\View\Palette::getFieldStateBorderClasses() => $hasError,
             \NyonCode\WireCore\Foundation\Support\MobileSheet::touchTrigger($mobileBreakpoint) => $touch,
         ])
@@ -260,7 +256,7 @@
              starts. A caller that knows the selection passes it, so the first
              paint is not an empty box; x-text takes over once Alpine runs. --}}
         <span class="min-w-0 flex-1 truncate {{ $triggerTextClass ?? '' }}" x-text="$data.selectedLabel || $data.placeholder" :class="{ 'text-gray-500 dark:text-gray-400': ! $data.selectedLabel }">{{ $triggerText ?? '' }}</span>
-        {!! icon('chevron-down', 'w-4 h-4', 'text-gray-500 dark:text-gray-400 shrink-0 transition-transform duration-150', '', [':class' => "{ 'rotate-180': \$data.open }"]) !!}
+        {!! icon('chevron-down', '', \NyonCode\WireCore\Foundation\View\CoreClasses::get('wc-select-chevron'), '', [':class' => "{ 'rotate-180': \$data.open }"]) !!}
     </button>
 
     {{-- Floating listbox from sm up; bottom sheet on a phone (max-sm: classes,

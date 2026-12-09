@@ -618,6 +618,16 @@ entirely, delivered by the field that needs it. Lazy-load bodies, never registra
 
 Every interactive control across the shared UI carries a stable `data-testid` (+ an accessible name/role where icon-only), so Pest v4 Browser Testing targets it at the user level: modals (`modal-close`, `slide-over-close`, `modal-cancel`/`modal-submit`/`modal-back`/`modal-next`, `confirmation-confirm`/`confirmation-cancel`, `modal-footer-action-{name}`), layout (`wizard-step-{i}`/`wizard-back`/`wizard-next`, `tab-{i}`, `section-toggle`, `callout-dismiss`), toasts (`toast-dismiss`, `toast-action-{i}`, `toast-expand`), the searchable select (`select-trigger`/`select-search`/`select-option-{value}`/`select-clear`), actions (`action-{name}` + header/bulk/menu variants), and infolist actions (`infolist-action-{name}`). Actions and options are also reachable by visible text/role.
 
+### Short classes (stylesheet)
+
+What a page repeats many times — a table row's input, select trigger, cell and menu items — writes its
+Tailwind classes through `CoreClasses::get('wc-…')` / `TableClasses::get('wt-…')` (`Foundation\View\Stylesheet`):
+the utilities while `wire-core.stylesheet` is off (default), one short class while it is on, given the same
+utilities by the package stylesheet (`resources/css/wire-*.css`, generated from the map by
+`php scripts/build-stylesheets.php`; a test holds the file to it). Add a class to the map, never a
+hand-written rule to the CSS; never `@apply group` (Tailwind refuses it — keep `group` in the markup); keep
+what varies per column (alignment, wrap, prefix padding) a utility beside the short class.
+
 ### Icons & colors
 
 Icons resolve by name through the `IconManager` (bundled Heroicons solid + `outline:` prefix). Use

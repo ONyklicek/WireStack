@@ -22,7 +22,7 @@
     $shortcutKeys = $action->getShortcutKeyExpression();
     // text-left: the button variant would otherwise center the label (UA default
     // for <button>), while <a> items align left — menu rows must match.
-    $baseClasses = 'group flex w-full items-center px-4 py-2 text-sm text-left';
+    $baseClasses = 'group '.\NyonCode\WireCore\Foundation\View\CoreClasses::get('wc-menu-item');
 
     if ($disabled) {
         $classes = "{$baseClasses} text-gray-400 dark:text-gray-500 cursor-not-allowed";
@@ -36,7 +36,7 @@
     <a href="{{ $url }}" @if($action->shouldOpenUrlInNewTab()) target="_blank" @elseif($action->shouldNavigateTo($url)) wire:navigate @endif class="{{ $classes }}"
        role="menuitem" data-testid="menu-action-{{ $action->getName() }}">
         @if($icon)
-            {!! $action->renderIconSvg($icon, 'mr-3 h-4 w-4 text-gray-500 group-hover:text-gray-500 dark:group-hover:text-gray-300') !!}
+            {!! $action->renderIconSvg($icon, \NyonCode\WireCore\Foundation\View\CoreClasses::get('wc-menu-icon')) !!}
         @endif
         <span class="flex-1">{{ $label }}</span>
         @if($shortcutLabel)
@@ -71,7 +71,7 @@
             data-testid="menu-action-{{ $actionName }}"
     >
         @if($icon)
-            {!! $action->renderIconSvg($icon, 'mr-3 h-4 w-4 text-gray-500 group-hover:text-gray-500 dark:group-hover:text-gray-300') !!}
+            {!! $action->renderIconSvg($icon, \NyonCode\WireCore\Foundation\View\CoreClasses::get('wc-menu-icon')) !!}
         @endif
         <span class="flex-1">{{ $label }}</span>
         @if($shortcutLabel)

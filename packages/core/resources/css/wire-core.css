@@ -1,0 +1,21 @@
+/*
+ * Generated from NyonCode\WireCore\Foundation\View\CoreClasses::MAP. Do not edit by hand: change the map and regenerate
+ * (php scripts/build-stylesheets.php), a test holds this file to it.
+ *
+ * Import it once in the application's CSS and set wire-core.stylesheet to true.
+ * Declare a class again after the import to restyle every place that uses it.
+ */
+@layer components {
+    .wc-select-trigger {
+        @apply flex items-center justify-between gap-2 w-full rounded-md border border-gray-300 shadow-sm px-3 py-2 text-left text-sm bg-white dark:bg-gray-800 dark:border-gray-600 dark:text-white focus:border-primary-500 focus:ring-1 focus:ring-primary-500 hover:border-gray-400 dark:hover:border-gray-500 transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed;
+    }
+    .wc-select-chevron {
+        @apply w-4 h-4 text-gray-500 dark:text-gray-400 shrink-0 transition-transform duration-150;
+    }
+    .wc-menu-item {
+        @apply flex w-full items-center px-4 py-2 text-sm text-left;
+    }
+    .wc-menu-icon {
+        @apply mr-3 h-4 w-4 text-gray-500 group-hover:text-gray-500 dark:group-hover:text-gray-300;
+    }
+}

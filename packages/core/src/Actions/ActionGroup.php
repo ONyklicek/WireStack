@@ -28,6 +28,7 @@ use NyonCode\WireCore\Foundation\Icons\IconSprite;
 use NyonCode\WireCore\Foundation\Support\EnumResolver;
 use NyonCode\WireCore\Foundation\Support\EvaluatesClosures;
 use NyonCode\WireCore\Foundation\Support\MobileSheet;
+use NyonCode\WireCore\Foundation\View\CoreClasses;
 
 /**
  * Class ActionGroup - Enhanced with dividers, nested groups, badges, and auto-dividers.
@@ -536,7 +537,7 @@ class ActionGroup implements Htmlable
 
             $base = [
                 'label' => (string) $item->getLabel($record),
-                'iconHtml' => $icon ? $item->renderIconSvg($icon, 'mr-3 h-4 w-4 text-gray-500 group-hover:text-gray-500 dark:group-hover:text-gray-300') : '',
+                'iconHtml' => $icon ? $item->renderIconSvg($icon, CoreClasses::get('wc-menu-icon')) : '',
                 'testId' => 'menu-action-'.$item->getName(),
                 'shortcut' => $item->getKeyboardShortcutLabel(),
                 'shortcutKeydown' => $item->getAlpineKeydownExpression(),
@@ -567,7 +568,7 @@ class ActionGroup implements Htmlable
      */
     private function menuItemClasses(Action $item, ?Model $record, bool $disabled): string
     {
-        $base = 'group flex w-full items-center px-4 py-2 text-sm text-left';
+        $base = 'group '.CoreClasses::get('wc-menu-item');
 
         return $disabled
             ? "{$base} text-gray-400 dark:text-gray-500 cursor-not-allowed"

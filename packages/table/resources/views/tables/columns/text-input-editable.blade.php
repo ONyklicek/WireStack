@@ -74,7 +74,7 @@
 
         {{-- Suffix --}}
         @if($hasSuffix)
-            <span x-show="!saving && !success" class="absolute inset-y-0 right-0 flex items-center pr-2 text-gray-500 dark:text-gray-400 text-sm pointer-events-none">
+            <span x-show="!saving && !success" class="{{ \NyonCode\WireTable\Support\TableClasses::get('wt-input-suffix') }}">
                 {{ $column->getInputSuffix() }}
             </span>
         @endif

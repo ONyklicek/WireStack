@@ -895,6 +895,37 @@ $table->cacheQuery(300, 'users-table');
 $table->rowPartials();
 ```
 
+#### Krátké třídy (stylesheet)
+
+Tabulka opakuje v každém řádku stejné ovládací prvky a jejich seznamy tříd Tailwindu tvoří velkou
+část HTML — 30 % stránky se 104 editovatelnými řádky, 238 znaků u každého inputu. Se zapnutým
+`wire-core.stylesheet` napíšou tato místa jednu krátkou třídu (`wt-input`, `wt-td`,
+`wc-select-trigger`, `wc-menu-item` …) a stejné utility jí dá Tailwind build aplikace přes
+stylesheety, které balíčky dodávají. Naimportujte je jednou, před vlastní styly, a zapněte přepínač:
+
+```css
+/* resources/css/app.css */
+@import "../../vendor/nyoncode/wire-core/resources/css/wire-core.css";
+@import "../../vendor/nyoncode/wire-table/resources/css/wire-table.css";
+```
+
+```php
+// config/wire-core.php
+'stylesheet' => env('WIRE_STYLESHEET', true),
+```
+
+Vzhled se nemění — třídy přes `@apply` dostanou přesně ty utility, které nahrazují, v
+`@layer components`, takže utilita vedle nich dál vyhrává — a stránka se 104 řádky klesne z 3,5 MB
+na 3,0 MB HTML. Všechny tabulky najednou přestylujete tím, že třídu po importu deklarujete znovu:
+
+```css
+.wt-input { @apply rounded-none border-gray-400; }
+```
+
+Ve výchozím stavu je přepínač vypnutý, protože bez importu stylesheetů by krátké třídy neměly žádný
+styl; vypnutý zachová v HTML utility jako dosud. Po aktualizaci wireStacku přestavte CSS: vydání,
+které přidá třídu, ji potřebuje zkompilovanou. Funguje s Tailwindem 3 i 4.
+
 ### Notifikace
 
 ```php

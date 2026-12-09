@@ -73,5 +73,5 @@
     <p x-show="error" x-cloak x-text="error" x-ref="error"
        data-cell-error
        data-testid="table-editable-error"
-       class="mt-1 w-0 min-w-full whitespace-normal break-words text-xs {{ \NyonCode\WireCore\Foundation\View\Palette::getStatusMessageClasses() }}"></p>
+       class="{{ \NyonCode\WireTable\Support\TableClasses::get('wt-cell-message') }} {{ \NyonCode\WireCore\Foundation\View\Palette::getStatusMessageClasses() }}"></p>
 </div>

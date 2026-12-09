@@ -899,6 +899,38 @@ $table->cacheQuery(300, 'users-table');
 $table->rowPartials();
 ```
 
+#### Short classes (stylesheet)
+
+A table repeats the same controls in every row, and their Tailwind class lists are a large part of
+its HTML — 30 % of a 104-row editable page, a 238-character list on every input. With
+`wire-core.stylesheet` on, those places write one short class (`wt-input`, `wt-td`,
+`wc-select-trigger`, `wc-menu-item` …) and the application's own Tailwind build gives it the same
+utilities, through the stylesheets the packages ship. Import them once, before your own styles, and
+switch it on:
+
+```css
+/* resources/css/app.css */
+@import "../../vendor/nyoncode/wire-core/resources/css/wire-core.css";
+@import "../../vendor/nyoncode/wire-table/resources/css/wire-table.css";
+```
+
+```php
+// config/wire-core.php
+'stylesheet' => env('WIRE_STYLESHEET', true),
+```
+
+The look does not change — the classes `@apply` exactly the utilities they replace, in
+`@layer components`, so any utility beside them still wins — and the 104-row page drops from 3.5 MB
+to 3.0 MB of HTML. Restyle every table at once by declaring the class again after the import:
+
+```css
+.wt-input { @apply rounded-none border-gray-400; }
+```
+
+It is off by default because the short classes have no style until the stylesheets are imported; with
+it off the markup keeps the utilities, exactly as before. Rebuild your CSS after updating wireStack:
+a release that adds a class needs it compiled. Works with Tailwind 3 and 4.
+
 ### Notifications
 
 ```php

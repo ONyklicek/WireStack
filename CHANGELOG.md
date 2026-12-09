@@ -4,6 +4,19 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **Short classes for what a table repeats (`wire-core.stylesheet`).** A row's text input, select trigger,
+  cell, message line and context-menu items wrote their full Tailwind class lists in every row — 30 % of a
+  104-row editable page's HTML. With the switch on they write one short class (`wt-input`, `wt-td`,
+  `wc-select-trigger`, `wc-menu-item`, `wc-menu-icon` …) that the application's Tailwind build gives the same
+  utilities through the packages' stylesheets (`resources/css/wire-core.css`, `wire-table.css`,
+  `@layer components` + `@apply`), imported once. Pixel-identical in a real application; that page drops from
+  3.5 MB to 3.0 MB of HTML. An application restyles every table by declaring a class again after the import.
+  Off by default — without the import the short classes have no style, so the markup keeps the utilities.
+  The class maps (`CoreClasses::MAP`, `TableClasses::MAP`) generate the stylesheets
+  (`php scripts/build-stylesheets.php`), and a test holds the shipped files to them.
+
 ## [2.11.11]
 
 ### Changed
