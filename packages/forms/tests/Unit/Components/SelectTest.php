@@ -240,9 +240,9 @@ test('a chosen option is persisted into the seed so its label survives the post-
         ->toContain('persistSelectedOption(value)')
         ->toContain('this.initialOptions = { ...this.initialOptions, [value]: label }')
         // Single-select: persist runs BEFORE the search reset that would wipe options.
-        ->toContain("this.persistSelectedOption(value)\n        this.selected = value")
+        ->toContain("this.persistSelectedOption(value)\n            this.selected = value")
         // Multi-select: persist runs when a value is added (not on removal).
-        ->toContain("list.push(value)\n                this.persistSelectedOption(value)");
+        ->toContain("list.push(value)\n                    this.persistSelectedOption(value)");
 });
 
 test('native() forces a native select even when searchable', function () {

@@ -235,6 +235,7 @@ $fieldPreviews = [
     'select-long-search' => 'Select · a long list with a search in a sheet',
     'select-floating' => 'Select · floating on mobile (opt-out)',
     'select-grouped' => 'Select · multiple, grouped, with descriptions',
+    'select-many' => 'Select · 5 000 options, searchable',
     'select-bp-lg' => 'Select · per-component breakpoint lg',
     'native-on-mobile' => 'Native control on a phone only',
     'time-wheel' => 'Wheel picker on a phone',
