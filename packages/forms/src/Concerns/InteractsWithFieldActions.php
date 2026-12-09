@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace NyonCode\WireForms\Concerns;
 
+use Closure;
 use Livewire\Component;
 use NyonCode\WireCore\Actions\BaseAction;
 use NyonCode\WireCore\Foundation\Attributes\ServerOnly;
@@ -16,6 +17,8 @@ use NyonCode\WireForms\Components\Field;
 use NyonCode\WireForms\Components\Select;
 use NyonCode\WireForms\Components\TiptapEditor;
 use NyonCode\WireForms\Forms\Form;
+use NyonCode\WireForms\Forms\Runtime\SearchRenderGuard;
+use NyonCode\WireForms\Support\SearchStateFingerprint;
 use NyonCode\WireForms\Support\StateAccess;
 
 /**
@@ -45,6 +48,9 @@ trait InteractsWithFieldActions
 
     /** Whether this request wrote any property before its calls ran. */
     private bool $fieldActionRequestWroteState = false;
+
+    /** Whether a search of this request changed the component's state. */
+    private bool $fieldSearchWroteState = false;
 
     /**
      * Livewire trait hook (fires for every property written by the request).
@@ -76,11 +82,46 @@ trait InteractsWithFieldActions
     #[ServerOnly]
     public function isRenderlessMethod($method)
     {
-        if (in_array($method, self::DATA_ONLY_FIELD_ENDPOINTS, true) && ! $this->fieldActionRequestWroteState) {
-            return true;
+        $isSearch = in_array($method, self::DATA_ONLY_FIELD_ENDPOINTS, true);
+        $renderless = ($isSearch && ! $this->fieldActionRequestWroteState) || parent::isRenderlessMethod($method);
+
+        // Asked after a search that changed the state, the search is a call like
+        // any other: the island it was aimed at renders, as it always did.
+        if ($isSearch && $this->fieldSearchWroteState) {
+            return parent::isRenderlessMethod($method);
         }
 
-        return parent::isRenderlessMethod($method);
+        return $renderless;
+    }
+
+    /**
+     * Run a search, noting whether it changed the component's state.
+     *
+     * The state is read before and after as plain values — arrays, scalars, and
+     * models, collections, enums and dates by what they hold — so a search that
+     * edits a model in place is seen as well as one that replaces it. Anything
+     * that cannot be read that way counts as changed: when in doubt, the search
+     * renders, exactly as it did before searches became renderless.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $search
+     * @return T
+     */
+    private function answerFieldSearch(Closure $search): mixed
+    {
+        $before = SearchStateFingerprint::of($this->all());
+
+        try {
+            return $search();
+        } finally {
+            $after = SearchStateFingerprint::of($this->all());
+
+            if ($before === null || $after === null || $before !== $after) {
+                $this->fieldSearchWroteState = true;
+                SearchRenderGuard::wroteState($this);
+            }
+        }
     }
 
     public function callFieldAction(string $statePath, string $actionName): void
@@ -137,7 +178,7 @@ trait InteractsWithFieldActions
             return [];
         }
 
-        return $field->getSearchResults($search);
+        return $this->answerFieldSearch(fn (): array => $field->getSearchResults($search));
     }
 
     /**
@@ -159,7 +200,7 @@ trait InteractsWithFieldActions
             return [];
         }
 
-        return $field->findMention($trigger)?->search($search) ?? [];
+        return $this->answerFieldSearch(fn (): array => $field->findMention($trigger)?->search($search) ?? []);
     }
 
     /**
