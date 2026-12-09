@@ -33,6 +33,9 @@ final class RecordActionResolver
     /** @var array<int, ResolvedRecordAction>|null Memoized per instance. */
     private ?array $resolved = null;
 
+    /** @var array<int, Action> {@see touchMenuButtons()}, by the source action's object id. */
+    private array $touchClones = [];
+
     public function __construct(private readonly Table $table) {}
 
     /**
@@ -127,6 +130,27 @@ final class RecordActionResolver
     {
         return array_map(
             fn (Action $action): Action => (clone $action)->withoutKeyboardShortcut(),
+            $this->instancesFor(fn (ResolvedRecordAction $r): bool => ! $r->rendersInRowActions),
+        );
+    }
+
+    /**
+     * The same actions for the row's touch menu, cloned once per action rather
+     * than once per call.
+     *
+     * The touch menu asks on every row, and an action renders its menu item
+     * from a skeleton it compiles once and keeps — on the instance. A fresh
+     * clone per row started with none, so every row compiled the
+     * `dropdown-item` view again: one view render per row per item, the cost
+     * the skeleton exists to remove. Kept apart from
+     * {@see mobileFallbackButtons()}, whose clones the stacked card styles.
+     *
+     * @return array<int, Action>
+     */
+    public function touchMenuButtons(): array
+    {
+        return array_map(
+            fn (Action $action): Action => $this->touchClones[spl_object_id($action)] ??= (clone $action)->withoutKeyboardShortcut(),
             $this->instancesFor(fn (ResolvedRecordAction $r): bool => ! $r->rendersInRowActions),
         );
     }
