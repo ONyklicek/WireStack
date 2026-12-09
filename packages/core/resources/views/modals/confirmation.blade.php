@@ -3,6 +3,9 @@
      fixed overlay's viewport positioning. (Floating UI N/A — confirmations are
      centered on the viewport, not anchored to a trigger.) --}}
 @php
+    // What Escape, the backdrop, the X and the grabber call: the host's close
+    // action, aimed at its modal island when it names one (ModalClose).
+    $closeCall = \NyonCode\WireCore\Modals\Support\ModalClose::call($closeAction ?? null, $closeIsland ?? null);
     // wire:model / wire:click come from the <x-wire-modals::confirmation> tag's
     // attribute bag (consumer path) or from the Htmlable Confirmation object,
     // which passes $wireModel / $wireClick strings (Rule 5 — no <x-*> needed).
@@ -42,7 +45,7 @@
     x-show="show"
     x-cloak
     style="display: none;@if($zIndex !== null) z-index: {{ $zIndex }};@endif"
-    @if($closeOnEscape) x-on:keydown.escape.window="setTimeout(() => $event.defaultPrevented || ! show || (show = false, {{ $closeAction ? "\$wire.{$closeAction}()" : 'null' }}))" @endif
+    @if($closeOnEscape) x-on:keydown.escape.window="setTimeout(() => $event.defaultPrevented || ! show || (show = false, {{ $closeCall ?? 'null' }}))" @endif
     class="fixed inset-0 z-50 overflow-y-auto"
     @if($id) id="{{ $id }}" @endif
     aria-labelledby="{{ $titleId }}"
@@ -61,7 +64,7 @@
             x-transition:leave-start="opacity-100"
             x-transition:leave-end="opacity-0"
             data-sheet-backdrop class="fixed inset-0 bg-gray-500/75 dark:bg-gray-900/80 backdrop-blur-sm transition-opacity"
-            @if($closeOnClickAway) @click="show = false; {{ $closeAction ? "\$wire.{$closeAction}()" : '' }}" @endif
+            @if($closeOnClickAway) @click="show = false; {{ $closeCall }}" @endif
         ></div>
 
         <span class="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>
@@ -84,7 +87,7 @@
             ])
         >
             @if($style->hasGrabber())
-                @include('wire-core::partials.sheet-grabber', ['dismiss' => 'show = false; '.($closeAction ? '$wire.'.$closeAction.'()' : ''), 'breakpoint' => $style->breakpoint(), 'detents' => 'large', 'class' => '-mt-3 mb-1'])
+                @include('wire-core::partials.sheet-grabber', ['dismiss' => 'show = false; '.($closeCall ?? ''), 'breakpoint' => $style->breakpoint(), 'detents' => 'large', 'class' => '-mt-3 mb-1'])
             @endif
             <div class="sm:flex sm:items-start">
                 {{-- Icon --}}
@@ -166,7 +169,7 @@
                 {{-- Cancel / Close button --}}
                 <button
                     type="button"
-                    @click="show = false; {{ $closeAction ? "\$wire.{$closeAction}()" : '' }}"
+                    @click="show = false; {{ $closeCall }}"
                     data-testid="confirmation-cancel" @wireEl('confirmation-cancel')
                     class="mt-3 inline-flex w-full justify-center rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 px-4 py-2.5 text-sm font-semibold text-gray-700 dark:text-gray-300 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-500 focus-visible:ring-offset-2 sm:mt-0 sm:w-auto"
                 >

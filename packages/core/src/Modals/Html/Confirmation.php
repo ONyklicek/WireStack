@@ -57,6 +57,8 @@ final class Confirmation implements Htmlable
         public string|Htmlable|null $body = null,
         /** @var array<int, array<string, mixed>> Additional footer actions (Action API). */
         public array $footerActions = [],
+        // Last, so a positional caller is not shifted. See ModalClose.
+        public ?string $closeIsland = null,
     ) {
         // Unset attributes follow config('wire-core.modals') — see ModalDefaults.
         $this->width ??= ModalDefaults::width();
@@ -93,6 +95,7 @@ final class Confirmation implements Htmlable
             'maxHeight' => $this->maxHeight,
             'id' => $this->id,
             'closeAction' => $this->closeAction,
+            'closeIsland' => $this->closeIsland,
             'zIndex' => $this->zIndex,
             'wireModel' => $this->wireModel,
             'openOn' => $this->openOn,

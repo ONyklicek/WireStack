@@ -137,6 +137,54 @@ try {
 
   await shot('03-programmatic-open');
 
+  // ── Dismissing a modal returns the island, not the table ───────────
+  // Escape, the backdrop, the X and Cancel change nothing outside the dialog,
+  // and used to answer with every row again: on a 104-row page 2.6 MB and
+  // seconds of main thread, for a cancel. They target the island now.
+  const dismiss = async (how) => JSON.parse(await eval_(`(async () => {
+    window.__wire = [];
+    ${how === 'escape'
+      ? `document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));`
+      : `[...document.querySelectorAll('[data-testid="modal-cancel"]')].find((b) => b.getClientRects().length)?.click();`}
+    await new Promise((r) => setTimeout(r, 900));
+
+    return JSON.stringify({ modalOpen: window.$modalOpen(), wire: window.__wire });
+  })()`));
+
+  const reopen = async () => JSON.parse(await eval_(`(async () => {
+    document.querySelector('tbody [data-testid^="action-"][wire\\\\:island]').click();
+    await new Promise((r) => setTimeout(r, 1200));
+
+    return JSON.stringify({ modalOpen: window.$modalOpen() });
+  })()`));
+
+  const escaped = await dismiss('escape');
+  console.log('escape →', JSON.stringify(escaped.wire));
+
+  check('Escape closes the modal', escaped.modalOpen === false, JSON.stringify(escaped));
+  check('…with a response that carries the island, not the table',
+    escaped.wire.length > 0 && escaped.wire.every((r) => r.hasHtml === false)
+      && escaped.wire.some((r) => r.hasIslandFragments),
+    JSON.stringify(escaped.wire));
+
+  check('the modal opens again after an island-only close', (await reopen()).modalOpen === true);
+
+  const hasCancel = await eval_(`!! [...document.querySelectorAll('[data-testid="modal-cancel"]')].find((b) => b.getClientRects().length)`);
+
+  if (hasCancel) {
+    const cancelled = await dismiss('cancel');
+    console.log('cancel →', JSON.stringify(cancelled.wire));
+
+    check('Cancel closes the modal', cancelled.modalOpen === false, JSON.stringify(cancelled));
+    check('…with a response that carries the island, not the table',
+      cancelled.wire.length > 0 && cancelled.wire.every((r) => r.hasHtml === false),
+      JSON.stringify(cancelled.wire));
+
+    check('the modal opens again after Cancel', (await reopen()).modalOpen === true);
+  }
+
+  await shot('04-after-dismiss');
+
   // ── What the island is worth, in bytes ─────────────────────────────
   // The two opens above are the same modal by two routes: one targeted the
   // island, one did not. Their payloads are therefore directly comparable, and

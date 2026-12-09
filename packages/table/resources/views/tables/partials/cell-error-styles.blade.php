@@ -9,15 +9,18 @@
      the caret. With the same amount added to all of them, every cell keeps its
      offset and only the row's bottom edge moves.
 
-     The row learns about the message through `:has()`, from `data-error-lines`
-     on the cell (`measureError()` in wireEditableCell): a selector, because a
-     row partial replaces the `<tr>` and would take a style written on it away,
-     and a line count, because a selector cannot carry a height. A line is the
-     message's `text-xs` line (1rem) and the quarter is its `mt-1`. With two
-     messages in one row the longer one wins — the later rule does.
+     The row learns about the message from `data-row-error-lines` on the `<tr>`,
+     the longest message of its cells: the cell measures it (`measureError()` in
+     wireEditableCell) and core's `editable/error-room.js` writes it on the row,
+     again after every morph, which takes an attribute the server did not render
+     away. A line count, because a selector cannot carry a height. A line is the
+     message's `text-xs` line (1rem) and the quarter is its `mt-1`; with two
+     messages in one row the longer one wins.
 
-     Only a browser without `:has()` falls short, and gracefully: no room is
-     made and the message lies over the top of the row below. --}}
+     Not `tr:has([data-error-lines])`, which it used to be: `:has()` anchors are
+     re-checked together, so with any `:has()` rule of an application's own each
+     DOM insertion and inline-style change re-evaluated it for every row — 25-30 ms
+     of style recalculation per `x-show` or animation frame on a 104-row page. --}}
 @once
     <style>
         td [data-cell-error] {
@@ -26,16 +29,16 @@
             top: 100%;
         }
 
-        tr:has([data-error-lines]) > td::after {
+        tr[data-row-error-lines] > td::after {
             content: '';
             display: block;
             height: 1.25rem;
         }
 
-        tr:has([data-error-lines="2"]) > td::after { height: 2.25rem; }
-        tr:has([data-error-lines="3"]) > td::after { height: 3.25rem; }
-        tr:has([data-error-lines="4"]) > td::after { height: 4.25rem; }
-        tr:has([data-error-lines="5"]) > td::after { height: 5.25rem; }
-        tr:has([data-error-lines="6"]) > td::after { height: 6.25rem; }
+        tr[data-row-error-lines="2"] > td::after { height: 2.25rem; }
+        tr[data-row-error-lines="3"] > td::after { height: 3.25rem; }
+        tr[data-row-error-lines="4"] > td::after { height: 4.25rem; }
+        tr[data-row-error-lines="5"] > td::after { height: 5.25rem; }
+        tr[data-row-error-lines="6"] > td::after { height: 6.25rem; }
     </style>
 @endonce

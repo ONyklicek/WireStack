@@ -134,7 +134,7 @@ it('passes close action through action modal variants', function (array $modalDa
         ], $modalData),
     ])
         ->assertSeeHtml("entangle('tableState.modal.open')")
-        ->assertSeeHtml('$wire.closeActionModal()')
+        ->assertSeeHtml('$wire.$island(&#039;action-modals&#039;).closeActionModal()')
         ->assertSeeHtml('wire:click="submitActionModal"')
         ->set('tableState.modal.open', false)
         ->assertDontSeeHtml('wire:click="submitActionModal"');

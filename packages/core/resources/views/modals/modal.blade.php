@@ -3,6 +3,9 @@
      fixed overlay's viewport positioning. (Floating UI N/A — modals are centered,
      not anchored to a trigger.) --}}
 @php
+    // What Escape, the backdrop, the X and the grabber call: the host's close
+    // action, aimed at its modal island when it names one (ModalClose).
+    $closeCall = \NyonCode\WireCore\Modals\Support\ModalClose::call($closeAction ?? null, $closeIsland ?? null);
     // wire:model comes from the <x-wire-modals::modal> tag's attribute bag
     // (consumer path) or the Htmlable Modal object, which passes $wireModel
     // (Rule 5). isset()/?? keep $attributes untouched off the component path.
@@ -40,7 +43,7 @@
     x-show="show"
     x-cloak
     style="display: none;@if($zIndex !== null) z-index: {{ $zIndex }};@endif"
-    @if($closeOnEscape) x-on:keydown.escape.window="setTimeout(() => $event.defaultPrevented || ! show || (show = false, {{ $closeAction ? "\$wire.{$closeAction}()" : 'null' }}))" @endif
+    @if($closeOnEscape) x-on:keydown.escape.window="setTimeout(() => $event.defaultPrevented || ! show || (show = false, {{ $closeCall ?? 'null' }}))" @endif
     class="fixed inset-0 z-50 overflow-y-auto"
     @if($id) id="{{ $id }}" @endif
     aria-labelledby="{{ $titleId }}"
@@ -59,7 +62,7 @@
             x-transition:leave-start="opacity-100"
             x-transition:leave-end="opacity-0"
             data-sheet-backdrop class="fixed inset-0 bg-gray-500/75 dark:bg-gray-900/80 backdrop-blur-sm transition-opacity"
-            @if($closeOnClickAway) @click="show = false; {{ $closeAction ? "\$wire.{$closeAction}()" : '' }}" @endif
+            @if($closeOnClickAway) @click="show = false; {{ $closeCall }}" @endif
         ></div>
 
         <span class="hidden sm:inline-block sm:h-screen sm:align-middle" aria-hidden="true">&#8203;</span>
@@ -83,7 +86,7 @@
         >
             {{-- A bottom sheet is pulled down to close, like every other sheet. --}}
             @if($style->hasGrabber())
-                @include('wire-core::partials.sheet-grabber', ['dismiss' => 'show = false; '.($closeAction ? '$wire.'.$closeAction.'()' : ''), 'breakpoint' => $style->breakpoint(), 'detents' => 'large', 'class' => 'shrink-0'])
+                @include('wire-core::partials.sheet-grabber', ['dismiss' => 'show = false; '.($closeCall ?? ''), 'breakpoint' => $style->breakpoint(), 'detents' => 'large', 'class' => 'shrink-0'])
             @endif
 
             {{-- Header --}}
@@ -121,7 +124,7 @@
                              header row on ≥sm. --}}
                         <button
                             type="button"
-                            @click="show = false; {{ $closeAction ? "\$wire.{$closeAction}()" : '' }}"
+                            @click="show = false; {{ $closeCall }}"
                             data-testid="modal-close" data-focus-skip @wireEl('modal-close')
                             aria-label="{{ __('Close') }}"
             {{-- Larger tap target on mobile (p-2.5 ≈ 40px), back to the compact
