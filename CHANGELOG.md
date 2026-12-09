@@ -4,6 +4,8 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+## [2.11.12]
+
 ### Added
 
 - **Short classes for what a table repeats (`wire-core.stylesheet`).** A row's text input, select trigger,
