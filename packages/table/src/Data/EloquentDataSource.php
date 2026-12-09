@@ -10,6 +10,8 @@ use Illuminate\Contracts\Pagination\Paginator as PaginatorContract;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Database\Query\Expression;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Collection;
 use NyonCode\WireCore\Core\Capabilities\Capability;
 use NyonCode\WireCore\Core\Capabilities\CapabilitySet;
@@ -58,6 +60,10 @@ final class EloquentDataSource implements DataSource
     {
         $perPage = $paging->perPage;
 
+        if ($paging->mode !== PagingMode::Cursor && $this->pagesByKeys()) {
+            return $this->paginateByKeys($paging);
+        }
+
         return match ($paging->mode) {
             PagingMode::Simple => $this->query->simplePaginate($perPage, ['*'], $paging->pageName, $paging->page),
             // The cursor is handed in rather than read from the request:
@@ -65,6 +71,91 @@ final class EloquentDataSource implements DataSource
             PagingMode::Cursor => $this->query->cursorPaginate($perPage, ['*'], $paging->pageName, $paging->cursor),
             PagingMode::LengthAware => $this->query->paginate($perPage, ['*'], $paging->pageName, $paging->page),
         };
+    }
+
+    /**
+     * Whether the page is picked by key first and its rows loaded second.
+     *
+     * A rollup column (`counts()`, `sums()`…) is a correlated subquery in the
+     * select list, and the database evaluates it for every row it walks past —
+     * the skipped ones included. Page 2,000 of a table sorted by an unindexed
+     * column paid four subqueries for each of 50,000 rows it then threw away:
+     * 2.35 s for one page at 100k. Picking the 25 keys with the same WHERE and
+     * ORDER BY and no select list, then loading those 25 rows, pays them 25
+     * times.
+     *
+     * Only where the two answers are provably the same rows in the same order:
+     * the ORDER BY is a total order (it ends on the qualified primary key, as
+     * the table's own tie-break does) over plain qualified columns of the base
+     * table — never a select alias, a raw expression or a subquery, which the
+     * key query would not have — and nothing changes what a row is: no join,
+     * group, having, distinct, union, lock, limit or offset. Anything else pages
+     * as it always did.
+     */
+    private function pagesByKeys(): bool
+    {
+        $base = $this->query->getQuery();
+
+        $rollups = array_filter($base->columns ?? [], fn (mixed $column): bool => $column instanceof Expression);
+
+        if ($rollups === []
+            || $base->joins || $base->groups || $base->havings || $base->distinct
+            || $base->unions || $base->lock !== null
+            || $base->limit !== null || $base->offset !== null
+            || $base->orders === null || $base->orders === []) {
+            return false;
+        }
+
+        $model = $this->query->getModel();
+        $prefix = $model->getTable().'.';
+
+        foreach ($base->orders as $order) {
+            if (! isset($order['column']) || ! is_string($order['column']) || ! str_starts_with($order['column'], $prefix)) {
+                return false;
+            }
+        }
+
+        // The last ORDER BY being the key is what makes the order total.
+        $last = end($base->orders);
+
+        return $last['column'] === $model->getQualifiedKeyName();
+    }
+
+    /**
+     * The page by key: the same paginator Eloquent builds, with its count and
+     * its page computed on a query that selects only the key.
+     *
+     * @return LengthAwarePaginator<int, Model>|PaginatorContract<int, Model>
+     */
+    private function paginateByKeys(PagingRequest $paging): LengthAwarePaginator|PaginatorContract
+    {
+        $model = $this->query->getModel();
+        $key = $model->getQualifiedKeyName();
+
+        $keys = (clone $this->query)->setEagerLoads([])->select($key);
+        $rowsQuery = clone $this->query;
+
+        // The builder is left where Eloquent's own paginate leaves it.
+        $current = $paging->page ?: Paginator::resolveCurrentPage($paging->pageName);
+
+        if ($paging->mode === PagingMode::Simple) {
+            $page = $keys->simplePaginate($paging->perPage, ['*'], $paging->pageName, $paging->page);
+            $this->query->offset(($current - 1) * $paging->perPage)->limit($paging->perPage + 1);
+        } else {
+            $page = $keys->paginate($paging->perPage, ['*'], $paging->pageName, $paging->page);
+
+            if ($page->total() > 0) {
+                $this->query->forPage($current, $paging->perPage);
+            }
+        }
+
+        $pageKeys = array_map(fn (Model $row): mixed => $row->getKey(), $page->items());
+
+        $rows = $pageKeys === []
+            ? $model->newCollection()
+            : $rowsQuery->whereIn($key, $pageKeys)->get();
+
+        return $page->setCollection($rows);
     }
 
     /**
