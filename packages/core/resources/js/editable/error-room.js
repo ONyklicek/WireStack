@@ -21,14 +21,21 @@
 
 const CELL = '[data-error-lines]'
 
-/** Write the longest message of the row's cells onto the row, or clear it. */
-export const syncErrorRoom = (row) => {
+/**
+ * Write the longest message of the row's cells onto the row, or clear it.
+ *
+ * A cell that has just measured its message passes itself and its count: its
+ * own attribute is bound to that count and Alpine writes it a tick later, and
+ * waiting for it would let the message lie over the row below for a frame —
+ * `:has()` used to answer in the same frame, and so does this.
+ */
+export const syncErrorRoom = (row, cell = null, cellLines = 0) => {
     if (! row || row.tagName !== 'TR') return
 
-    let lines = 0
-    for (const cell of row.querySelectorAll(CELL)) {
-        if (cell.closest('tr') !== row) continue
-        lines = Math.max(lines, parseInt(cell.getAttribute('data-error-lines'), 10) || 0)
+    let lines = cell ? cellLines : 0
+    for (const other of row.querySelectorAll(CELL)) {
+        if (other === cell || other.closest('tr') !== row) continue
+        lines = Math.max(lines, parseInt(other.getAttribute('data-error-lines'), 10) || 0)
     }
 
     if (lines > 0) {
