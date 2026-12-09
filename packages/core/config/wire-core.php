@@ -64,6 +64,15 @@ return [
     */
     'navigate' => env('WIRE_NAVIGATE', true),
 
+    /*
+    | Short class names for what a page repeats (Foundation\View\Stylesheet).
+    | On, a table row writes `wt-input` instead of a 238-character utility list,
+    | and the application's Tailwind build supplies the utilities through the
+    | packages' stylesheets, which it must import (resources/css/wire-*.css).
+    | Off by default: without the import the short classes would have no style.
+    */
+    'stylesheet' => env('WIRE_STYLESHEET', false),
+
     'notifications' => [
         /*
         | Which driver delivers a notification.

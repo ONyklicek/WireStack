@@ -24,6 +24,7 @@ use NyonCode\WireTable\Concerns\HasView;
 use NyonCode\WireTable\Concerns\InteractsWithRecordDisabledState;
 use NyonCode\WireTable\Contracts\InheritsRecordState;
 use NyonCode\WireTable\Contracts\RendersCellPanel;
+use NyonCode\WireTable\Support\TableClasses;
 
 class TextInputColumn extends Column implements DehydratesState, HydratesState, InheritsRecordState, RendersCellPanel
 {
@@ -908,14 +909,8 @@ class TextInputColumn extends Column implements DehydratesState, HydratesState, 
 
     private function computeInputClasses(bool $hasPrefix, bool $hasSuffix): string
     {
-        $classes = [
-            'block w-full rounded-md border-gray-300 shadow-sm',
-            'focus:border-primary-500 focus:ring-primary-500',
-            // 16px on a phone: iOS Safari zooms into any focused input under it.
-            'text-base sm:text-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white',
-            'disabled:opacity-50 disabled:cursor-not-allowed',
-            'transition-colors',
-        ];
+        // The look every input shares; one short class with the stylesheet on.
+        $classes = [TableClasses::get('wt-input')];
 
         if ($hasPrefix) {
             $classes[] = 'pl-7';

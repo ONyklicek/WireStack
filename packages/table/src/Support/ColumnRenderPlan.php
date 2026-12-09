@@ -197,7 +197,8 @@ final class ColumnRenderPlan
     {
         $sticky = StickyColumn::on('start');
 
-        $cellPadding = $table->getCellPadding();
+        // The cell's padding and ink as one short class when the stylesheet is on.
+        $cellPadding = TableClasses::get($table->isCompact() ? 'wt-td-compact' : 'wt-td');
         $borderClass = $table->isBordered()
             ? 'border border-gray-200 dark:border-gray-700'
             : '';

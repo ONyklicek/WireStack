@@ -25,4 +25,4 @@
     The `@if` sits INSIDE the tag, where Livewire deliberately injects no morph
     markers — which is what keeps a cell free of them.
 --}}
-<td class="{{ $cellPadding }} {{ $wrapClass }} {{ $borderClass }} {{ $alignment }} dark:text-white {{ $responsive }}@if($pinned ?? null) {{ $pinned->cellClass }}@endif" data-testid="table-cell-{{ $name }}" data-column="{{ $name }}"@if($pinned ?? null) data-pinned="{{ $name }}"@endif{{ '' }}@if($extraAttributes) {!! $extraAttributes !!}@endif>{!! ($pinned ?? null) ? $pinned->layers().'<span class="relative">' : '' !!}{!! $content !!}{!! ($pinned ?? null) ? '</span>' : '' !!}</td>
+<td class="{{ $cellPadding }} {{ $wrapClass }} {{ $borderClass }} {{ $alignment }} {{ $responsive }}@if($pinned ?? null) {{ $pinned->cellClass }}@endif" data-testid="table-cell-{{ $name }}" data-column="{{ $name }}"@if($pinned ?? null) data-pinned="{{ $name }}"@endif{{ '' }}@if($extraAttributes) {!! $extraAttributes !!}@endif>{!! ($pinned ?? null) ? $pinned->layers().'<span class="relative">' : '' !!}{!! $content !!}{!! ($pinned ?? null) ? '</span>' : '' !!}</td>
