@@ -54,6 +54,7 @@ use NyonCode\WireTable\Support\RecordAction;
 use NyonCode\WireTable\Table;
 use Workbench\App\Models\Document;
 use Workbench\App\Models\GestureRow;
+use Workbench\App\Models\GridLine;
 use Workbench\App\Models\Invoice;
 use Workbench\App\Models\InvoiceItem;
 use Workbench\App\Models\Task;
@@ -264,6 +265,10 @@ class TablePreview extends Component
 
         if ($this->variant === 'inactive-rows') {
             return $this->inactiveRowsTable($table);
+        }
+
+        if ($this->variant === 'row-scoped-saves') {
+            return $this->rowScopedSavesTable($table);
         }
 
         if ($this->variant === 'select-cells') {
@@ -1283,6 +1288,48 @@ class TablePreview extends Component
             ->stackedOnMobile()
             ->gestures()
             ->paginated(false);
+    }
+
+    /**
+     * `rowPartials()` over every editable cell type: a cell save answers with its
+     * row and the footer total, and nothing else. Each part of the row a write
+     * can move is here — a validated text, a summed and sortable number, a
+     * select that closes the line (which the table draws inactive), a toggle, a
+     * checkbox, and a row action shown per status. All forty lines on one page,
+     * so a write that would move a line under the sort leaves it on the page,
+     * where the row stays put until the next full render.
+     */
+    private function rowScopedSavesTable(Table $table): Table
+    {
+        return $table
+            ->model(GridLine::class)
+            ->rowPartials()
+            ->columns([
+                TextColumn::make('id')->label('#')->sortable(),
+                TextInputColumn::make('name')->label('Name')->rules(['required', 'max:16']),
+                TextInputColumn::make('amount')->label('Amount')->numeric()->sortable()->summarizeSum('Total'),
+                SelectColumn::make('status')
+                    ->label('Status')
+                    ->options(['open' => 'Open', 'held' => 'Held', 'closed' => 'Closed']),
+                ToggleColumn::make('approved')->label('Approved'),
+                CheckboxColumn::make('paid')->label('Paid'),
+            ])
+            ->actions([
+                Action::make('hold')
+                    ->label('Hold')
+                    ->icon('outline:archive-box')
+                    ->visible(fn (GridLine $record) => $record->status === 'open')
+                    ->action(fn (GridLine $record) => $record->update(['status' => 'held'])),
+            ])
+            ->rowInactive(
+                fn (GridLine $record) => $record->status === 'closed',
+                fn (InactiveRow $row) => $row->strikethrough()->editing(),
+            )
+            ->searchable(false)
+            ->defaultSort('id', 'asc')
+            ->paginated()
+            ->perPage(50)
+            ->perPageOptions([50]);
     }
 
     /**

@@ -14,6 +14,7 @@ use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 use Workbench\App\Models\Document;
 use Workbench\App\Models\GestureRow;
+use Workbench\App\Models\GridLine;
 use Workbench\App\Models\Invoice;
 use Workbench\App\Models\Project;
 use Workbench\App\Models\Task;
@@ -151,6 +152,20 @@ class DatabaseSeeder extends Seeder
                 'name' => sprintf('Record %02d', $i),
                 'status' => $statuses[($i - 1) % count($statuses)],
                 'amount' => $i * 25,
+            ]);
+        }
+
+        // The row-scoped saves grid: every editable cell type over forty lines,
+        // all on one page so a write that moves a line under the sort keeps it
+        // on the page. Every fourth line is closed, which the table draws as an
+        // inactive row. Deterministic: the driver addresses lines by key.
+        foreach (range(1, 40) as $i) {
+            GridLine::query()->create([
+                'name' => sprintf('Line %02d', $i),
+                'amount' => $i * 10,
+                'status' => ['open', 'held', 'open', 'closed'][($i - 1) % 4],
+                'approved' => $i % 3 === 0,
+                'paid' => $i % 2 === 0,
             ]);
         }
 
