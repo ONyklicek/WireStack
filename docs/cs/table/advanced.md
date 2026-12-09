@@ -572,6 +572,11 @@ takže tabulka o 200 řádcích zaplatí 200 atributů a nic víc: žádná regi
 pošle ho jako efekt a prohlížeč ho vmorfuje do jeho kotvy. Nic dalšího na stránce
 se nerenderuje, neposílá ani nemorfuje.
 
+Editovatelná buňka míří svým zápisem na datovou oblast tabulky, tedy na tu část
+stránky, kterou běžný zápis překreslí. Se zapnutými řádkovými partials server
+odpoví oblastmi níže a datovou oblast do odpovědi nedá. Kde to nejde — zápis
+záznam ze stránky odstranil — je odpovědí datová oblast, přesně jako bez přepínače.
+
 Řádek nikdy není celá odpověď, takže zápis zařadí všechno, čím jeho změna pohnula:
 
 | co se pohnulo | kdy |
@@ -587,6 +592,18 @@ se nerenderuje, neposílá ani nemorfuje.
 pod aktuálním řazením posunula, ho nechá na místě až do dalšího plného renderu.
 To je celá ta výměna a proto je přepínač dobrovolný: na široké editovatelné
 mřížce, kde je editace ta práce, je to ta správná volba.
+
+Co uložení ukáže, případ po případu:
+
+| po uložení | s řádkovými partials |
+|---|---|
+| editovaný řádek | překreslený tam, kde stojí: každá buňka, jeho akce, jeho neaktivní stav |
+| nová hodnota, která by řádek pod řazením posunula | řádek zůstane na místě až do dalšího plného renderu — řazení, filtru, změny stránky, znovunačtení |
+| nová hodnota, která záznam ze stránky odstraní — mimo filtr, nebo pod řazením za konec stránky | překreslí se datová oblast jako bez přepínače a řádek zmizí |
+| totály | překreslené spolu s řádkem, takže totál přes editovaný sloupec je aktuální |
+| hodnota, kterou sloupec odmítne | chyba se ukáže v buňce a nic se nerenderuje ani neposílá |
+| několik uložení, i když je prohlížeč pošle jedním požadavkem | každé odpoví vlastním řádkem |
+| jiný řádek, který změnil listener nebo observer | ukáže se při dalším plném renderu |
 
 Jeden zápis si plný render pořád vezme, a je to vlastnost zápisu, ne tabulky:
 **editace sloupce, podle kterého tabulka seskupuje**, přesune záznam do jiné

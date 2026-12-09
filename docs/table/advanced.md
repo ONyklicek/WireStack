@@ -570,6 +570,12 @@ snapshot growth. On a successful write the server renders that row on its own,
 ships it as an effect, and the browser morphs it into its anchor. Nothing else on
 the page is rendered, sent, or morphed.
 
+An editable cell aims its write at the table's data region, the part of the page
+an ordinary write re-renders. With row partials on, the server answers with the
+regions below instead and leaves the data region out of the answer. Where it
+cannot — the write took the record off the page — the data region is the answer,
+exactly as without the flag.
+
 A row is never the whole answer, so the write queues everything its change moved:
 
 | what moved | when |
@@ -585,6 +591,18 @@ A row re-rendered on its own **keeps its position**. An edit that would move the
 record under the current sort leaves it where it is until the next full render.
 That is the whole of the trade, and it is why the flag is opt-in: on a wide
 editable grid, where the edit is the work, it is the right one.
+
+What a save shows, case by case:
+
+| after a save | with row partials |
+|---|---|
+| the edited row | re-rendered where it stands: every cell, its actions, its inactive state |
+| a new value that would move the row under the sort | the row stays where it is until the next full render — a sort, a filter, a page change, a reload |
+| a new value that takes the record off the page — out of the filter, or past the page's end under the sort | the data region renders, as without the flag, and the row leaves |
+| the totals | re-rendered with the row, so a total over the edited column is current |
+| a value the column refuses | the error shows in the cell, and nothing is rendered or sent |
+| several saves, also when the browser sends them in one request | each answers with its own row |
+| another row a listener or an observer changed | shown on the next full render |
 
 One write still takes the full render, and it is a property of the write rather
 than of the table: **editing the column the table groups by** moves the record
