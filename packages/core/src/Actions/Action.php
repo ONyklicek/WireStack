@@ -271,11 +271,13 @@ class Action extends BaseAction implements RendersAsButton, RendersAsMenuItem
         // view and the content partial it includes), and an action button is the
         // same markup for every row bar one value.
         //
-        // That value is the click expression. It is the only per-record thing that
-        // reaches the output — `recordKey` is in the render data but no view echoes
-        // it — and it lands in `wire:click` and up to three `wire:target`s, every
-        // one of them a Blade `{{ }}` inside an attribute. One slot, one position
-        // kind, one encoding, which is what makes this safe (see Skeleton).
+        // Two values are, and both are slots. The click expression lands in
+        // `wire:click` and up to three `wire:target`s; the morph key
+        // (`act-{key}-{name}`) in the button's `wire:key`. Every one of them is a
+        // Blade `{{ }}` inside an attribute: one slot, one position kind, one
+        // encoding per slot, which is what makes this safe (see Skeleton). The key
+        // was once read from the record inside the compiled view instead, which
+        // gave every row of a shape the first row's key.
         //
         // Everything else the view reads is the shape key below, so a row whose
         // button differs in ANY other way — a per-record label, colour, icon,
@@ -289,15 +291,21 @@ class Action extends BaseAction implements RendersAsButton, RendersAsMenuItem
                 'action' => $this,
                 'record' => $record,
                 'click' => new FixedClickResolver(Skeleton::slot('click')),
+                'morphKey' => $record !== null ? Skeleton::slot('morphKey') : null,
             ])->render(),
             'click',
+            'morphKey',
         );
 
-        return $skeleton->fill(['click' => e($click->clickHandler($this, $record))]);
+        return $skeleton->fill([
+            'click' => e($click->clickHandler($this, $record)),
+            'morphKey' => $record !== null ? e('act-'.$record->getKey().'-'.$this->getName()) : '',
+        ]);
     }
 
     /**
-     * Everything a rendered button depends on EXCEPT the click expression.
+     * Everything a rendered button depends on EXCEPT its two slots, the click
+     * expression and the morph key.
      *
      * The view reads the render array, and calls three methods on the action
      * directly (`isHidden`, `getLabel`, `getName`) — all four are folded in here,
@@ -308,11 +316,14 @@ class Action extends BaseAction implements RendersAsButton, RendersAsMenuItem
     {
         $data = $this->toButtonRenderArray($record, $click);
 
-        // The two the skeleton splices, and the one that never reaches the markup.
+        // The two the skeleton splices for the click, and the record key, which
+        // reaches the markup only through the morph-key slot. Whether there is a
+        // record at all is shape: a record-less button carries no key.
         unset($data['wireClick'], $data['loadingTarget'], $data['recordKey']);
 
         return md5(serialize([
             $data,
+            $record !== null,
             $this->isHidden($record),
             $this->getLabel($record),
             $this->getName(),
