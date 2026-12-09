@@ -6,6 +6,7 @@ namespace NyonCode\WireForms\Concerns;
 
 use Livewire\Component;
 use NyonCode\WireCore\Actions\BaseAction;
+use NyonCode\WireCore\Foundation\Attributes\ServerOnly;
 use NyonCode\WireCore\Foundation\Components\Component as FieldComponent;
 use NyonCode\WireCore\Foundation\Contracts\ActionContract;
 use NyonCode\WireCore\Foundation\Contracts\HasFieldActions;
@@ -34,6 +35,54 @@ use NyonCode\WireForms\Support\StateAccess;
  */
 trait InteractsWithFieldActions
 {
+    /**
+     * The endpoints that only answer with data: a search returns its matches
+     * to the browser and changes nothing the page shows.
+     *
+     * @var list<string>
+     */
+    private const DATA_ONLY_FIELD_ENDPOINTS = ['searchSelectOptions', 'searchEditorMentions'];
+
+    /** Whether this request wrote any property before its calls ran. */
+    private bool $fieldActionRequestWroteState = false;
+
+    /**
+     * Livewire trait hook (fires for every property written by the request).
+     *
+     * A write that rides along with a search — a deferred `wire:model` is sent
+     * with the next request, whatever that request is — still needs the render
+     * it always had: a field whose visibility or label reads that value must
+     * show the new one. Only a search that arrives alone skips the render.
+     */
+    public function updatingInteractsWithFieldActions(string $name, mixed $value): void
+    {
+        $this->fieldActionRequestWroteState = true;
+    }
+
+    /**
+     * A search arriving on its own is answered without re-rendering the host.
+     *
+     * Rendering it again was the whole cost of a keystroke in a remote select —
+     * the form, every repeater item and every option list, to hand back fifty
+     * matches the browser draws itself. Livewire already knows how to skip that
+     * render (`#[Renderless]`), and asks this method; answering here instead of
+     * with the attribute is what lets a request that also writes state keep its
+     * render, which the attribute alone cannot say.
+     *
+     * Livewire's own question, asked from PHP — never a browser call.
+     *
+     * @param  string  $method
+     */
+    #[ServerOnly]
+    public function isRenderlessMethod($method)
+    {
+        if (in_array($method, self::DATA_ONLY_FIELD_ENDPOINTS, true) && ! $this->fieldActionRequestWroteState) {
+            return true;
+        }
+
+        return parent::isRenderlessMethod($method);
+    }
+
     public function callFieldAction(string $statePath, string $actionName): void
     {
         $field = $this->resolveFieldForAction($statePath);
