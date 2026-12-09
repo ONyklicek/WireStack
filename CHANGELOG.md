@@ -4,6 +4,8 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+## [2.11.13]
+
 ### Changed
 
 - **Dismissing a table's action modal renders the modal, not the table.** Escape, the backdrop, the X, the
