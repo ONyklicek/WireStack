@@ -32,7 +32,13 @@ use NyonCode\WireCore\Foundation\Enums\LabelStyle;
  */
 final class NameLabel
 {
+    /** How many worked-out labels are kept before the store starts over. */
+    private const MAX_KEPT = 4096;
+
     private static ?Closure $using = null;
+
+    /** @var array<string, string> label by style and name */
+    private static array $labels = [];
 
     /** The label for a component named `$name`. */
     public static function for(string $name): string
@@ -47,11 +53,23 @@ final class NameLabel
             return (string) $configured($name);
         }
 
-        if (self::isText($name)) {
-            return Str::ucfirst(trim($name));
+        // What follows is a pure function of the name and the style, and the
+        // same few hundred names are asked for on every render — so it is
+        // worked out once per name and style. The style itself is still read
+        // on every call above.
+        $key = $configured->value."\0".$name;
+
+        if (isset(self::$labels[$key])) {
+            return self::$labels[$key];
         }
 
-        return self::styled($name, $configured);
+        if (count(self::$labels) >= self::MAX_KEPT) {
+            self::$labels = [];
+        }
+
+        return self::$labels[$key] = self::isText($name)
+            ? Str::ucfirst(trim($name))
+            : self::styled($name, $configured);
     }
 
     /** `$name` humanised by `$style`, without the text rule. */
