@@ -25,6 +25,14 @@ trait HasAuthorization
     protected ?Closure $authorizeCallback = null;
 
     /**
+     * The last record-less verdict and what it was reached for — see
+     * {@see isAuthorizedRemembered()}.
+     *
+     * @var array{user: Authenticatable, permission: ?string, ability: ?string, callback: ?Closure, allowed: bool}|null
+     */
+    private ?array $rememberedAuthorization = null;
+
+    /**
      * Set a permission string for authorization.
      *
      * Checked via Gate::allows() — works with Laravel Gate,
@@ -72,6 +80,55 @@ trait HasAuthorization
         $this->authorizeCallback = $callback;
 
         return $this;
+    }
+
+    /**
+     * {@see isAuthorized()} without a context, asked once per user.
+     *
+     * For a surface that asks the same record-less question many times in one
+     * render — a column is asked once per cell, and its answer cannot depend on
+     * the row because no row is passed. The verdict is kept for the user and the
+     * configuration it was reached for, so another user, or a changed
+     * permission, ability or callback, asks again.
+     */
+    public function isAuthorizedRemembered(): bool
+    {
+        if (! $this->permission && ! $this->gateAbility && ! $this->authorizeCallback) {
+            return true;
+        }
+
+        try {
+            /** @var Authenticatable|null $user */
+            $user = auth()->guard()->user();
+        } catch (Throwable) {
+            return $this->isAuthorized();
+        }
+
+        if (! $user) {
+            return $this->isAuthorized();
+        }
+
+        $remembered = $this->rememberedAuthorization;
+
+        if ($remembered !== null
+            && $remembered['user'] === $user
+            && $remembered['permission'] === $this->permission
+            && $remembered['ability'] === $this->gateAbility
+            && $remembered['callback'] === $this->authorizeCallback) {
+            return $remembered['allowed'];
+        }
+
+        $allowed = $this->isAuthorized();
+
+        $this->rememberedAuthorization = [
+            'user' => $user,
+            'permission' => $this->permission,
+            'ability' => $this->gateAbility,
+            'callback' => $this->authorizeCallback,
+            'allowed' => $allowed,
+        ];
+
+        return $allowed;
     }
 
     /**

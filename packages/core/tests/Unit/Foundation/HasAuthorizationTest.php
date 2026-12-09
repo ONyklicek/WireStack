@@ -250,3 +250,40 @@ it('denies when any auth is set but no user authenticated', function () {
 
     expect($obj->isAuthorized())->toBeFalse();
 });
+
+// ─── isAuthorizedRemembered() ──────────────────────────────────────────────
+
+it('remembers a record-less verdict per user and per configuration', function () {
+    $calls = 0;
+    $obj = makeAuthorizableObject()->authorizeUsing(function ($user) use (&$calls) {
+        $calls++;
+
+        return $user->name === 'Ada';
+    });
+
+    $ada = new Authenticatable;
+    $ada->name = 'Ada';
+    $bob = new Authenticatable;
+    $bob->name = 'Bob';
+
+    actAsAuthUser($ada);
+    expect($obj->isAuthorizedRemembered())->toBeTrue()
+        ->and($obj->isAuthorizedRemembered())->toBeTrue()
+        ->and($calls)->toBe(1);
+
+    // Another user is asked again…
+    actAsAuthUser($bob);
+    expect($obj->isAuthorizedRemembered())->toBeFalse()
+        ->and($calls)->toBe(2);
+
+    // …and so is a changed rule.
+    $obj->authorizeUsing(fn () => true);
+    expect($obj->isAuthorizedRemembered())->toBeTrue();
+});
+
+it('answers a remembered check like isAuthorized when there is nothing or nobody to remember', function () {
+    expect(makeAuthorizableObject()->isAuthorizedRemembered())->toBeTrue();
+
+    auth()->guard()->logout();
+    expect(makeAuthorizableObject()->permission('x')->isAuthorizedRemembered())->toBeFalse();
+});
