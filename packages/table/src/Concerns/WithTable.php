@@ -37,6 +37,7 @@ use NyonCode\WireCore\Foundation\Concerns\InteractsWithPartials;
 use NyonCode\WireCore\Foundation\Enums\Hook;
 use NyonCode\WireCore\Foundation\Preferences\Contracts\PreferenceDriver;
 use NyonCode\WireCore\Foundation\Preferences\Contracts\SharesViews;
+use NyonCode\WireCore\Foundation\Support\IslandRenderSkip;
 use NyonCode\WireCore\Foundation\Support\QueuedInitiator;
 use NyonCode\WireCore\Notifications\Notification;
 use NyonCode\WireForms\Concerns\DispatchesStateUpdates;
@@ -629,6 +630,10 @@ trait WithTable
 
         if (method_exists($this, 'skipRender')) {
             $this->skipRender();
+
+            // …and the data region, when the browser aimed the call at it —
+            // Livewire renders a targeted island whatever the call decided.
+            IslandRenderSkip::decline($this, 'data-region');
         }
     }
 
@@ -657,6 +662,7 @@ trait WithTable
         // that are not Livewire components at all.
         if (method_exists($this, 'skipRender') && function_exists('Livewire\store')) {
             store($this)->set('skipRender', false);
+            IslandRenderSkip::revoke($this);
         }
     }
 
