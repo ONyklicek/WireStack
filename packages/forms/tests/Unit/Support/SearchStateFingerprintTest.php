@@ -78,3 +78,15 @@ it('reads state again after a read that found something unreadable', function ()
     expect(SearchStateFingerprint::of(['thing' => new stdClass]))->toBeNull()
         ->and(SearchStateFingerprint::of(['kind' => 'a']))->toBeString();
 });
+
+it('has no fingerprint when reading the state throws', function () {
+    $line = new class extends Model
+    {
+        public function getRelations()
+        {
+            throw new LogicException('unreadable');
+        }
+    };
+
+    expect(SearchStateFingerprint::of(['line' => $line]))->toBeNull();
+});
