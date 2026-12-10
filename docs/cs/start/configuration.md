@@ -465,6 +465,7 @@ Jde o nejdůležitější klíče:
     'sortable' => true,
     'hoverable' => true,
     'striped' => false,
+    'performance_mode' => false,
     'gestures' => null,              // [tl! focus:start]
     'visible_layout_only' => true,
     'inactive_rows' => null,         // [tl! focus:end]
@@ -499,6 +500,12 @@ výběr rozsahu i výběr tažením zůstávají vypnuté, dokud je výslovně n
 šířce obrazovky; pokud cookie chybí, vykreslí obě rozvržení. Nastavte `false`,
 pokud potřebuje klientský kód pracovat i se skrytým rozvržením. Viz
 [Pokročilé funkce](../table/advanced.md).
+
+`performance_mode` je ve výchozím stavu `false`. Nastavte `true`, aby se každá
+tabulka vykreslovala ve výkonovém režimu: žádné přechody uvnitř tabulky a každý
+řádek těla ve vlastní vrstvě, takže přesun fokusu na široké editovatelné mřížce
+překreslí řádek místo celé tabulky. Volání `performanceMode()` na konkrétní
+tabulce má přednost. Viz [Pokročilé funkce](../table/advanced.md#vykonovy-rezim).
 
 `inactive_rows` určuje vzhled a oprávnění řádků označených metodou
 `rowInactive()` v celém projektu. Hodnota `null` zachová vestavěné výchozí

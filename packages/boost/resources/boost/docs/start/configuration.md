@@ -465,6 +465,7 @@ The relevant keys are:
     'sortable' => true,
     'hoverable' => true,
     'striped' => false,
+    'performance_mode' => false,
     'gestures' => null,              // [tl! focus:start]
     'visible_layout_only' => true,
     'inactive_rows' => null,         // [tl! focus:end]
@@ -499,6 +500,12 @@ the server emits only the layout selected by the browser's viewport cookie; when
 that cookie is unavailable, it emits both layouts. Set the value to `false` if
 client-side code also needs to inspect the hidden layout. See
 [Advanced Features](../table/advanced.md).
+
+`performance_mode` defaults to `false`. Set it to `true` to render every table
+in performance mode: no transitions inside the table, and each body row painted
+on a layer of its own, so moving the focus on a wide editable grid repaints a
+row instead of the table. A table's `performanceMode()` call takes precedence.
+See [Advanced Features](../table/advanced.md#performance-mode).
 
 `inactive_rows` sets the project-wide appearance and permissions for rows
 declared inactive with `rowInactive()`. A value of `null` keeps the built-in
