@@ -8,12 +8,14 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Component;
 use Livewire\Livewire;
+use NyonCode\WireCore\Foundation\Schema\Grid;
 use NyonCode\WireForms\Components\Block;
 use NyonCode\WireForms\Components\Builder;
 use NyonCode\WireForms\Components\Repeater;
 use NyonCode\WireForms\Components\Select;
 use NyonCode\WireForms\Components\TextInput;
 use NyonCode\WireForms\Forms\Form;
+use NyonCode\WireForms\Forms\Runtime\StateDehydrator;
 use NyonCode\WireForms\Forms\WithForms;
 
 /*
@@ -276,3 +278,56 @@ it('reads a relationship row\'s key the same way everywhere', function (mixed $k
     'false' => [false, 'refused'],
     'array' => [[], 'refused'],
 ]);
+
+it('validates Builder rows under plain keys with the block rules', function () {
+    Livewire::test(RrwBuilderHost::class)
+        ->set('data.content', [['type' => 'heading', 'data' => ['text' => '']]])
+        ->call('submit')
+        ->assertHasErrors(['data.content.0.data.text' => 'required']);
+});
+
+it('drops rows it cannot address from a save that was not validated', function () {
+    $repeater = Repeater::make('items')->schema([TextInput::make('label')]);
+
+    $data = (new StateDehydrator)->withoutUnwritableRows(
+        ['items' => ['a.b' => ['label' => 'x'], 0 => ['label' => 'y']]],
+        [$repeater],
+        fn (array $components): array => [],
+    );
+
+    expect($data['items'])->toBe([0 => ['label' => 'y']]);
+});
+
+class RrwLayoutHost extends Component
+{
+    use WithForms;
+
+    /** @var array<string, mixed> */
+    public array $data = ['items' => []];
+
+    public function form(Form $form): Form
+    {
+        return $form->statePath('data')->schema([
+            Repeater::make('items')->schema([
+                Grid::make()->schema([TextInput::make('label')->required()]),
+            ]),
+        ]);
+    }
+
+    public function submit(): void
+    {
+        $this->form->validate();
+    }
+
+    public function render(): string
+    {
+        return '<div></div>';
+    }
+}
+
+it('validates a field inside a layout of a row at the row\'s path', function () {
+    Livewire::test(RrwLayoutHost::class)
+        ->set('data.items', [['label' => '']])
+        ->call('submit')
+        ->assertHasErrors(['data.items.0.label' => 'required']);
+});
