@@ -495,6 +495,19 @@ A write answers with **everything it moved**, not just the row: the record's car
   spot: a change that never touches the parent row (a child-table rollup, a computed column) is
   invisible to it, and a table that renders one should say so with a `pollChangeDetection()`
   closure.
+- **`Table::performanceMode()` makes moving around a wide editable grid cheap to paint.** Opt-in,
+  for a page of 100–500 rows of inputs, where `Tab` to the next cell cost a repaint of the whole
+  table: about 1.2 s per step at 500 rows of twenty inputs, under 0.1 s with the mode. The time is
+  the browser re-recording the scroll region's one layer, not JavaScript. It changes CSS only:
+  each body row gets `will-change: opacity` (its own layer), and nothing inside the table
+  transitions. `opacity`, not `transform` — a transformed row is a containing block and changed
+  how the collapsed row rules paint under a pinned column. The `<table>` carries
+  `data-wire-performance-mode`; without the mode the markup is byte-identical to before.
+  **What you trade:** no animations inside the table (hover, focus ring, toggle knob, checkbox
+  tick switch instantly; what is teleported out — select lists, dropdowns, the row menu, modals —
+  still animates), one layer per row, and every row is a stacking context, so a custom cell view
+  must teleport an overlay that hangs over the next row. Combine with `rowPartials()`, which is
+  about what a *write* sends back. Project default: `wire-table.defaults.performance_mode`.
 - **A partial is morphed by Wire's applier, not by Livewire's morph — so client-side row markup
   has to be put back.** `partials.js` drives `Alpine.morph()` itself and reaches neither
   `morph.updating` nor `morph.updated`, so anything the browser added to a row that the server

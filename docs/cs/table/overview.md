@@ -881,6 +881,11 @@ $table->lazy()
 // mezisoučet jeho skupiny — místo překreslení celé tabulky
 ->rowPartials(bool $condition = true)
 ->usesRowPartials(): bool
+
+// Žádné přechody uvnitř tabulky a každý řádek těla ve vlastní vrstvě, takže
+// přesun fokusu na široké editovatelné mřížce překreslí řádek, ne tabulku
+->performanceMode(bool $condition = true)   // [tl! focus]
+->usesPerformanceMode(): bool
 ```
 
 ```php
@@ -893,6 +898,10 @@ $table->cacheQuery(300, 'users-table');
 // Uložení buňky odpoví tím řádkem (49,3 ms → 3,2 ms na stránce 25×20). Řádek si
 // drží pozici až do dalšího plného renderu — viz Pokročilé → Řádkové partials.
 $table->rowPartials();
+
+// Tab na další buňku na mřížce o 500 řádcích inputů: zhruba 1,2 s → pod 0,1 s.
+// Nic uvnitř tabulky se neanimuje — viz Pokročilé → Výkonový režim.
+$table->performanceMode();   // [tl! focus]
 ```
 
 #### Krátké třídy (stylesheet)

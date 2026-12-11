@@ -749,6 +749,117 @@ or for every table in `config/wire-table.php`:
 ->emitsCards(): bool
 ```
 
+### Performance Mode
+
+A wide editable grid is expensive to repaint, and moving the focus from one cell
+to the next is a repaint. `performanceMode()` makes that step repaint the row it
+happened in instead of the table.
+
+```php
+$table->performanceMode()
+```
+
+On a grid of twenty editable cells a row, pressing `Tab` to reach the next cell
+takes **1.2 s at 500 rows and 97 ms at 100** without it, and
+**83 ms and 18 ms** with it — measured in headless Chrome from the
+keydown to the end of the frame it causes, median of seven presses.
+
+#### How it works
+
+The time is not spent in JavaScript: a `Tab` runs a few milliseconds of script.
+It is spent in the browser. Everything inside the table's scroll box is painted
+into one layer, and when the focus ring moves inside that layer the browser
+re-records all of it — every input on every row — so the cost of one step grows
+with the page. The cells' CSS transitions multiply it: a border colour that
+fades over 150 ms is several frames, and each frame is that repaint again.
+
+The mode changes two things, both in CSS and both inside the table only:
+
+- **Every body row is painted on a layer of its own** — `will-change: opacity`
+  on each `<tr>`. A change in a row re-records that row.
+- **Nothing in the table transitions** — `transition: none` on the table and
+  everything in it.
+
+The `<table>` carries a `data-wire-performance-mode` attribute, and the rules
+that key off it ship with the table as a `<style>`, written once per page and
+only when a table on it uses the mode. Nothing else differs: the same markup
+around the attribute, the same state, the same requests. A table without the
+mode renders byte for byte what it rendered before the mode existed.
+
+The layer is `opacity` and not the better known `transform` on purpose. A
+transformed row becomes the containing block of everything positioned inside
+it, and with the collapsed table borders it changed how the row rules are
+painted under a pinned column. An `opacity` layer does neither; at rest a table
+in performance mode paints pixel for pixel what it paints without it.
+
+The default for every table is `config('wire-table.defaults.performance_mode')`,
+`false` unless you set it. A per-table `performanceMode()` wins.
+
+#### What you trade
+
+- **No animations inside the table.** A hover tint, a focus ring, a toggle's
+  knob and a checkbox's tick switch at once instead of easing in. At rest the
+  table looks exactly as it does without the mode. What opens *out* of the
+  table — a select's list, a row's dropdown, the right-click menu, a modal —
+  still animates, because none of it is inside the table.
+- **A layer per row.** The browser rasterises only the layers near the
+  viewport, but it keeps track of every one: the mode is for a page of 100–500
+  rows, not a reason to render 5,000.
+- **A row is a stacking context.** Nothing inside a row can be painted over the
+  next row by a `z-index`. Everything the framework opens from a row or a cell
+  is moved out of the table first and is unaffected; a column view of your own
+  that lets an overlay hang over the row below needs to do the same
+  (`x-teleport="body"`).
+- **Moving around, not writing.** The mode makes focus, hover and the keyboard
+  cheaper. What a write sends back is [row partials](#row-partials)' business,
+  and the two combine.
+
+#### Example
+
+```php
+use NyonCode\WireTable\Columns\SelectColumn;
+use NyonCode\WireTable\Columns\TextColumn;
+use NyonCode\WireTable\Columns\TextInputColumn;
+use NyonCode\WireTable\Table;
+
+class InvoiceLines extends Component
+{
+    use WithTable;
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->model(InvoiceLine::class)
+            ->gestures()
+            ->fillHandle()
+            ->rowPartials()
+            ->performanceMode()                         // [tl! focus]
+            ->perPage(250)
+            ->columns([
+                TextColumn::make('sku'),
+                TextInputColumn::make('quantity')->numeric(),
+                TextInputColumn::make('unit_price')->numeric(),
+                SelectColumn::make('vat_rate')->options(['21' => '21 %', '12' => '12 %', '0' => '0 %']),
+            ]);
+    }
+}
+```
+
+`Tab` walks the cells and the arrows walk the rows as before, the fill handle
+drags as before, and a save answers with its row — only nothing in between
+waits for the whole page to be painted again.
+
+#### Performance Mode API
+
+```php
+// Drop the table's transitions and paint each body row on its own layer
+// (default: wire-table.defaults.performance_mode, false)
+->performanceMode(bool $condition = true): static
+
+// Whether it is on — the table's own setting, else the config default
+->usesPerformanceMode(): bool
+```
+
 ### Query Caching
 
 Cache query results for a configured TTL:

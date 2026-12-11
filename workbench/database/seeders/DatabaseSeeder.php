@@ -14,6 +14,7 @@ use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 use Workbench\App\Models\Document;
 use Workbench\App\Models\GestureRow;
+use Workbench\App\Models\GridRow;
 use Workbench\App\Models\Invoice;
 use Workbench\App\Models\Project;
 use Workbench\App\Models\Task;
@@ -140,6 +141,7 @@ class DatabaseSeeder extends Seeder
         }
 
         $this->seedInvoiceHistory();
+        $this->seedGridRows();
 
         // Selection-gesture previews: enough rows that the document scrolls and
         // a 20-per-page variant spans two pages. Deterministic on purpose — the
@@ -334,6 +336,52 @@ class DatabaseSeeder extends Seeder
             ."<rect width='64' height='64' rx='32' fill='%23{$hex}'/>"
             ."<text x='32' y='41' text-anchor='middle' font-family='ui-sans-serif,system-ui,sans-serif' "
             ."font-size='26' font-weight='600' fill='white'>{$initials}</text></svg>";
+    }
+
+    /**
+     * The wide editable grid: 500 rows of twenty editable values each. Inserted
+     * in chunks rather than created one by one — 500 model saves would add
+     * seconds to every `workbench:build`. Deterministic, so a screenshot taken
+     * twice shows the same rows.
+     */
+    private function seedGridRows(): void
+    {
+        $statuses = ['paid', 'pending', 'overdue'];
+        $priorities = ['low', 'normal', 'high', 'urgent'];
+        $categories = ['hardware', 'software', 'services', 'travel', 'office'];
+        $regions = ['CZ', 'SK', 'DE', 'AT', 'PL', 'HU'];
+        $now = now();
+        $rows = [];
+
+        foreach (range(1, 500) as $i) {
+            $row = [
+                'name' => sprintf('Line %03d', $i),
+                'note' => $i % 3 === 0 ? 'Check with supplier' : null,
+                'qty' => ($i * 7) % 40 + 1,
+                'amount' => ($i * 37) % 900 + 100,
+                'cost' => ($i * 23) % 600 + 50,
+                'issued_at' => $now->copy()->subDays($i % 60)->toDateString(),
+                'status' => $statuses[$i % count($statuses)],
+                'priority' => $priorities[$i % count($priorities)],
+                'category' => $categories[$i % count($categories)],
+                'region' => $regions[$i % count($regions)],
+                'active' => $i % 2 === 0,
+                'verified' => $i % 3 !== 0,
+                'archived' => $i % 10 === 0,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+
+            foreach (range(1, 8) as $c) {
+                $row[sprintf('c%02d', $c)] = sprintf('%s-%03d', chr(64 + $c), ($i * $c) % 1000);
+            }
+
+            $rows[] = $row;
+        }
+
+        foreach (array_chunk($rows, 25) as $chunk) {
+            GridRow::query()->insert($chunk);
+        }
     }
 
     /**

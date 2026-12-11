@@ -4,6 +4,28 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **`Table::performanceMode()` — a wide editable grid that is cheap to move around in.** Pressing Tab to the
+  next cell repainted the whole table: the scroll region is one layer, a focus ring moving inside it makes the
+  browser re-record every input on every row, and the cells' transitions repeat that once per animation
+  frame. On a grid of twenty editable cells a row that was 1.2 s per step at 500 rows and 97 ms at
+  100. With the mode each body row is painted on a layer of its own (`will-change: opacity`) and nothing inside
+  the table transitions: 83 ms and 18 ms. Rendering only — the `<table>` gets a
+  `data-wire-performance-mode` attribute and the rules that key off it ship with the table, once per page; no
+  state, request or behaviour changes, and a table without the mode renders byte for byte as before. The
+  trade: no hover, focus, toggle or checkbox animation inside the table (what opens out of it still
+  animates), and each row is a stacking context. Off by default; `wire-table.defaults.performance_mode` sets
+  it for every table.
+### Security
+
+- **wire-boost requires `laravel/mcp` `^1.2.1`.** The `^0.8` constraint allowed only releases with published
+  security advisories (among them an SSRF through followed redirects), and Composer now refuses to install
+  those, so wire-boost could not be resolved at all. 1.2.1 is the first release clear of every one of them.
+  The MCP server, its tools and its resources are unchanged: clients that still open with `initialize` keep
+  working, and clients on the 2026-07-28 protocol revision are served too. The monorepo's development
+  `laravel/boost` moves to `^2.9`, the first line that accepts `laravel/mcp` 1.x.
+
 ## [2.11.13]
 
 ### Changed

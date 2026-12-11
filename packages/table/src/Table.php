@@ -174,6 +174,9 @@ class Table implements Htmlable, Polls
     /** Resolved lazily from `config('wire-table.defaults.hoverable')`. */
     protected ?bool $hoverable = null;
 
+    /** Resolved lazily from `config('wire-table.defaults.performance_mode')`. */
+    protected ?bool $performanceMode = null;
+
     protected ?string $recordUrl = null;
 
     protected ?Closure $recordUrlCallback = null;
@@ -1120,6 +1123,34 @@ class Table implements Htmlable, Polls
     public function isHoverable(): bool
     {
         return $this->hoverable ?? (bool) config('wire-table.defaults.hoverable', true);
+    }
+
+    /**
+     * Trade the table's animations for a cheaper repaint — for a wide editable grid.
+     *
+     * Two things change, and only inside the table: nothing in it transitions
+     * (a hover tint, a focus ring, a toggle's knob and a checkbox's tick switch
+     * instantly), and every body row is painted on a compositing layer of its
+     * own. Without the second, a focus moving from one cell to the next makes
+     * the browser re-layerize everything painted inside the scroll box — the
+     * cost grows with the page, and on a 500-row grid of inputs a single Tab
+     * took over a second. With it, the step repaints the row it happened in.
+     *
+     * Rendering only: no state, no request and no behaviour differs. The table
+     * carries `data-wire-performance-mode`, and the rules that key off it ship
+     * with the table, scoped to that attribute.
+     */
+    public function performanceMode(bool $condition = true): static
+    {
+        $this->performanceMode = $condition;
+
+        return $this;
+    }
+
+    /** Whether the table renders in performance mode — {@see performanceMode()}. */
+    public function usesPerformanceMode(): bool
+    {
+        return $this->performanceMode ?? (bool) config('wire-table.defaults.performance_mode', false);
     }
 
     /**

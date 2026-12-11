@@ -748,6 +748,116 @@ nebo pro všechny tabulky v `config/wire-table.php`:
 ->emitsCards(): bool
 ```
 
+### Výkonový režim
+
+Široká editovatelná mřížka se draho překresluje a přesun fokusu z jedné buňky na
+další je překreslení. `performanceMode()` zařídí, že se při tom kroku překreslí
+řádek, ve kterém se stal, a ne celá tabulka.
+
+```php
+$table->performanceMode()
+```
+
+Na mřížce s dvaceti editovatelnými buňkami v řádku trvá stisk `Tab` na další
+buňku bez něj **1,2 s při 500 řádcích a 97 ms při 100**, s ním
+**83 ms a 18 ms** — měřeno v headless Chrome od keydown do konce
+snímku, který vyvolá, medián ze sedmi stisků.
+
+#### Jak to funguje
+
+Čas se netráví v JavaScriptu: `Tab` spustí pár milisekund skriptu. Tráví se v
+prohlížeči. Vše uvnitř scrollovací oblasti tabulky se kreslí do jedné vrstvy, a
+když se v ní posune focus ring, prohlížeč ji celou zaznamená znovu — každý input
+na každém řádku — takže cena jednoho kroku roste se stránkou. CSS přechody buněk
+ji násobí: barva rámečku, která se prolíná 150 ms, je několik snímků a každý z
+nich je to překreslení znovu.
+
+Režim mění dvě věci, obě v CSS a obě jen uvnitř tabulky:
+
+- **Každý řádek těla se kreslí do vlastní vrstvy** — `will-change: opacity` na
+  každém `<tr>`. Změna v řádku znovu zaznamená ten řádek.
+- **Nic v tabulce nepřechází** — `transition: none` na tabulce a všem v ní.
+
+`<table>` nese atribut `data-wire-performance-mode` a pravidla, která se na něj
+váží, přicházejí s tabulkou jako `<style>`, vypsaný jednou na stránku a jen
+tehdy, když ho některá tabulka na ní používá. Nic jiného se neliší: stejný
+markup kolem atributu, stejný stav, stejné požadavky. Tabulka bez režimu
+vykreslí bajt po bajtu totéž, co vykreslovala, než režim existoval.
+
+Vrstva je záměrně `opacity`, ne známější `transform`. Transformovaný řádek se
+stane containing blockem všeho, co je v něm pozicované, a se slitými rámečky
+tabulky změnil, jak se pod připnutým sloupcem kreslí linky mezi řádky. Vrstva z
+`opacity` nedělá ani jedno; v klidu tabulka ve výkonovém režimu vykreslí pixel
+po pixelu totéž co bez něj.
+
+Výchozí hodnota pro všechny tabulky je `config('wire-table.defaults.performance_mode')`,
+`false`, dokud ji nenastavíte. `performanceMode()` na tabulce má přednost.
+
+#### Co za to platíte
+
+- **Žádné animace uvnitř tabulky.** Podbarvení při najetí myší, focus ring,
+  jezdec přepínače a fajfka checkboxu se přepnou hned, místo aby najely. V klidu
+  tabulka vypadá přesně jako bez režimu. Co se otevírá *ven* z tabulky —
+  seznam selectu, dropdown řádku, kontextové menu, modal — se animuje dál,
+  protože nic z toho uvnitř tabulky není.
+- **Vrstva na řádek.** Prohlížeč rasterizuje jen vrstvy poblíž viewportu, ale
+  eviduje každou: režim je pro stránku o 100–500 řádcích, ne důvod vykreslit
+  5 000.
+- **Řádek je stacking context.** Nic uvnitř řádku nejde pomocí `z-index`
+  vykreslit přes další řádek. Vše, co framework z řádku nebo buňky otevírá, se
+  nejdřív přesune ven z tabulky a není tím dotčeno; vlastní view sloupce, které
+  nechává overlay přesahovat přes řádek pod sebou, musí udělat totéž
+  (`x-teleport="body"`).
+- **Pohyb, ne zápis.** Režim zlevní fokus, najetí myší a klávesnici. Co pošle
+  zpět zápis, je věc [řádkových partials](#radkove-partials), a obojí se dá
+  kombinovat.
+
+#### Příklad
+
+```php
+use NyonCode\WireTable\Columns\SelectColumn;
+use NyonCode\WireTable\Columns\TextColumn;
+use NyonCode\WireTable\Columns\TextInputColumn;
+use NyonCode\WireTable\Table;
+
+class InvoiceLines extends Component
+{
+    use WithTable;
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->model(InvoiceLine::class)
+            ->gestures()
+            ->fillHandle()
+            ->rowPartials()
+            ->performanceMode()                         // [tl! focus]
+            ->perPage(250)
+            ->columns([
+                TextColumn::make('sku'),
+                TextInputColumn::make('quantity')->numeric(),
+                TextInputColumn::make('unit_price')->numeric(),
+                SelectColumn::make('vat_rate')->options(['21' => '21 %', '12' => '12 %', '0' => '0 %']),
+            ]);
+    }
+}
+```
+
+`Tab` prochází buňky a šipky řádky jako dřív, fill handle se táhne jako dřív a
+uložení odpoví svým řádkem — jen nic mezi tím nečeká, až se znovu vykreslí celá
+stránka.
+
+#### API výkonového režimu
+
+```php
+// Vypnout přechody v tabulce a kreslit každý řádek těla do vlastní vrstvy
+// (výchozí: wire-table.defaults.performance_mode, false)
+->performanceMode(bool $condition = true): static
+
+// Jestli je zapnutý — nastavení tabulky, jinak výchozí hodnota z configu
+->usesPerformanceMode(): bool
+```
+
 ### Cachování dotazů
 
 Cachovat výsledky dotazu na nakonfigurovaný TTL:
