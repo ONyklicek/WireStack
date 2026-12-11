@@ -51,13 +51,22 @@ class IeaHost extends Component
 {
     use WithTable;
 
+    /** @var list<string> Values the text input's beforeSave() was handed. */
+    public static array $dehydrated = [];
+
     public function table(Table $table): Table
     {
         return $table
             ->model(IeaLine::class)
             ->paginated(false)
+            ->fillHandle()
             ->columns([
-                TextInputColumn::make('name')->authorizeInline('update'),
+                TextInputColumn::make('name')->authorizeInline('update')
+                    ->beforeSave(function (mixed $state): mixed {
+                        self::$dehydrated[] = $state;
+
+                        return $state;
+                    }),
                 TextColumn::make('note')->editable()->authorizeInline('update'),
                 SelectColumn::make('status')->options(['open' => 'Open', 'done' => 'Done'])->authorizeInline('update'),
                 ToggleColumn::make('paid')->authorizeInline('update'),
@@ -90,6 +99,8 @@ beforeEach(function () {
     ]);
 
     Gate::policy(IeaLine::class, IeaLinePolicy::class);
+
+    IeaHost::$dehydrated = [];
 
     $this->actingAs(new IeaUser(['id' => 1]));
 });
@@ -146,4 +157,41 @@ it('refuses a forged write to a cell hidden for that record', function () {
     expect($component->updateTableCell(2, 'salary', '999')['success'])->toBeFalse()
         ->and(IeaLine::find(2)->salary)->toBe('200')
         ->and($component->updateTableCell(1, 'salary', '150')['success'])->toBeTrue();
+});
+
+it('fills only the records the inline ability allows, and reports the rest', function () {
+    $result = Livewire::test(IeaHost::class)->instance()->fillTableCells([[
+        'column' => 'name',
+        'value' => 'Filled',
+        'records' => ['2' => null, '1' => null],
+    ]]);
+
+    expect(IeaLine::find(1)->name)->toBe('Filled')
+        ->and(IeaLine::find(2)->name)->toBe('Theirs')
+        ->and(array_keys($result['results']['name']))->toBe([2, 1])
+        ->and($result['results']['name']['2']['success'])->toBeFalse()
+        ->and($result['results']['name']['1']['success'])->toBeTrue();
+});
+
+it('runs no column hook for a fill the inline ability refuses on every record', function () {
+    $result = Livewire::test(IeaHost::class)->instance()->fillTableCells([[
+        'column' => 'name',
+        'value' => 'Filled',
+        'records' => ['2' => null],
+    ]]);
+
+    expect($result['results']['name']['2']['success'])->toBeFalse()
+        ->and(IeaHost::$dehydrated)->toBe([])
+        ->and(IeaLine::find(2)->name)->toBe('Theirs');
+});
+
+it('refuses a fill over a record the cell is hidden for', function () {
+    Livewire::test(IeaHost::class)->instance()->fillTableCells([[
+        'column' => 'salary',
+        'value' => '999',
+        'records' => ['1' => null, '2' => null],
+    ]]);
+
+    expect(IeaLine::find(1)->salary)->toBe('999')
+        ->and(IeaLine::find(2)->salary)->toBe('200');
 });
