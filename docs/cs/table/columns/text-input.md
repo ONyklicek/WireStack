@@ -170,8 +170,11 @@ TextInputColumn::make('name')
 ```
 
 `editPermission()` se vynucuje na serveru při každém uložení, ne jen v UI.
-Vyhodnocuje se proti přihlášenému uživateli přes `hasPermissionTo()` nebo `can()`
-a uživatel s rolí `Super Admin` projde vždy.
+Je to jiný název pro `authorizeInline()`: ability se ptá Laravel Gate se
+zapisovaným záznamem, takže odpoví oprávnění, gate i policy modelu, a super-admin,
+kterého váš balíček oprávnění registruje na `Gate::before`, projde, ať jste mu
+nastavili jakoukoli roli. Oprávnění, které neexistuje, editaci odmítne, místo aby
+vyhodilo výjimku, a host je odmítnut.
 
 ## API TextInputColumn
 

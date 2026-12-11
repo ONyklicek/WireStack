@@ -37,6 +37,12 @@ All notable changes to the Wire ecosystem will be documented in this file.
   ship a label, an icon and a confirmation, and leave the behaviour to `->action()`. Given none, the user
   confirmed, the modal closed, and nothing changed. They now refuse with an error notification naming the
   missing callback. Every example in the docs now passes one.
+- **`TextInputColumn::editPermission()` asks the Gate.** It let any user with a role literally named
+  `Super Admin` through, ignored the super-admin role an application configures for its permission package,
+  and threw `PermissionDoesNotExist` for a permission that was never created. It is now another name for
+  `authorizeInline()`: asked of the Gate with the record, so `Gate::before` (the configurable super-admin
+  included), gates and policies answer, and an unknown permission refuses instead of throwing. A role that is
+  only *called* `Super Admin`, without being the configured super-admin, no longer passes.
 - **A cell hidden for a record by `visibleForRecord()` can no longer be written for that record.** The cell
   was not drawn, but a forged `updateTableCell()` still wrote it.
 
