@@ -161,8 +161,9 @@ funnel per column (config `wire-table.defaults.column_filter_layout`, default `r
 name, resolved per query in `->timezone()`), `Table::cellFilterMenu()` ("Only / Exclude this value", value
 read from the record), and `QueryBuilderFilter::make()->constraints([...filters])` for AND/OR conditions
 (state `{combinator, rules}`, one level of groups, at most `QueryBuilderState::MAX_RULES` (50) conditions, not in the URL).
-Text operators escape `%`/`_` through `LikePattern`; a `DateFilter` with `->timezone()` other than `app.timezone`
-compares a timestamp column by that day's moments, not `DATE()`.
+Text operators escape `%`/`_` through `LikePattern`. A `DateFilter` compares a day as `col >= day AND col < next day`
+(a month likewise; index-friendly, same rows as `DATE()`); with `->timezone()` other than `app.timezone` a
+timestamp column is bounded by that day's moments.
 
 ### Search syntax
 

@@ -38,6 +38,11 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ### Fixed
 
+- **A date filter can use an index.** `DateFilter` compared through `whereDate` / `whereYear` + `whereMonth`,
+  which wrap the column in a function, so every filtered listing read the whole table. A day is now
+  `column >= day AND column < next day` (a month: its first day to the next month's) — the same rows on a date,
+  a datetime and an ISO-string column, the timezone handling unchanged, a value that is not a calendar day still
+  left to `whereDate`.
 - **Clicking into a numeric inline cell no longer edits it.** A `TextInputColumn::numeric()` / `decimal()` cell
   is a few dozen pixels wide in a grid, and the browser's stepper covered most of it: the click that only meant
   to focus the cell stepped the value (7 → 6, 1200 → 1199.99) and the blur saved it — one needless

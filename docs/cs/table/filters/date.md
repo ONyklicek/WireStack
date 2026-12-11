@@ -15,10 +15,15 @@ use NyonCode\WireTable\Filters\DateFilter;
 
 ## Jak to funguje
 
-**Každé porovnání je po dnech.** Filtr nikdy neporovnává uloženou hodnotu přímo:
-používá `whereDate` (nebo `whereYear` + `whereMonth` pro měsíc), takže na sloupci
-datetime *je dne 3. března* najde 3. března ve 14:00. Proto také datumový filtr
-nikdy neplánuje `QueryPlanner` — každý režim běží přes vlastní `apply()`.
+**Každé porovnání je po dnech, jako rozsah samotného sloupce.** *Je dne 3. března*
+je `column >= '2026-03-03' AND column < '2026-03-04'`, takže na sloupci datetime
+najde 3. března ve 14:00 i ve 23:59:59, a ne 4. března o půlnoci — tytéž řádky
+jako `DATE(column)`, ale bez obalení sloupce funkcí, takže dotaz může obsloužit
+index nad ním. Měsíc je rozsah od jeho prvního dne do prvního dne dalšího
+měsíce. *Před*, *po*, *nejpozději* a *nejdříve* jsou tytéž hranice z jedné
+strany. Hodnota, která není kalendářním dnem, spadne zpět na `whereDate`.
+Datumový filtr nikdy neplánuje `QueryPlanner` — každý režim běží přes vlastní
+`apply()`.
 
 **Režim určuje tvar stavu:**
 
@@ -45,15 +50,14 @@ Týden začíná pondělím. Když je předvolba nastavená, vyhrává nad od/do
 tabulka před každým vykreslením zapíše do od/do dnešní data, takže picker ukazuje
 období, které název právě znamená. Ruční výběr dnů název vymaže.
 
-**Den v jiné časové zóně, než ve které se ukládá.** Dny se porovnávají přes
-`DATE(column)` — „3. března“ najde 3. března ve 14:00. Když se `->timezone()`
-liší od `app.timezone` a sloupec drží okamžik (cast `datetime` nebo jedno
-z časových razítek modelu), `DATE()` by byl den úložiště, ne čtenáře: řádek
-zapsaný ve 23:30 UTC je v Praze už další den. Tam se den stane rozsahem od jeho
-prvního okamžiku do prvního okamžiku dne následujícího, převedeným do
-`app.timezone` — `created_at >= '2026-11-11 23:00:00' AND created_at < '2026-11-12 23:00:00'`
-pro 12. listopadu v Praze, což umí obsloužit i index nad sloupcem. Obyčejný
-sloupec `date` nemá okamžik k posunutí a zůstane u `DATE()`.
+**Den v jiné časové zóně, než ve které se ukládá.** Když se `->timezone()` liší
+od `app.timezone` a sloupec drží okamžik (cast `datetime` nebo jedno z časových
+razítek modelu), den úložiště není den čtenáře: řádek zapsaný ve 23:30 UTC je
+v Praze už další den. Tam jsou hranicemi první okamžik dne a první okamžik dne
+následujícího, převedené do `app.timezone` —
+`created_at >= '2026-11-11 23:00:00' AND created_at < '2026-11-12 23:00:00'` pro
+12. listopadu v Praze. Obyčejný sloupec `date` nemá okamžik k posunutí a zůstane
+u holých dat.
 
 **Ovládání jsou pickery z formulářů.** Jedno datum kreslí `DateTimePicker`
 z formulářů, rozsah `DateRangePicker` — jedno pole, dva měsíce vedle sebe
@@ -70,7 +74,7 @@ Výchozí režim vykreslí jeden date input a shoduje se s tím přesným dnem.
 
 ```php
 DateFilter::make('created_at')
-// Aplikuje: WHERE DATE(created_at) = '2024-01-15'
+// Aplikuje: WHERE created_at >= '2024-01-15' AND created_at < '2024-01-16'
 ```
 
 ## Před, po, dne
@@ -102,9 +106,9 @@ extra konfigurace.
 DateFilter::make('created_at')
     ->range()
 // Vykreslí DateRangePicker.
-// Oba nastavené:  WHERE DATE(created_at) >= from AND <= to
-// Jen from:       WHERE DATE(created_at) >= from
-// Jen to:         WHERE DATE(created_at) <= to
+// Oba nastavené:  WHERE created_at >= from AND created_at < den po to
+// Jen from:       WHERE created_at >= from
+// Jen to:         WHERE created_at < den po to
 ```
 
 ## Předvolby
@@ -186,9 +190,9 @@ DateFilter::make('birth_date')
 
 | from | to | Podmínka |
 |------|----|-----------|
-| nastaveno | null | `WHERE DATE(column) >= from` |
-| null | nastaveno | `WHERE DATE(column) <= to` |
-| nastaveno | nastaveno | `WHERE DATE(column) >= from AND <= to` |
+| nastaveno | null | `WHERE column >= from` |
+| null | nastaveno | `WHERE column < den po to` |
+| nastaveno | nastaveno | `WHERE column >= from AND column < den po to` |
 | null | null | Žádný filtr neaplikován |
 
 Předvolba, když je nastavená, dodá obě meze a vyhrává nad zadanými daty.
