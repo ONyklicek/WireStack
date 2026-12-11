@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Query\Grammars\MySqlGrammar;
 use Illuminate\Database\Query\Grammars\PostgresGrammar;
+use Illuminate\Database\Query\Grammars\SQLiteGrammar;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -111,16 +112,25 @@ it('sorts by a count column, ties broken by key', function () {
 it('sorts by a sum column', function () {
     $test = Livewire::test(SbaHost::class)->call('sortTable', 'lines_sum_amount');
 
-    // B has no lines: SUM is NULL, which sorts first ascending on SQLite.
-    expect(sbaNames($test->html()))->toBe(['B', 'C', 'E', 'A', 'D']);
+    // B has no lines: SUM is NULL, which sorts first ascending on SQLite and
+    // MySQL, and last on PostgreSQL. Where it lands is the engine's call.
+    $expected = DB::connection()->getDriverName() === 'pgsql'
+        ? ['C', 'E', 'A', 'D', 'B']
+        : ['B', 'C', 'E', 'A', 'D'];
+
+    expect(sbaNames($test->html()))->toBe($expected);
 });
 
 it('orders by the bare alias on every engine', function () {
     $component = Livewire::test(SbaHost::class)->call('sortTable', 'lines_count')->instance();
     $query = (fn () => $this->buildTableQuery())->call($component)->toBase();
 
-    expect($query->toSql())->toContain('order by "lines_count" asc')
+    // Each grammar named, so the assertion does not depend on which engine
+    // the suite happens to run on.
+    $sqlite = (new SQLiteGrammar(DB::connection()))->compileSelect($query);
+
+    expect($sqlite)->toContain('order by "lines_count" asc')
         ->and((new MySqlGrammar(DB::connection()))->compileSelect($query))->toContain('order by `lines_count` asc')
         ->and((new PostgresGrammar(DB::connection()))->compileSelect($query))->toContain('order by "lines_count" asc')
-        ->and($query->toSql())->not->toContain('"sba_orders"."lines_count"');
+        ->and($sqlite)->not->toContain('"sba_orders"."lines_count"');
 });
