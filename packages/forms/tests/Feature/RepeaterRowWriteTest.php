@@ -246,3 +246,33 @@ it('refuses Builder rows under a key that is not a plain path segment', function
         ->call('submit')
         ->assertHasErrors(['data.content']);
 });
+
+it('reads a relationship row\'s key the same way everywhere', function (mixed $key, string $outcome) {
+    $page = Livewire::test(RrwHost::class, ['planId' => 1]);
+
+    $page->set('data.stops', [
+        ...$page->get('data.stops'),
+        ['id' => $key, 'kind' => 'delivery', 'courier' => 'Petr', 'code' => 'FORGED'],
+    ])->call('save');
+
+    match ($outcome) {
+        // No key: a new child, with the disabled field's default.
+        'new' => expect(RrwStop::query()->count())->toBe(2)
+            ->and(RrwStop::query()->latest('id')->first()->code)->toBe('NEW'),
+        // A key this plan has no row for: refused, nothing created.
+        'gone', 'refused' => expect(RrwStop::query()->count())->toBe(1)
+            ->and(RrwStop::query()->find(1)->code)->toBe('S-1'),
+    };
+
+    if ($outcome === 'refused') {
+        $page->assertHasErrors(['data.stops']);
+    }
+})->with([
+    'null' => [null, 'new'],
+    'empty string' => ['', 'new'],
+    'int 0' => [0, 'gone'],
+    'string 0' => ['0', 'gone'],
+    'blank string' => [' ', 'refused'],
+    'false' => [false, 'refused'],
+    'array' => [[], 'refused'],
+]);

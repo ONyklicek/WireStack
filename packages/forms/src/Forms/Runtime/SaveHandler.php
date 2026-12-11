@@ -478,8 +478,10 @@ final class SaveHandler
                     continue;
                 }
 
+                // Put back as sent — a value that is no key included, so the
+                // write refuses the row rather than create it as new.
                 $rawKey = data_get($rawItems, "{$index}.{$keyName}");
-                if ($rawKey !== null && $rawKey !== '') {
+                if (RelationshipBaseline::rowKey($rawKey) !== null) {
                     $data[$name][$index][$keyName] = $rawKey;
                 }
             }

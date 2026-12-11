@@ -11,6 +11,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use NyonCode\WireForms\Components\Repeater;
+use NyonCode\WireForms\Forms\Runtime\RelationshipBaseline;
 use NyonCode\WireForms\Forms\Runtime\RelationshipSaveHandler;
 use NyonCode\WireForms\Forms\Runtime\StaleModelException;
 
@@ -321,6 +322,23 @@ test('a client-supplied key that matches no child is refused, never written (reg
 
     expect($parent->children()->count())->toBe(0);
 });
+
+test('a value that is no key is refused, never read as a new row', function (mixed $key) {
+    $parent = createRshParent();
+
+    expect(fn () => (new RelationshipSaveHandler)->save($parent, [Repeater::make('children')->relationship('children')], [
+        'children' => [['id' => $key, 'label' => 'Forged', 'sort_order' => 1]],
+    ]))->toThrow(StaleModelException::class);
+
+    expect($parent->children()->count())->toBe(0);
+})->with(['false' => [false], 'blank' => [' '], 'array' => [[]], 'float' => [1.5]]);
+
+test('a row key reads as existing, new or no key at all', function (mixed $value, mixed $expected) {
+    expect(RelationshipBaseline::rowKey($value))->toBe($expected);
+})->with([
+    [null, null], ['', null], [0, 0], [7, 7], ['0', '0'], ['9b1d', '9b1d'],
+    [' ', false], [false, false], [[], false], [1.5, false],
+]);
 
 test('a refused row carries the record, the relation and the key column', function () {
     $parent = createRshParent();

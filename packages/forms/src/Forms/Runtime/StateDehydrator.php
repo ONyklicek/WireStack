@@ -277,7 +277,7 @@ final class StateDehydrator
                     unset($row[$component->getName()]);
                 }
 
-                if ($locked !== [] && blank($rawRow[$keyName] ?? null)) {
+                if ($locked !== [] && RelationshipBaseline::rowKey($rawRow[$keyName] ?? null) === null) {
                     $row = $defaultsFor($locked) + $row;
                 }
 

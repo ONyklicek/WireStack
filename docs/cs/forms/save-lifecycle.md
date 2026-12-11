@@ -436,7 +436,10 @@ uložení se uvnitř transakce uložení jednou načtou aktuální řádky relac
   vytvoření by smazání potichu vrátilo. Uložení skončí `StaleModelException`
   (její `relation` jmenuje relaci repeateru, `lockColumn` sloupec klíče řádku).
   Nový řádek klíč nemá a vytvoří se jako dřív; `cloneable()` klíč z kopie
-  odstraňuje právě proto.
+  odstraňuje právě proto. Klíč je int nebo neprázdný řetězec; žádný klíč je
+  `null` nebo `''`; řádek s čímkoli jiným (`false`, pole, `' '`) se odmítne už při
+  validaci, takže žádný krok uložení ho nemůže číst jako nový, zatímco jiný jako
+  existující.
 - **Odebrat jde jen řádky, kterými byl formulář naplněn.** Řádek, který mezitím
   přidal někdo jiný, v baseline není, a tak zůstane. Repeater nad `BelongsToMany`
   odpojuje stejně: `sync()` bez odpojování, pak `detach()` toho, co tento

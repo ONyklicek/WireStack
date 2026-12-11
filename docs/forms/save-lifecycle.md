@@ -432,7 +432,10 @@ with both:
   and creating it again would silently undo the delete. The save is aborted with
   `StaleModelException` (its `relation` names the repeater's relation, its
   `lockColumn` the row's key column). A new row has no key and is created as
-  before; `cloneable()` strips the key from a copy for exactly this reason.
+  before; `cloneable()` strips the key from a copy for exactly this reason. A key
+  is an int or a non-blank string; no key is `null` or `''`; a row carrying
+  anything else (`false`, an array, `' '`) is refused at validation, so no step of
+  the save can read it as new while another reads it as existing.
 - **Only rows the form was filled with can be removed.** A row someone else added
   since is not in the baseline, so it is kept. A `BelongsToMany` repeater detaches
   the same way: `sync()` without detaching, then `detach()` of what this user

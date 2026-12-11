@@ -10,6 +10,7 @@ use NyonCode\WireCore\Foundation\Components\LayoutComponent;
 use NyonCode\WireForms\Components\Repeater;
 use NyonCode\WireForms\Contracts\HasValidation;
 use NyonCode\WireForms\Contracts\ProvidesItemValidationRules;
+use NyonCode\WireForms\Forms\Runtime\RelationshipBaseline;
 use NyonCode\WireForms\Forms\Runtime\StateDehydrator;
 use NyonCode\WireForms\Support\StateAccess;
 
@@ -56,8 +57,14 @@ final class RepeaterRowRules
         // A key that is not one plain path segment ("a.b", "*") would name a
         // different path in a rule than in the data, so the rows are refused
         // outright rather than validated at an address they do not live at.
-        foreach (array_keys(is_array($items) ? $items : []) as $key) {
-            if (! self::isRowKey($key)) {
+        $keyName = $repeater->getRelationship() !== null ? $repeater->getItemKeyName() : null;
+
+        foreach (is_array($items) ? $items : [] as $key => $row) {
+            // A relationship row's own key is read as the save reads it: a
+            // value that is neither an existing row's key nor "new" is refused.
+            $rowKey = $keyName !== null && is_array($row) ? RelationshipBaseline::rowKey($row[$keyName] ?? null) : null;
+
+            if (! self::isRowKey($key) || $rowKey === false) {
                 return [$repeater->getStatePath() => [self::refuse(...)]];
             }
 

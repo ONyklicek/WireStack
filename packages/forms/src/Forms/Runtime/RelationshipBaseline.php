@@ -98,6 +98,28 @@ final class RelationshipBaseline
     }
 
     /**
+     * What the key a submitted relationship row carries says — the one reading
+     * every step of the save shares (validation, the row cleaner, the key put
+     * back after validation, the write), so no two of them can disagree on
+     * whether a row is new.
+     *
+     * An int or a non-blank string names an existing row; null or `''` (or no
+     * key at all) is a new row; anything else — `false`, an array, a blank
+     * string — is no key, and the row is refused.
+     *
+     * @return int|string|false|null the key, null for a new row, false for no key
+     */
+    public static function rowKey(mixed $value): int|string|false|null
+    {
+        return match (true) {
+            $value === null, $value === '' => null,
+            is_int($value) => $value,
+            is_string($value) && trim($value) !== '' => $value,
+            default => false,
+        };
+    }
+
+    /**
      * The relation a repeater writes, when the record has it and it is one the
      * relationship save writes.
      *

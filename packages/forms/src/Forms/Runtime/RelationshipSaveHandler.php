@@ -141,7 +141,13 @@ final class RelationshipSaveHandler
 
             $position++;
 
-            $id = $itemData[$primaryKey] ?? null;
+            $id = RelationshipBaseline::rowKey($itemData[$primaryKey] ?? null);
+
+            // Validation refuses such a row; a save that was not validated does
+            // not guess whether it is new.
+            if ($id === false) {
+                throw StaleModelException::rowGone($record, $relationName, $primaryKey, get_debug_type($itemData[$primaryKey]));
+            }
 
             // Never mass-assign the primary key from client state (it is used only
             // to match existing rows, not to write into create/update payloads).
@@ -149,7 +155,7 @@ final class RelationshipSaveHandler
 
             $row = null;
 
-            if (is_int($id) || (is_string($id) && $id !== '')) {
+            if ($id !== null) {
                 // A key the relation does not hold is not a new row. Either the
                 // row was deleted after the form was opened — writing it back
                 // would undo somebody's delete — or the key was never one of
