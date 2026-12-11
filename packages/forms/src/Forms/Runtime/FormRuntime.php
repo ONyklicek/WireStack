@@ -268,6 +268,28 @@ final class FormRuntime
     }
 
     /**
+     * Take the lock column's baseline again from the database, after a save
+     * that moved it — so the next save of the same form compares with what this
+     * one wrote, not with what the form was opened with. Only where a baseline
+     * was captured: a form that had none stays unlocked, as documented.
+     */
+    public function refreshOptimisticLockBaseline(Model $record): void
+    {
+        $column = $this->config->optimisticLockColumn;
+
+        if ($column === null || ! array_key_exists($column, $this->stateManager->getState())) {
+            return;
+        }
+
+        // The raw column, as fill() took it ({@see captureOptimisticLockBaseline()})
+        // and as the save's check reads it — not the model's cast value.
+        $this->stateManager->set(
+            $column,
+            $record->newQueryWithoutScopes()->whereKey($record->getKey())->toBase()->value($column),
+        );
+    }
+
+    /**
      * Take the relationship baseline again from the state the form holds now —
      * after a save, which wrote exactly that.
      */

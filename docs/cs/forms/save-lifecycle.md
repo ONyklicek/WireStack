@@ -377,7 +377,9 @@ Když je zapnuto, hodnota lock sloupce se zachytí při naplnění formuláře z
 - Opt-in a zpětně kompatibilní — bez `optimisticLock()` se nic nemění.
 - Běží jen v režimu **update** (existující model).
 - Nastavte `->model($record)` **před** `->fill()`, aby se baseline mohla zachytit; pokud baseline chybí, kontrola selže open (uložení nezablokuje).
-- Odchyťte `StaleModelException`, pokud chcete konflikt řešit sami (např. znovu načíst a znovu předložit formulář):
+- **Úspěšné uložení se stává novou baseline.** Sloupec se po zápisu znovu přečte z databáze, takže stránka, která na záznamu zůstane — panelová stránka úprav ano — porovnává další uložení s tím, co zapsalo toto, ne s verzí, se kterou se otevřela. Dřív druhé uložení hlásilo uživatelovo vlastní první uložení jako konflikt.
+- **V Livewire komponentě s `WithForms` je konflikt chyba formuláře, ne chyba serveru.** Uložení se vrátilo a odeslalo notifikaci; hook komponenty `exceptionWithForms()` pak dá `wire-forms::messages.stale` na state path formuláře (`data` na panelové stránce; u formuláře bez něj jméno formuláře, jinak `form`) a výjimku tam zastaví. Stránka si ponechá, co uživatel napsal, takže to jde před znovunačtením zkopírovat. V testu to ověříte přes `->assertHasErrors(['data'])`.
+- Odchyťte `StaleModelException`, pokud chcete konflikt řešit sami (např. znovu načíst a znovu předložit formulář) — host, který ji odchytí, se k hooku nedostane:
 
 ```php
 use NyonCode\WireForms\Forms\Runtime\StaleModelException;
@@ -388,6 +390,15 @@ try {
     // $e->model, $e->lockColumn — znovu načíst a nechat uživatele zkusit znovu
 }
 ```
+
+Zámek je vypnutý, dokud o něj formulář nepožádá — i na panelové stránce úprav — takže
+dva lidé ukládající jeden záznam jinak zapisují „poslední vyhrává“. Zapněte ho ve
+`form()` resource u každého záznamu, který lidé upravují současně (faktura, objednávka,
+ceník). Bez přesného sloupce verze se výchozí `updated_at` porovnává na sekundu přesně, takže
+dvě uložení během jedné sekundy nejdou rozlišit; tam, kde na tom záleží, dejte modelu
+[`HasLockVersion`](../table/columns/editing.md#presne-verze-s-haslockversion) a
+zamykejte na jeho sloupci — `->optimisticLock('lock_version')`. Řádky relačního
+repeateru se porovnávají celým razítkem `RecordVersion`, které ho už obsahuje.
 
 ---
 

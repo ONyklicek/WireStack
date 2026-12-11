@@ -18,6 +18,15 @@ All notable changes to the Wire ecosystem will be documented in this file.
   `lockForUpdate()`, instead of once per row. After a save the form holds the keys of the rows it created,
   so saving again on an edit page no longer re-creates them. A form filled before `->model()` keeps the old
   behaviour (the submitted list is the whole relation).
+- **A locked form saves twice from the same page.** `optimisticLock()` captured its baseline once, at fill,
+  and never moved it: a panel edit page stays on its record after saving, so the second save compared with
+  the version from before the first and reported the user's own save as a conflict. The lock column is read
+  back after every successful save.
+- **An optimistic-lock conflict is a form error, not a server error.** `StaleModelException` was never
+  caught, so a conflict ended in Livewire's error modal behind the conflict notification. A component using
+  `WithForms` now turns it into a validation error on the form's state path (`data` on a panel page) and
+  keeps what the user typed; a host that catches the exception itself is unaffected. New
+  `Form::getStatePath()`.
 
 ## [2.11.13]
 

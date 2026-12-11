@@ -93,7 +93,11 @@ Every value a save reads came back from the browser, so the server decides what 
   transaction** on the record's connection; a throw anywhere rolls the record back and deletes the files the save
   stored. Do slow side effects (mail, HTTP) after `save()` returns or in a queued job, not in `afterSave()`.
   `optimisticLock()` re-reads the row under `lockForUpdate()` inside that transaction — no `DB::transaction()` wrapper
-  is needed around `save()`.
+  is needed around `save()`. A successful save becomes the next baseline (an edit page can save twice), and in a
+  `WithForms` component a conflict lands as a validation error on the form's state path (`assertHasErrors(['data'])`)
+  instead of an exception. The lock is opt-in everywhere, panel `EditPage` included — turn it on in the resource's
+  `form()` for records people edit concurrently; use `HasLockVersion` + `optimisticLock('lock_version')` where two
+  saves can land in the same second.
 - **Choice fields hold to what they offer.** A `Select`/`Radio`/`CheckboxList` accepts only an offered value, on every
   item for a multiple select or checkbox list (`tags.*`): literal or enum options become `in:`, closure options are
   evaluated again on submit. A remote-search or create-option `Select` accepts a value its `getOptionLabelUsing()` /

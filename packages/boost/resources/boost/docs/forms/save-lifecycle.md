@@ -372,7 +372,9 @@ When enabled, the lock column's value is captured as the form is filled from the
 - Opt-in and backwards compatible — without `optimisticLock()` nothing changes.
 - Runs only in **update** mode (an existing model).
 - Set `->model($record)` **before** `->fill()` so the baseline can be captured; if no baseline is present the check fails open (does not block the save).
-- Catch `StaleModelException` if you want to handle the conflict yourself (e.g. reload and re-present the form):
+- **A successful save becomes the new baseline.** The column is read back from the database after the write, so a page that stays on the record — a panel edit page does — compares its next save with what this one wrote, not with the version it was opened with. Before, the second save reported the user's own first save as a conflict.
+- **In a Livewire component using `WithForms`, a conflict is a form error, not a server error.** The save has rolled back and sent the notification; the component's `exceptionWithForms()` hook then puts `wire-forms::messages.stale` on the form's state path (`data` on a panel page; the form's name, else `form`, for a form without one) and stops the exception there. The page keeps what the user typed, so it can be copied before reloading. Assert it in a test with `->assertHasErrors(['data'])`.
+- Catch `StaleModelException` if you want to handle the conflict yourself (e.g. reload and re-present the form) — a host that catches it never reaches the hook:
 
 ```php
 use NyonCode\WireForms\Forms\Runtime\StaleModelException;
@@ -383,6 +385,15 @@ try {
     // $e->model, $e->lockColumn — reload and let the user retry
 }
 ```
+
+The lock is off unless a form asks for it — on a panel edit page too — so two people
+saving one record otherwise write last-wins. Turn it on in the resource's `form()` for
+any record people edit at the same time (an invoice, an order, a price list). Without
+an exact version column the default `updated_at` is compared to the second, so two
+saves inside the same second are not told apart; where that matters, give the model
+[`HasLockVersion`](../table/columns/editing.md#exact-versions-with-haslockversion) and
+lock on its column — `->optimisticLock('lock_version')`. A relationship repeater's
+rows are compared by the full `RecordVersion` stamp, which already includes it.
 
 ---
 

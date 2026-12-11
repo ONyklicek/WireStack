@@ -116,7 +116,7 @@ final class SaveHandler
         // now holds is what was just written, so that is what the next save is
         // compared with — not what the form was opened with.
         if ($record instanceof Model && $this->config->model instanceof Model) {
-            $this->rememberWrittenRows($record);
+            $this->rebaseline($record);
         }
 
         // 8. Plugin hook: form.saved (observation)
@@ -588,13 +588,16 @@ final class SaveHandler
     }
 
     /**
-     * Give each row this save created its key in the form's state, and take
-     * the relationship baseline again from what the form now holds.
+     * Make what this save wrote the form's new starting point: each row it
+     * created gets its key in the form's state, and the relationship and lock
+     * baselines are taken again.
      *
      * Without the key a created row is new again on the next save — created a
-     * second time, and the first copy removed as a row the user dropped.
+     * second time, and the first copy removed as a row the user dropped. Without
+     * the lock baseline the next save compares with the version from before this
+     * one, and reports this user's own save as someone else's.
      */
-    private function rememberWrittenRows(Model $record): void
+    private function rebaseline(Model $record): void
     {
         $state = $this->runtime->getStateManager();
 
@@ -607,6 +610,7 @@ final class SaveHandler
         }
 
         $this->runtime->captureRelationshipBaseline($record);
+        $this->runtime->refreshOptimisticLockBaseline($record);
     }
 
     private function notifyConflict(): void
