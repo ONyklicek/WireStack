@@ -13,6 +13,7 @@ use NyonCode\WireTable\Columns\TextColumn;
 use NyonCode\WireTable\Columns\TextInputColumn;
 use NyonCode\WireTable\Columns\ToggleColumn;
 use NyonCode\WireTable\Concerns\WithTable;
+use NyonCode\WireTable\Support\TableGestures;
 use NyonCode\WireTable\Table;
 
 /**
@@ -44,10 +45,13 @@ class RpiHost extends Component
 
     public bool $groupedByEditable = false;
 
-    public function mount(bool $partials = true, bool $groupedByEditable = false): void
+    public bool $grid = false;
+
+    public function mount(bool $partials = true, bool $groupedByEditable = false, bool $grid = false): void
     {
         $this->partials = $partials;
         $this->groupedByEditable = $groupedByEditable;
+        $this->grid = $grid;
     }
 
     public function table(Table $table): Table
@@ -67,6 +71,10 @@ class RpiHost extends Component
 
         if ($this->groupedByEditable) {
             $table->groupBy('name');
+        }
+
+        if ($this->grid) {
+            $table->striped()->gestures(fn (TableGestures $gestures) => $gestures->keyboard());
         }
 
         return $table;
@@ -229,4 +237,38 @@ it('renders the region, not the component, when the save regroups the record', f
     expect($effects)->not->toHaveKey('wirePartials')
         ->and($effects)->not->toHaveKey('html')
         ->and($effects['islandFragments'] ?? [])->not->toBeEmpty();
+});
+
+it('keeps the place a moved row is drawn at: its stripe and the grid\'s tab stop', function () {
+    // Sorted by amount, row 1 is drawn first. 999 sorts it last, but the browser
+    // morphs the answer into the row's anchor at the top: the row must be drawn
+    // as the first row still — unstriped, and the grid's one tab stop. The row
+    // says where it is drawn, and the cell sends that with its write.
+    $sorted = Livewire::test(RpiHost::class, ['grid' => true])->call('sortTable', 'amount');
+    $snapshot = $sorted->snapshot;
+
+    expect($sorted->html())->toContain('wire:partial="row-1" data-row-index="0"');
+
+    $effects = test()->withHeader('X-Livewire', 'true')->postJson(
+        app('livewire')->getUpdateUri(),
+        ['components' => [[
+            'snapshot' => json_encode($snapshot),
+            'updates' => [],
+            'calls' => [[
+                'method' => 'updateTableCell',
+                'params' => ['1', 'amount', '999', null, 0],
+                'path' => '',
+                'id' => '1',
+                'metadata' => ['island' => ['name' => 'data-region', 'mode' => 'morph']],
+            ]],
+        ]]],
+    )->assertOk()->json('components.0.effects');
+
+    $row = $effects['wirePartials']['row-1'];
+
+    expect($row)->toContain('tabindex="0"')
+        ->and($row)->toContain(":tabindex=\"rowTabindex('1', 0)\"")
+        ->and($row)->toContain('aria-rowindex="2"')
+        ->and($row)->toContain('data-row-index="0"')
+        ->and($row)->not->toContain('bg-gray-50/50');
 });

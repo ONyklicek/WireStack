@@ -24,6 +24,11 @@ All notable changes to the Wire ecosystem will be documented in this file.
   every row after the first with the value it had before its own write: the page read for the first row was
   reused for the others, so those cells were told the server still held the old value. Each row is now read
   after its own write.
+- **A row a save would move under the sort is drawn for the place it stays at.** With `rowPartials()` on, the
+  row was drawn for the position the new value sorts it to while it was morphed into the place it stood: on
+  a striped table it took another row's stripe, and on a keyboard grid the first row could lose the grid's
+  only tab stop until the next full render. The cell now sends the position its row is drawn at, and the
+  row is drawn there.
 
 ## [2.11.13]
 

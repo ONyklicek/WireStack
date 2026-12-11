@@ -1173,6 +1173,21 @@ const wireEditableCell = (config = {}) => ({
     },
 
     /**
+     * Where this cell's row is drawn on the page, for a write answered by that
+     * row alone (`rowPartials()`): the server redraws the row where it stands,
+     * not where the new value would sort it — its stripe, the grid's tab stop
+     * and its ARIA row index are counted from it. Read when the write leaves,
+     * from the row's own anchor, and only from the row this cell's record owns:
+     * a sub-row's cell sits inside its parent's row. Nothing on a surface with
+     * no such row, so a host whose method takes four arguments gets four.
+     */
+    drawnAt() {
+        const row = (this._root ?? this.$el).closest('tr[data-row-index]')
+
+        return row && row.dataset.rowKey === this.recordKey ? [Number(row.dataset.rowIndex)] : []
+    },
+
+    /**
      * One write, queued behind the record's other writes. True when it landed.
      *
      * The version is read inside the lane — when the write actually leaves —
@@ -1189,6 +1204,7 @@ const wireEditableCell = (config = {}) => ({
                         this.columnName,
                         next,
                         this.recordVersion,
+                        ...this.drawnAt(),
                     )
                 } finally {
                     this.inFlight = false

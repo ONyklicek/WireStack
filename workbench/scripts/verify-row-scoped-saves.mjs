@@ -20,7 +20,9 @@ import { openPage, checker } from './lib/cdp.mjs';
  *   - a refused value shows its error in the cell and sends nothing;
  *   - five rows saved back to back each come back as their own row;
  *   - sorted by the edited column, a write that would move the row leaves it
- *     where it stands, the total moves, and the next full render puts it in place.
+ *     where it stands, drawn for that place — its stripe and the position the
+ *     next write sends — the total moves, and the next full render puts it in
+ *     place.
  *
  * Values are stamped per run, so a leftover from the last run cannot pass for a
  * fresh write.
@@ -125,6 +127,19 @@ const helpers = `
     }
     return root.outerHTML;
   };
+
+  // What a row's place decides: whether it is striped and the position it is
+  // drawn for — per row, in order — and the grid keeps exactly one tab stop.
+  // The rows that break it are what a failure reports.
+  window.$places = () => Array.from(document.querySelectorAll('tbody tr[data-row-key]')).map((r, i) => ({
+    key: r.dataset.rowKey, at: i, drawnAt: Number(r.dataset.rowIndex),
+    // A closed line is drawn inactive, which takes the place of the stripe.
+    striped: r.className.split(/\\s+/).includes('bg-gray-50/50'), inactive: /line-through/.test(r.className),
+    tabindex: r.getAttribute('tabindex'),
+  }));
+  window.$placesOff = () => window.$places().filter((p) => p.drawnAt !== p.at || (! p.inactive && p.striped !== (p.at % 2 === 1)));
+  window.$placesHold = () => window.$placesOff().length === 0
+    && window.$places().filter((p) => p.tabindex === '0').length === 1;
 
   window.$settled = (n) => window.__lw.done >= n && window.__lw.sent === window.__lw.done;
   true;
@@ -332,6 +347,7 @@ try {
     const totalBefore = await eval_('$total()');
     const amountBefore = Number(sql(`select amount from grid_lines where id = ${first}`));
     check('sorted ascending by amount, the smallest amount leads', first === '1', JSON.stringify(sorted.slice(0, 5)));
+    check('…every row drawn for its place, one tab stop on the grid', await eval_('$placesHold()'), await eval_('JSON.stringify($placesOff())'));
 
     before = await sent();
     await eval_('window.__lw.responses = []');
@@ -341,6 +357,9 @@ try {
     const after = JSON.parse(await eval_(`JSON.stringify({
       keys: $keys(),
       r: window.__lw.responses.map((x) => ({ hasHtml: x.hasHtml, islands: x.islands, names: Object.keys(x.partials) })),
+      asked: window.__lw.responses.flatMap((x) => x.asked).filter((a) => a.method === 'updateTableCell'),
+      placesHold: $placesHold(),
+      places: $placesOff(),
       total: $total(),
       synced: $cell('${first}', 'amount').querySelector('[data-server-value]')?.getAttribute('data-server-value'),
     })`));
@@ -348,6 +367,8 @@ try {
     check('a write that would move the row came back as the row',
       after.r.every((x) => ! x.hasHtml && x.islands === 0) && after.r.some((x) => x.names.includes(`row-${first}`)), JSON.stringify(after.r));
     check('…which stays where it stood', JSON.stringify(after.keys) === JSON.stringify(sorted), JSON.stringify(after.keys.slice(0, 5)));
+    check('…the write said where the row is drawn', after.asked.length > 0 && after.asked.every((a) => a.params[4] === 0), JSON.stringify(after.asked));
+    check('…and the row is drawn for that place: unstriped, one tab stop on the grid', after.placesHold, JSON.stringify(after.places));
     check('…showing its new amount', after.synced === '9000', String(after.synced));
     check('…while the total moved', after.total === totalBefore - amountBefore + 9000, `${totalBefore} -> ${after.total}`);
 

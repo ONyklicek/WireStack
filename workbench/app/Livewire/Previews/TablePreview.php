@@ -51,6 +51,7 @@ use NyonCode\WireTable\Filters\TextFilter;
 use NyonCode\WireTable\Filters\TrashedFilter;
 use NyonCode\WireTable\Support\InactiveRow;
 use NyonCode\WireTable\Support\RecordAction;
+use NyonCode\WireTable\Support\TableGestures;
 use NyonCode\WireTable\Table;
 use Workbench\App\Models\Document;
 use Workbench\App\Models\GestureRow;
@@ -1297,13 +1298,17 @@ class TablePreview extends Component
      * select that closes the line (which the table draws inactive), a toggle, a
      * checkbox, and a row action shown per status. All forty lines on one page,
      * so a write that would move a line under the sort leaves it on the page,
-     * where the row stays put until the next full render.
+     * where the row stays put until the next full render — and is drawn for the
+     * place it stands at: the stripes and the keyboard grid's one tab stop are
+     * counted from it.
      */
     private function rowScopedSavesTable(Table $table): Table
     {
         return $table
             ->model(GridLine::class)
             ->rowPartials()
+            ->striped()
+            ->gestures(fn (TableGestures $gestures) => $gestures->keyboard())
             ->columns([
                 TextColumn::make('id')->label('#')->sortable(),
                 TextInputColumn::make('name')->label('Name')->rules(['required', 'max:16']),

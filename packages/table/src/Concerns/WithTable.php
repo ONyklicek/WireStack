@@ -2811,9 +2811,10 @@ trait WithTable
      * @param  string  $columnName  The name of the column
      * @param  mixed  $value  The new value
      * @param  string|null  $recordVersion  The updated_at timestamp when the client loaded the value (optimistic lock)
+     * @param  mixed  $drawnAt  The position the row is drawn at on the page, which a row-partial answer is drawn at too
      * @return array{success: bool, message?: string, errors?: array, conflict?: bool, currentValue?: mixed, currentVersion?: string, version?: string}
      */
-    public function updateTableCell(mixed $recordKey, string $columnName, mixed $value, ?string $recordVersion = null): array
+    public function updateTableCell(mixed $recordKey, string $columnName, mixed $value, ?string $recordVersion = null, mixed $drawnAt = null): array
     {
         // A write that reached the server finishes here, whatever the browser
         // does next: closing the tab mid-request must not leave half of an edit
@@ -2821,7 +2822,7 @@ trait WithTable
         // that never left the browser.
         ignore_user_abort(true);
 
-        $result = $this->writeTableCell($recordKey, $columnName, $value, $recordVersion);
+        $result = $this->writeTableCell($recordKey, $columnName, $value, $recordVersion, $drawnAt);
 
         // A refused write changed nothing — a guard, a rule, a permission, a
         // record gone, a failed transaction — so nothing on the page is stale
@@ -2841,7 +2842,7 @@ trait WithTable
      *
      * @return array{success: bool, message?: string, errors?: array, conflict?: bool, currentValue?: mixed, currentVersion?: string, version?: string}
      */
-    private function writeTableCell(mixed $recordKey, string $columnName, mixed $value, ?string $recordVersion): array
+    private function writeTableCell(mixed $recordKey, string $columnName, mixed $value, ?string $recordVersion, mixed $drawnAt = null): array
     {
         // Render unless the table opted out: everything derived from this value
         // — summaries, rollups, a badge two columns over — is stale the instant
@@ -2894,7 +2895,7 @@ trait WithTable
 
             if ($outcome->success) {
                 $this->announceTableWrite();
-                $this->queueRowPartial($recordKey, $columnName);
+                $this->queueRowPartial($recordKey, $columnName, $drawnAt);
             }
 
             // The conflict is always shown inline on the cell; a table can opt in
@@ -2934,8 +2935,16 @@ trait WithTable
      * request renders the region as it would without row partials, and the row
      * leaves. Anything else that moved (a group, the expander column) takes the
      * same way out.
+     *
+     * The row is drawn at `$drawnAt`, the position the browser shows it at,
+     * when the browser said so: the answer is morphed into the row's anchor
+     * where it stands, and a write that moved the record under the sort but
+     * kept it on the page would otherwise be drawn at its new position — the
+     * stripe of another row, and the grid's tab stop and ARIA row index of
+     * another place. Only the drawing takes it; which record, and whether it is
+     * still on the page, is the query's answer.
      */
-    protected function queueRowPartial(mixed $recordKey, ?string $columnName = null): void
+    protected function queueRowPartial(mixed $recordKey, ?string $columnName = null, mixed $drawnAt = null): void
     {
         $table = $this->getTable();
 
@@ -2969,13 +2978,17 @@ trait WithTable
             }
 
             $renderer = RowRenderer::for($table, $this, $this->tableRenderPlan());
+            // A position is only how the row is drawn, so a value that is not
+            // one falls back to the query's rather than refusing the write.
+            $position = filter_var($drawnAt, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+            $position = $position === false ? (int) $index : $position;
             $queued = false;
 
             // A response that carried only the cards has no row to morph into.
             if ($table->getClientLayout() !== 'cards') {
                 $this->renderPartial(
                     'row-'.$recordKey,
-                    fn (): string => $renderer->render($record, (int) $index),
+                    fn (): string => $renderer->render($record, $position),
                 );
                 $queued = true;
             }

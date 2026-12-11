@@ -598,7 +598,7 @@ Co uložení ukáže, případ po případu:
 | po uložení | s řádkovými partials |
 |---|---|
 | editovaný řádek | překreslený tam, kde stojí: každá buňka, jeho akce, jeho neaktivní stav |
-| nová hodnota, která by řádek pod řazením posunula | řádek zůstane na místě až do dalšího plného renderu — řazení, filtru, změny stránky, znovunačtení |
+| nová hodnota, která by řádek pod řazením posunula | řádek zůstane na místě až do dalšího plného renderu — řazení, filtru, změny stránky, znovunačtení — a je vykreslený pro to místo: jeho pruh, ARIA index řádku i zastávka tabulátoru klávesnicové mřížky patří řádku, jako který tam stojí |
 | nová hodnota, která záznam ze stránky odstraní — mimo filtr, nebo pod řazením za konec stránky | překreslí se datová oblast jako bez přepínače a řádek zmizí |
 | totály | překreslené spolu s řádkem, takže totál přes editovaný sloupec je aktuální |
 | hodnota, kterou sloupec odmítne | chyba se ukáže v buňce a nic se nerenderuje ani neposílá |

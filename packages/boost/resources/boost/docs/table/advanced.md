@@ -597,7 +597,7 @@ What a save shows, case by case:
 | after a save | with row partials |
 |---|---|
 | the edited row | re-rendered where it stands: every cell, its actions, its inactive state |
-| a new value that would move the row under the sort | the row stays where it is until the next full render — a sort, a filter, a page change, a reload |
+| a new value that would move the row under the sort | the row stays where it is until the next full render — a sort, a filter, a page change, a reload — and is drawn for that place: its stripe, its ARIA row index and the keyboard grid's tab stop are the ones of the row it stands as |
 | a new value that takes the record off the page — out of the filter, or past the page's end under the sort | the data region renders, as without the flag, and the row leaves |
 | the totals | re-rendered with the row, so a total over the edited column is current |
 | a value the column refuses | the error shows in the cell, and nothing is rendered or sent |
