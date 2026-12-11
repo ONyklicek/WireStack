@@ -220,8 +220,16 @@ TextColumn::make('total')
 
 1. **Rozsah page**: po načtení výsledků `CanBeSummarized` projde Collection a spočítá
    agregát v PHP.
-2. **Rozsah query**: samostatný `$query->sum('amount')` (nebo avg/count/min/max) se
-   vykoná proti filtrovanému (ale nestránkovanému) datasetu.
+2. **Rozsah query**: SQL-nativní souhrny všech sloupců (sum, avg, count, min,
+   max, range) běží jako **jeden** agregační dotaz nad filtrovaným (ale
+   nestránkovaným) datasetem; closure, omezení `when()` nebo sloupec přes relaci
+   běží zvlášť.
+3. **Jedno čtení množiny**: na stránkované tabulce je počet řádků pro stránkování
+   průchod týmiž řádky, takže ho render přečte ve stejném dotazu jako součty —
+   `COUNT(*)` vedle `SUM` — a „všechny odpovídající řádky“ ve výběru berou počet
+   odtud také. Filtr, hledání ani zápis se nikdy neodpoví počtem nebo součtem
+   přečteným před nimi. Dotaz, jehož `COUNT(*)` není počet pro stránkování —
+   s `GROUP BY`, `HAVING`, `DISTINCT` nebo `UNION` — počítá zvlášť, jako vždy.
 
 ### API souhrnů
 

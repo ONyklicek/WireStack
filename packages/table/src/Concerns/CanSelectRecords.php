@@ -268,7 +268,7 @@ trait CanSelectRecords
         // A custom source counts what it matches itself.
         return $this->cachedMatchingCount ??= $table->hasCustomDataSource()
             ? $table->getDataSource()->count($this->sourcePlan())
-            : $this->buildTableQuery()->toBase()->getCountForPagination();
+            : $this->resultSetStats()->total($this->buildTableQuery());
     }
 
     /**
@@ -521,6 +521,9 @@ trait CanSelectRecords
         if (! $table->usesRowPartials() || ! method_exists($this, 'renderPartial')) {
             return;
         }
+
+        // The page is read for the plan; its COUNT can carry the totals.
+        $this->willDrawTableTotals();
 
         $partials = TablePartials::for($table, $this, $this->tableRenderPlan())->summaries();
 

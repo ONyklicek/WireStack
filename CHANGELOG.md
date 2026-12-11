@@ -26,6 +26,14 @@ All notable changes to the Wire ecosystem will be documented in this file.
   data region a table without the flag still sends. What a save shows with the flag on is now set out case
   by case in the table docs (Row Partials, "What you trade").
 
+- **A paginated table with totals reads its row count and its totals in one query.** The paginator's
+  `COUNT(*)` and the footer's `SUM`/`AVG`/… batch are passes over the same filtered rows, and ran as two
+  statements on every render — three when "every matching row" was selected. They now run as one, and the
+  selection takes its count from it: one query less per render, two less for an all-matching selection. A
+  filter, a search or a write is never answered from a count or a total read before it, and a query with
+  `GROUP BY`, `HAVING`, `DISTINCT` or a `UNION` counts on its own as before. `PagingRequest::withTotal()`
+  lets a caller hand a data source a count it already holds.
+
 ### Fixed
 
 - **A request that a partial covered and another call did not now renders.** When one request carried a

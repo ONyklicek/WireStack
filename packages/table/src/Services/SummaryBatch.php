@@ -43,6 +43,35 @@ final class SummaryBatch
      */
     public function compute(array $columns, Builder $query, array $scopes = ['query']): array
     {
+        return $this->run($columns, $query, $scopes, withCount: false)[0];
+    }
+
+    /**
+     * {@see compute()}, with the number of rows the query matches read in the
+     * same statement as the plain aggregates — `COUNT(*)` over the same FROM
+     * and WHERE. Only for a query whose COUNT(*) is the paginator's count: see
+     * {@see ResultSetStats::countsInOneStatement()}, which is the caller's to
+     * ask.
+     *
+     * @param  array<int, Column>  $columns
+     * @param  Builder<Model>  $query
+     * @return array{0: array<string, array<int, mixed>>, 1: int}
+     */
+    public function computeWithCount(array $columns, Builder $query): array
+    {
+        [$results, $count] = $this->run($columns, $query, ['query'], withCount: true);
+
+        return [$results, (int) $count];
+    }
+
+    /**
+     * @param  array<int, Column>  $columns
+     * @param  Builder<Model>  $query
+     * @param  array<int, string>  $scopes
+     * @return array{0: array<string, array<int, mixed>>, 1: int|null}
+     */
+    private function run(array $columns, Builder $query, array $scopes, bool $withCount): array
+    {
         $grammar = $query->getQuery()->getGrammar();
 
         // Each entry: ['column' => Column, 'index' => int, 'type' => SummaryType,
@@ -138,10 +167,17 @@ final class SummaryBatch
         }
 
         $results = [];
+        $count = null;
+
+        // The alias cannot collide: every aggregate alias is `wt_agg_<n>`.
+        if ($withCount) {
+            $plainSelects['wt_rows'] = 'COUNT(*)';
+        }
 
         if ($plainSelects !== []) {
             $row = $this->runPlain($query, $plainSelects);
             $this->collect($results, $plainTargets, $row);
+            $count = $withCount ? (int) (((array) $row)['wt_rows'] ?? 0) : null;
         }
 
         if ($rollupSelects !== []) {
@@ -149,7 +185,7 @@ final class SummaryBatch
             $this->collect($results, $rollupTargets, $row);
         }
 
-        return $results;
+        return [$results, $count];
     }
 
     /**

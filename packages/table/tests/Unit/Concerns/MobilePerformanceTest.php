@@ -202,7 +202,25 @@ it('costs one count for an all-matching selection, however often it is asked', f
     $queries = count(DB::getQueryLog());
     DB::disableQueryLog();
 
-    expect($queries)->toBe(1);
+    // None, in fact: the render that answered the call read the paginator's
+    // COUNT over the same rows, and the selection is answered from it.
+    expect($queries)->toBe(0);
+
+    // Asked cold, it is still one.
+    (fn () => $this->forgetResultSetStats())->call($component);
+    (fn () => $this->cachedMatchingCount = null)->call($component);
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    $component->getSelectedRecordsCount();
+    $component->areAllVisibleSelected();
+    $component->getSelectedRecordsCount();
+
+    $cold = array_filter(DB::getQueryLog(), fn (array $q): bool => str_contains(strtolower($q['query']), 'count('));
+    DB::disableQueryLog();
+
+    expect($cold)->toHaveCount(1);
 });
 
 it('walks a chunked selection in ceil(n / chunk) queries', function () {

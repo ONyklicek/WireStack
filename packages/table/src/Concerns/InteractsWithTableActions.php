@@ -604,6 +604,7 @@ trait InteractsWithTableActions
 
         $this->tableInstance = null;
         $this->cachedRecords = null;
+        $this->forgetResultSetStats();
         $this->cachedQuery = null;
         $this->queryService = null;
         $this->cachedSelectedRecords = null;

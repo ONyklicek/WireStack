@@ -218,8 +218,17 @@ TextColumn::make('total')
 
 1. **Page scope**: after results are fetched, `CanBeSummarized` iterates the
    Collection and computes the aggregate in PHP.
-2. **Query scope**: a separate `$query->sum('amount')` (or avg/count/min/max) is
-   executed against the filtered (but unpaginated) dataset.
+2. **Query scope**: the SQL-native summaries of every column (sum, avg, count,
+   min, max, range) run as **one** aggregate query over the filtered (but
+   unpaginated) dataset; a closure, a `when()` restriction or a relation column
+   runs on its own.
+3. **One read of the set**: on a paginated table the paginator's row count is a
+   pass over the same rows, so the render reads it in the same statement as the
+   totals — `COUNT(*)` beside the `SUM`s — and "every matching row" in the
+   selection takes its count from there too. A filter, a search or a write is
+   never answered from a count or a total read before it. A query whose
+   `COUNT(*)` is not the paginator's count — one with `GROUP BY`, `HAVING`,
+   `DISTINCT` or a `UNION` — counts on its own, as it always did.
 
 ### Summary API
 
