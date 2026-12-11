@@ -103,9 +103,12 @@ final class RelationshipSaveHandler
         $keptIds = [];
 
         // The rows about to be updated, read in one query instead of one each.
-        // Only where nothing can run between two saves that a later row's read
-        // would have seen; otherwise every row is read just before its save.
-        $loaded = $mutator === null && $this->savesRunNoUserCode($relatedModel)
+        // Only where nothing can run between two saves — no event code, no
+        // setter of a filled attribute — that a later row's read would have
+        // seen; otherwise every row is read just before its save.
+        $loaded = $mutator === null
+            && $this->savesRunNoUserCode($relatedModel)
+            && $this->fillsRunNoUserCode($relatedModel, $items, $orderColumn)
             ? $this->loadExistingRows($record, $relationName, $items, $existingIds, $primaryKey)
             : [];
 
@@ -195,6 +198,42 @@ final class RelationshipSaveHandler
         }
 
         return (new \ReflectionMethod($model, 'save'))->getDeclaringClass()->getName() === Model::class;
+    }
+
+    /**
+     * Whether filling one of these rows with the items runs only Eloquent's own
+     * code: no attribute the items fill has a setter of the model's own — a
+     * `set…Attribute()` method, an `Attribute` with a `set`, or a cast to a
+     * class (an enum aside). The fill runs between two saves as much as an
+     * event does, and a setter can write a later row just the same.
+     *
+     * @param  array<int|string, mixed>  $items
+     */
+    private function fillsRunNoUserCode(Model $model, array $items, ?string $orderColumn): bool
+    {
+        $keys = $orderColumn !== null ? [$orderColumn => true] : [];
+
+        foreach ($items as $itemData) {
+            if (is_array($itemData)) {
+                $keys += array_fill_keys(array_map('strval', array_keys($itemData)), true);
+            }
+        }
+
+        $casts = $model->getCasts();
+
+        foreach (array_keys($keys) as $key) {
+            if ($model->hasSetMutator($key) || $model->hasAttributeSetMutator($key)) {
+                return false;
+            }
+
+            $castClass = is_string($casts[$key] ?? null) ? explode(':', $casts[$key], 2)[0] : '';
+
+            if (class_exists($castClass) && ! enum_exists($castClass)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

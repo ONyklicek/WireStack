@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Schema\Blueprint;
@@ -16,7 +18,8 @@ use NyonCode\WireForms\Forms\Runtime\RelationshipSaveHandler;
  * one each — where reading them up front cannot differ from reading each just
  * before its save. Wherever code of the application's own runs between two
  * saves (a listener, an observer, an event class, a save() override, a
- * mutator), every row is still read just before its save.
+ * mutator, a setter or custom cast of a filled attribute), every row is still
+ * read just before its save.
  */
 
 beforeEach(function () {
@@ -253,4 +256,108 @@ it('leaves a key that is neither an integer nor a string to find()', function ()
 
     expect(RsrLine::query()->orderBy('id')->pluck('label')->all())->toBe(['Float key', 'L2'])
         ->and(rsrRowReads($sql))->toBe(2); // the batch (both rows), then find(1.0)
+});
+
+/** Saving L1 moves the next row's qty to 99 in the database, from a setter. */
+function rsrMoveNextRow(int|string|null $id, mixed $label): void
+{
+    if ($label === 'L1' && $id !== null) {
+        RsrLine::query()->whereKey((int) $id + 1)->update(['qty' => 99]);
+    }
+}
+
+class RsrSetterLine extends Model
+{
+    protected $table = 'rsr_lines';
+
+    protected $guarded = [];
+
+    public function setLabelAttribute(mixed $value): void
+    {
+        rsrMoveNextRow($this->getKey(), $value);
+        $this->attributes['label'] = $value;
+    }
+}
+
+class RsrAttributeSetterLine extends Model
+{
+    protected $table = 'rsr_lines';
+
+    protected $guarded = [];
+
+    protected function label(): Attribute
+    {
+        return Attribute::make(set: function (mixed $value): mixed {
+            rsrMoveNextRow($this->getKey(), $value);
+
+            return $value;
+        });
+    }
+}
+
+class RsrMovingLabel implements CastsAttributes
+{
+    public function get(Model $model, string $key, mixed $value, array $attributes): mixed
+    {
+        return $value;
+    }
+
+    public function set(Model $model, string $key, mixed $value, array $attributes): mixed
+    {
+        rsrMoveNextRow($model->getKey(), $value);
+
+        return $value;
+    }
+}
+
+class RsrCastLine extends Model
+{
+    protected $table = 'rsr_lines';
+
+    protected $guarded = [];
+
+    protected $casts = ['label' => RsrMovingLabel::class];
+}
+
+it('sees what a setter wrote to a later row before saving that row', function (string $lineClass) {
+    [$order, $items] = rsrOrder($lineClass, lines: 2);
+
+    $sql = rsrSave($order, $items);
+
+    // Read after the setter ran, the second row is dirty against 99 and the
+    // form's 2 is written back — as it always was.
+    expect(RsrLine::query()->orderBy('id')->pluck('qty')->all())->toBe([1, 2])
+        ->and(rsrRowReads($sql))->toBe(2);
+})->with([
+    'a set mutator' => RsrSetterLine::class,
+    'an Attribute setter' => RsrAttributeSetterLine::class,
+    'a custom cast' => RsrCastLine::class,
+]);
+
+enum RsrLabel: string
+{
+    case L1 = 'L1';
+    case L2 = 'L2';
+    case L3 = 'L3';
+}
+
+class RsrPlainCastLine extends Model
+{
+    protected $table = 'rsr_lines';
+
+    protected $guarded = [];
+
+    protected $casts = ['qty' => 'integer', 'label' => RsrLabel::class, 'created_at' => 'datetime:Y-m-d'];
+
+    /** A setter of a column the form does not fill. */
+    public function setUpdatedNoteAttribute(mixed $value): void
+    {
+        $this->attributes['updated_note'] = $value;
+    }
+}
+
+it('keeps the one read for built-in and enum casts, and setters of columns the form does not fill', function () {
+    [$order, $items] = rsrOrder(RsrPlainCastLine::class, lines: 3);
+
+    expect(rsrRowReads(rsrSave($order, $items)))->toBe(1);
 });
