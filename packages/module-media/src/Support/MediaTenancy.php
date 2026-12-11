@@ -89,10 +89,6 @@ final class MediaTenancy
      */
     public function serve(mixed $key, Closure $serve): mixed
     {
-        if (! is_int($key) && ! is_string($key)) {
-            return null;
-        }
-
         if (! $this->scoped() || $this->tenancy()->current() !== null) {
             $media = Media::query()->find($key);
 

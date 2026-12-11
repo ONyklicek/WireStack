@@ -310,6 +310,12 @@ it('answers 404 inside a company for another company-s file, even to somebody in
     $this->get(route('wire-media.show', $this->acmeFile))->assertOk();
 });
 
+it('answers 404 outside any company for a key no company has', function () {
+    app(CurrentTenant::class)->leave();
+
+    $this->get(route('wire-media.show', 999))->assertNotFound();
+});
+
 it('answers 404 for a file nobody has assigned to a company yet', function () {
     app(CurrentTenant::class)->leave();
     Media::acrossAllTenants()->whereKey($this->acmeFile->id)->update(['tenant_id' => null]);
