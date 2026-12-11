@@ -30,6 +30,7 @@ slovník komponent.
 | `describe-infolist` | Vyresolvovat schéma entries infolistu. |
 | `describe-resource` | Vypíše zaregistrované resource — klíč, model, popisky, které povrchy který deklaruje, a jeho položku v navigaci. |
 | `describe-module` | Vypíše doménové moduly — id, závislosti a resource, dashboardy a navigační skupinu, které každý deklaruje. |
+| `describe-hooks` | Vypíše registrované hook listenery v pořadí, v jakém je dispatch spustí — prioritu, scope `for:`, vlastnický plugin, request scope, dispatcher a callback (`Closure@soubor:řádek` nebo `Třída::metoda`). S `hook` jeden hook; bez něj každý hook s listenerem a názvy, které framework dodává. |
 | `validate-wire-component` | Postavit komponentu — tabulku, formulář, infolist nebo stránku s akcemi — a nahlásit neznámé barvy, neregistrované ikony, názvy, které model neumí vyresolvovat, a chyby uvnitř modálního formuláře každé akce. |
 | `list-component-types` | Vypsat vestavěné typy kategorie: `columns`, `filters`, `fields`, `actions`, `infolist-entries`, `panel-entries`, `widgets`, `modals`, `layouts`. |
 | `describe-component-api` | Vypsat veřejné fluent API typu komponenty — signatury, výchozí hodnoty a hodnoty, které každý parametr přijímá (FQCN nebo krátký název jako `badge-column`). |

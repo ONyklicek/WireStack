@@ -66,6 +66,11 @@ app(Tours::class)->register(
   its backing value) but stay strict otherwise (`0` is not `false`).
 - Search terms are capped at `wire-core.search.max_terms` words (default 16); `SearchConfig::maxTerms()` per box.
 - Keep distinct UI surfaces (button, badge, banner) as separate reusable resolvers that share semantics.
+- Before adding a hook listener, run `describe-hooks` to see who already changes that payload and in what
+  order. A typed listener returns its payload (or nothing); any other return throws `HookContractException`
+  under `wire-core.hooks.strict` (default `app.debug`). To switch a plugin's listeners off at runtime keep the
+  `HookRegistration` `hook()` returns and `->remove()` it, or call `forgetHooksOf($pluginId)` — never a flag
+  checked inside every listener.
 - A tour step names an element hook (`data-wire`), never a CSS selector; a step whose element is hidden,
   or whose `on()` page this person may not open, is skipped. Change `->since()` to show a tour again,
   never the id. Phones get a docked panel; a tour left halfway reopens at the step reached.

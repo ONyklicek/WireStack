@@ -275,7 +275,7 @@ $payload = app(PluginManager::class)->runTypedHook(
 );
 ```
 
-Callbacks receive the payload object. Returning an object replaces the payload for the next callback; returning `null` or another non-object keeps the current payload.
+Callbacks receive the payload object. Returning it — or another instance of the same class — passes it to the next callback; returning nothing (`null`, or a `void` callback) keeps the current payload. Those are the only two answers a typed hook takes.
 
 ```php
 $manager->hook('orders.exporting', function (ExportingOrders $payload): ExportingOrders {
@@ -284,6 +284,31 @@ $manager->hook('orders.exporting', function (ExportingOrders $payload): Exportin
     return $payload;
 });
 ```
+
+### When A Callback Returns Something Else
+
+Anything else — the query you just narrowed, an array, `true` — breaks the hook's contract. The payload passes on unchanged whatever happens next, exactly as it always has; what changes is that the mistake is no longer silent. The usual cause is an arrow function whose body is the last call it made:
+
+```php
+// Returns the Builder that where() returned, not the payload.
+$manager->hook('orders.exporting', fn (ExportingOrders $payload) => $payload->query->where('archived', false)); // [tl! --]
+// Changes the payload and says nothing back — which leaves it as changed.
+$manager->hook('orders.exporting', function (ExportingOrders $payload): void {                                  // [tl! ++]
+    $payload->query->where('archived', false);                                                                  // [tl! ++]
+});                                                                                                              // [tl! ++]
+```
+
+What happens to the first one is decided by `wire-core.hooks.strict`:
+
+| `wire-core.hooks.strict` | A wrong return |
+| --- | --- |
+| `true` | throws `HookContractException`, naming the listener, the hook and the type it returned |
+| `false` | logs a warning with the same description, and dispatch carries on |
+| `null` (the default) | follows `app.debug` — throws while developing, logs in production |
+
+The listener is named the way a stack trace would name it: `Closure@/app/Plugins/ExportPlugin.php:42` for a closure, `App\Plugins\ExportPlugin::scope` for a method. The exception carries the same four facts as readonly properties — `hook`, `listener`, `expected`, `actual` — for a handler that wants them. Set `WIRE_HOOKS_STRICT=false` to keep a debug environment logging rather than throwing while an old plugin is being fixed.
+
+Only the typed dispatcher checks this. `runHook()` has always documented any non-array return as "keep the payload", and a render hook ignores what it cannot render by design — returning nothing is how a callback says it has nothing to add.
 
 **One asymmetry worth knowing before you pick a variant:** the typed `table.querying` payload is dispatched *after* the plan is built, so it is for reading a finished plan and its result is not read back. A sort override belongs on the array hook, which runs before the planner.
 
@@ -310,6 +335,92 @@ $manager->hook('form.saving', function (FormSavingPayload $payload): FormSavingP
                                                                                           // [tl! ++]
     return $payload;                                                                      // [tl! ++]
 });                                                                                       // [tl! ++]
+```
+
+## Listing And Removing Hooks
+
+Every `hook()` call is recorded with an **owner**, and returns a **`HookRegistration`** that can take it out again. Together they answer the two questions a long-lived application eventually asks: who changes this payload, and how to stop a plugin from doing so without restarting the process.
+
+### How It Works
+
+- **The owner defaults to the plugin being installed.** While the manager runs a plugin's `register()` or `boot()`, a hook registered without `owner:` belongs to that plugin's id. Outside one — a service provider, a component — it belongs to nobody (`null`) unless you name an owner. An owner is any string: a plugin id, a package name.
+- **Removal is by identity, not by callable.** Registering the same closure twice gives two registrations, and removing one leaves the other. `remove()` answers `true` when it took something out and `false` when the hook was already gone, so calling it twice is harmless.
+- **`forgetHooksOf()` removes by owner across every hook name**, boot-time and request-scoped alike, and returns how many callbacks went. It is the call a plugin deactivated inside an Octane or queue worker needs — the alternative was a flag checked inside every listener, which leaves each one in the list as a no-op until the worker restarts.
+- **A hook name with no callbacks left disappears.** `hasHook()` answers `false` again, so the dispatch sites go back to building no payload at all.
+- **A dispatch already running is not disturbed.** The manager walks a copy of the list, so a listener that removes itself, or another, takes effect from the next dispatch rather than halfway through this one.
+- **Request scope still applies.** A hook registered while a request is served is dropped when Octane ends the request, whatever its owner; removing it first is allowed, and removing it after the flush answers `false`.
+
+### Removing A Plugin's Listeners At Runtime
+
+```php
+use NyonCode\WireCore\Core\Plugin\Contracts\Plugin;
+use NyonCode\WireCore\Core\Plugin\Hooks\FormSavingPayload;
+use NyonCode\WireCore\Core\Plugin\PluginManager;
+use NyonCode\WireCore\Foundation\Enums\Hook;
+
+final class StampPlugin implements Plugin
+{
+    public function getId(): string
+    {
+        return 'stamp';
+    }
+
+    public function register(PluginManager $manager): void
+    {
+        // Owned by 'stamp' without saying so: register() is running.
+        $manager->hook(Hook::FormSaving, function (FormSavingPayload $payload): void { // [tl! focus]
+            $payload->data['stamped_at'] = now();
+        });
+    }
+
+    public function boot(PluginManager $manager): void {}
+}
+
+// Later, in the same worker, when the plugin is switched off:
+app(PluginManager::class)->forgetHooksOf('stamp'); // [tl! focus]
+```
+
+To take back one callback rather than all of a plugin's, keep the registration:
+
+```php
+$registration = $manager->hook(Hook::TableComposing, $addColumn, for: 'invoices', owner: 'crm');
+
+$registration->remove(); // true, then false on a second call
+```
+
+### Listing What Is Registered
+
+`listeners()` describes a hook's callbacks in the order a dispatch runs them — by priority, then registration order:
+
+```php
+app(PluginManager::class)->listeners(Hook::FormSaving);
+
+// [
+//     ['priority' => -100, 'for' => null, 'owner' => 'tenancy', 'requestScoped' => false,
+//      'expectsArray' => false, 'description' => 'App\Plugins\TenancyPlugin::scope'],
+//     ['priority' => 0, 'for' => null, 'owner' => 'stamp', 'requestScoped' => false,
+//      'expectsArray' => false, 'description' => 'Closure@/app/Plugins/StampPlugin.php:18'],
+// ]
+```
+
+`expectsArray` says which dispatcher the callback belongs to — `true` for `runHook()`, `false` for `runTypedHook()` and render hooks — which is the first thing to check when a callback never seems to run. `hookNames()` lists every hook that has at least one callback. The [`describe-hooks`](../../boost/mcp-tools.md) tool in Wire Boost hands the same listing to an agent.
+
+### Hook Registry API
+
+```php
+// PluginManager
+->hook(Hook|string $name, callable $callback, int $priority = 0, ?string $for = null, ?string $owner = null): HookRegistration
+                                                     // owner — default: the plugin whose register()/boot() is running, else null
+->forgetHooksOf(string $owner): int                  // callbacks removed, across every hook name [tl! focus:start]
+->listeners(Hook|string $name): array                // list of ['priority', 'for', 'owner', 'requestScoped', 'expectsArray', 'description'], in dispatch order
+->hookNames(): array                                 // every hook name with a callback, sorted [tl! focus:end]
+->hasHook(Hook|string $name): bool
+
+// HookRegistration — readonly $hook, $owner, $priority, $for
+->remove(): bool                                     // true if it was still registered [tl! focus]
+
+// RenderHook
+RenderHook::add(string $name, Closure $render, int $priority = 0, ?string $for = null, ?string $owner = null): HookRegistration
 ```
 
 ## Related

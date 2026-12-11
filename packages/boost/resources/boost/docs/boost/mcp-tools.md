@@ -30,6 +30,7 @@ component vocabulary.
 | `describe-infolist` | Resolve an infolist's entry schema. |
 | `describe-resource` | List the registered resources — key, model, labels, which surfaces each declares, and its navigation entry. |
 | `describe-module` | List the domain modules — id, dependencies, and the resources, dashboards and navigation group each declares. |
+| `describe-hooks` | List the registered hook listeners in the order a dispatch runs them — priority, `for:` scope, owning plugin, request scope, dispatcher and the callback (`Closure@file:line` or `Class::method`). Pass `hook` for one; omit it for every hook with a listener plus the names the framework ships. |
 | `validate-wire-component` | Build a component — a table, form, infolist or a page that hosts actions — and report unknown colors, unregistered icons, names the model cannot resolve and faults inside every action's modal form. |
 | `list-component-types` | List the built-in types for a category: `columns`, `filters`, `fields`, `actions`, `infolist-entries`, `panel-entries`, `widgets`, `modals`, `layouts`. |
 | `describe-component-api` | List the public fluent API of a component type — signatures, defaults, and the values each parameter accepts (an FQCN or a short name like `badge-column`). |

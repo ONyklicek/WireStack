@@ -13,6 +13,7 @@ use NyonCode\WireBoost\Mcp\Tools\DatabaseQuery;
 use NyonCode\WireBoost\Mcp\Tools\DatabaseSchema;
 use NyonCode\WireBoost\Mcp\Tools\DescribeComponentApi;
 use NyonCode\WireBoost\Mcp\Tools\DescribeForm;
+use NyonCode\WireBoost\Mcp\Tools\DescribeHooks;
 use NyonCode\WireBoost\Mcp\Tools\DescribeInfolist;
 use NyonCode\WireBoost\Mcp\Tools\DescribeModule;
 use NyonCode\WireBoost\Mcp\Tools\DescribeResource;
@@ -58,6 +59,8 @@ class WireBoostServer extends Server
     - `describe-resource` and `describe-module` for the owner layer above them — which entities
       are registered, the surfaces each declares, and which module brought them.
     - `list-icons` for valid icon names, `wire-config` for effective configuration.
+    - `describe-hooks` for the hook listeners registered here — who changes a payload, and in
+      what order — before adding one of your own.
 
     After writing or editing a wire component:
     - `validate-wire-component` to catch the faults that do not throw — an unknown color renders
@@ -80,6 +83,7 @@ class WireBoostServer extends Server
         DescribeInfolist::class,
         DescribeResource::class,
         DescribeModule::class,
+        DescribeHooks::class,
         ValidateComponent::class,
         ListComponentTypes::class,
         DescribeComponentApi::class,

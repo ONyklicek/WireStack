@@ -222,7 +222,9 @@ request-scoped and dropped when the request ends.
 **A hook does nothing until something runs it.** `hook('name', $cb)` stores a callback; behaviour changes only
 where a `runHook()` / `runTypedHook()` call exists. Callbacks run by ascending priority; an array-hook callback
 returning an array replaces the payload, anything else leaves it unchanged; a typed-hook callback replaces it
-only with an instance of the payload's own class (mutate and return it), anything else is ignored. Names come from the `Hook` enum
+only with an instance of the payload's own class (mutate and return it) or returns nothing to leave it — **any
+other return breaks the contract**: `HookContractException` naming the listener while `wire-core.hooks.strict`
+is on (null follows `app.debug`), a logged warning otherwise, the payload unchanged either way. Names come from the `Hook` enum
 (strings still accepted). **`table.composing` ≠ `table.configuring`**: composing runs once on the table instance
 the host built (a column added there renders), configuring runs in `TableQueryService` on arrays the planner
 consumes (a column added there is searched and sorted on and never drawn). `form.configuring` is the form's
@@ -237,6 +239,14 @@ Two hooks belong to no component and name something else: `navigation.building` 
 `search.querying` the searched resource's catalogue key. **Never write the container/`hasHook()` guard by
 hand** — `HookDispatch::typed($hook, fn () => new …Payload(…))` owns it, and its `null` means "nobody
 listened", never "nothing changed" (folding the two with `??` undoes a callback that emptied the array).
+
+**Hooks have owners and can be removed.** `hook()` returns a `HookRegistration` (`->remove()`, idempotent);
+its `owner:` defaults to the plugin whose `register()`/`boot()` is running, and
+`PluginManager::forgetHooksOf($owner)` drops every callback of one owner — the way to switch a plugin off inside
+an Octane or queue worker, instead of guarding each listener with a flag. `listeners($hook)` describes a hook's
+callbacks in dispatch order (priority, `for`, owner, `requestScoped`, `expectsArray`,
+`Closure@file:line` / `Class::method`) and `hookNames()` lists every hook with one. **Before adding a listener,
+run `describe-hooks`** to see who already changes that payload and at which priority.
 
 **The rule that cost this repo a defect: the first parameter's type hint decides which dispatcher a callback
 belongs to.** Every built-in lifecycle point (`table.configuring|querying|queried`, `form.saving|saved`,

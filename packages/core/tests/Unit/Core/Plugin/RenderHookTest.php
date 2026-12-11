@@ -95,3 +95,14 @@ it('names every position it ships, and ships every position it names', function 
         expect(trim((string) $placed))->not->toBe('', "[{$position}] is documented and never placed.");
     }
 });
+
+it('takes a position off the page again through the registration it returns', function () {
+    $registration = RenderHook::add('admin.topbar.end', fn (): string => 'beta', owner: 'labs');
+
+    expect($registration->owner)->toBe('labs')
+        ->and(renderHookHtml('admin.topbar.end'))->toBe('beta');
+
+    $registration->remove();
+
+    expect(renderHookHtml('admin.topbar.end'))->toBe('');
+});
