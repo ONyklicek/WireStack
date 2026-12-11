@@ -27,6 +27,13 @@ All notable changes to the Wire ecosystem will be documented in this file.
   `WithForms` now turns it into a validation error on the form's state path (`data` on a panel page) and
   keeps what the user typed; a host that catches the exception itself is unaffected. New
   `Form::getStatePath()`.
+- **An inline relation cell no longer overwrites a related row edited elsewhere.** A cell such as
+  `customer.name` on an orders table writes the customer, but only the order's version was checked and the
+  customer row was neither locked nor versioned, so a rename made on the customer's page or from another
+  order's row was overwritten silently. The cell now carries the related row's version beside the record's
+  (`{record}~{relation}={related}`, new `Support\CellVersion`), and the commit locks the related row
+  `FOR UPDATE` and refuses a stale edit as a conflict. `CellValueWriter::relatedRow()` names the row a column
+  writes.
 
 ## [2.11.13]
 
