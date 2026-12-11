@@ -4,6 +4,23 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **Trees in wire-sortable: menus and page trees, rearranged by drag or keyboard.** `Tree` declares the records,
+  the parent column (`parent_id`) and the order column; `WithTree`, composed into a `Page` or any Livewire
+  component, draws them (`wire-sortable::tree.content` / `tree.tree`) and answers a move. A node is dragged up
+  and down among its siblings and sideways into or out of a level; the tree is one tab stop with the ARIA tree
+  keys (arrows move the focus, Left/Right close and open) and Shift+arrows move the focused node. Every move is
+  checked on the server in one transaction with the tree row-locked — the node and parent must be in the tree's
+  `query()`, a move over a parent the browser no longer shows is refused as stale, a move into the node's own
+  branch is refused, and `maxDepth()` counts the branch the node carries — then both sibling lists are numbered
+  `1..n` again. A refused move writes nothing and says why in the tree's status line. Gate it with
+  `reorderable(bool|Closure)` and `canMoveTreeNode()`, react in `treeNodeMoved()`. Closed nodes' children are not
+  rendered (`expandedDepth()`), which keeps a large tree cheap. The write is an adjacency list by default and a
+  `MovesTreeNodes` contract (`moveUsing()`), so a nested set such as kalnoy/nestedset can take it over.
+- **`OrderWriter::writeSiblings()`**: a moved record's siblings in one statement, or one `save()` apiece when the
+  model is observed — the rule a board already followed, now shared by the board and the tree.
+
 ## [2.11.13]
 
 ### Changed
