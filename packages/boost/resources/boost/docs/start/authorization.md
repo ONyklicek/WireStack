@@ -79,10 +79,10 @@ server, every time — a hidden button is never the only guard:
 |-------|----------------|---------------------|
 | An inline edit, its live validation, a fill-handle drag | `update` | The editor is drawn read-only; a forged write is refused and the drag skips the row |
 | An action that updates (`EditAction`) | `update` | The button is not drawn for that row; a forged call is refused |
-| An action that deletes (`DeleteAction`) | `delete` | The same |
+| An action that deletes (`DeleteAction`, `DeleteBulkAction`) | `delete` | The same; a bulk action leaves the refused records out of the run and says how many |
 | An action that views (`ViewAction`) | `view` | The same |
 | An action that creates | `create` | The header or empty-state button is not drawn; a forged call is refused |
-| `RestoreAction`, `ForceDeleteAction` | `restore`, `forceDelete` | The same |
+| `RestoreAction`, `ForceDeleteAction` and their bulk twins | `restore`, `forceDelete` | The same |
 
 It fails closed: once `authorize()` is on, a model with no policy, or a policy
 that does not declare the ability, refuses. A table that never calls

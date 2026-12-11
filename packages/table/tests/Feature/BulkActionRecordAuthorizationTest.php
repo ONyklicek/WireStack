@@ -1,0 +1,256 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Foundation\Auth\User;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Schema;
+use Livewire\Component;
+use Livewire\Livewire;
+use NyonCode\WireCore\Actions\BulkAction;
+use NyonCode\WireCore\Actions\DeleteBulkAction;
+use NyonCode\WireCore\Actions\Jobs\RunActionJob;
+use NyonCode\WireCore\Notifications\Contracts\NotificationDriver;
+use NyonCode\WireCore\Notifications\Notification;
+use NyonCode\WireCore\Notifications\NotificationManager;
+use NyonCode\WireForms\Components\TextInput;
+use NyonCode\WireTable\Actions\BulkEditAction;
+use NyonCode\WireTable\Columns\TextColumn;
+use NyonCode\WireTable\Concerns\WithTable;
+use NyonCode\WireTable\Support\InactiveRow;
+use NyonCode\WireTable\Table;
+use NyonCode\WireTable\Tests\Support\ServerSideCall;
+
+ServerSideCall::register();
+
+/*
+ * A bulk action runs over records, so it is authorized per record: a policy
+ * ability on the action, the table's own rules, and the inactive-row locks are
+ * each asked of every selected record. The records refused are left out of the
+ * run and counted; a run with nothing left is refused out loud.
+ */
+class BraTicket extends Model
+{
+    protected $table = 'bra_tickets';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+}
+
+class BraTicketPolicy
+{
+    public function delete(User $user, BraTicket $ticket): bool
+    {
+        return $ticket->status === 'draft';
+    }
+
+    public function update(User $user, BraTicket $ticket): bool
+    {
+        return $ticket->status !== 'closed';
+    }
+}
+
+class BraUser extends User
+{
+    protected $guarded = [];
+}
+
+class BraHost extends Component
+{
+    use WithTable;
+
+    /** @var Closure(Table): Table|null */
+    public static ?Closure $configure = null;
+
+    /** @var array<string, list<int>> */
+    public static array $ran = [];
+
+    public function table(Table $table): Table
+    {
+        $record = static fn (string $name): Closure => function (Collection $records) use ($name): void {
+            static::$ran[$name] = $records->map(fn (BraTicket $t) => (int) $t->getKey())->sort()->values()->all();
+        };
+
+        $table = $table
+            ->model(BraTicket::class)
+            ->paginated(false)
+            ->selectable()
+            ->columns([TextColumn::make('title'), TextColumn::make('status')])
+            ->bulkActions([
+                BulkAction::make('purge')->authorize('delete')->action($record('purge')),
+                BulkAction::make('own')
+                    ->authorizeUsing(fn ($user, ?BraTicket $ticket) => $ticket === null || $ticket->title !== 'Theirs')
+                    ->action($record('own')),
+                BulkAction::make('tag')->action($record('tag')),
+                BulkAction::make('later')->authorize('delete')->queue()->action($record('later')),
+                DeleteBulkAction::make()->action(fn (Collection $records) => $records->each->delete()),
+                BulkEditAction::make()->fields([TextInput::make('title')]),
+            ]);
+
+        return static::$configure !== null ? (static::$configure)($table) : $table;
+    }
+
+    public function render(): string
+    {
+        return '<div></div>';
+    }
+}
+
+function braNotifications(): array
+{
+    $sent = new ArrayObject;
+
+    NotificationManager::setDefaultDriver(new class($sent) implements NotificationDriver
+    {
+        public function __construct(public ArrayObject $sent) {}
+
+        public function send(Notification $notification, mixed $livewireComponent = null): void
+        {
+            $this->sent[] = $notification->type.':'.$notification->message;
+        }
+    });
+
+    return [$sent];
+}
+
+beforeEach(function () {
+    Schema::create('bra_tickets', function (Blueprint $table) {
+        $table->id();
+        $table->string('title');
+        $table->string('status');
+    });
+
+    BraTicket::insert([
+        ['id' => 1, 'title' => 'Mine', 'status' => 'draft'],
+        ['id' => 2, 'title' => 'Theirs', 'status' => 'posted'],
+        ['id' => 3, 'title' => 'Void', 'status' => 'void'],
+        ['id' => 4, 'title' => 'Closed', 'status' => 'closed'],
+    ]);
+
+    Gate::policy(BraTicket::class, BraTicketPolicy::class);
+
+    BraHost::$configure = null;
+    BraHost::$ran = [];
+
+    $this->actingAs(new BraUser(['id' => 1]));
+});
+
+afterEach(function () {
+    NotificationManager::reset();
+    Schema::dropIfExists('bra_tickets');
+});
+
+it('runs a bulk action authorized by a policy ability on the records it allows', function () {
+    [$sent] = braNotifications();
+
+    Livewire::test(BraHost::class)
+        ->call('toggleRecordSelection', '1')
+        ->call('toggleRecordSelection', '2')
+        ->call('executeBulkAction', 'purge');
+
+    expect(BraHost::$ran)->toBe(['purge' => [1]])
+        ->and($sent->getArrayCopy())->toContain('warning:'.trans_choice('wire-table::messages.bulk_records_skipped', 1, ['count' => 1]));
+});
+
+it('asks an authorizeUsing() callback with each record', function () {
+    Livewire::test(BraHost::class)
+        ->call('toggleRecordSelection', '1')
+        ->call('toggleRecordSelection', '2')
+        ->call('executeBulkAction', 'own');
+
+    expect(BraHost::$ran)->toBe(['own' => [1]]);
+});
+
+it('refuses a run whose every record is refused, and says so', function () {
+    [$sent] = braNotifications();
+
+    Livewire::test(BraHost::class)
+        ->call('toggleRecordSelection', '2')
+        ->callServerSide('executeBulkActionWithData', 'purge', []);
+
+    expect(BraHost::$ran)->toBe([])
+        ->and($sent->getArrayCopy())->toBe(['error:'.__('wire-table::messages.bulk_no_records_allowed')]);
+});
+
+it('asks the table for a delete on each record', function () {
+    BraHost::$configure = fn (Table $table) => $table->authorize();
+
+    Livewire::test(BraHost::class)
+        ->call('toggleRecordSelection', '1')
+        ->call('toggleRecordSelection', '2')
+        ->call('executeBulkAction', 'delete');
+
+    expect(BraTicket::pluck('id')->all())->toBe([2, 3, 4]);
+});
+
+it('leaves an inactive record that may not be selected out of an all-matching selection', function () {
+    BraHost::$configure = fn (Table $table) => $table->rowInactive(
+        fn (BraTicket $ticket) => $ticket->status === 'void',
+        fn (InactiveRow $row) => $row->selectable(false),
+    );
+
+    Livewire::test(BraHost::class)
+        ->call('selectAllMatchingRecords')
+        ->call('executeBulkAction', 'tag');
+
+    expect(BraHost::$ran)->toBe(['tag' => [1, 2, 4]]);
+});
+
+it('keeps a bulk edit off a record the table locks for editing', function () {
+    BraHost::$configure = fn (Table $table) => $table->rowInactive(fn (BraTicket $ticket) => $ticket->status === 'void');
+
+    Livewire::test(BraHost::class)
+        ->call('toggleRecordSelection', '1')
+        ->call('toggleRecordSelection', '3')
+        ->callServerSide('executeBulkActionWithData', 'bulkEdit', ['__change_title' => true, 'title' => 'Renamed']);
+
+    expect(BraTicket::find(1)->title)->toBe('Renamed')
+        ->and(BraTicket::find(3)->title)->toBe('Void');
+});
+
+it('keeps a bulk edit off a record the table refuses to update', function () {
+    BraHost::$configure = fn (Table $table) => $table->authorizeUpdate(fn (BraTicket $ticket) => $ticket->getKey() !== 2);
+
+    Livewire::test(BraHost::class)
+        ->call('toggleRecordSelection', '1')
+        ->call('toggleRecordSelection', '2')
+        ->callServerSide('executeBulkActionWithData', 'bulkEdit', ['__change_title' => true, 'title' => 'Renamed']);
+
+    expect(BraTicket::find(1)->title)->toBe('Renamed')
+        ->and(BraTicket::find(2)->title)->toBe('Theirs');
+});
+
+it('draws a bulk action whose ability is a question about each record', function () {
+    $table = Livewire::test(BraHost::class)->instance()->getTable();
+    $purge = collect($table->getBulkActions())->first(fn ($a) => $a->getName() === 'purge');
+
+    expect($purge->canExecute())->toBeTrue();
+});
+
+it('changes nothing for a bulk action and a table that authorize nothing', function () {
+    [$sent] = braNotifications();
+
+    Livewire::test(BraHost::class)
+        ->call('selectAllMatchingRecords')
+        ->call('executeBulkAction', 'tag');
+
+    expect(BraHost::$ran)->toBe(['tag' => [1, 2, 3, 4]])
+        ->and($sent->getArrayCopy())->toBe([]);
+});
+
+it('queues a bulk action with the keys of the records it allows, and nothing else', function () {
+    Queue::fake();
+
+    Livewire::test(BraHost::class)
+        ->call('toggleRecordSelection', '1')
+        ->call('toggleRecordSelection', '2')
+        ->call('executeBulkAction', 'later');
+
+    Queue::assertPushed(RunActionJob::class, fn (RunActionJob $job): bool => $job->actionName === 'later'
+        && array_map('intval', $job->recordKeys) === [1]);
+});

@@ -114,8 +114,10 @@ trait HasAuthorization
             return (bool) ($this->authorizeCallback)($user, $context);
         }
 
-        // Gate ability check
-        if ($this->gateAbility) {
+        // Gate ability check. A surface whose ability is a question about each
+        // record (a bulk action) leaves it to the per-record call when asked
+        // without one, rather than asking a policy about nothing.
+        if ($this->gateAbility && ($context !== null || $this->asksAbilityWithoutContext())) {
             return Gate::forUser($user)->allows($this->gateAbility, $context);
         }
 
@@ -124,6 +126,19 @@ trait HasAuthorization
             return Gate::forUser($user)->allows($this->permission);
         }
 
+        return true;
+    }
+
+    /**
+     * Whether `authorize($ability)` is asked when there is no context.
+     *
+     * True for every surface but one whose context is a set of records: a
+     * policy ability (`delete`) answers about a record, and asked about none it
+     * refuses everybody. Such a surface answers false and has its host ask the
+     * ability once per record instead.
+     */
+    protected function asksAbilityWithoutContext(): bool
+    {
         return true;
     }
 }

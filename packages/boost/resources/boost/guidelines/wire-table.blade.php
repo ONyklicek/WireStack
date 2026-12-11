@@ -377,6 +377,10 @@ browser sends:
   exercises — `DeleteAction` `delete`, `EditAction` `update`, `ViewAction` `view`, an action of your own via
   `->recordAbility('delete')`, a header action via `->recordAbility('create')`. It never filters rows; scope
   the query for that.
+- Bulk actions are authorized per record: `->authorize('delete')` / `permission()` / `authorizeUsing()` on a
+  `BulkAction`, the table's rule for its record ability, and the inactive-row locks (`selectable(false)`, and
+  the edit lock for an `update` action such as `BulkEditAction`) are asked of each selected record — "select
+  all matching" included. Refused records are left out and counted; a run with none left is refused.
 - Inline writes: a plain `->editable()` column honours `rowInactive()` too; `ToggleColumn`/`CheckboxColumn`
   store booleans only; a failed write is reported and the browser sees a generic "Save failed".
 

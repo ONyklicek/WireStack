@@ -190,7 +190,9 @@ anything is written. Records are saved one by one through Eloquent's `fill()`
 so casts, observers, the audit trail and `optimisticLock()` see an ordinary save.
 Where the model has a policy with an `update` method, a record it refuses is
 skipped and counted, never written; with no such policy every selected record is
-written. The success notification says how many changed and how many were left
+written. Before that, the table leaves out what it refuses itself: a record
+`rowInactive()` locks for editing, and one its `authorize()` / `authorizeUpdate()`
+refuses (see [Bulk actions run per record](#bulk-actions-run-per-record)). The success notification says how many changed and how many were left
 alone. The selection is the table's capped collection (`bulkMaxRecords()` above).
 
 ```php
@@ -429,6 +431,31 @@ whatever the browser sends:
   PHP calls them, the browser gets an unknown method. Wire them to a method of
   your own instead of `wire:click`. See
   [What the browser can call](../start/authorization.md#what-the-browser-can-call).
+
+### Bulk actions run per record
+
+A bulk action acts on records, so its authorization is asked of each one. The
+button is drawn without asking about any single record; when it runs, every
+selected record is asked in turn and the ones refused are left out:
+
+- the action's own `authorize()`, `permission()` and `authorizeUsing()`, with the
+  record — so `->authorize('delete')` asks the policy's `delete` for each record
+  instead of refusing everybody, as it did when it was asked about none;
+- the table's rule for the ability the action exercises — `delete` for
+  `DeleteBulkAction`, `update` for `BulkEditAction` — when the table asks one
+  ([Authorization](../start/authorization.md#table-policies));
+- the inactive-row locks — a row that may not be ticked, and for an action that
+  updates, a row locked for editing ([Inactive Records](inactive-records.md)).
+
+The callback receives only the records allowed. The user is told how many were
+left out, and a run with none left is refused with a message instead of running
+on nothing. A queued bulk action carries the keys of the allowed records only.
+
+```php
+BulkAction::make('purge')
+    ->authorize('delete')   // the policy's delete, per selected record
+    ->action(fn (Collection $records) => $records->each->delete());
+```
 
 ## Action Groups
 

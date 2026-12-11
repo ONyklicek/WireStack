@@ -17,6 +17,15 @@ All notable changes to the Wire ecosystem will be documented in this file.
   model without a policy, or a policy without the ability, refuses. A table that never called either changes
   nothing. `authorizeView()` hides the view action; it never filtered rows and still does not — the docs'
   example that used it to keep another tenant's rows out of the list now points at the query instead.
+- **Bulk actions are authorized per record.** They were asked once, about no record: `->authorize('delete')`
+  on a bulk action refused everybody, nothing filtered the selection per record, a "select all matching"
+  selection carried inactive rows that `selectable(false)` withholds, and `BulkEditAction` wrote rows the
+  table's edit lock refuses to inline editing. Now the button is drawn without asking about a single record,
+  and the run asks every selected record: the action's own `authorize()` / `permission()` /
+  `authorizeUsing()` with the record, the table's rule for the ability it exercises (`DeleteBulkAction`
+  `delete`, `BulkEditAction` `update`), the selection lock, and the edit lock for an action that updates.
+  The callback gets only the records allowed, the user is told how many were left out, and a run with none
+  left is refused with a message. A queued bulk action carries only the allowed keys.
 
 ## [2.11.13]
 

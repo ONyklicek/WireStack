@@ -29,7 +29,9 @@ use NyonCode\WireTable\Table;
  * trail and optimistic locking all see an ordinary save. A record the user may
  * not update — a policy with an `update` method that says no — is skipped and
  * counted, never written; the notification says how many were changed and how
- * many were not.
+ * many were not. Before it runs, the host has already left out what the table
+ * refuses itself — a record `rowInactive()` locks for editing, and one the
+ * table's `update` rule refuses — since its record ability is `update`.
  *
  * The selection arrives as the table's capped collection
  * ({@see Table::bulkMaxRecords()}).
@@ -47,6 +49,7 @@ class BulkEditAction extends BulkAction
     public function __construct(string $name = 'bulkEdit')
     {
         parent::__construct($name);
+        $this->recordAbility('update');
 
         $this->label(Trans::get('wire-table::messages.bulk_edit_label'))
             ->icon('pencil-square')

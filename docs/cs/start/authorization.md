@@ -79,10 +79,10 @@ serveru a pokaždé; skryté tlačítko nikdy není jedinou ochranou:
 |-----|----------------|--------------------|
 | Inline editace, její živá validace, tažení fill handle | `update` | Editor se vykreslí jen pro čtení; podvržený zápis je odmítnut a tažení řádek přeskočí |
 | Akce, která upravuje (`EditAction`) | `update` | Tlačítko se pro daný řádek nevykreslí; podvržené volání je odmítnuto |
-| Akce, která maže (`DeleteAction`) | `delete` | Totéž |
+| Akce, která maže (`DeleteAction`, `DeleteBulkAction`) | `delete` | Totéž; hromadná akce odmítnuté záznamy z běhu vynechá a řekne kolik |
 | Akce, která zobrazuje (`ViewAction`) | `view` | Totéž |
 | Akce, která vytváří | `create` | Tlačítko v hlavičce nebo v prázdném stavu se nevykreslí; podvržené volání je odmítnuto |
-| `RestoreAction`, `ForceDeleteAction` | `restore`, `forceDelete` | Totéž |
+| `RestoreAction`, `ForceDeleteAction` a jejich hromadná dvojčata | `restore`, `forceDelete` | Totéž |
 
 Selhává bezpečně: jakmile je `authorize()` zapnuté, model bez policy nebo
 policy, která danou ability nedeklaruje, odmítá. Tabulka, která nikdy nezavolá

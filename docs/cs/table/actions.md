@@ -188,7 +188,10 @@ selectu — jeho množinou voleb. Záznamy se ukládají jeden po druhém přes
 `fill()` v Eloquentu (platí `$fillable` / `$guarded` modelu), takže casty, observery,
 auditní stopa i `optimisticLock()` vidí obyčejné uložení. Když má model policy
 s metodou `update`, záznam, který odmítne, se přeskočí a započítá, nikdy nezapíše;
-bez takové policy se zapíše každý vybraný záznam. Oznámení o úspěchu řekne, kolik
+bez takové policy se zapíše každý vybraný záznam. Ještě předtím tabulka vynechá,
+co odmítá sama: záznam, který `rowInactive()` zamyká pro editaci, a záznam, který
+odmítne její `authorize()` / `authorizeUpdate()` (viz
+[Hromadné akce běží po záznamech](#hromadne-akce-bezi-po-zaznamech)). Oznámení o úspěchu řekne, kolik
 se změnilo a kolik zůstalo beze změny. Výběr je omezená kolekce tabulky
 (`bulkMaxRecords()` výše).
 
@@ -427,6 +430,31 @@ platí bez ohledu na to, co prohlížeč pošle:
   prohlížeč dostane neznámou metodu. Napojte je na vlastní metodu místo
   `wire:click`. Viz
   [Co smí volat prohlížeč](../start/authorization.md#co-smi-volat-prohlizec).
+
+### Hromadné akce běží po záznamech
+
+Hromadná akce pracuje se záznamy, a tak se její autorizace ptá každého z nich.
+Tlačítko se vykreslí bez otázky na jednotlivý záznam; když akce běží, zeptá se
+postupně každého vybraného záznamu a odmítnuté vynechá:
+
+- vlastní `authorize()`, `permission()` a `authorizeUsing()` akce, se záznamem —
+  takže `->authorize('delete')` se ptá policy `delete` pro každý záznam, místo
+  aby odmítla všechny, jako když se ptala na žádný;
+- pravidlo tabulky pro ability, kterou akce uplatňuje — `delete` u
+  `DeleteBulkAction`, `update` u `BulkEditAction` — když se ho tabulka ptá
+  ([Autorizace](../start/authorization.md#policies-tabulky));
+- zámky neaktivních řádků — řádek, který nejde zaškrtnout, a u akce, která
+  upravuje, řádek zamčený pro editaci ([Neaktivní záznamy](inactive-records.md)).
+
+Callback dostane jen povolené záznamy. Uživatel se dozví, kolik jich bylo
+vynecháno, a běh, ve kterém žádný nezbude, je odmítnut se zprávou, místo aby
+běžel nad ničím. Hromadná akce ve frontě nese jen klíče povolených záznamů.
+
+```php
+BulkAction::make('purge')
+    ->authorize('delete')   // policy delete, pro každý vybraný záznam
+    ->action(fn (Collection $records) => $records->each->delete());
+```
 
 ## Skupiny akcí
 
