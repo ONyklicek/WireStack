@@ -10,6 +10,8 @@ use NyonCode\WireCore\Core\Plugin\Contracts\HasConfiguration;
 use NyonCode\WireCore\Core\Plugin\Contracts\HasDependencies;
 use NyonCode\WireCore\Core\Plugin\Contracts\HasHookTarget;
 use NyonCode\WireCore\Core\Plugin\Contracts\Plugin;
+use NyonCode\WireCore\Core\Plugin\Support\CallableName;
+use NyonCode\WireCore\Core\Plugin\Support\HookContractGuard;
 use NyonCode\WireCore\Core\Query\Contracts\QueryPipe;
 use NyonCode\WireCore\Exceptions\PluginRegistrationException;
 use NyonCode\WireCore\Foundation\Enums\Hook;
@@ -38,6 +40,8 @@ final class PluginManager
 
     /** @var array<string, array<int, array{callback: callable, priority: int, expectsArray: bool, for: string|null, requestScoped: bool}>> */
     private array $hooks = [];
+
+    private ?HookContractGuard $contract = null;
 
     /**
      * Whether a hook registered now belongs to the request being served
@@ -419,8 +423,11 @@ final class PluginManager
     /**
      * Run a typed hook with a payload DTO.
      *
-     * Each callback receives the payload object and may return a modified instance.
-     * If a callback returns null or a non-object, the original payload continues.
+     * Each callback receives the payload object and returns it, or another
+     * instance of the same class, to pass on — or null (no return at all) to leave
+     * it unchanged. Anything else breaks the hook's contract: the payload passes
+     * on unchanged either way, and {@see HookContractGuard} decides whether that
+     * throws (`wire-core.hooks.strict`, default `app.debug`) or is logged.
      * Callbacks that type-hint an array parameter are skipped (they belong to runHook).
      *
      * @template T of object
@@ -457,6 +464,8 @@ final class PluginManager
             $result = ($hook['callback'])($payload);
             if ($result instanceof $payload) {
                 $payload = $result;
+            } elseif ($result !== null) {
+                ($this->contract ??= new HookContractGuard)->wrongReturn($name, $hook['callback'], $payload, $result);
             }
         }
 
@@ -474,19 +483,11 @@ final class PluginManager
             return;
         }
 
-        try {
-            $ref = new ReflectionFunction($callback(...));
-            $location = $ref->getFileName().':'.$ref->getStartLine();
-        } catch (\ReflectionException) {
-            // This whole method builds a debug log line. A callback reflection
-            // cannot see is worth saying "unknown" about; it is not worth
-            // turning a warning into a failure.
-            $location = 'unknown';
-        }
+        $listener = CallableName::of($callback);
 
         if (function_exists('logger')) {
-            logger()->debug("[WireCore] Hook '{$hook}' callback skipped in {$calledVia}(). "
-                ."Use {$correctMethod}() for this type hint. Registered at {$location}.");
+            logger()->debug("[WireCore] Hook '{$hook}' callback {$listener} skipped in {$calledVia}(). "
+                ."Use {$correctMethod}() for this type hint.");
         }
     }
 

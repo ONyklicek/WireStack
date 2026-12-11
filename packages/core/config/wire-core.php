@@ -383,6 +383,15 @@ return [
         // App\Wire\Plugins\ExamplePlugin::class,
     ],
 
+    'hooks' => [
+        // What happens when a typed hook listener returns something that is
+        // neither its payload nor null: true throws a HookContractException
+        // naming the listener, false logs a warning and passes the payload on
+        // unchanged. Null follows app.debug — loud while developing, quiet in
+        // production.
+        'strict' => env('WIRE_HOOKS_STRICT'),
+    ],
+
     'modals' => [
         'default_width' => 'md',
         'slide_over_width' => 'md',
