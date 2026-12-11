@@ -194,8 +194,18 @@ it('answers a stranger and an unknown slug with the same 404', function () {
     $this->get('/app/nobody/tr-invoices')->assertNotFound();
 });
 
-it('answers a guest who reached it without auth with a 404 too', function () {
+it('sends a guest to sign in before the tenant is even looked for', function () {
+    // The panel's `auth` comes with `Route::wire()`, whatever the group around it.
     trRoutes();
+
+    $this->getJson('/app/acme/tr-invoices')->assertUnauthorized();
+});
+
+it('answers a guest who reached it without auth with a 404 too', function () {
+    // The guard dropped on purpose: the tenant middleware still lets nobody in.
+    Route::middleware(['web', 'wire.tenant'])->prefix('app/{tenant}')->name('app.')
+        ->group(fn () => Route::wire('panel', without_middleware: ['auth']));
+    Route::getRoutes()->refreshNameLookups();
 
     $this->get('/app/acme/tr-invoices')->assertNotFound();
 });
@@ -370,6 +380,13 @@ it('refuses someone with no company, or shows the page the application named', f
     View::addLocation(sys_get_temp_dir());
 
     $this->get('/app')->assertOk()->assertSee('Register a company');
+});
+
+it('still asks a guest to sign in where the application dropped the guard', function () {
+    // The entry itself refuses nobody-signed-in, should `auth` be taken off on purpose.
+    Route::middleware(['web'])->group(fn () => Route::wire('tenant-entry', uri: 'app', to: 'app/{tenant}', without_middleware: ['auth']));
+
+    $this->getJson('/app')->assertUnauthorized();
 });
 
 it('asks a guest to sign in, and refuses a user model that knows no tenants', function () {

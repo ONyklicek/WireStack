@@ -6,6 +6,7 @@ namespace NyonCode\WireModuleTenants\Routing;
 
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Route as RouteFacade;
+use NyonCode\WireCore\Foundation\Routing\Contracts\GuardsRoutes;
 use NyonCode\WireCore\Foundation\Routing\Contracts\ProvidesRoutes;
 use NyonCode\WireModuleTenants\Http\Controllers\AcceptInvitationController;
 use NyonCode\WireModuleTenants\Livewire\RegisterTenant;
@@ -22,7 +23,7 @@ use NyonCode\WireModuleTenants\Livewire\RegisterTenant;
  * invitation e-mail links to `wire-module-tenants.invitations.accept`.
  * Everything else of the module is a page of the tenant zone.
  */
-final class TenantRoutes implements ProvidesRoutes
+final class TenantRoutes implements GuardsRoutes, ProvidesRoutes
 {
     public const REGISTER = 'wire-module-tenants.register';
 
@@ -37,7 +38,15 @@ final class TenantRoutes implements ProvidesRoutes
     {
         // The prefix the reserved slugs keep free, and a signed-in person — the
         // only one either screen is for.
-        return ['prefix' => 'tenants', 'middleware' => ['web', 'auth']];
+        return ['prefix' => 'tenants', 'middleware' => ['web', ...$this->requiredMiddleware()]];
+    }
+
+    public function requiredMiddleware(): array
+    {
+        // Registering a company and accepting an invitation are both for the
+        // person signed in — an invitation link followed by a guest is sent to
+        // sign in first, and comes back to it.
+        return ['auth'];
     }
 
     public function fixesNames(): bool

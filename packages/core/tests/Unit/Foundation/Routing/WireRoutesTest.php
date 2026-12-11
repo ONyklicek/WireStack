@@ -2,10 +2,13 @@
 
 declare(strict_types=1);
 
+use Illuminate\Auth\GenericUser;
+use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Routing\Route as RouteDefinition;
 use Illuminate\Routing\RouteCollection;
 use Illuminate\Support\Facades\Route;
 use NyonCode\WireCore\Exceptions\RouteRegistrationException;
+use NyonCode\WireCore\Foundation\Routing\Contracts\GuardsRoutes;
 use NyonCode\WireCore\Foundation\Routing\Contracts\ProvidesRoutes;
 use NyonCode\WireCore\Foundation\Routing\RouteGroups;
 use NyonCode\WireCore\Foundation\Routing\WireRoutes;
@@ -74,10 +77,46 @@ final class WrMailedRoutes implements ProvidesRoutes
     }
 }
 
+/** A group that carries its own guard, whoever places it and wherever. */
+final class WrGuardedRoutes implements GuardsRoutes, ProvidesRoutes
+{
+    /** @var list<string> */
+    public static array $required = ['auth'];
+
+    public static function key(): string
+    {
+        return 'guarded';
+    }
+
+    public function defaults(): array
+    {
+        return ['prefix' => 'back-office', 'middleware' => ['web', ...$this->requiredMiddleware()]];
+    }
+
+    public function requiredMiddleware(): array
+    {
+        return self::$required;
+    }
+
+    public function fixesNames(): bool
+    {
+        return false;
+    }
+
+    public function register(array $options): array
+    {
+        return [
+            'index' => Route::get('orders', fn () => 'list')->name('guarded.index'),
+            'show' => Route::get('orders/{order}', fn () => 'one')->name('guarded.show'),
+        ];
+    }
+}
+
 beforeEach(function () {
     Route::setRoutes(new RouteCollection);
     WrShopRoutes::$calls = [];
-    RouteGroups::instance()->register(WrShopRoutes::class, WrMailedRoutes::class);
+    WrGuardedRoutes::$required = ['auth'];
+    RouteGroups::instance()->register(WrShopRoutes::class, WrMailedRoutes::class, WrGuardedRoutes::class);
 });
 
 function wrConfigured(array $groups, array $defaults = []): void
@@ -222,4 +261,135 @@ it('keeps one group per key, the last registration winning', function () {
     expect($groups->all())->toBe(['shop' => WrShopRoutes::class])
         ->and($groups->has('shop'))->toBeTrue()
         ->and($groups->get('shop'))->toBeInstanceOf(WrShopRoutes::class);
+});
+
+/*
+ * A group's guard is the group's (GuardsRoutes): `Route::wire()` puts what the
+ * group requires on every route it registers, on both paths and inside any
+ * group, and only a `without_middleware` naming it takes it off.
+ */
+
+/** @return list<string> What the router actually runs for the route by this name. */
+function wrRuns(string $name): array
+{
+    Route::getRoutes()->refreshNameLookups();
+
+    return app('router')->gatherRouteMiddleware(Route::getRoutes()->getByName($name));
+}
+
+it('guards a group placed outside any group of the application s', function () {
+    $routes = Route::wire('guarded');
+    Route::getRoutes()->refreshNameLookups();
+
+    expect($routes['index']->middleware())->toBe(['auth'])
+        ->and($routes['show']->middleware())->toBe(['auth']);
+
+    $this->getJson('/orders')->assertUnauthorized();
+    $this->actingAs(new GenericUser(['id' => 1]))->getJson('/orders')->assertOk();
+});
+
+it('leaves a group that requires nothing as the application placed it', function () {
+    Route::wire('shop');
+
+    expect(Route::getRoutes()->getRoutes()[0]->middleware())->toBe([]);
+});
+
+it('runs auth once inside a group that already signs in', function () {
+    Route::middleware(['web', 'auth'])->group(fn () => Route::wire('guarded'));
+
+    expect(Route::getRoutes()->getRoutes()[0]->middleware())->toBe(['web', 'auth'])
+        ->and(array_count_values(wrRuns('guarded.index'))[Authenticate::class])->toBe(1);
+});
+
+it('signs in under the guard the group around it names, and no other', function () {
+    // `auth` beside `auth:admin` would ask for a sign-in under two guards at
+    // once, and lock out exactly the people the application let in.
+    Route::middleware(['web', 'auth:admin'])->group(fn () => Route::wire('guarded'));
+
+    expect(Route::getRoutes()->getRoutes()[0]->middleware())->toBe(['web', 'auth:admin'])
+        ->and(wrRuns('guarded.index'))->not->toContain(Authenticate::class);
+});
+
+it('counts auth inside a middleware group of the application s own', function () {
+    Route::middlewareGroup('wr-back-office', ['auth']);
+
+    Route::middleware('wr-back-office')->group(fn () => Route::wire('guarded'));
+
+    expect(Route::getRoutes()->getRoutes()[0]->middleware())->toBe(['wr-back-office']);
+});
+
+it('does not let one ability stand in for another', function () {
+    WrGuardedRoutes::$required = ['auth', 'can:orders.manage'];
+
+    Route::middleware(['auth', 'can:orders.view'])->group(fn () => Route::wire('guarded'));
+
+    expect(Route::getRoutes()->getRoutes()[0]->middleware())->toBe(['auth', 'can:orders.view', 'can:orders.manage']);
+});
+
+it('adds what nothing resolves, rather than guessing it is there', function () {
+    WrGuardedRoutes::$required = ['wr-not-an-alias'];
+
+    Route::middleware(['wr-also-not-an-alias'])->group(fn () => Route::wire('guarded'));
+
+    expect(Route::getRoutes()->getRoutes()[0]->middleware())->toBe(['wr-also-not-an-alias', 'wr-not-an-alias']);
+});
+
+it('drops the guard when the call names it', function () {
+    $routes = Route::wire('guarded', without_middleware: ['auth']);
+    Route::getRoutes()->refreshNameLookups();
+
+    expect($routes['index']->middleware())->toBe([])
+        ->and($routes['index']->excludedMiddleware())->toBe(['auth']);
+
+    $this->getJson('/orders')->assertOk();
+});
+
+it('drops the guard when the group around the call names it', function () {
+    Route::withoutMiddleware('auth')->group(fn () => Route::wire('guarded'));
+
+    expect(wrRuns('guarded.index'))->not->toContain(Authenticate::class);
+});
+
+it('drops the guard of one route alone', function () {
+    Route::wire('guarded', routes: ['index' => ['without_middleware' => ['auth']]]);
+
+    expect(wrRuns('guarded.index'))->not->toContain(Authenticate::class)
+        ->and(wrRuns('guarded.show'))->toContain(Authenticate::class);
+});
+
+it('drops a guard under another guard by its name', function () {
+    WrGuardedRoutes::$required = ['auth:admin'];
+
+    Route::wire('guarded', without_middleware: ['auth']);
+
+    expect(Route::getRoutes()->getRoutes()[0]->middleware())->toBe([]);
+});
+
+it('keeps the config path as it was for an entry that names nothing', function () {
+    wrConfigured(['guarded' => []]);
+
+    expect(Route::getRoutes()->getByName('guarded.index')->uri())->toBe('back-office/orders')
+        ->and(Route::getRoutes()->getByName('guarded.index')->middleware())->toBe(['web', 'auth']);
+});
+
+it('guards a config entry that names its middleware without the guard', function () {
+    wrConfigured(['guarded' => ['middleware' => ['web']]]);
+
+    expect(Route::getRoutes()->getByName('guarded.index')->middleware())->toBe(['web', 'auth']);
+});
+
+it('drops the guard from a config entry the same way', function () {
+    wrConfigured(['guarded' => ['middleware' => ['web'], 'without_middleware' => ['auth']]]);
+
+    expect(Route::getRoutes()->getByName('guarded.index')->middleware())->toBe(['web'])
+        ->and(wrRuns('guarded.index'))->not->toContain(Authenticate::class);
+});
+
+it('keeps the guard on a Livewire round trip from the page', function () {
+    // Livewire re-runs a page's persistent middleware on its updates, read off
+    // the route the page was opened on — Authenticate is one of them.
+    Route::wire('guarded');
+
+    expect(wrRuns('guarded.index'))->toContain(Authenticate::class)
+        ->and(Livewire\Livewire::getPersistentMiddleware())->toContain(Authenticate::class);
 });
