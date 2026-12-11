@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
 use NyonCode\WireCore\Core\Tenancy\Concerns\BelongsToTenant;
 use NyonCode\WireCore\Core\Tenancy\Tenancy;
+use NyonCode\WireCore\Core\Tenancy\TenantScope;
 use NyonCode\WireCore\Foundation\Support\AutoSwitch;
 use NyonCode\WireModuleMedia\Models\Media;
 use NyonCode\WirePanels\Contracts\HasTenants;
@@ -40,10 +41,42 @@ final class MediaTenancy
 
     private ?bool $migrated = null;
 
+    /** @var array<string, bool> whether each table carries the tenant column */
+    private array $columns = [];
+
     /** Whether the media tables are constrained to the current tenant right now. */
     public function scoped(): bool
     {
         return $this->tenancy()->enabled() && AutoSwitch::on(self::SWITCH, fn (): bool => $this->migrated());
+    }
+
+    /**
+     * Whether the library is scoped and there is no tenant to scope it to.
+     *
+     * The state of a library opened outside every tenant zone — the admin zone
+     * of an application whose tenants live elsewhere. The scope then answers
+     * nothing (the fail-safe) and a new file has no tenant to belong to, so the
+     * screens say so instead of drawing an empty library, and an upload is
+     * refused instead of failing on the attribution.
+     */
+    public function missingTenant(): bool
+    {
+        return $this->scoped() && $this->tenancy()->current() === null;
+    }
+
+    /**
+     * Whether this model's queries already answer for one tenant: it uses
+     * {@see BelongsToTenant}, and tenancy scopes it.
+     */
+    public function readsThroughScope(Model $model): bool
+    {
+        return $model::hasGlobalScope(TenantScope::class) && $this->tenancy()->scopes($model);
+    }
+
+    /** Whether this model's table carries the tenant column, asked once per table. */
+    public function hasTenantColumn(Model $model): bool
+    {
+        return $this->columns[$model->getTable()] ??= Schema::hasColumn($model->getTable(), $this->tenancy()->column());
     }
 
     /**

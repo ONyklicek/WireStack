@@ -14,6 +14,7 @@ use NyonCode\WireCore\Foundation\Routing\RouteGroups;
 use NyonCode\WireCore\Foundation\Setup\RoutesFile;
 use NyonCode\WireCore\Foundation\Setup\SetupRegistry;
 use NyonCode\WireCore\Foundation\View\PageChrome;
+use NyonCode\WireModuleMedia\Console\AssignTenantCommand;
 use NyonCode\WireModuleMedia\Console\MakeThumbnailsCommand;
 use NyonCode\WireModuleMedia\Console\SyncUsageCommand;
 use NyonCode\WireModuleMedia\Contracts\MakesThumbnails;
@@ -71,7 +72,7 @@ class WireModuleMediaServiceProvider extends PackageServiceProvider
                 $this->app->booting(static fn () => MediaRoutes::placeByDefault(RoutesFile::forApplication()));
             })
             ->hasViews()
-            ->hasCommands([MakeThumbnailsCommand::class, SyncUsageCommand::class])
+            ->hasCommands([MakeThumbnailsCommand::class, SyncUsageCommand::class, AssignTenantCommand::class])
             ->bootedPackage(function (): void {
                 // The picker, addressable by name so a Blade file can mount it
                 // without importing a class from a package it does not require.
