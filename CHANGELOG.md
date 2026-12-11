@@ -29,6 +29,14 @@ All notable changes to the Wire ecosystem will be documented in this file.
   a striped table it took another row's stripe, and on a keyboard grid the first row could lose the grid's
   only tab stop until the next full render. The cell now sends the position its row is drawn at, and the
   row is drawn there.
+### Security
+
+- **wire-boost requires `laravel/mcp` `^1.2.1`.** The `^0.8` constraint allowed only releases with published
+  security advisories (among them an SSRF through followed redirects), and Composer now refuses to install
+  those, so wire-boost could not be resolved at all. 1.2.1 is the first release clear of every one of them.
+  The MCP server, its tools and its resources are unchanged: clients that still open with `initialize` keep
+  working, and clients on the 2026-07-28 protocol revision are served too. The monorepo's development
+  `laravel/boost` moves to `^2.9`, the first line that accepts `laravel/mcp` 1.x.
 
 ## [2.11.13]
 
