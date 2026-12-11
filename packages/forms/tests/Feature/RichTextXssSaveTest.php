@@ -260,7 +260,8 @@ it('leaves a stored builder item whose block is no longer declared as stored on 
 
     $blocks = Livewire::test(RichTextXssNestedHost::class, ['id' => $page->id])->get('data.blocks');
 
-    expect(array_values($blocks)[0])->toBe(['type' => 'removed', 'data' => ['body' => '<p>gone</p>']]);
+    // toEqual: a MySQL JSON column hands the item's keys back as data, type.
+    expect(array_values($blocks)[0])->toEqual(['type' => 'removed', 'data' => ['body' => '<p>gone</p>']]);
 });
 
 it('keeps a builder item, type and data, through a save', function () {
