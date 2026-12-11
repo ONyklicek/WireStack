@@ -25,6 +25,10 @@ use NyonCode\WireForms\Forms\WithForms;
  * that sends values for them anyway does not get them written. And a row key
  * that is not a plain path segment is refused before anything is validated at
  * an address the data does not live at.
+ *
+ * What was written is compared with toEqual, not toBe: a MySQL JSON column
+ * hands an object's keys back in its own order (shortest first), and the order
+ * of the keys inside a row means nothing — the schema decides how it is drawn.
  */
 
 class RrwPlan extends Model
@@ -145,7 +149,7 @@ it('does not write a value sent for a field its row hides', function () {
         ->call('save')
         ->assertHasNoErrors();
 
-    expect(RrwPlan::query()->find(1)->items)->toBe([
+    expect(RrwPlan::query()->find(1)->items)->toEqual([
         ['category' => 'fruit'],
         ['category' => 'veg', 'origin' => 'CZ'],
     ]);
@@ -160,7 +164,7 @@ it('does not write the rows of a nested repeater its row hides', function () {
         ->call('save')
         ->assertHasNoErrors();
 
-    expect(RrwPlan::query()->find(1)->orders)->toBe([
+    expect(RrwPlan::query()->find(1)->orders)->toEqual([
         ['kind' => 'pickup'],
         ['kind' => 'parcel', 'parcels' => [['weight' => '2']]],
     ]);
@@ -195,7 +199,7 @@ it('never writes a key no field in the row declares', function () {
         ->assertHasNoErrors();
 
     expect((bool) RrwStop::query()->find(1)->is_paid)->toBeFalse()
-        ->and(RrwPlan::query()->find(1)->items)->toBe([['category' => 'veg', 'origin' => 'CZ']]);
+        ->and(RrwPlan::query()->find(1)->items)->toEqual([['category' => 'veg', 'origin' => 'CZ']]);
 });
 
 it('refuses rows under a key that is not a plain path segment', function (string $key) {
@@ -213,7 +217,7 @@ it('accepts rows under a plain key an application filled them with', function ()
         ->call('save')
         ->assertHasNoErrors();
 
-    expect(RrwPlan::query()->find(1)->items)->toBe(['9b1d-4c2e_x' => ['category' => 'veg', 'origin' => 'CZ']]);
+    expect(RrwPlan::query()->find(1)->items)->toEqual(['9b1d-4c2e_x' => ['category' => 'veg', 'origin' => 'CZ']]);
 });
 
 class RrwBuilderHost extends Component
@@ -379,7 +383,7 @@ it('does not write a Builder block child its row hides or does not store', funct
         ->call('save')
         ->assertHasNoErrors();
 
-    expect(array_column(RrwPlan::query()->find(1)->content, 'data'))->toBe([
+    expect(array_column(RrwPlan::query()->find(1)->content, 'data'))->toEqual([
         ['style' => 'plain'],
         ['style' => 'quote', 'credit' => 'Eva'],
     ]);
@@ -395,7 +399,7 @@ it('writes a Builder row only through the fields its own block declares', functi
         ->call('save')
         ->assertHasNoErrors();
 
-    expect(array_column(RrwPlan::query()->find(1)->content, 'data'))->toBe([
+    expect(array_column(RrwPlan::query()->find(1)->content, 'data'))->toEqual([
         ['style' => 'plain'],
         ['url' => 'https://a.test'],
     ]);
