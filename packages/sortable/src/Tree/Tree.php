@@ -220,7 +220,15 @@ final class Tree
             $query = ($this->query)($query) ?? $query;
         }
 
-        return $query->orderBy($this->getOrderColumn())->orderBy($query->getModel()->getKeyName());
+        // A row without a position sorts first on every database: PostgreSQL
+        // puts NULL last where SQLite and MySQL put it first, and the order a
+        // sibling list is read in is the order a repair numbers it in.
+        $column = $query->getQuery()->getGrammar()->wrap($query->qualifyColumn($this->getOrderColumn()));
+
+        return $query
+            ->orderByRaw("case when {$column} is null then 0 else 1 end")
+            ->orderBy($this->getOrderColumn())
+            ->orderBy($query->getModel()->getKeyName());
     }
 
     /** The shape of the tree as it stands: one query, keys and parents only. */
