@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace NyonCode\WireModuleMedia\Actions;
 
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use League\Flysystem\FilesystemException;
+use NyonCode\WireModuleMedia\Exceptions\MediaException;
 use NyonCode\WireModuleMedia\Models\Media;
 use NyonCode\WireModuleMedia\Models\MediaFolder;
+use NyonCode\WireModuleMedia\Support\DiskFiles;
 use NyonCode\WireModuleMedia\Support\MediaAccess;
 use NyonCode\WireModuleMedia\Support\StoredFileFacts;
 use NyonCode\WireModuleMedia\Support\Thumbnails;
@@ -43,6 +46,8 @@ use Throwable;
  */
 final readonly class StoreUpload
 {
+    public function __construct(private DiskFiles $files = new DiskFiles) {}
+
     /**
      * Store one upload, or answer null when the disk would not take it.
      *
@@ -71,7 +76,9 @@ final readonly class StoreUpload
             return null;
         }
 
-        return $this->record($disk, $path, $upload->getClientOriginalName(), $folder, $duplicate);
+        // The upload's own temporary file is the same bytes, and reading them
+        // there spares a remote disk the round trip.
+        return $this->record($disk, $path, $upload->getClientOriginalName(), $folder, $duplicate, $upload->getRealPath() ?: null);
     }
 
     /**
@@ -81,15 +88,24 @@ final readonly class StoreUpload
      * resource's create page has its file stored by `FileUpload` and comes in
      * here, so its rows are hashed, measured, de-duplicated and thumbnailed
      * exactly like the drop zone's.
+     *
+     * On any disk: the bytes are hashed and measured from `$local` when the
+     * caller has them on this server, and otherwise from a copy read through
+     * the disk's stream — never from `Storage::path()`, which on S3 names
+     * nothing.
      */
-    public function record(string $disk, string $path, string $name, ?MediaFolder $folder = null, ?bool &$duplicate = null): Media
+    public function record(string $disk, string $path, string $name, ?MediaFolder $folder = null, ?bool &$duplicate = null, ?string $local = null): Media
     {
         $duplicate = false;
         $storage = Storage::disk($disk);
 
         UploadLimits::checkStored($storage, $path);
 
-        $checksum = StoredFileFacts::checksum($storage->path($path));
+        // Asked rather than assumed: the create page hands in whatever path its
+        // field dehydrated to, and a disk that lost the file must not throw here.
+        $exists = $path !== '' && $storage->exists($path);
+
+        [$checksum, $width, $height] = $exists ? $this->facts($storage, $path, $local) : [null, null, null];
 
         if ($checksum !== null) {
             $existing = $this->existingCopy($checksum);
@@ -105,12 +121,6 @@ final readonly class StoreUpload
                 return $existing;
             }
         }
-
-        [$width, $height] = StoredFileFacts::dimensions($storage->path($path));
-
-        // Asked rather than assumed: the create page hands in whatever path its
-        // field dehydrated to, and a disk that lost the file must not throw here.
-        $exists = $path !== '' && $storage->exists($path);
 
         try {
             $media = Media::create([
@@ -140,6 +150,29 @@ final readonly class StoreUpload
         Thumbnails::make($media);
 
         return $media;
+    }
+
+    /**
+     * The checksum and the dimensions, read from a local copy of the bytes.
+     *
+     * A disk that cannot hand them over answers nulls rather than failing the
+     * upload: both facts are conveniences — duplicate detection and a layout
+     * that does not reflow — and the file itself is already stored.
+     *
+     * @return array{0: string|null, 1: int|null, 2: int|null}
+     */
+    private function facts(Filesystem $storage, string $path, ?string $local): array
+    {
+        try {
+            return $this->files->withLocalCopy($storage, $path, static fn (string $source): array => [
+                StoredFileFacts::checksum($source),
+                ...StoredFileFacts::dimensions($source),
+            ], $local);
+        } catch (FilesystemException|MediaException $e) {
+            report($e);
+
+            return [null, null, null];
+        }
     }
 
     /**
