@@ -30,7 +30,8 @@ palette find the area without being told.
 - **A module's screens are a route group the application places, never routed by its provider**:
   `Route::wire('auth-codes')` for the code flows, `Route::wire('tenants')` for company registration and
   invitations, beside `Route::wire('panel')` — in `routes/web.php` inside the application's own group, or as an
-  entry of `wire-core.routes.groups`. Middleware, `can:`, prefix and domain come from that group or entry; the
+  entry of `wire-core.routes.groups`. Middleware, `can:`, prefix and domain come from that group or entry — except the
+  `auth` a guarded group (`tenants`, `media`) requires, which `Route::wire()` adds itself and only `without_middleware` drops; the
   call returns its routes keyed for one screen alone (`Route::wire('tenants')['register']->middleware('can:tenants.create')`,
   or `'routes' => ['register' => ['can' => …]]` in config). Never put these in a `Route::name()` group — mails
   link to their names and it throws. A screen that 404s: check that something places its group. A module

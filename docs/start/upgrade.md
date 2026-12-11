@@ -62,6 +62,29 @@ Confirm your app meets these before upgrading.
 
 ---
 
+## A route group's guard comes with it (2.12)
+
+`Route::wire()` now puts a group's required middleware on every route it
+registers — `auth` for `panel`, `zones`, `tenant-entry` and `tenants`,
+`wire-module-media.route.middleware` without `web` for `media` — in a route file
+and from config alike ([the group's own guard](../panels/routing.md#the-groups-own-guard)).
+An application that placed these inside its own `auth` group sees no change.
+
+One place needs a line: a group you meant to be public. Leaving `auth` out of the
+middleware list no longer opens it; naming it in `without_middleware` does:
+
+```php
+// config/wire-core.php
+'kiosk' => ['uses' => 'panel', 'middleware' => ['web']],                                    // [tl! --]
+'kiosk' => ['uses' => 'panel', 'middleware' => ['web'], 'without_middleware' => ['auth']],  // [tl! ++]
+
+// routes/web.php
+Route::middleware('web')->group(fn () => Route::wire('panel', zone: 'kiosk'));                                     // [tl! --]
+Route::middleware('web')->group(fn () => Route::wire('panel', zone: 'kiosk', without_middleware: ['auth']));       // [tl! ++]
+```
+
+---
+
 ## Names deprecated in 2.11, removed in 3.0 (2.11)
 
 Nothing here breaks on upgrade. Each old name still works, delegates to the new one and raises a PHP

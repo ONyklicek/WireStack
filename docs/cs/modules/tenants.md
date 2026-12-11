@@ -66,6 +66,13 @@ s `name()` se odmítne, protože e-mail s pozvánkou na tyhle routy odkazuje jej
 jmény. Bez té skupiny žádná obrazovka registrace není a stránka pro někoho bez
 firmy žádnou nenabídne.
 
+Obě obrazovky jsou pro přihlášeného a skupina to říká sama:
+`Route::wire('tenants')` na ně dá `auth`, ať je umístěná kdekoli — host, který
+otevře pozvánku, se nejdřív přihlásí a vrátí se k ní. Její prefix `tenants/` se
+takhle nenese: holé volání odpovídá na `/register`, vedle Fortifyho vlastní, takže
+`prefix()` kolem něj nechte
+([vlastní stráž skupiny](../panels/routing.md#vlastni-straz-skupiny)).
+
 Druhá dvojice jsou dva resource modulu `tenants`, takže se objeví všude, kde je
 tenantová zóna aplikace routuje — `Route::wire('panel', tenant: 'path')`, nebo
 seznam `only` zóny, který jmenuje `company` a `members` — a jen tam: v zóně bez

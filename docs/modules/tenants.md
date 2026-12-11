@@ -68,6 +68,13 @@ with a `name()` is refused, because the invitation e-mail links to these routes
 by their names. Without the group there is no registration screen, and the page
 for somebody in no company offers none.
 
+Both screens are for somebody signed in, and the group says so itself:
+`Route::wire('tenants')` puts `auth` on them wherever it is placed — a guest
+following an invitation signs in first and comes back to it. Its `tenants/`
+prefix is not carried the same way: a bare call answers `/register`, beside
+Fortify's own, so keep the `prefix()` around it
+([the group's own guard](../panels/routing.md#the-groups-own-guard)).
+
 The second pair are two resources of the `tenants` module, so they appear wherever
 the application's tenant zone routes them — `Route::wire('panel', tenant: 'path')`,
 or a zone's `only` list naming `company` and `members` — and only there: in a zone
