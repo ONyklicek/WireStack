@@ -27,8 +27,9 @@ use NyonCode\WireTable\Table;
  *
  * Records are saved one by one through Eloquent, so casts, observers, the audit
  * trail and optimistic locking all see an ordinary save. A record the user may
- * not update — a policy with an `update` method that says no — is skipped and
- * counted, never written; the notification says how many were changed and how
+ * not update — the table's `authorize()` / `authorizeUpdate()` rule when the
+ * table asks one, else a policy with an `update` method that says no — is
+ * skipped and counted, never written; the notification says how many were changed and how
  * many were not. Before it runs, the host has already left out what the table
  * refuses itself — a record `rowInactive()` locks for editing, and one the
  * table's `update` rule refuses — since its record ability is `update`.
@@ -188,7 +189,7 @@ class BulkEditAction extends BulkAction
         $this->validateChanges($changes);
 
         foreach ($records as $record) {
-            if (! $record instanceof Model || ! self::mayUpdate($record)) {
+            if (! $record instanceof Model || ! $this->mayUpdate($record)) {
                 $skipped++;
 
                 continue;
@@ -211,9 +212,18 @@ class BulkEditAction extends BulkAction
         return ['updated' => $updated, 'skipped' => $skipped];
     }
 
-    /** Asked only where a policy answers `update`: no policy, no opinion. */
-    private static function mayUpdate(Model $record): bool
+    /**
+     * The table's `update` answer when the table asks one — its override has
+     * the last word over the policy, as everywhere else the table writes a
+     * record. Otherwise the policy's, asked only where a policy answers
+     * `update`: no policy, no opinion.
+     */
+    private function mayUpdate(Model $record): bool
     {
+        if ($this->recordAuthority?->authorizesRecordAbility('update')) {
+            return $this->recordAuthority->allowsRecordAbility('update', $record);
+        }
+
         $policy = Gate::getPolicyFor($record);
 
         if ($policy === null || ! method_exists($policy, 'update')) {

@@ -29,4 +29,11 @@ interface AuthorizesRecordAbilities
      * call that has the record, answering true here.
      */
     public function allowsRecordAbility(string $ability, ?Model $record = null): bool;
+
+    /**
+     * Whether this host answers `$ability` itself — it asks a policy, or has a
+     * rule of its own for it — rather than allowing it outright. A surface with
+     * a check of its own for the ability defers to the host only when it does.
+     */
+    public function authorizesRecordAbility(string $ability): bool;
 }

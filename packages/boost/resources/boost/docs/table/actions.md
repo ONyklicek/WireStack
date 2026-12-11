@@ -192,7 +192,10 @@ Where the model has a policy with an `update` method, a record it refuses is
 skipped and counted, never written; with no such policy every selected record is
 written. Before that, the table leaves out what it refuses itself: a record
 `rowInactive()` locks for editing, and one its `authorize()` / `authorizeUpdate()`
-refuses (see [Bulk actions run per record](#bulk-actions-run-per-record)). The success notification says how many changed and how many were left
+refuses (see [Bulk actions run per record](#bulk-actions-run-per-record)). When
+the table asks `update` itself, its answer is the one the write keeps: an
+`authorizeUpdate()` that allows a record writes it even where the policy would
+not. The success notification says how many changed and how many were left
 alone. The selection is the table's capped collection (`bulkMaxRecords()` above).
 
 ```php

@@ -191,7 +191,9 @@ s metodou `update`, záznam, který odmítne, se přeskočí a započítá, nikd
 bez takové policy se zapíše každý vybraný záznam. Ještě předtím tabulka vynechá,
 co odmítá sama: záznam, který `rowInactive()` zamyká pro editaci, a záznam, který
 odmítne její `authorize()` / `authorizeUpdate()` (viz
-[Hromadné akce běží po záznamech](#hromadne-akce-bezi-po-zaznamech)). Oznámení o úspěchu řekne, kolik
+[Hromadné akce běží po záznamech](#hromadne-akce-bezi-po-zaznamech)). Když se tabulka
+na `update` ptá sama, zápis se řídí její odpovědí: `authorizeUpdate()`, které
+záznam povolí, ho zapíše i tam, kde by ho policy odmítla. Oznámení o úspěchu řekne, kolik
 se změnilo a kolik zůstalo beze změny. Výběr je omezená kolekce tabulky
 (`bulkMaxRecords()` výše).
 

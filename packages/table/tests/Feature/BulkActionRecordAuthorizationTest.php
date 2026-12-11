@@ -270,6 +270,18 @@ it('keeps a bulk edit off a record the table refuses to update', function () {
         ->and(BraTicket::find(2)->title)->toBe('Theirs');
 });
 
+it('writes a bulk edit to a record the table update override allows over the policy', function () {
+    BraHost::$configure = fn (Table $table) => $table->authorize()->authorizeUpdate(fn (BraTicket $ticket) => true);
+
+    Livewire::test(BraHost::class)
+        ->call('toggleRecordSelection', '1')
+        ->call('toggleRecordSelection', '4')
+        ->callServerSide('executeBulkActionWithData', 'bulkEdit', ['__change_title' => true, 'title' => 'Renamed']);
+
+    expect(BraTicket::find(1)->title)->toBe('Renamed')
+        ->and(BraTicket::find(4)->title)->toBe('Renamed');
+});
+
 it('draws a bulk action whose ability is a question about each record', function () {
     $table = Livewire::test(BraHost::class)->instance()->getTable();
     $purge = collect($table->getBulkActions())->first(fn ($a) => $a->getName() === 'purge');
