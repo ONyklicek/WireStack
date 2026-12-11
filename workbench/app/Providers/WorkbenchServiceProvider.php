@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Workbench\App\Providers;
 
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
+use Illuminate\Contracts\Http\Kernel as KernelContract;
+use Illuminate\Foundation\Http\Kernel as HttpKernel;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -27,6 +30,7 @@ use Throwable;
 use Workbench\App\Actions\Fortify\CreateNewUser;
 use Workbench\App\Actions\Fortify\ResetUserPassword;
 use Workbench\App\Clusters\Setup;
+use Workbench\App\Http\Middleware\SignInDemoUser;
 use Workbench\App\Livewire\Dashboards\ShowOverview;
 use Workbench\App\Livewire\Pages\Setup\Appearance;
 use Workbench\App\Livewire\Pages\Setup\General;
@@ -248,6 +252,18 @@ class WorkbenchServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // The demo signs its visitor in by middleware, and the panel's own `auth`
+        // (which Route::wire() puts on every page route) must run after that, not
+        // before it. Laravel sorts Authenticate ahead of anything in its priority
+        // list that a group named earlier — SubstituteBindings, part of `web` —
+        // so a demo sign-in outside the list ends up behind the guard. In the
+        // list, just before the guard: after the session it writes to.
+        $kernel = $this->app->make(KernelContract::class);
+
+        if ($kernel instanceof HttpKernel) {
+            $kernel->addToMiddlewarePriorityBefore(AuthenticatesRequests::class, SignInDemoUser::class);
+        }
+
         // A slow inline write, on demand, for the drivers that leave a page
         // while a write is on the server (verify-cell-write-leave.mjs). A file
         // rather than a header or a cookie: the cell's request is Livewire's,
