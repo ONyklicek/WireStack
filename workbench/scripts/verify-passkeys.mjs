@@ -125,6 +125,14 @@ try {
   `);
   await waitFor(`window.__signedOut === true`, { timeout: 10000 });
 
+  // The screen signs in by itself: it opens the autofill ceremony on load, and
+  // a virtual authenticator that answers presence on its own completes it at
+  // once — the page was on /home before the checks below could read /login,
+  // whenever the runner was quick enough (CI, intermittently; any machine,
+  // given a pause). So the authenticator holds the ceremony until the screen
+  // has been looked at, the way a person would before touching the sensor.
+  await page('WebAuthn.setAutomaticPresenceSimulation', { authenticatorId, enabled: false });
+
   await eval_(`window.location.href = ${JSON.stringify(`${origin}/login`)}`);
   await waitFor(`window.location.pathname === '/login' && !! document.querySelector('[data-testid="auth-passkey-button"]')`, { timeout: 12000 });
   await waitFor(`!! window.Alpine`, 8000);
@@ -144,6 +152,8 @@ try {
     (document.querySelector('input[name="email"]')?.getAttribute('autocomplete') ?? '').includes('webauthn')
   `));
   await shot('03-login-offer');
+
+  await page('WebAuthn.setAutomaticPresenceSimulation', { authenticatorId, enabled: true });
 
   // Click only if the screen is still there. With a resident credential on a
   // platform authenticator, the browser's own credential dropdown can complete
