@@ -6,6 +6,7 @@ namespace NyonCode\WireTable\Support;
 
 use NyonCode\WireTable\Concerns\InteractsWithRecordDisabledState;
 use NyonCode\WireTable\Exceptions\TableConfigurationException;
+use NyonCode\WireTable\Services\BulkActionRecords;
 
 /**
  * What an *inactive* record looks like and what it still permits — the single
@@ -201,7 +202,7 @@ final class InactiveRow
      * skips the row and a forged toggle is refused. A **"select all matching"**
      * selection is a query rather than a list (see `Table::bulkMaxRecords()`), so
      * the lock is applied again when a bulk action runs: the record is left out
-     * of the run and counted ({@see \NyonCode\WireTable\Services\BulkActionRecords}).
+     * of the run and counted ({@see BulkActionRecords}).
      */
     public function selectable(bool $allowed = true): static
     {
