@@ -171,3 +171,4 @@ implements the three methods itself:
 - [Routing](routing.md) — zones, route names and `url()`
 - [Navigation](navigation.md) — the menu whose links now carry the tenant
 - [Companies](../modules/tenants.md) — registering a company, and inviting and managing its members
+- [Media § Tenancy](../modules/media.md#tenancy) — the media library, scoped per company, and its file route outside the zone

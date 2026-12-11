@@ -398,7 +398,9 @@ class Invoice extends Model
 ```
 
 Zapíná se pro každý model zvlášť, protože framework nemůže vědět, které z vašich tabulek tenant
-vlastní, a hádat by znamenalo hádat, kdo co smí vidět.
+vlastní, a hádat by znamenalo hádat, kdo co smí vidět. Vlastní tabulky modulu si
+označuje modul sám: soubory a složky knihovny médií jsou tenantem vlastněné
+právě takto ([Média § Tenancy](../modules/media.md#tenancy)).
 
 ### Vstup do tenanta
 

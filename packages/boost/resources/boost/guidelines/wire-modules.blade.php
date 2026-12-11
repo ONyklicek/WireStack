@@ -44,6 +44,16 @@ palette find the area without being told.
   MIME types) is checked against the name, the claimed type and the sniffed bytes, whatever `accepts` says, with the
   `refused_type` message. Never empty it unless the files are served from another origin. Dedup only reuses a row
   the uploader may `view`; the detail panel, rename and picker ask `view` per file.
+- **Media is tenant-owned under tenancy**: `Media` and `MediaFolder` use core's `BelongsToTenant`, switched by
+  `wire-module-media.tenancy` (`WIRE_MEDIA_TENANCY`: `auto` = once the migrated `tenant_id` exists, `true`, `false` =
+  shared library), read only while `wire-core.tenancy.enabled`. The file route stays outside the zone and serves a
+  file only to a `HasTenants` member of its tenant (else 404); `HasMedia` skips keys the tenant cannot see; the
+  `thumbnails`/`usage` commands run per tenant (`--tenant=`). Never query media with `withoutGlobalScopes()` to
+  "fix" an empty library — enter the tenant (`Tenancy::runAs()`), or give rows without one a tenant with
+  `wire-module-media:assign-tenant` (by the records using each file, then `--tenant=`; a file used across tenants
+  is reported, never assigned; `--dry-run` prints the plan). Outside every tenant zone a scoped library renders a
+  "belongs to a tenant" notice (`media-no-tenant`, `media-field-no-tenant`) and refuses uploads with a validation
+  error before storing anything — place it in a tenant zone or set `WIRE_MEDIA_TENANCY=false`.
 - **Fortify owns the security, `wire-module-auth` owns the screens.** Anything Fortify has an answer for
   stays Fortify's. One-time codes are the only authentication this stack owns: four switches under
   `wire-module-auth.codes`, all off by default, each routed by the `auth-codes` group only while on.

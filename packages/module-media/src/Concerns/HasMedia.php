@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use NyonCode\WireModuleMedia\Models\Media;
+use NyonCode\WireModuleMedia\Support\MediaTenancy;
 
 /**
  * Files attached to a record: `use HasMedia;` on any model.
@@ -83,7 +84,10 @@ trait HasMedia
     {
         $id = $media instanceof Media ? (int) $media->getKey() : $media;
 
-        if ($this->allMedia()->wherePivot('collection', $collection)->whereKey($id)->exists()) {
+        // Another tenant's file is not one this record can use, and a link to
+        // it would list this record among that file's uses on their screen.
+        if (app(MediaTenancy::class)->visible([$id]) === []
+            || $this->allMedia()->wherePivot('collection', $collection)->whereKey($id)->exists()) {
             return $this;
         }
 
@@ -107,9 +111,11 @@ trait HasMedia
     {
         $this->allMedia()->wherePivot('collection', $collection)->detach();
 
-        foreach (array_values($media) as $index => $item) {
-            $id = $item instanceof Media ? (int) $item->getKey() : (int) $item;
+        $ids = array_map(static fn (mixed $item): int => $item instanceof Media ? (int) $item->getKey() : (int) $item, array_values($media));
 
+        // Only what the current tenant may use: the ids come from a browser or
+        // from written content, and either can name another tenant's file.
+        foreach (app(MediaTenancy::class)->visible($ids) as $index => $id) {
             $this->allMedia()->attach($id, ['collection' => $collection, 'sort' => $index]);
         }
 

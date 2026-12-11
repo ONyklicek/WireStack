@@ -65,6 +65,8 @@ the other one is behind a warning that names what it will break. See
     'queue' => false,               // true, or a queue name, where a worker is actually running
 ],
 
+'tenancy' => 'auto',                // read only while wire-core tenancy is on; see Tenancy below
+
 'navigation' => [
     'group' => 'content',
     'label' => null,                // null uses the module's own group heading
@@ -74,8 +76,9 @@ the other one is behind a warning that names what it will break. See
 ```
 
 Each block has a section of its own below: [Private Files and Who May See
-Them](#private-files-and-who-may-see-them) for the route, and
-[Thumbnails](#thumbnails) for the sizes and the queue. Three keys have no section
+Them](#private-files-and-who-may-see-them) for the route,
+[Tenancy](#tenancy) for `tenancy`, and [Thumbnails](#thumbnails) for the sizes
+and the queue. Three keys have no section
 because there is nothing more to them than the line above:
 
 - **`accepts` and `max_size`** are the library's own upload rules. `accepts`
@@ -91,7 +94,9 @@ because there is nothing more to them than the line above:
   arrived with, the type the browser claimed **and** the type its bytes turn out
   to be, so a page renamed `photo.png` is still refused. A refused upload fails
   with `wire-module-media::messages.refused_type`, and a file a form field had
-  already stored is deleted rather than left on the disk. Empty the list only for
+  already stored in that request is deleted rather than left on the disk. A path
+  is never deleted because a form's state named it: the create page takes only a
+  fresh upload, and refuses a path the client wrote. Empty the list only for
   a library that serves its files from another origin, or only through the
   download route.
 - **`table` and `folders_table`** name where rows live, for an application that
@@ -280,6 +285,127 @@ ability nobody defined, so asking it unconditionally would have locked every
 existing library out of its own files the moment it upgraded. Not writing a
 policy is how an application says "this is not access-controlled", and that is
 taken at face value.
+
+## Tenancy
+
+With [tenancy](../start/authorization.md#multi-tenancy) on, every file and
+folder belongs to the company it was created in. Nothing is written for it in
+your application: the module's own models use `BelongsToTenant`, so the scope
+is wire-core's, the one your own tenant-owned models have.
+
+**What it covers.** Every way into the library answers for the current tenant
+only, because every one of them is an Eloquent query on those models:
+
+- the library screen, its search, its folder tree and every action that takes a
+  file's key — opening it, editing, renaming, moving, deleting;
+- the picker, and what `MediaField` draws and saves;
+- the de-duplication on upload: the same bytes uploaded in two companies are two
+  rows, never the other company's row handed back;
+- `HasMedia` — `attachMedia()` and `syncMedia()` skip a key the current tenant
+  cannot see, including one written into rich text as `data-media-id`, so a
+  record is never listed among another company's file's uses;
+- a new file or folder is attributed to the current tenant. With tenancy on and
+  no tenant entered, creating one throws rather than storing a row every scoped
+  query would then hide;
+- two companies may each have a folder called *Invoices*.
+
+**The file route sits outside any tenant zone** — `/wire-media/{media}` is not
+under `/app/{tenant}` — so it does not rely on the scope alone. Inside a tenant
+(a request your resolver answers, or a zone the route is placed in) it is an
+ordinary scoped lookup. Outside one it finds the file in its own company and
+streams it — original, download or a named thumbnail — only to somebody
+`HasTenants::canAccessTenant()` admits to that company, inside that company, so
+the Media policy is asked there too. Anybody else, a file not yet assigned to a
+company, and a company that is gone all get the same **404**, the answer a
+tenant zone gives, so the route does not say which files exist. The URLs do not
+change.
+
+**The queue and the console.** A thumbnail made on a queue runs in the company
+the upload happened in — queued work carries its tenant. The two commands run
+in no tenant, where a scoped library is empty, so under tenancy they enter each
+company in turn, or only those named:
+
+```bash
+php artisan wire-module-media:thumbnails                    # every company
+php artisan wire-module-media:thumbnails --tenant=acme      # key or route key, repeatable
+php artisan wire-module-media:usage --model="App\Models\Post" --tenant=acme
+```
+
+`usage` matches each record against its own company's library and syncs it in
+that company's pass only, so the model it scans must say whose a record is: a
+model using `BelongsToTenant` is read through its scope, any other is filtered
+on its tenant column, and one with neither is refused rather than linked to
+every company's files in turn.
+
+**The switch.** `tenancy` is read only while `wire-core.tenancy.enabled` is on;
+an application without tenancy never reaches it, reads no column and asks the
+schema nothing.
+
+| `WIRE_MEDIA_TENANCY` | With tenancy on |
+| --- | --- |
+| `auto` (default) | Scoped once the tenant column is migrated; before that, the library works as it did |
+| `true` | Scoped regardless — a missing column is an error rather than a shared library |
+| `false` | One library shared by every company |
+
+**Upgrading an application that already has tenancy on.** Publish the new
+migration (`php artisan vendor:publish --tag=wire-module-media-migrations`) and
+run `php artisan migrate`. It adds a nullable `tenant_id` — the name `wire-core.tenancy.column` gives, and the
+type of your tenant model's key — to both media tables, and makes a folder path
+unique per company. From then on `auto` scopes, and the files already in the
+library, which have no company, are hidden from every company until they are
+given one — the fail-safe, never "visible to all". One command gives them one:
+
+```bash
+php artisan wire-module-media:assign-tenant --dry-run        # the plan, as a table; writes nothing
+php artisan wire-module-media:assign-tenant                  # by usage only
+php artisan wire-module-media:assign-tenant --tenant=acme    # and the rest to acme (key or route key)
+```
+
+- **Usage decides first.** A file attached to records — through `MediaField`,
+  `HasMedia` or a picture inserted into rich text, the links
+  [Where a file is used](#where-a-file-is-used) counts — whose records all
+  belong to one company gets that company, whatever `--tenant` says. A record's
+  company is its tenant column, read through its `BelongsToTenant` scope or off
+  the column. A record of a model without that column, a record whose column is
+  empty and a link to a record that is gone have no say.
+- **`--tenant` assigns the rest** — every row, in a library nothing is attached
+  in. Without it, those rows are listed and left.
+- **A file used by records of several companies is never assigned**, with
+  `--tenant` or without: either answer hides it from the other company's
+  records. Each one is listed with the companies using it. Give each company its
+  own copy — upload the file again inside each and point that company's records
+  at it — or decide yourself:
+  `Media::acrossAllTenants()->whereKey($id)->update(['tenant_id' => …])`.
+- **A folder follows its files.** It gets a company when every file in it and in
+  every folder below it has that one, counting what this run assigns. A folder
+  holding files of several companies, or a file still without one, is listed
+  and left. An empty folder follows its parent, or takes `--tenant` at the root.
+  A folder under another company's folder, and a second folder at a path the
+  company already has — the per-company unique index — are listed instead of
+  failing on the index.
+
+Only rows without a company are read, so a second run changes nothing it has
+already done. It reads in chunks and writes each chunk in one transaction, past
+the scope, and leaves `updated_at` — the version in every file URL — alone. While
+tenancy is off, or the library is shared, it refuses to run.
+
+An application whose library was meant to be shared sets
+`WIRE_MEDIA_TENANCY=false` before migrating and keeps it as it was.
+
+**Outside a tenant zone.** A tenant-scoped library opened where no tenant is
+current — the admin zone, when the tenants live in a zone of their own — has
+nothing to show and nowhere to store a new file. The library screen and the
+picker say so instead of drawing an empty library: the library belongs to a
+tenant, there is none on this page, and the two ways out — open it inside a
+tenant zone, or set `WIRE_MEDIA_TENANCY=false` for one library shared by every
+tenant. A `MediaField` shows the same notice in place of its button
+(`isMissingTenant()`). An upload there — the drop zone, the picker, the create
+page — is refused the way a file of the wrong type is, with
+`wire-module-media::messages.no_tenant_upload` (under `file`, on the create page
+under its field), before anything is stored; it is never the 500 the
+attribution would throw. The file route is unchanged: outside the file's own company it
+answers 404. The notices carry the hook names `media-no-tenant` and
+`media-field-no-tenant`.
 
 ## Thumbnails
 

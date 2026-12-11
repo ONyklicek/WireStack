@@ -9,7 +9,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
+use NyonCode\WireCore\Core\Tenancy\Concerns\BelongsToTenant;
+use NyonCode\WireCore\Core\Tenancy\Contracts\TogglesTenantScope;
+use NyonCode\WireCore\Core\Tenancy\TenantScope;
 use NyonCode\WireCore\Foundation\Enums\FileKind;
+use NyonCode\WireModuleMedia\Support\MediaTenancy;
 
 /**
  * One stored file.
@@ -17,10 +21,20 @@ use NyonCode\WireCore\Foundation\Enums\FileKind;
  * The row is the record and the file is the payload, and the two are kept
  * together on purpose: deleting the row deletes the file, because a library that
  * leaves orphans behind fills a disk nobody is looking at.
+ *
+ * Tenant-owned while `wire-core.tenancy` is on ({@see MediaTenancy}): every
+ * query answers for the current tenant and a new file is attributed to it.
  */
-class Media extends Model
+class Media extends Model implements TogglesTenantScope
 {
+    use BelongsToTenant;
+
     protected $guarded = [];
+
+    public function isTenantScoped(): bool
+    {
+        return app(MediaTenancy::class)->scoped();
+    }
 
     public function getTable(): string
     {
@@ -51,7 +65,13 @@ class Media extends Model
             // SQLite enforces foreign keys only when the pragma is on, and an
             // application running on it would otherwise be left with a
             // derivative pointing at a row that is gone.
-            self::query()->where('derived_from_id', $media->getKey())->update(['derived_from_id' => null]);
+            //
+            // Past the tenant scope: a crop is always cut inside its original's
+            // tenant, and a delete run from the console — in no tenant — must
+            // still reach it.
+            self::query()->withoutGlobalScope(TenantScope::class)
+                ->where('derived_from_id', $media->getKey())
+                ->update(['derived_from_id' => null]);
 
             // Deliberately after the row is gone rather than before: a delete
             // that removes the file and then fails on the row leaves a record

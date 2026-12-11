@@ -398,7 +398,9 @@ class Invoice extends Model
 ```
 
 Opt-in per model, because the framework cannot know which of your tables are
-tenant-owned, and guessing would be a guess about who may see what.
+tenant-owned, and guessing would be a guess about who may see what. A module's
+own tables are its own to mark: the media library's files and folders are
+tenant-owned this way ([Media § Tenancy](../modules/media.md#tenancy)).
 
 ### Entering a tenant
 

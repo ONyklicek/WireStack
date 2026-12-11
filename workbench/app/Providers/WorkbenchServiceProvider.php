@@ -27,6 +27,7 @@ use Throwable;
 use Workbench\App\Actions\Fortify\CreateNewUser;
 use Workbench\App\Actions\Fortify\ResetUserPassword;
 use Workbench\App\Clusters\Setup;
+use Workbench\App\Http\Middleware\ScopeMediaByTenant;
 use Workbench\App\Livewire\Dashboards\ShowOverview;
 use Workbench\App\Livewire\Pages\Setup\Appearance;
 use Workbench\App\Livewire\Pages\Setup\General;
@@ -103,6 +104,13 @@ class WorkbenchServiceProvider extends ServiceProvider
         // would. Only Project uses BelongsToTenant, so switching tenancy on
         // scopes nothing else.
         config()->set('wire-core.tenancy.enabled', true);
+
+        // Except the media library, which is tenant-owned under tenancy once its
+        // tenant column is migrated. The workbench's library lives in the admin
+        // zone, outside any tenant, and is seeded with no tenant: scoped, it
+        // would be empty and refuse an upload. One shared library, as an
+        // application with a library outside its tenant zones would keep.
+        config()->set('wire-module-media.tenancy', false);
         config()->set('wire-module-tenants.home', 'previews/tenants/{tenant}');
         config()->set('wire-core.resources', [...(array) config('wire-core.resources', []), ProjectResource::class, LedgerResource::class]);
 
@@ -366,6 +374,11 @@ class WorkbenchServiceProvider extends ServiceProvider
 
             Livewire::component($name, $component);
         }
+
+        // The preview library kept per tenant stays so on a round trip: the
+        // picker's configure call is a request to /livewire/update, which the
+        // route's own middleware would otherwise never see.
+        Livewire::addPersistentMiddleware([ScopeMediaByTenant::class]);
     }
 
     /**
