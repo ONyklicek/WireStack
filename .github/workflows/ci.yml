@@ -19,10 +19,10 @@ name: CI
 on:
   push:
     branches:
-      - "*"
+      - "**"
   pull_request:
     branches:
-      - "*"
+      - "**"
   workflow_dispatch:
 
 permissions:
@@ -285,6 +285,12 @@ jobs:
 
       - name: Install dependencies
         run: composer update --prefer-dist --no-interaction --no-progress
+
+      # Build the testbench skeleton's vendor link and package manifest once,
+      # before PHPStan's parallel workers boot it: each worker otherwise
+      # rebuilds them, and one that reads in between sees no Livewire.
+      - name: Prepare the testbench skeleton
+        run: vendor/bin/testbench package:discover --ansi
 
       - name: Run PHPStan
         run: vendor/bin/phpstan analyse --ansi

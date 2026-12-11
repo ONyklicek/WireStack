@@ -13,9 +13,11 @@ use NyonCode\WireCore\Core\Plugin\Contracts\HasHookTarget;
 use NyonCode\WireCore\Core\Plugin\Contracts\Plugin;
 use NyonCode\WireCore\Core\Plugin\Support\CallableName;
 use NyonCode\WireCore\Core\Plugin\Support\HookContractGuard;
+use NyonCode\WireCore\Core\Plugin\Support\ListenerInvoker;
 use NyonCode\WireCore\Core\Query\Contracts\QueryPipe;
 use NyonCode\WireCore\Exceptions\PluginRegistrationException;
 use NyonCode\WireCore\Foundation\Enums\Hook;
+use NyonCode\WireCore\Foundation\Enums\HookErrorPolicy;
 use ReflectionFunction;
 
 /**
@@ -55,6 +57,9 @@ final class PluginManager
     private ?string $currentOwner = null;
 
     private ?HookContractGuard $contract = null;
+
+    /** How every dispatcher calls a listener — see {@see invoker()}. */
+    private ?ListenerInvoker $invoker = null;
 
     /**
      * Whether a hook registered now belongs to the request being served
@@ -402,6 +407,48 @@ final class PluginManager
     }
 
     /**
+     * Declare hooks whose listeners are isolated: a listener that throws is
+     * reported and stepped over, and the dispatch carries on with the payload
+     * as it was before that listener ran.
+     *
+     * For the code that **dispatches** a hook, at boot — the policy belongs to
+     * the hook, because only its dispatcher knows whether a failure may be
+     * stepped over. A presentation hook may; a hook that saves, scopes or
+     * authorizes may not, since a scoping listener that failed and was stepped
+     * over leaves its query unscoped. An application adds names through
+     * `wire-core.hooks.isolate` instead.
+     *
+     * Isolation is off while `wire-core.hooks.strict` is on (null follows
+     * `app.debug`): the exception then reaches the caller, so a developer sees it.
+     */
+    public function isolate(Hook|string ...$names): void
+    {
+        $this->invoker()->isolate(...array_map(Hook::name(...), $names));
+    }
+
+    /**
+     * What a listener that throws does to a dispatch of this hook.
+     *
+     * {@see HookErrorPolicy::Isolate} when {@see isolate()} declared it or
+     * `wire-core.hooks.isolate` lists it, {@see HookErrorPolicy::Propagate}
+     * otherwise — which is every hook that nothing declares.
+     */
+    public function errorPolicy(Hook|string $name): HookErrorPolicy
+    {
+        return $this->invoker()->policyFor(Hook::name($name));
+    }
+
+    /**
+     * The one path every dispatcher calls a listener through, built on first
+     * use so `wire-core.hooks.slow_listener_ms` is read once per manager — once
+     * per worker under Octane — and never per listener.
+     */
+    private function invoker(): ListenerInvoker
+    {
+        return $this->invoker ??= ListenerInvoker::fromConfig();
+    }
+
+    /**
      * Drop the callbacks of one hook that match, and the name with them once
      * none is left — so {@see hasHook()} answers false again and the dispatch
      * sites go back to building no payload.
@@ -453,6 +500,8 @@ final class PluginManager
      * Callbacks can return a modified payload array to pass downstream.
      * Non-array returns are ignored (payload passes through unchanged).
      * Callbacks that type-hint an object parameter are skipped (they belong to runTypedHook).
+     * A callback that throws propagates, unless the hook isolates its listeners —
+     * see {@see errorPolicy()}.
      *
      * @param  array<string, mixed>  $payload
      * @return array<string, mixed> Modified payload
@@ -466,6 +515,8 @@ final class PluginManager
             return $payload;
         }
 
+        $invoker = $this->invoker();
+
         foreach ($hooks as $hook) {
             if ($this->outOfScope($hook['for'], $target)) {
                 continue;
@@ -477,7 +528,7 @@ final class PluginManager
                 continue;
             }
 
-            $result = ($hook['callback'])($payload);
+            $result = $invoker->call($name, $hook['callback'], $hook['owner'], $payload);
             if (is_array($result)) {
                 $payload = $result;
             }
@@ -521,24 +572,39 @@ final class PluginManager
         }
 
         $html = '';
+        $invoker = $this->invoker();
+
+        // Rendering happens inside the listener's call, not after it: a view
+        // that throws while rendering is the listener's failure as much as a
+        // callback that throws while building it, and isolation has to cover
+        // both or it covers neither of the ways a badge actually breaks.
+        $render = self::renderedOutput(...);
 
         foreach ($hooks as $hook) {
             if ($this->outOfScope($hook['for'], $target)) {
                 continue;
             }
 
-            $result = ($hook['callback'])($scope);
-
-            if ($result instanceof Htmlable) {
-                $html .= $result->toHtml();
-            } elseif ($result instanceof View) {
-                $html .= $result->render();
-            } elseif (is_string($result)) {
-                $html .= e($result);
-            }
+            $html .= (string) $invoker->call($name, $hook['callback'], $hook['owner'], $scope, $render);
         }
 
         return $html;
+    }
+
+    /**
+     * What one render-hook callback's answer contributes to the page.
+     */
+    private static function renderedOutput(mixed $result): string
+    {
+        if ($result instanceof Htmlable) {
+            return $result->toHtml();
+        }
+
+        if ($result instanceof View) {
+            return $result->render();
+        }
+
+        return is_string($result) ? e($result) : '';
     }
 
     /**
@@ -550,6 +616,8 @@ final class PluginManager
      * on unchanged either way, and {@see HookContractGuard} decides whether that
      * throws (`wire-core.hooks.strict`, default `app.debug`) or is logged.
      * Callbacks that type-hint an array parameter are skipped (they belong to runHook).
+     * A callback that throws propagates, unless the hook isolates its listeners —
+     * see {@see errorPolicy()}.
      *
      * @template T of object
      *
@@ -568,6 +636,7 @@ final class PluginManager
         // A typed payload carries its own origin, so a scoped callback needs
         // nothing from the dispatch site beyond the payload it already builds.
         $target = $payload instanceof HasHookTarget ? $payload->hookTarget() : null;
+        $invoker = $this->invoker();
 
         foreach ($hooks as $hook) {
             if ($this->outOfScope($hook['for'], $target)) {
@@ -582,7 +651,7 @@ final class PluginManager
 
             // Only a payload of the same kind replaces it: anything else would
             // reach a caller that reads properties this object does not have.
-            $result = ($hook['callback'])($payload);
+            $result = $invoker->call($name, $hook['callback'], $hook['owner'], $payload);
             if ($result instanceof $payload) {
                 $payload = $result;
             } elseif ($result !== null) {

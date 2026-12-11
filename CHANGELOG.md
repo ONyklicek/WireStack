@@ -21,6 +21,19 @@ All notable changes to the Wire ecosystem will be documented in this file.
   scope, dispatcher and the callback's name — and `hookNames()` lists every hook with one.
   `RenderHook::add()` takes `owner:` and returns the registration too.
 - **`describe-hooks` in Wire Boost.** The same listing for an agent: every hook something listens to, or one
+  hook's listeners, in the order they run — and each hook's error policy.
+- **A hook can isolate its listeners.** By default a listener that throws still fails the dispatch, as before.
+  A hook declared isolated — `PluginManager::isolate($name)` from the code that dispatches it, or
+  `wire-core.hooks.isolate` from the application — reports the exception as a `HookListenerException` naming
+  the hook, the listener and its owner (the original as `previous`), drops that listener's result and carries
+  on, so one broken badge no longer takes a page down. Render hooks count a view that fails while rendering as
+  the listener's failure. Validation, authorization and `abort()` exceptions are answers, not failures, and
+  always reach the caller. While `wire-core.hooks.strict` is on (null follows `app.debug`) the original
+  exception is rethrown, so a developer still sees it. `PluginManager::errorPolicy($name)` says which policy a
+  hook has; every shipped hook propagates.
+- **Slow hook listeners are logged.** Set `wire-core.hooks.slow_listener_ms` (`WIRE_HOOKS_SLOW_LISTENER_MS`)
+  and every listener slower than that logs a warning with the hook, the listener, its owner and the time it
+  took. Left `null`, nothing is measured.
   hook's listeners, in the order they run.
 ### Security
 
