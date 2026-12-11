@@ -4,6 +4,20 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+### Security
+
+- **`Table::authorize()` and the `authorizeCreate|Update|Delete|View()` overrides are enforced.** They were
+  documented as the table's policy checks and nothing asked them: an inline edit, a delete or a view went
+  through whatever the policy said. The table now asks them on the server wherever it acts on a record. An
+  inline edit, its live validation and a fill ask `update`, and the editors are drawn read-only for a record
+  it refuses. An action asks the ability it exercises — `DeleteAction` `delete`, `EditAction` `update`,
+  `ViewAction` `view`, `RestoreAction` / `ForceDeleteAction` their own — so the button is not drawn and a
+  forged call is refused. An action of your own names its ability with the new `->recordAbility('delete')`,
+  and a header action that creates with `->recordAbility('create')`. With `authorize()` on it fails closed: a
+  model without a policy, or a policy without the ability, refuses. A table that never called either changes
+  nothing. `authorizeView()` hides the view action; it never filtered rows and still does not — the docs'
+  example that used it to keep another tenant's rows out of the list now points at the query instead.
+
 ## [2.11.13]
 
 ### Changed

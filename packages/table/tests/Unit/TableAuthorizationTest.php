@@ -5,6 +5,9 @@ declare(strict_types=1);
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Support\Facades\Gate;
+use NyonCode\WireCore\Actions\Action;
+use NyonCode\WireCore\Actions\ActionGroup;
+use NyonCode\WireTable\Support\RecordAction;
 use NyonCode\WireTable\Table;
 
 class TableAuthorizationRecord extends Model
@@ -200,4 +203,53 @@ it('denies view when view policy denies', function () {
     $record->exists = true;
 
     expect(Table::make()->authorize()->canView($record))->toBeFalse();
+});
+
+// ─── allowsRecordAbility / authorizesRecordAbility ────────────────────────
+
+it('says which abilities it answers itself', function () {
+    expect(Table::make()->authorizesRecordAbility('update'))->toBeFalse()
+        ->and(Table::make()->authorizeCreate(false)->authorizesRecordAbility('create'))->toBeTrue()
+        ->and(Table::make()->authorizeDelete(false)->authorizesRecordAbility('delete'))->toBeTrue()
+        ->and(Table::make()->authorizeView(false)->authorizesRecordAbility('view'))->toBeTrue()
+        ->and(Table::make()->authorizeView(false)->authorizesRecordAbility('restore'))->toBeFalse()
+        ->and(Table::make()->authorize()->authorizesRecordAbility('restore'))->toBeTrue();
+});
+
+it('leaves an ability about an existing record to the call that has it', function () {
+    $table = Table::make()->authorizeUpdate(false)->authorizeCreate(false);
+
+    expect($table->allowsRecordAbility('update'))->toBeTrue()
+        ->and($table->allowsRecordAbility('create'))->toBeFalse();
+});
+
+it('sends an ability outside the four to the policy only when the table asks it', function () {
+    actAsTableAuthorizationUser();
+    Gate::define('restore', fn ($user, $record): bool => $record->getAttribute('id') === 1);
+
+    $one = new TableAuthorizationRecord(['id' => 1]);
+    $two = new TableAuthorizationRecord(['id' => 2]);
+
+    expect(Table::make()->allowsRecordAbility('restore', $two))->toBeTrue()
+        ->and(Table::make()->authorize()->allowsRecordAbility('restore', $one))->toBeTrue()
+        ->and(Table::make()->authorize()->allowsRecordAbility('restore', $two))->toBeFalse();
+});
+
+it('becomes the authority of every action it registers, inside groups and bindings', function () {
+    $grouped = Action::make('grouped')->recordAbility('delete');
+    $bound = Action::make('bound')->recordAbility('delete');
+    $added = Action::make('added')->recordAbility('delete');
+    $record = new TableAuthorizationRecord(['id' => 1]);
+
+    Table::make()
+        ->authorizeDelete(false)
+        ->actions([ActionGroup::make([$grouped])])
+        ->recordActions([RecordAction::make($bound)])
+        ->recordAction($added);
+
+    expect($grouped->canExecute($record))->toBeFalse()
+        ->and($bound->canExecute($record))->toBeFalse()
+        ->and($added->canExecute($record))->toBeFalse()
+        // A selection is answered per record by the host that runs it.
+        ->and($added->canExecute(collect([$record])))->toBeTrue();
 });

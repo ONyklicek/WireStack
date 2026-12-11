@@ -246,6 +246,7 @@ Shared across Action, BulkAction, HeaderAction:
 ->action(Closure $callback)
 ->hidden(bool|Closure $hidden = true)
 ->visible(bool|Closure $visible = true)
+->recordAbility(?string $ability)   // 'create'|'update'|'delete'|'view'|… — asked of the table it sits on
 ->disabled(bool|Closure $disabled = true)
 ->requiresConfirmation()
 ->modalHeading(string $heading)

@@ -79,7 +79,9 @@ Row, header and bulk actions are objects with a fluent API and lifecycle hooks:
   action — on row, bulk, header, page, infolist entry / section header and widget actions, and on
   `ModalFooterAction` (which takes the same `visible()` / `hidden()` / `disabled()` / `authorize()` vocabulary,
   judged against the modal's record). `disabled()` is drawn inert and refused. A nested action is reachable only
-  where its parent is runnable. Never rely on hiding a button as the only guard, and never pass a client-sent
+  where its parent is runnable. `->recordAbility('delete')` (set by the Delete/Edit/View/Restore/ForceDelete
+  presets) names the policy ability an action exercises; a table with `authorize()` answers it per record.
+  Never rely on hiding a button as the only guard, and never pass a client-sent
   `confirmed` flag: `executeTableAction()` & co ignore it; PHP callers use the `*WithData()` methods.
 - **Keyboard shortcuts**: `mod` means Ctrl or Cmd; one key press runs one action (the first button to answer
   claims it); a row action's shortcut answers only on the hovered/focused row and never from a text field.

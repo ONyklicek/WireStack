@@ -12,6 +12,7 @@ class RestoreBulkAction extends BulkAction
     public function __construct(string $name = 'restore')
     {
         parent::__construct($name);
+        $this->recordAbility('restore');
         $this->label(Trans::get('wire-core::actions.restore_bulk_label'))->icon('arrow-uturn-left')->color('success')
             ->requiresConfirmation()
             ->modalHeading(Trans::get('wire-core::actions.restore_bulk_heading'))

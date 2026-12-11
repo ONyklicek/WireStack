@@ -13,12 +13,14 @@ use NyonCode\WireCore\Foundation\Concerns\HasContextualVisibility;
  *
  * Shared visibility, permission, and disabled state logic for all Action types.
  * Visibility itself is {@see HasContextualVisibility}'s, called with the record.
- * Authorization is delegated to HasAuthorization trait.
+ * Authorization is delegated to HasAuthorization trait, and the record ability
+ * an action exercises to the host it sits on ({@see ExercisesRecordAbility}).
  */
 trait HasVisibility
 {
     // The group an action sits in hides it too ({@see BelongsToActionGroup}).
     use BelongsToActionGroup;
+    use ExercisesRecordAbility;
     use HasAuthorization;
 
     // visible() / hidden() / isHidden($record): shared with table filters.
@@ -72,6 +74,6 @@ trait HasVisibility
             return false;
         }
 
-        return $this->isAuthorized($context);
+        return $this->isAuthorized($context) && $this->isAllowedByRecordAuthority($context);
     }
 }

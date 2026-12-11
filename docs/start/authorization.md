@@ -72,14 +72,46 @@ public function table(Table $table): Table
 }
 ```
 
-Wire checks these policy methods when they are needed:
+The table then asks the model's policy wherever it acts on a record, on the
+server, every time — a hidden button is never the only guard:
 
-| Table capability | Policy ability |
-|------------------|----------------|
-| Create record | `create` |
-| Update record | `update` |
-| Delete record | `delete` |
-| View record | `view` |
+| Where | Policy ability | What a refusal does |
+|-------|----------------|---------------------|
+| An inline edit, its live validation, a fill-handle drag | `update` | The editor is drawn read-only; a forged write is refused and the drag skips the row |
+| An action that updates (`EditAction`) | `update` | The button is not drawn for that row; a forged call is refused |
+| An action that deletes (`DeleteAction`) | `delete` | The same |
+| An action that views (`ViewAction`) | `view` | The same |
+| An action that creates | `create` | The header or empty-state button is not drawn; a forged call is refused |
+| `RestoreAction`, `ForceDeleteAction` | `restore`, `forceDelete` | The same |
+
+It fails closed: once `authorize()` is on, a model with no policy, or a policy
+that does not declare the ability, refuses. A table that never calls
+`authorize()` or an override asks nothing, exactly as before.
+
+The presets know which ability they exercise. An action of your own says so
+with `recordAbility()`, and the table answers for it the same way:
+
+```php
+use NyonCode\WireCore\Actions\Action;
+use NyonCode\WireCore\Actions\HeaderAction;
+
+->actions([
+    Action::make('archive')
+        ->recordAbility('delete')   // asked as the table's delete [tl! focus]
+        ->action(fn (Order $record) => $record->update(['archived_at' => now()])),
+])
+->headerActions([
+    HeaderAction::make('new')
+        ->recordAbility('create')   // asked as the table's create [tl! focus]
+        ->url(route('orders.create')),
+])
+```
+
+The policy decides what a user may *do* to a listed record, not which records
+are listed. `view` hides the view action on a row; it does not remove the row.
+Keeping another tenant's rows out of the list is the query's job — a scope, the
+[tenancy scope](#multi-tenancy) or `modifyQueryUsing()` — because a rule written
+in PHP cannot shorten a paginated query without lying about its count.
 
 ## Table Overrides
 
@@ -92,10 +124,12 @@ return $table
     ->authorizeCreate(fn () => auth()->user()?->can('create', Order::class) ?? false)
     ->authorizeUpdate(fn (Order $record) => ! $record->is_locked)
     ->authorizeDelete(fn (Order $record) => $record->status === 'draft')
-    ->authorizeView(fn (Order $record) => $record->tenant_id === auth()->user()?->tenant_id);
+    ->authorizeView(fn (Order $record) => $record->author_id === auth()->id());
 ```
 
-Each override accepts a boolean or a closure.
+Each override accepts a boolean or a closure, answers instead of the policy for
+its ability, and works without `authorize()` as well — an override on its own
+governs that one ability and leaves the other three alone.
 
 ## Inline Editing
 

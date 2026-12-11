@@ -78,17 +78,22 @@ final class CellEditPipeline
     }
 
     /**
-     * Record-level refusals: the table's lock on an inactive record, for every
-     * editable column, and the column's own per-record disabled state.
+     * Record-level refusals: the table's lock on an inactive record and its
+     * `update` authorization, for every editable column, and the column's own
+     * per-record disabled state.
      *
      * The client-side disabled state is only cosmetic — a forged request
-     * reaches the host all the same — so both are checked here, on the write
-     * and on the live validation that predicts it. The table is optional for
-     * a caller that has none; the column's own check runs either way.
+     * reaches the host all the same — so all of them are checked here, on the
+     * write and on the live validation that predicts it. The table is optional
+     * for a caller that has none; the column's own check runs either way.
      */
     public function guardRecord(Column $column, Model $record, ?Table $table = null): ?CellEditOutcome
     {
         if ($table?->isRecordEditLocked($record)) {
+            return CellEditOutcome::rejected(__('wire-table::messages.no_permission_edit'));
+        }
+
+        if ($table !== null && ! $table->allowsRecordAbility('update', $record)) {
             return CellEditOutcome::rejected(__('wire-table::messages.no_permission_edit'));
         }
 
@@ -97,6 +102,19 @@ final class CellEditPipeline
         }
 
         return null;
+    }
+
+    /**
+     * Whether a refusal for this column depends on the record, so the write
+     * must ask {@see guardRecord()} before it touches the value.
+     *
+     * {@see guard()} runs before dehydration so a column the user may not
+     * write never runs its `beforeSave()`; a rule that needs the record cannot
+     * be answered there, and this is how the caller knows to fetch it first.
+     */
+    public function guardsRecordBeforeWrite(Column $column, ?Table $table = null): bool
+    {
+        return $table !== null && $table->authorizesRecordAbility('update');
     }
 
     /**

@@ -246,6 +246,7 @@ Sdílené napříč Action, BulkAction, HeaderAction:
 ->action(Closure $callback)
 ->hidden(bool|Closure $hidden = true)
 ->visible(bool|Closure $visible = true)
+->recordAbility(?string $ability)   // 'create'|'update'|'delete'|'view'|… — ptá se tabulky, na které akce je
 ->disabled(bool|Closure $disabled = true)
 ->requiresConfirmation()
 ->modalHeading(string $heading)

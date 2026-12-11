@@ -12,6 +12,7 @@ class ForceDeleteBulkAction extends BulkAction
     public function __construct(string $name = 'forceDelete')
     {
         parent::__construct($name);
+        $this->recordAbility('forceDelete');
         $this->label(Trans::get('wire-core::actions.force_delete_bulk_label'))->icon('trash')->color('danger')
             ->requiresConfirmation()
             ->modalHeading(Trans::get('wire-core::actions.force_delete_bulk_heading'))

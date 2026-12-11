@@ -12,6 +12,7 @@ class DeleteBulkAction extends BulkAction
     public function __construct(string $name = 'delete')
     {
         parent::__construct($name);
+        $this->recordAbility('delete');
         $this->label(Trans::get('wire-core::actions.delete_bulk_label'))->icon('trash')->color('danger')
             ->requiresConfirmation()
             ->modalHeading(Trans::get('wire-core::actions.delete_bulk_heading'))

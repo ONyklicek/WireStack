@@ -372,6 +372,11 @@ browser sends:
   is cut to `wire-core.search.max_terms` words (16; `SearchConfig::maxTerms()` per table).
 - Changing the filters in any way (clear, remove, cell filter, saved view) drops an "all matching" selection
   back to an explicit one.
+- `Table::authorize()` (the model's policy) and `authorizeCreate|Update|Delete|View()` are enforced and fail
+  closed: an inline write or fill asks `update` (the editor is drawn read-only), an action asks the ability it
+  exercises — `DeleteAction` `delete`, `EditAction` `update`, `ViewAction` `view`, an action of your own via
+  `->recordAbility('delete')`, a header action via `->recordAbility('create')`. It never filters rows; scope
+  the query for that.
 - Inline writes: a plain `->editable()` column honours `rowInactive()` too; `ToggleColumn`/`CheckboxColumn`
   store booleans only; a failed write is reported and the browser sees a generic "Save failed".
 
