@@ -55,7 +55,7 @@ palette find the area without being told.
   `Storage::path()` on a media disk. Width srcsets are opt-in: `thumbnails.responsive.widths` (`WIRE_MEDIA_WIDTHS`) /
   `.conversions` (per size), capped to the original — never upscaled — then `php artisan migrate` and
   `wire-module-media:thumbnails --widths`. Render `$media->widthSrcset(?size)` with a `sizes` (`->srcset()` /
-  `->sizes()` on `ImageEntry`/`ImageColumn`, `sizes=` on `<x-wire::file-thumb>`, default `wire-core.images.sizes`);
+  `->sizes()` on `ImageEntry`/`ImageColumn`, `sizes=` on @verbatim`<x-wire::file-thumb>`@endverbatim, default `wire-core.images.sizes`);
   `srcset($size)` stays `1x`/`2x`. `wire-module-media.urls.temporary` signs disk URLs only for the current tenant's
   file past the policy, else the route. The backfill is retry-safe (`--force` regenerates, `--queue` dispatches).
 - **Fortify owns the security, `wire-module-auth` owns the screens.** Anything Fortify has an answer for
