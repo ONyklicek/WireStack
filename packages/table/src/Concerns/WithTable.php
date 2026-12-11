@@ -22,6 +22,7 @@ use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyExceptio
 use Livewire\WithPagination;
 use NyonCode\WireCore\Actions\Action;
 use NyonCode\WireCore\Actions\Concerns\InteractsWithActions;
+use NyonCode\WireCore\Core\Data\PagingMode;
 use NyonCode\WireCore\Core\Data\PagingRequest;
 use NyonCode\WireCore\Core\Events\CellUpdating;
 use NyonCode\WireCore\Core\Plugin\HookDispatch;
@@ -73,6 +74,7 @@ use NyonCode\WireTable\Preferences\TableViewPayload;
 use NyonCode\WireTable\Services\CellEditPipeline;
 use NyonCode\WireTable\Services\EditableRecords;
 use NyonCode\WireTable\Services\FilterFacets;
+use NyonCode\WireTable\Services\ResultSetStats;
 use NyonCode\WireTable\Services\SubRowQuery;
 use NyonCode\WireTable\Services\SummaryBatch;
 use NyonCode\WireTable\Services\SummarySet;
@@ -138,6 +140,7 @@ trait WithTable
     use InteractsWithPartials;
     use InteractsWithQueryBuilderFilters;
     use InteractsWithRepeaters;
+    use InteractsWithScopedActionAnswers;
     use InteractsWithSelectCreation;
     use InteractsWithTableModals;
     use InteractsWithWizards;
@@ -199,6 +202,18 @@ trait WithTable
      * @var array<string, array<string, array<int, array<string, mixed>>>>
      */
     protected array $summaryMemo = [];
+
+    /**
+     * The filtered set's row count and footer totals, read once — see
+     * {@see ResultSetStats}. Created on first use, forgotten on every write.
+     */
+    protected ?ResultSetStats $resultSetStats = null;
+
+    /**
+     * Whether this request draws the footer's whole-set totals, so the
+     * paginator's COUNT can carry them in the same statement.
+     */
+    protected bool $drawsTableTotals = false;
 
     /**
      * Sub-row grand totals resolved so far this render, keyed by scope.
@@ -274,6 +289,9 @@ trait WithTable
         // entangle; a record the table keeps out of the selection is taken
         // back out here (InactiveRow::selectable(false)).
         $this->refuseLockedSelectionWrite();
+
+        // A tick moves the totals and nothing else the server draws.
+        $this->answerSelectionWithSummaries($path);
 
         // What the write invalidates is a decision about the path; doing the
         // resetting is this host's job. See StateInvalidation for the rules,
@@ -1046,6 +1064,11 @@ trait WithTable
         $this->summaryMemo = [];
         $this->subRowGrandTotalMemo = [];
 
+        // Totals are read once per render, as they always were — the memo only
+        // lets the paginator's COUNT and the footer share one statement.
+        $this->forgetResultSetStats();
+        $this->willDrawTableTotals();
+
         return view($viewName, [
             'table' => $table,
             'records' => $this->getTableRecords(),
@@ -1250,6 +1273,13 @@ trait WithTable
         // than the table's own source, which wraps the base query. Same reason
         // the poll token is: what gets paged is this set, not the table's.
         $source = new EloquentDataSource($query);
+
+        // The COUNT, read beside the footer's totals when this render draws them.
+        if ($paging->mode === PagingMode::LengthAware) {
+            $paging = $paging->withTotal(
+                $this->resultSetStats()->total($query, $table->getColumns(), $this->drawsQueryTotals()),
+            );
+        }
 
         // The plan the query was built from, so a source that has to honour it
         // itself can. EloquentDataSource does not need it — this query is
@@ -2026,11 +2056,10 @@ trait WithTable
         // unwrapped: getTableRecords() hands back a paginator whenever the table
         // is paginated, and the summaries take a Collection, so "this page" was
         // a TypeError on every paginated table — hidden only because summaries
-        // are usually exercised unpaginated.
-        $pageRecords = $this->getTableRecords();
-
+        // are usually exercised unpaginated. Read for that scope only: the
+        // others never look at the page.
         $records = match ($scope) {
-            'page' => $pageRecords instanceof Collection ? $pageRecords : collect($pageRecords->items()),
+            'page' => $this->pageRecordsCollection(),
             'selection' => $this->getSelectedRecords(),
             default => collect(),
         };
@@ -2041,12 +2070,70 @@ trait WithTable
             return $set->build($table->getColumns(), $this->allSourceRows(), null);
         }
 
+        if ($scope !== 'query') {
+            return $set->build($table->getColumns(), $records);
+        }
+
+        // Only the query scope hands the batcher something to batch — and the
+        // batch may already have been read beside the paginator's COUNT.
+        $query = $this->buildTableQuery();
+
         return $set->build(
             $table->getColumns(),
             $records,
-            // Only the query scope hands the batcher something to batch.
-            $scope === 'query' ? $this->buildTableQuery() : null,
+            $query,
+            batched: $this->resultSetStats()->aggregates($query, $table->getColumns()),
         );
+    }
+
+    /**
+     * The page's records as a Collection, whichever paginator holds them.
+     *
+     * @return Collection<int, mixed>
+     */
+    private function pageRecordsCollection(): Collection
+    {
+        $records = $this->getTableRecords();
+
+        return $records instanceof Collection ? $records : collect($records->items());
+    }
+
+    /**
+     * The filtered set's count and totals, memoised for the request — see
+     * {@see ResultSetStats}.
+     */
+    protected function resultSetStats(): ResultSetStats
+    {
+        return $this->resultSetStats ??= app(ResultSetStats::class);
+    }
+
+    /**
+     * Drop the count and totals read so far. Called wherever the records are
+     * dropped because the set may have changed under the same query: a write,
+     * an import, a row refresh.
+     */
+    protected function forgetResultSetStats(): void
+    {
+        $this->resultSetStats?->forget();
+    }
+
+    /**
+     * Say that this request draws the footer's totals, so a COUNT read from
+     * here on carries them. Without it a COUNT runs alone: a poll tick that
+     * finds nothing changed reads the page and draws nothing, and the totals
+     * would be a pass over the set it did not need.
+     */
+    protected function willDrawTableTotals(): void
+    {
+        $this->drawsTableTotals = true;
+    }
+
+    /** Whether the totals this request draws are the whole filtered set's. */
+    private function drawsQueryTotals(): bool
+    {
+        return $this->drawsTableTotals
+            && $this->tableHasSummaries()
+            && $this->tableState->get('summary.scope', 'query') === 'query';
     }
 
     /**
@@ -2963,6 +3050,7 @@ trait WithTable
         // still holds the values every later row had before its own write — the
         // second row went back with its old value and the cell showed it.
         $this->cachedRecords = null;
+        $this->forgetResultSetStats();
         $records = $this->getTableRecords();
         $key = $table->getPrimaryKey();
 
@@ -3209,6 +3297,7 @@ trait WithTable
         // cachedQuery is intentionally kept — the query plan doesn't change,
         // only the row data; re-running the planner would be wasted work.
         $this->cachedRecords = null;
+        $this->forgetResultSetStats();
     }
 
     // ==========================================
@@ -3436,6 +3525,7 @@ trait WithTable
         // New rows changed the dataset — drop cached records/partitions so the
         // next render reflects the import.
         $this->cachedRecords = null;
+        $this->forgetResultSetStats();
 
         return $result;
     }

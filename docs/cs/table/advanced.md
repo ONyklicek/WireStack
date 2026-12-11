@@ -220,8 +220,16 @@ TextColumn::make('total')
 
 1. **Rozsah page**: po načtení výsledků `CanBeSummarized` projde Collection a spočítá
    agregát v PHP.
-2. **Rozsah query**: samostatný `$query->sum('amount')` (nebo avg/count/min/max) se
-   vykoná proti filtrovanému (ale nestránkovanému) datasetu.
+2. **Rozsah query**: SQL-nativní souhrny všech sloupců (sum, avg, count, min,
+   max, range) běží jako **jeden** agregační dotaz nad filtrovaným (ale
+   nestránkovaným) datasetem; closure, omezení `when()` nebo sloupec přes relaci
+   běží zvlášť.
+3. **Jedno čtení množiny**: na stránkované tabulce je počet řádků pro stránkování
+   průchod týmiž řádky, takže ho render přečte ve stejném dotazu jako součty —
+   `COUNT(*)` vedle `SUM` — a „všechny odpovídající řádky“ ve výběru berou počet
+   odtud také. Filtr, hledání ani zápis se nikdy neodpoví počtem nebo součtem
+   přečteným před nimi. Dotaz, jehož `COUNT(*)` není počet pro stránkování —
+   s `GROUP BY`, `HAVING`, `DISTINCT` nebo `UNION` — počítá zvlášť, jako vždy.
 
 ### API souhrnů
 
@@ -656,6 +664,46 @@ Porovnává se hash vlastních atributů záznamu, takže to sdílí slepé mís
 [detekce změn](#detekce-zmen-preskocit-nezmenene-rendery): změna, která se
 rodičovského řádku nedotkne — souhrn z podřízené tabulky, počítaný sloupec — je
 pro ni neviditelná. Řekněte si o ni closure v `pollChangeDetection()`.
+
+#### S výběrem
+
+Na tabulce se [souhrny](#souhrnna-paticka-agregaty) je zaškrtnutí řádku cesta
+na server: přepínač rozsahu v patičce dostane volbu „výběr“ a součty výběru se
+pohnou. Bez přepínače server na takové zaškrtnutí odpoví celou tabulkou; s ním
+je odpovědí **jen patička** — obě patičky, tabulky i karet na tabulce se
+`stackedOnMobile()`. Checkbox, podbarvení řádku a lišta hromadných akcí patří
+prohlížeči a server nikdy nepotřebovaly.
+
+Na 500řádkové stránce tabulky o 60 000 záznamech s pěti sčítanými sloupci stojí
+zaškrtnutí **2,4 s a 21 MB** jako plný render a **136 ms a 13 kB** jako patička.
+
+| změna výběru | s řádkovými partials |
+|---|---|
+| zaškrtnutí nebo odškrtnutí řádku, výběr stránky, všeho, co odpovídá filtru, zpět na stránku, zrušení výběru | patičky |
+| zaškrtnutí, které jede v jednom požadavku s hledáním, filtrem, řazením nebo změnou stránky | plný render, jako bez přepínače |
+| tabulka bez souhrnů | nic, co server kreslí, na výběru nezávisí; požadavek nenese žádné zaškrtnutí, na které by se odpovídalo |
+
+#### S akcemi
+
+Akce řádku, modal řádku i hromadná akce odpoví stejně: **řádky, na kterých
+pracovaly** — a jejich karty, mezisoučty jejich skupin a součty — místo celé
+tabulky, a modalem, pokud nějaký zavřely.
+
+Na téže 500řádkové stránce stojí odeslání modalu řádku **2,1 s a 21 MB** jako
+plný render a **251 ms a 52 kB** jako řádek, součty a modal.
+
+Stránka se přečte před akcí a znovu po ní a řádky jsou odpovědí jen tehdy, když
+se na stránce nic jiného nepohnulo:
+
+| po akci | s řádkovými partials |
+|---|---|
+| akce řádku, odeslaný modal řádku | ten řádek, jeho karta, mezisoučet jeho skupiny, součty — a zavřený modal |
+| hromadná akce, potvrzená i nepotvrzená | vybrané řádky na této stránce a co pohnou; řádky mimo stránku se projeví v součtech |
+| řádek vytvořený, smazaný, posunutý pod řazením nebo do jiné skupiny; změnil se celkový počet nebo stránka | plný render — nebo datová oblast, když na ni tlačítko mířilo — jako bez přepínače |
+| akce změnila filtr, hledání, řazení nebo vlastnost stránky | plný render |
+| akce hlavičky | plný render: nejmenuje žádné řádky |
+| tabulka, jejíž filtry počítají své volby | plný render: počty leží mimo všechny řádky |
+| jiný řádek, který změnil listener nebo observer | ukáže se při příštím plném renderu |
 
 #### Příklad
 

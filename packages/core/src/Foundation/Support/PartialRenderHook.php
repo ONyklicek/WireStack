@@ -35,10 +35,11 @@ use function Livewire\store;
  * The name is ours rather than Filament's `partials` so that an app running both
  * has each applier reading only its own.
  *
- * `skipRender` is only ever set to *true* here, never back to false: another
- * concern may have skipped the render for its own reasons
- * (`WithTable::skipTableRenderAfterWrite()`), and this is not the place to
- * overrule it.
+ * `skipRender` is set back to false here only when this hook was the one that
+ * set it — a covered call followed, in the same request, by one that queued
+ * nothing. A skip another concern asked for
+ * (`WithTable::skipTableRenderAfterWrite()`) is that concern's, and this is not
+ * the place to overrule it.
  */
 final class PartialRenderHook extends ComponentHook
 {
@@ -46,11 +47,20 @@ final class PartialRenderHook extends ComponentHook
 
     private const FORCE_KEY = 'wirePartialsForceRender';
 
+    /** The view's skip was this hook's, and so is this hook's to take back. */
+    private const SKIPPED_KEY = 'wirePartialsSkippedRender';
+
     /** An update happened; whether anything covers it is a separate question. */
     public const UPDATED_KEY = 'wirePartialsUpdated';
 
     /** The component said the regions it queued cover every update in this request. */
     public const UPDATES_COVERED_KEY = 'wirePartialsUpdatesCovered';
+
+    /** The property paths the component said its regions cover, and only those. */
+    public const COVERED_PATHS_KEY = 'wirePartialsCoveredPaths';
+
+    /** Every property path this request updated, for the paths above to be held against. */
+    private const UPDATED_PATHS_KEY = 'wirePartialsUpdatedPaths';
 
     /**
      * Livewire's own synthetic commit, which `wire:model.live` sends alongside
@@ -74,6 +84,7 @@ final class PartialRenderHook extends ComponentHook
     public function update($propertyName, $fullPath, $newValue)
     {
         store($this->component)->set(self::UPDATED_KEY, true);
+        store($this->component)->push(self::UPDATED_PATHS_KEY, (string) $fullPath);
 
         return function () {};
     }
@@ -99,8 +110,25 @@ final class PartialRenderHook extends ComponentHook
 
             if ($this->covered()) {
                 // Set before the render that reads it — the whole reason this
-                // needs no DataStore override.
+                // needs no DataStore override. Remembered when it was this hook's
+                // doing, so a later call can take it back.
+                if (! store($this->component)->get('skipRender', false)) {
+                    store($this->component)->set(self::SKIPPED_KEY, true);
+                }
+
                 store($this->component)->set('skipRender', true);
+
+                return;
+            }
+
+            // Covered after an earlier call, and not after this one: the skip that
+            // call earned is not the request's any more. Left standing, the request
+            // would answer with neither the view nor the partials — a tick's commit
+            // and a bulk action clicked before it went out came back with nothing,
+            // and the action's modal never opened.
+            if (store($this->component)->get(self::SKIPPED_KEY, false)) {
+                store($this->component)->set(self::SKIPPED_KEY, false);
+                store($this->component)->set('skipRender', false);
             }
         };
     }
@@ -165,10 +193,45 @@ final class PartialRenderHook extends ComponentHook
         // than decided in `update()` so the answer does not depend on which hook
         // Livewire happens to run first.
         $updatesCovered = ! store($this->component)->get(self::UPDATED_KEY, false)
-            || (bool) store($this->component)->get(self::UPDATES_COVERED_KEY, false);
+            || (bool) store($this->component)->get(self::UPDATES_COVERED_KEY, false)
+            || $this->updatesUnderCoveredPaths();
 
         // An uncovered call forces the render whatever else the request did.
         return $updatesCovered
             && ! store($this->component)->get(self::FORCE_KEY, false);
+    }
+
+    /**
+     * Whether every update in this request falls under a path the component
+     * named ({@see InteractsWithPartials::coverUpdatesWithPartials()}).
+     *
+     * One update outside them is enough to refuse: a selection tick and a search
+     * keystroke in one request is a search, whatever the selection's regions say.
+     */
+    private function updatesUnderCoveredPaths(): bool
+    {
+        $covered = store($this->component)->get(self::COVERED_PATHS_KEY, []);
+
+        if ($covered === []) {
+            return false;
+        }
+
+        foreach (store($this->component)->get(self::UPDATED_PATHS_KEY, []) as $path) {
+            $under = false;
+
+            foreach ($covered as $prefix) {
+                if ($path === $prefix || str_starts_with($path, $prefix.'.')) {
+                    $under = true;
+
+                    break;
+                }
+            }
+
+            if (! $under) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

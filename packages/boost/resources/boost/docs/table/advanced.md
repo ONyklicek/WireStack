@@ -218,8 +218,17 @@ TextColumn::make('total')
 
 1. **Page scope**: after results are fetched, `CanBeSummarized` iterates the
    Collection and computes the aggregate in PHP.
-2. **Query scope**: a separate `$query->sum('amount')` (or avg/count/min/max) is
-   executed against the filtered (but unpaginated) dataset.
+2. **Query scope**: the SQL-native summaries of every column (sum, avg, count,
+   min, max, range) run as **one** aggregate query over the filtered (but
+   unpaginated) dataset; a closure, a `when()` restriction or a relation column
+   runs on its own.
+3. **One read of the set**: on a paginated table the paginator's row count is a
+   pass over the same rows, so the render reads it in the same statement as the
+   totals — `COUNT(*)` beside the `SUM`s — and "every matching row" in the
+   selection takes its count from there too. A filter, a search or a write is
+   never answered from a count or a total read before it. A query whose
+   `COUNT(*)` is not the paginator's count — one with `GROUP BY`, `HAVING`,
+   `DISTINCT` or a `UNION` — counts on its own, as it always did.
 
 ### Summary API
 
@@ -656,6 +665,46 @@ It compares a hash of the record's own attributes, so it shares
 [change detection](#change-detection-skip-unchanged-renders)'s blind spot: a
 change that never touches the parent row — a child-table rollup, a computed
 column — is invisible to it. Say so with a `pollChangeDetection()` closure.
+
+#### With selection
+
+On a table with [summaries](#summary-footer-aggregates), ticking a row is a
+round trip: the footer's scope toggle grows a "selection" option, and the
+selection's totals move. Without the flag the server answers that tick with the
+whole table; with it, the answer is **the footer alone** — both footers, the
+table's and the cards' on a `stackedOnMobile()` table. The checkbox, the row's
+tint and the bulk bar are the browser's and never needed the server.
+
+On a 500-row page of a 60,000-record table with five summed columns, a tick
+costs **2.4 s and 21 MB** as a full render, and **136 ms and 13 kB** as the footer.
+
+| a selection change | with row partials |
+|---|---|
+| a row ticked or unticked, the page selected, everything matching, back to the page, deselect | the footers |
+| a tick that rides in one request with a search, a filter, a sort or a page change | the full render, as without the flag |
+| a table without summaries | nothing the server draws depends on the selection; the request carries no tick to answer |
+
+#### With actions
+
+A row action, a row's modal and a bulk action answer the same way: with **the
+rows they acted on** — and their cards, their groups' subtotals and the totals —
+instead of the table, and with the modal when they closed one.
+
+On the same 500-row page, submitting a row's modal costs **2.1 s and 21 MB** as a
+full render and **251 ms and 52 kB** as the row, the totals and the modal.
+
+The page is read before the action runs and again after it, and the rows are
+the answer only while nothing else on the page moved:
+
+| after an action | with row partials |
+|---|---|
+| a row action, a row's modal submitted | that row, its card, its group's subtotal, the totals — and the modal, closed |
+| a bulk action, confirmed or not | the selected rows on this page and what they move; the rows beyond the page show through the totals |
+| a row created, deleted, moved under the sort or into another group; the total or the page changed | the full render — or the data region, when the button aimed there — as without the flag |
+| the action changed a filter, the search, the sort or a property of the page | the full render |
+| a header action | the full render: it names no rows |
+| a table whose filters count their options | the full render: the counts sit outside every row |
+| another row a listener or an observer changed | shown on the next full render |
 
 #### Example
 

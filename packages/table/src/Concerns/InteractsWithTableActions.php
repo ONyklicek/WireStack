@@ -337,6 +337,8 @@ trait InteractsWithTableActions
      */
     protected function afterActionExecuted(): void
     {
+        $this->markScopedActionSucceeded();
+
         $this->invalidateTable();
 
         // A delete may have emptied the current page; step back to the last
@@ -566,6 +568,18 @@ trait InteractsWithTableActions
      */
     public function executeTableAction(string $recordKey, string $actionName, bool $confirmed = false)
     {
+        // With row partials, answered with this row when nothing else moved.
+        return $this->runScopedAction(
+            fn () => $this->runTableAction($recordKey, $actionName),
+            fn (): array => [$recordKey],
+        );
+    }
+
+    /**
+     * @return Response|null
+     */
+    private function runTableAction(string $recordKey, string $actionName)
+    {
         $action = $this->findRowAction($actionName, $recordKey);
 
         if (! $action) {
@@ -604,6 +618,7 @@ trait InteractsWithTableActions
 
         $this->tableInstance = null;
         $this->cachedRecords = null;
+        $this->forgetResultSetStats();
         $this->cachedQuery = null;
         $this->queryService = null;
         $this->cachedSelectedRecords = null;
