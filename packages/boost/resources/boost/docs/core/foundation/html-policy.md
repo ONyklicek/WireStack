@@ -56,6 +56,11 @@ rich cells pays for the configuration once.
   alignment;
 - `class` keeps only the tokens the policy allows. In a Tailwind application a
   class is not inert: `fixed inset-0 z-50` lays an invisible sheet over the admin;
+- an attribute allowed with an [`AttributeRule`](#attribute-rules) keeps only a
+  value the rule accepts — a pattern, a list, a URL scheme check, your own
+  Closure. Allowing is additive: when two declarations name the same attribute
+  on the same element, a value either accepts is kept, and an attribute allowed
+  without a rule takes any value;
 - every link gets `rel="noopener noreferrer nofollow"` — the `rel` TipTap writes
   — so `target="_blank"` never hands the opened page a `window.opener`.
 
@@ -82,7 +87,9 @@ styling TiptapEditor writes), `wire-mention`, and `language-*`.
 
 An editor narrows this to what its own extensions produce — a TiptapEditor
 without `withImages()` drops `img`. A display surface keeps the whole default,
-because it cannot know which editor wrote the column.
+because it cannot know which editor wrote the column — plus whatever the
+application registered in [`RichContentExtensions`](#application-extensions),
+which every editor honours too.
 
 **The traps.**
 
@@ -124,6 +131,92 @@ HtmlPolicy::richContent()
 
 An element the sanitiser would otherwise drop whole (`iframe` here) is kept once
 a policy allows it — its `src` still has to pass the media schemes.
+
+## Attribute Rules
+
+An attribute listed by name takes any value. Mapped to a rule, it takes only
+values the rule accepts; a value that fails is dropped and the element stays:
+
+```php
+use NyonCode\WireCore\Foundation\Html\AttributeRule;
+
+HtmlPolicy::richContent()
+    ->allowElement('a', [
+        'data-type' => ['nexus-link'],                         // one of these [tl! focus:start]
+        'data-document-id' => '/^[0-9A-Z]{26}$/',              // a regex
+        'data-preview' => AttributeRule::url(),                // the link schemes [tl! focus:end]
+    ])
+    ->allowElements([
+        'figure' => ['data-media-id' => AttributeRule::integer(1)],
+        'figcaption' => [],
+    ])
+```
+
+A regex string, a list and a Closure are short forms of
+`AttributeRule::pattern()`, `oneOf()` and `using()`. A rule that cannot work — a
+regex that does not compile, an empty list — throws `HtmlPolicyException` where
+it is declared, not at the first save. `url()` and `mediaUrl()` run the same
+scheme check as `href` and `src`, so a `data-*` attribute holding a URL cannot
+carry `javascript:` past it.
+
+A rule never narrows an attribute that is already open: the mention's `span`
+takes any `data-type`, and a custom node rendered as `<span data-type="…">` does
+not take `mention` away from it. `withoutAttributes()` and `withoutElements()`
+take an attribute's rules away with it.
+
+| Rule | Keeps |
+|------|-------|
+| `AttributeRule::pattern(string $regex)` | a value matching the regex, as it was |
+| `AttributeRule::oneOf(array $values)` | one of the values — `"2"` matches `2`, the listed value is kept |
+| `AttributeRule::url()` | a URL with a link scheme, or relative |
+| `AttributeRule::mediaUrl()` | a URL with a media scheme, or relative |
+| `AttributeRule::using(Closure $check)` | a value `fn (mixed $value): bool` accepts |
+| `AttributeRule::string()` | any string or number, as a string |
+| `AttributeRule::integer(?int $min = null, ?int $max = null)` | a whole number within the bounds |
+| `AttributeRule::integerList()` | a list of integers or nulls |
+| `AttributeRule::classes()` | the class tokens the policy allows |
+| `AttributeRule::fixed(string $value)` | always this value |
+| `->required(bool $condition = true)` | on a TipTap node or mark: missing or failing drops the node |
+
+A `using()` rule is keyed by the Closure's identity, so a policy built with a new
+Closure on every request is configured anew each time. The sanitiser keeps at
+most 32 configured policies and drops the oldest, so a long-lived worker does not
+grow; prefer `pattern()` or `oneOf()` where they can say the same thing.
+
+## Application Extensions
+
+An application with its own TipTap extension registers what it writes once, and
+every editor and every display surface keeps it — a node saved through a form is
+never stripped by `<x-wire::rich-content>`, `HtmlEntry` or
+`TextColumn::richContent()`:
+
+```php
+use NyonCode\WireCore\Foundation\Html\RichContentExtensions;
+
+// AppServiceProvider::boot()
+app(RichContentExtensions::class)->allowNode(
+    'nexusLink',
+    attributes: ['documentId' => AttributeRule::pattern('/^[0-9A-Z]{26}$/')->required()],
+    renderedAs: ['a' => ['data-type' => ['nexus-link'], 'data-document-id' => '/^[0-9A-Z]{26}$/']],
+);
+```
+
+`renderedAs` is the HTML the node renders to, `tag => attributes` as
+`allowElement()` takes it; it widens every display surface's default policy and
+every editor's. `attributes` is the TipTap JSON side — see
+[TiptapEditor → Custom Nodes and Marks](../../forms/fields/tiptap-editor.md#custom-nodes-and-marks).
+A policy passed explicitly (`sanitizeUsing(HtmlPolicy)`, `:policy`) replaces the
+default and with it the registered extensions; a Closure receives the default
+with them included. The registry is a singleton filled in `boot()` — safe under
+Octane, as long as nothing writes to it per request.
+
+```php
+->allowNode(string $type, array $attributes = [], bool $content = true, array $renderedAs = [])
+->allowMark(string $type, array $attributes = [], array $renderedAs = [])
+->htmlPolicy(?HtmlPolicy $base = null): HtmlPolicy   // default: richContent() + every renderedAs
+->nodes(): array
+->marks(): array
+```
 
 ## URL Schemes
 
@@ -233,7 +326,8 @@ HtmlEntry::make('body')
 
 ```php
 HtmlPolicy::richContent(): HtmlPolicy        // everything a WireStack editor can write
-->allowElement(string $tag, array $attributes = [])  // add an element, or attributes to an allowed one [tl! focus:start]
+->allowElement(string $tag, array $attributes = [])  // add an element, or attributes to one; 'name' or 'name' => rule [tl! focus:start]
+->allowElements(array $elements)             // ['tag' => [attributes], …], each as allowElement() takes it
 ->withoutElements(string ...$tags)           // stop allowing these elements
 ->withoutAttributes(string $tag, string ...$attributes) // stop allowing attributes on one element
 ->allowStyles(array $properties)             // ['property' => '/regex for its value/']
@@ -248,11 +342,14 @@ HtmlPolicy::richContent(): HtmlPolicy        // everything a WireStack editor ca
 ->filterClasses(string $value): ?string      // a class attribute with only the allowed tokens
 ->sanitizeLinkUrl(string $url): ?string      // null when the URL may not be stored
 ->sanitizeMediaUrl(string $url): ?string
+->getAttributeRules(): array                 // tag => attribute => list<AttributeRule>
+->sanitizeAttributeValue(string $tag, string $attribute, string $value): ?string
 ```
 
 ## Related
 
 - [TiptapEditor → Sanitisation](../../forms/fields/tiptap-editor.md#sanitisation)
+- [TiptapEditor → Custom Nodes and Marks](../../forms/fields/tiptap-editor.md#custom-nodes-and-marks)
 - [RichEditor → Sanitisation](../../forms/fields/rich-editor.md#sanitisation)
 - [HtmlEntry](../infolists/entries.md#htmlentry)
 - [TextColumn → Rich content](../../table/columns/text.md#rich-content-with-mentions)

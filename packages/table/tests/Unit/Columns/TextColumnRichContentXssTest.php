@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use Illuminate\Database\Eloquent\Model;
+use NyonCode\WireCore\Foundation\Html\HtmlPolicy;
+use NyonCode\WireCore\Foundation\Html\RichContentExtensions;
 use NyonCode\WireTable\Columns\TextColumn;
 
 /*
@@ -49,4 +51,20 @@ it('leaves a plain html() column exactly as it always was', function () {
     $payload = '<p><img src=x onerror=alert(1)></p>';
 
     expect(TextColumn::make('body')->html()->formatValue($payload, new RichCellXssRecord))->toBe($payload);
+});
+
+it('prints what the application registered, held to its rules', function () {
+    app(RichContentExtensions::class)->allowNode(
+        'nexusLink',
+        attributes: ['documentId' => '/^[0-9A-Z]{26}$/'],
+        renderedAs: ['a' => ['data-type' => ['nexus-link'], 'data-document-id' => '/^[0-9A-Z]{26}$/']],
+    );
+
+    $stored = '<p><a data-type="nexus-link" data-document-id="01HZY3K4M5N6P7Q8R9S0T1V2W3">A</a>'
+        .'<a data-type="evil" data-document-id="x" onclick="alert(1)">B</a></p>';
+    $rel = ' rel="'.HtmlPolicy::LINK_REL.'"';
+
+    expect(TextColumn::make('body')->richContent()->formatValue($stored, new RichCellXssRecord))->toBe(
+        '<p><a data-type="nexus-link" data-document-id="01HZY3K4M5N6P7Q8R9S0T1V2W3"'.$rel.'>A</a><a'.$rel.'>B</a></p>'
+    );
 });

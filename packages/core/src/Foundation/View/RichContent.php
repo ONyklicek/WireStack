@@ -8,6 +8,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\View\Component;
 use NyonCode\WireCore\Foundation\Contracts\SanitizesHtml;
 use NyonCode\WireCore\Foundation\Html\HtmlPolicy;
+use NyonCode\WireCore\Foundation\Html\RichContentExtensions;
 use NyonCode\WireCore\Foundation\Html\RichContentRenderer;
 use NyonCode\WireForms\Components\TiptapEditor;
 
@@ -22,7 +23,8 @@ use NyonCode\WireForms\Components\TiptapEditor;
  * it was ever mentioned and a link cannot outlive the permission behind it.
  *
  * The markup is sanitised first ({@see SanitizesHtml}, against
- * {@see HtmlPolicy::richContent()} unless a `policy` is passed), so a stored
+ * {@see HtmlPolicy::richContent()} plus the application's
+ * {@see RichContentExtensions} unless a `policy` is passed), so a stored
  * `<img onerror>` or `javascript:` link is gone before anything is printed —
  * including content saved before the editors sanitised on write. Content that
  * only trusted authors can write may opt out, loudly:
@@ -36,7 +38,8 @@ class RichContent extends Component
      * @param  string|null  $html  The stored document.
      * @param  string|null  $zone  The mount point the calling page read in `mount()`,
      *                             for mentions linked through a resource's own pages.
-     * @param  HtmlPolicy|null  $policy  What survives sanitisation; default {@see HtmlPolicy::richContent()}.
+     * @param  HtmlPolicy|null  $policy  What survives sanitisation; default {@see HtmlPolicy::richContent()}
+     *                                   with the registered {@see RichContentExtensions}.
      * @param  bool  $dangerouslySkipSanitization  Print the stored markup as it is. Trusted content only.
      */
     public function __construct(
@@ -50,7 +53,7 @@ class RichContent extends Component
 
         $this->content = $dangerouslySkipSanitization
             ? $renderer->renderTrusted($html ?? '', $zone)
-            : $renderer->render($html ?? '', $policy ?? HtmlPolicy::richContent(), $zone);
+            : $renderer->render($html ?? '', $policy ?? app(RichContentExtensions::class)->htmlPolicy(), $zone);
     }
 
     public function render(): View

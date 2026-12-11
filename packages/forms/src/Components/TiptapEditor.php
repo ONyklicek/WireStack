@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace NyonCode\WireForms\Components;
 
+use Closure;
 use Illuminate\Database\Eloquent\Model;
 use NyonCode\WireCore\Foundation\Concerns\HasDefault;
 use NyonCode\WireCore\Foundation\Concerns\InteractsWithHtmlSanitization;
 use NyonCode\WireCore\Foundation\Contracts\DehydratesState;
 use NyonCode\WireCore\Foundation\Contracts\HydratesState;
 use NyonCode\WireCore\Foundation\Html\HtmlPolicy;
+use NyonCode\WireCore\Foundation\Html\RichContentExtensions;
 use NyonCode\WireCore\Foundation\Mentions\MentionRenderer;
 use NyonCode\WireForms\Exceptions\FormConfigurationException;
 use NyonCode\WireForms\Services\TiptapContentSanitizer;
@@ -55,6 +57,8 @@ class TiptapEditor extends Field implements DehydratesState, HydratesState
 
     /** @var array<int, Mention> */
     protected array $mentions = [];
+
+    protected ?Closure $schemaCallback = null;
 
     /** Default toolbar shown when no override is given. */
     public const DEFAULT_TOOLBAR = [
@@ -388,10 +392,39 @@ class TiptapEditor extends Field implements DehydratesState, HydratesState
 
     // ─── Sanitisation ──────────────────────────────────────────────
 
-    /** The node, mark and attribute allow-list of this editor's document. */
+    /**
+     * Adjust this field's document schema: the callback receives the schema
+     * derived from the editor's extensions and the application's
+     * {@see RichContentExtensions}, and returns the one to use —
+     * `fn (TiptapSchema $schema) => $schema->allowNode('nexusLink', ['documentId' => '/^[0-9A-Z]{26}$/'])`.
+     */
+    public function schemaUsing(?Closure $callback): static
+    {
+        $this->schemaCallback = $callback;
+
+        return $this;
+    }
+
+    /**
+     * The node, mark and attribute allow-list of this editor's document: its
+     * extensions, then the application's registered nodes and marks, then this
+     * field's {@see schemaUsing()} callback.
+     */
     public function getDocumentSchema(): TiptapSchema
     {
-        return TiptapSchema::for($this);
+        $schema = TiptapSchema::for($this)->extendedBy(app(RichContentExtensions::class));
+
+        if ($this->schemaCallback === null) {
+            return $schema;
+        }
+
+        $schema = ($this->schemaCallback)($schema);
+
+        if (! $schema instanceof TiptapSchema) {
+            throw FormConfigurationException::schemaCallbackReturnedNothing($this->getName(), $schema);
+        }
+
+        return $schema;
     }
 
     /** A stored value, sanitised before the editor (or the browser) sees it. */

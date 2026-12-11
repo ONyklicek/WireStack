@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace NyonCode\WireCore\Foundation\Html;
 
+use Closure;
+use NyonCode\WireCore\Exceptions\HtmlPolicyException;
 use NyonCode\WireCore\Foundation\Contracts\SanitizesHtml;
 
 /**
@@ -19,6 +21,13 @@ use NyonCode\WireCore\Foundation\Contracts\SanitizesHtml;
  *     ->withoutElements('img')
  *     ->allowElement('iframe', ['src', 'width', 'height']);
  * ```
+ *
+ * An attribute can be allowed with any value (`'title'`) or only with values
+ * that pass an {@see AttributeRule} (`'data-document-id' => AttributeRule::pattern('/^[0-9A-Z]{26}$/')`).
+ * Allowing is additive: when two declarations name the same attribute, a value
+ * either of them accepts is kept, and an attribute allowed without a rule
+ * accepts any value. A custom node rendered as a `<span data-type="…">` does
+ * not take a mention's `data-type` away.
  *
  * The policy only describes. Applying it is the {@see SanitizesHtml} contract's
  * job, which also decides what happens to everything the policy does not name:
@@ -39,6 +48,9 @@ final class HtmlPolicy
 
     /**
      * @param  array<string, list<string>>  $elements  Tag => the attributes it may keep.
+     * @param  array<string, array<string, list<AttributeRule>>>  $attributeRules  Tag => attribute => the rules
+     *                                                                             a value must pass one of. An allowed
+     *                                                                             attribute with no entry takes any value.
      * @param  array<string, string>  $styles  CSS property => regex its value must match.
      * @param  list<string>  $classes  Exact class tokens, or a prefix ending in `*`.
      * @param  list<string>  $linkSchemes
@@ -51,6 +63,7 @@ final class HtmlPolicy
         private readonly array $linkSchemes,
         private readonly array $mediaSchemes,
         private readonly bool $relativeUrls,
+        private readonly array $attributeRules = [],
     ) {}
 
     /**
@@ -128,18 +141,57 @@ final class HtmlPolicy
     /**
      * Allow an element, with these attributes on top of any it already keeps.
      *
-     * @param  list<string>  $attributes
+     * A listed name takes any value; a name mapped to a rule takes only values
+     * that pass it — `['href', 'data-document-id' => AttributeRule::pattern('/^\d+$/')]`.
+     * A rule may also be written short: a regex string, a list of values, a Closure.
+     *
+     * @param  array<int|string, string|AttributeRule|Closure|list<scalar>>  $attributes
      */
     public function allowElement(string $tag, array $attributes = []): static
     {
         $tag = strtolower($tag);
         $elements = $this->elements;
-        $elements[$tag] = array_values(array_unique([
-            ...($elements[$tag] ?? []),
-            ...array_map(strtolower(...), $attributes),
-        ]));
+        $rules = $this->attributeRules;
+        $allowed = $elements[$tag] ?? [];
 
-        return $this->with(elements: $elements);
+        foreach ($attributes as $key => $value) {
+            if (is_int($key) && ! is_string($value)) {
+                throw HtmlPolicyException::invalidRule((string) $key, $value);
+            }
+
+            $name = strtolower(is_int($key) ? $value : $key);
+
+            if (is_int($key)) {
+                // Allowed with any value: whatever rule it had no longer narrows it.
+                unset($rules[$tag][$name]);
+            } elseif (! in_array($name, $allowed, true) || isset($rules[$tag][$name])) {
+                // A rule narrows only an attribute that was not already open to any value.
+                $rules[$tag][$name][] = AttributeRule::from($value, $name);
+            }
+
+            $allowed[] = $name;
+        }
+
+        $elements[$tag] = array_values(array_unique($allowed));
+
+        return $this->with(elements: $elements, attributeRules: array_filter($rules));
+    }
+
+    /**
+     * Allow several elements at once — a tag => attributes map, each entry as
+     * {@see allowElement()} takes it.
+     *
+     * @param  array<string, array<int|string, string|AttributeRule|Closure|list<scalar>>>  $elements
+     */
+    public function allowElements(array $elements): static
+    {
+        $policy = $this;
+
+        foreach ($elements as $tag => $attributes) {
+            $policy = $policy->allowElement($tag, $attributes);
+        }
+
+        return $policy;
     }
 
     /**
@@ -149,12 +201,13 @@ final class HtmlPolicy
     public function withoutElements(string ...$tags): static
     {
         $elements = $this->elements;
+        $rules = $this->attributeRules;
 
         foreach ($tags as $tag) {
-            unset($elements[strtolower($tag)]);
+            unset($elements[strtolower($tag)], $rules[strtolower($tag)]);
         }
 
-        return $this->with(elements: $elements);
+        return $this->with(elements: $elements, attributeRules: $rules);
     }
 
     /** Stop allowing these attributes on one element; the element itself stays. */
@@ -166,10 +219,16 @@ final class HtmlPolicy
             return $this;
         }
 
+        $attributes = array_map(strtolower(...), $attributes);
         $elements = $this->elements;
-        $elements[$tag] = array_values(array_diff($elements[$tag], array_map(strtolower(...), $attributes)));
+        $elements[$tag] = array_values(array_diff($elements[$tag], $attributes));
+        $rules = $this->attributeRules;
 
-        return $this->with(elements: $elements);
+        foreach ($attributes as $attribute) {
+            unset($rules[$tag][$attribute]);
+        }
+
+        return $this->with(elements: $elements, attributeRules: array_filter($rules));
     }
 
     /**
@@ -247,6 +306,42 @@ final class HtmlPolicy
     public function allowsElement(string $tag): bool
     {
         return isset($this->elements[strtolower($tag)]);
+    }
+
+    /**
+     * The rules an attribute's value is held to, by tag and attribute. An
+     * allowed attribute that is not listed takes any value.
+     *
+     * @return array<string, array<string, list<AttributeRule>>>
+     */
+    public function getAttributeRules(): array
+    {
+        return $this->attributeRules;
+    }
+
+    /**
+     * An attribute value as it may be kept on this element, or null when it may
+     * not: the first of the attribute's rules to accept it decides. An attribute
+     * with no rules is returned as it is — whether it is allowed at all is
+     * {@see getElements()}'s question.
+     */
+    public function sanitizeAttributeValue(string $tag, string $attribute, string $value): ?string
+    {
+        $rules = $this->attributeRules[strtolower($tag)][strtolower($attribute)] ?? null;
+
+        if ($rules === null) {
+            return $value;
+        }
+
+        foreach ($rules as $rule) {
+            $kept = $rule->applyToHtml($value, $this);
+
+            if ($kept !== null) {
+                return $kept;
+            }
+        }
+
+        return null;
     }
 
     /** @return array<string, string> */
@@ -328,9 +423,17 @@ final class HtmlPolicy
     /** Identifies the policy, so a sanitiser built for it can be reused. */
     public function key(): string
     {
+        $rules = array_map(
+            fn (array $attributes): array => array_map(
+                fn (array $list): array => array_map(fn (AttributeRule $rule): string => $rule->key(), $list),
+                $attributes,
+            ),
+            $this->attributeRules,
+        );
+
         return md5(serialize([
             $this->elements, $this->styles, $this->classes,
-            $this->linkSchemes, $this->mediaSchemes, $this->relativeUrls,
+            $this->linkSchemes, $this->mediaSchemes, $this->relativeUrls, $rules,
         ]));
     }
 
@@ -371,6 +474,7 @@ final class HtmlPolicy
      * @param  list<string>|null  $classes
      * @param  list<string>|null  $linkSchemes
      * @param  list<string>|null  $mediaSchemes
+     * @param  array<string, array<string, list<AttributeRule>>>|null  $attributeRules
      */
     private function with(
         ?array $elements = null,
@@ -379,6 +483,7 @@ final class HtmlPolicy
         ?array $linkSchemes = null,
         ?array $mediaSchemes = null,
         ?bool $relativeUrls = null,
+        ?array $attributeRules = null,
     ): static {
         return new self(
             $elements ?? $this->elements,
@@ -387,6 +492,7 @@ final class HtmlPolicy
             $linkSchemes ?? $this->linkSchemes,
             $mediaSchemes ?? $this->mediaSchemes,
             $relativeUrls ?? $this->relativeUrls,
+            $attributeRules ?? $this->attributeRules,
         );
     }
 }

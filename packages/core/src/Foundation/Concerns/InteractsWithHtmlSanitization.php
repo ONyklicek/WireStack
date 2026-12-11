@@ -7,6 +7,7 @@ namespace NyonCode\WireCore\Foundation\Concerns;
 use Closure;
 use NyonCode\WireCore\Foundation\Contracts\SanitizesHtml;
 use NyonCode\WireCore\Foundation\Html\HtmlPolicy;
+use NyonCode\WireCore\Foundation\Html\RichContentExtensions;
 
 /**
  * The owner-facing switches for how much of a rich-text value survives
@@ -75,9 +76,13 @@ trait InteractsWithHtmlSanitization
         return app(SanitizesHtml::class)->sanitize($html, $this->getHtmlPolicy());
     }
 
-    /** What survives when nothing was configured; an editor narrows this to its extensions. */
+    /**
+     * What survives when nothing was configured: {@see HtmlPolicy::richContent()}
+     * plus what the application registered in {@see RichContentExtensions}. An
+     * editor narrows this to its extensions.
+     */
     protected function defaultHtmlPolicy(): HtmlPolicy
     {
-        return HtmlPolicy::richContent();
+        return app(RichContentExtensions::class)->htmlPolicy();
     }
 }

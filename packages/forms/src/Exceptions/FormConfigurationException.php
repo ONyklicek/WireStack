@@ -49,6 +49,21 @@ final class FormConfigurationException extends InvalidArgumentException implemen
         );
     }
 
+    /**
+     * A `schemaUsing()` callback that returned something other than the schema.
+     * The schema is immutable, so a callback that calls `allowNode()` and returns
+     * nothing has changed nothing — and would quietly strip every custom node.
+     */
+    public static function schemaCallbackReturnedNothing(string $field, mixed $returned): self
+    {
+        $type = get_debug_type($returned);
+
+        return new self(
+            "The schemaUsing() callback of TiptapEditor [{$field}] returned {$type}, not a TiptapSchema. "
+            .'The schema is immutable: return the result of the chain — fn (TiptapSchema $schema) => $schema->allowNode(…).'
+        );
+    }
+
     public static function unknownFormMethod(string $method, string $component): self
     {
         return new self("Form method [{$method}()] does not exist on ".$component);

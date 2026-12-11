@@ -6,6 +6,7 @@ namespace NyonCode\WireCore\Foundation\Html;
 
 use NyonCode\WireCore\Foundation\Contracts\SanitizesHtml;
 use NyonCode\WireCore\Foundation\Html\AttributeSanitizers\ClassAttributeSanitizer;
+use NyonCode\WireCore\Foundation\Html\AttributeSanitizers\RuleAttributeSanitizer;
 use NyonCode\WireCore\Foundation\Html\AttributeSanitizers\StyleAttributeSanitizer;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizer;
 use Symfony\Component\HtmlSanitizer\HtmlSanitizerAction;
@@ -35,12 +36,16 @@ use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
  *
  * Attributes are dropped unless the policy names them. `href` and `src` keep
  * only the schemes the policy allows; `style` and `class` keep only the
- * declarations and tokens it allows; a link's `rel` is always
+ * declarations and tokens it allows; an attribute allowed with an
+ * {@see AttributeRule} keeps only a value the rule accepts; a link's `rel` is always
  * {@see HtmlPolicy::LINK_REL}, so `target="_blank"` cannot hand the opened page
  * a `window.opener`.
  *
- * One configured sanitiser per distinct policy, kept for the request: a table
- * of rich-content cells builds it once.
+ * One configured sanitiser per distinct policy: a table of rich-content cells
+ * builds it once. The cache is bounded ({@see self::MAX_CACHED}) — a policy
+ * holding an {@see AttributeRule::using()} Closure is keyed by that Closure's
+ * identity, and a field that builds its Closure per request would otherwise
+ * grow it for as long as a long-lived worker (Octane, a queue) runs.
  */
 final class SymfonyHtmlSanitizer implements SanitizesHtml
 {
@@ -71,6 +76,9 @@ final class SymfonyHtmlSanitizer implements SanitizesHtml
         '&#96;' => '`',
     ];
 
+    /** How many configured sanitisers are kept; the oldest goes first. */
+    public const MAX_CACHED = 32;
+
     /** @var array<string, HtmlSanitizer> */
     private array $sanitizers = [];
 
@@ -80,9 +88,22 @@ final class SymfonyHtmlSanitizer implements SanitizesHtml
             return '';
         }
 
-        $sanitizer = $this->sanitizers[$policy->key()] ??= new HtmlSanitizer($this->configure($policy));
+        return strtr($this->sanitizerFor($policy)->sanitize($html), self::DECODED);
+    }
 
-        return strtr($sanitizer->sanitize($html), self::DECODED);
+    private function sanitizerFor(HtmlPolicy $policy): HtmlSanitizer
+    {
+        $key = $policy->key();
+
+        if (isset($this->sanitizers[$key])) {
+            return $this->sanitizers[$key];
+        }
+
+        if (count($this->sanitizers) >= self::MAX_CACHED) {
+            unset($this->sanitizers[array_key_first($this->sanitizers)]);
+        }
+
+        return $this->sanitizers[$key] = new HtmlSanitizer($this->configure($policy));
     }
 
     private function configure(HtmlPolicy $policy): HtmlSanitizerConfig
@@ -98,6 +119,10 @@ final class SymfonyHtmlSanitizer implements SanitizesHtml
             ->allowRelativeMedias($policy->allowsRelativeUrls())
             ->withAttributeSanitizer(new StyleAttributeSanitizer($policy))
             ->withAttributeSanitizer(new ClassAttributeSanitizer($policy));
+
+        if ($policy->getAttributeRules() !== []) {
+            $config = $config->withAttributeSanitizer(new RuleAttributeSanitizer($policy));
+        }
 
         foreach (self::UNWRAPPED as $tag) {
             $config = $config->blockElement($tag);

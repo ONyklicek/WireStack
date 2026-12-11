@@ -24,8 +24,8 @@ use NyonCode\WireCore\Foundation\Mentions\MentionRenderer;
  * plain text instead of a dead link.
  *
  * The markup is sanitised before it is printed — against
- * {@see HtmlPolicy::richContent()} unless {@see sanitizeUsing()} says
- * otherwise — so a value stored before its editor sanitised on write cannot run
+ * {@see HtmlPolicy::richContent()} plus the registered `RichContentExtensions`,
+ * unless {@see sanitizeUsing()} says otherwise — so a value stored before its editor sanitised on write cannot run
  * script here. {@see dangerouslySkipSanitization()} prints it as stored.
  */
 class HtmlEntry extends Entry

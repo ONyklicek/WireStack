@@ -61,6 +61,7 @@ use NyonCode\WireCore\Foundation\Contracts\ClassifiesComponentActions;
 use NyonCode\WireCore\Foundation\Contracts\ResolvesRecordUrls;
 use NyonCode\WireCore\Foundation\Contracts\RunsComponentActions;
 use NyonCode\WireCore\Foundation\Contracts\SanitizesHtml;
+use NyonCode\WireCore\Foundation\Html\RichContentExtensions;
 use NyonCode\WireCore\Foundation\Html\SymfonyHtmlSanitizer;
 use NyonCode\WireCore\Foundation\Icons\IconManager;
 use NyonCode\WireCore\Foundation\Icons\IconSet;
@@ -805,6 +806,11 @@ class WireCoreServiceProvider extends PackageServiceProvider
         // singleton so a configured sanitiser is built once per policy, not per
         // table cell; singletonIf so an application can bind its own.
         $this->app->singletonIf(SanitizesHtml::class, SymfonyHtmlSanitizer::class);
+
+        // The application's custom nodes and marks, registered at boot and read
+        // by every editor and display surface. A singleton, not scoped: Octane
+        // would otherwise forget the registrations after the first request.
+        $this->app->singleton(RichContentExtensions::class);
     }
 
     /**

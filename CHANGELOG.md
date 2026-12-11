@@ -42,7 +42,30 @@ All notable changes to the Wire ecosystem will be documented in this file.
   the old behaviour with `dangerouslySkipSanitization()`. A plain `TextColumn::html()` column is unchanged
   and still prints what it is given.
 
+  **Custom TipTap extensions.** An application whose editor loads its own TipTap extension declares what
+  that extension writes, or its content is dropped like any other unknown node on the next save. Register
+  it once in a service provider — `app(RichContentExtensions::class)->allowNode('nexusLink', attributes:
+  ['documentId' => AttributeRule::pattern('/^[0-9A-Z]{26}$/')->required()], renderedAs: ['a' =>
+  ['data-document-id' => '/^[0-9A-Z]{26}$/']])` — and every `TiptapEditor` and every display surface keeps
+  it; or per field with `->schemaUsing(fn (TiptapSchema $schema) => $schema->allowNode(…))`, applied after
+  the registry. Each attribute is held to an `AttributeRule` (`pattern()`, `oneOf()`, `url()`/`mediaUrl()`
+  through the same scheme checks as `href`/`src`, `integer()`, `using()`); a custom node's children are
+  still walked one by one. See [TiptapEditor → Custom Nodes and Marks](docs/forms/fields/tiptap-editor.md#custom-nodes-and-marks).
+
+### Added
+
+- **`AttributeRule`, `RichContentExtensions` and `TiptapEditor::schemaUsing()`** — the extension point for
+  custom rich-text nodes and marks described above. `HtmlPolicy::allowElement()` accepts a rule per
+  attribute (`['data-document-id' => '/^[0-9A-Z]{26}$/']`) next to a bare name, and `allowElements()` takes
+  several elements at once; `TiptapSchema` gains `allowNode()`, `allowMark()`, `withoutNodes()` and
+  `withoutMarks()`. A rule that cannot work throws `HtmlPolicyException` where it is declared.
+
 ### Fixed
+
+- **A builder keeps its items' data through a save.** A builder item's `type` carried no validation rule,
+  so `validate()` left it out of the validated data, and the save — which keeps nothing of an item whose
+  type names no block — wrote every block back empty. The type is now validated: required, and one of the
+  declared blocks.
 
 - **A field inside a builder block is dehydrated on save.** `Builder` items were written exactly as the
   browser sent them, because the dehydrator asked the builder for a schema it does not have — each item

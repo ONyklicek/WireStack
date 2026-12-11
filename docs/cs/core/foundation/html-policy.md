@@ -57,6 +57,11 @@ používá znovu, takže tabulka bohatých buněk zaplatí konfiguraci jednou.
   zarovnání;
 - `class` si nechá jen povolené tokeny. V aplikaci s Tailwindem třída není
   neškodná: `fixed inset-0 z-50` položí přes administraci neviditelnou vrstvu;
+- atribut povolený s [`AttributeRule`](#pravidla-atributu) si nechá jen hodnotu,
+  kterou pravidlo přijme — vzor, seznam, kontrolu schématu URL, vlastní Closure.
+  Povolování se sčítá: když dvě ohlášení jmenují stejný atribut na stejném
+  elementu, zůstane hodnota, kterou přijme kterékoli z nich, a atribut povolený
+  bez pravidla bere jakoukoli hodnotu;
 - každý odkaz dostane `rel="noopener noreferrer nofollow"` — `rel`, který píše
   TipTap — takže `target="_blank"` nikdy nepředá otevřené stránce `window.opener`.
 
@@ -83,7 +88,8 @@ který píše TiptapEditor), `wire-mention` a `language-*`.
 
 Editor to zúží na to, co produkují jeho vlastní rozšíření — TiptapEditor bez
 `withImages()` zahodí `img`. Zobrazovací povrch si nechá celý výchozí stav,
-protože neví, který editor sloupec napsal.
+protože neví, který editor sloupec napsal — a k tomu, co aplikace zaregistrovala
+v [`RichContentExtensions`](#rozsireni-aplikace), což respektuje i každý editor.
 
 **Pasti.**
 
@@ -125,6 +131,90 @@ HtmlPolicy::richContent()
 
 Element, který by sanitizér jinak zahodil celý (tady `iframe`), zůstane, jakmile ho
 politika povolí — jeho `src` ale pořád musí projít schématy médií.
+
+## Pravidla atributů
+
+Atribut uvedený jménem bere jakoukoli hodnotu. Namapovaný na pravidlo bere jen
+hodnoty, které pravidlo přijme; hodnota, která neprojde, zmizí a element zůstane:
+
+```php
+use NyonCode\WireCore\Foundation\Html\AttributeRule;
+
+HtmlPolicy::richContent()
+    ->allowElement('a', [
+        'data-type' => ['nexus-link'],                         // jedna z těchto [tl! focus:start]
+        'data-document-id' => '/^[0-9A-Z]{26}$/',              // regex
+        'data-preview' => AttributeRule::url(),                // schémata odkazů [tl! focus:end]
+    ])
+    ->allowElements([
+        'figure' => ['data-media-id' => AttributeRule::integer(1)],
+        'figcaption' => [],
+    ])
+```
+
+Regex v řetězci, seznam a Closure jsou zkrácené zápisy `AttributeRule::pattern()`,
+`oneOf()` a `using()`. Pravidlo, které nemůže fungovat — regex, který se
+nezkompiluje, prázdný seznam — vyhodí `HtmlPolicyException` tam, kde je ohlášené,
+ne při prvním uložení. `url()` a `mediaUrl()` spouštějí stejnou kontrolu schématu
+jako `href` a `src`, takže atribut `data-*` s URL přes ni `javascript:` nepropašuje.
+
+Pravidlo nikdy nezúží atribut, který už je otevřený: `span` zmínky bere jakýkoli
+`data-type` a vlastní uzel vykreslený jako `<span data-type="…">` mu `mention`
+nevezme. `withoutAttributes()` a `withoutElements()` odeberou pravidla atributu
+spolu s ním.
+
+| Pravidlo | Nechá si |
+|----------|----------|
+| `AttributeRule::pattern(string $regex)` | hodnotu odpovídající regexu, beze změny |
+| `AttributeRule::oneOf(array $values)` | jednu z hodnot — `"2"` odpovídá `2`, zůstane hodnota ze seznamu |
+| `AttributeRule::url()` | URL se schématem odkazu, nebo relativní |
+| `AttributeRule::mediaUrl()` | URL se schématem médií, nebo relativní |
+| `AttributeRule::using(Closure $check)` | hodnotu, kterou přijme `fn (mixed $value): bool` |
+| `AttributeRule::string()` | jakýkoli řetězec nebo číslo, jako řetězec |
+| `AttributeRule::integer(?int $min = null, ?int $max = null)` | celé číslo v mezích |
+| `AttributeRule::integerList()` | seznam celých čísel nebo null |
+| `AttributeRule::classes()` | tokeny tříd, které politika povoluje |
+| `AttributeRule::fixed(string $value)` | vždy tuto hodnotu |
+| `->required(bool $condition = true)` | na uzlu nebo značce TipTapu: chybějící nebo neplatná hodnota odstraní uzel |
+
+Pravidlo `using()` má klíč podle identity Closure, takže politika postavená s novou
+Closure při každém požadavku se pokaždé konfiguruje znovu. Sanitizér si drží
+nejvýš 32 nakonfigurovaných politik a nejstarší zahodí, takže dlouho běžící worker
+neroste; kde to jde stejně vyjádřit, dejte přednost `pattern()` nebo `oneOf()`.
+
+## Rozšíření aplikace
+
+Aplikace s vlastním rozšířením TipTapu zaregistruje, co píše, jednou, a každý
+editor i každý zobrazovací povrch si to nechá — uzel uložený přes formulář nikdy
+neodstraní `<x-wire::rich-content>`, `HtmlEntry` ani `TextColumn::richContent()`:
+
+```php
+use NyonCode\WireCore\Foundation\Html\RichContentExtensions;
+
+// AppServiceProvider::boot()
+app(RichContentExtensions::class)->allowNode(
+    'nexusLink',
+    attributes: ['documentId' => AttributeRule::pattern('/^[0-9A-Z]{26}$/')->required()],
+    renderedAs: ['a' => ['data-type' => ['nexus-link'], 'data-document-id' => '/^[0-9A-Z]{26}$/']],
+);
+```
+
+`renderedAs` je HTML, do kterého se uzel vykreslí, `tag => atributy` tak, jak to
+bere `allowElement()`; rozšíří výchozí politiku každého zobrazovacího povrchu
+i každého editoru. `attributes` je strana JSON TipTapu — viz
+[TiptapEditor → Vlastní uzly a značky](../../forms/fields/tiptap-editor.md#vlastni-uzly-a-znacky).
+Politika předaná explicitně (`sanitizeUsing(HtmlPolicy)`, `:policy`) nahradí
+výchozí a s ní i zaregistrovaná rozšíření; Closure dostane výchozí politiku včetně
+nich. Registr je singleton plněný v `boot()` — pod Octane bezpečný, dokud do něj
+nic nezapisuje během požadavku.
+
+```php
+->allowNode(string $type, array $attributes = [], bool $content = true, array $renderedAs = [])
+->allowMark(string $type, array $attributes = [], array $renderedAs = [])
+->htmlPolicy(?HtmlPolicy $base = null): HtmlPolicy   // výchozí: richContent() + každé renderedAs
+->nodes(): array
+->marks(): array
+```
 
 ## Schémata URL
 
@@ -232,7 +322,8 @@ HtmlEntry::make('body')
 
 ```php
 HtmlPolicy::richContent(): HtmlPolicy        // vše, co umí napsat editor WireStacku
-->allowElement(string $tag, array $attributes = [])  // přidá element, nebo atributy k povolenému [tl! focus:start]
+->allowElement(string $tag, array $attributes = [])  // přidá element, nebo atributy k němu; 'jméno' nebo 'jméno' => pravidlo [tl! focus:start]
+->allowElements(array $elements)             // ['tag' => [atributy], …], každý jako u allowElement()
 ->withoutElements(string ...$tags)           // tyto elementy už nepovolí
 ->withoutAttributes(string $tag, string ...$attributes) // atributy na jednom elementu už nepovolí
 ->allowStyles(array $properties)             // ['vlastnost' => '/regex pro její hodnotu/']
@@ -247,11 +338,14 @@ HtmlPolicy::richContent(): HtmlPolicy        // vše, co umí napsat editor Wire
 ->filterClasses(string $value): ?string      // atribut class jen s povolenými tokeny
 ->sanitizeLinkUrl(string $url): ?string      // null, když se URL nesmí uložit
 ->sanitizeMediaUrl(string $url): ?string
+->getAttributeRules(): array                 // tag => atribut => list<AttributeRule>
+->sanitizeAttributeValue(string $tag, string $attribute, string $value): ?string
 ```
 
 ## Související
 
 - [TiptapEditor → Sanitizace](../../forms/fields/tiptap-editor.md#sanitizace)
+- [TiptapEditor → Vlastní uzly a značky](../../forms/fields/tiptap-editor.md#vlastni-uzly-a-znacky)
 - [RichEditor → Sanitizace](../../forms/fields/rich-editor.md#sanitizace)
 - [HtmlEntry](../infolists/entries.md#htmlentry)
 - [TextColumn → Bohatý obsah](../../table/columns/text.md#bohaty-obsah-se-zminkami)
