@@ -52,10 +52,14 @@ All notable changes to the Wire ecosystem will be documented in this file.
   validated field with `setAttribute()` and never consults `$fillable` / `$guarded`, while `BulkEditAction`
   and the panel `ManagePage` modals went through `fill()` / `create()` / `update()` — so the same declared
   field was written on an edit page, silently dropped by a bulk edit when guarded, and on a model without
-  `$fillable` threw `MassAssignmentException` from both. All three now write exactly the declared fields
-  (bulk edit through the form's `Dehydrator`, `ManagePage` through `forceCreate()` / `forceFill()`); a key the
-  browser adds is still never written. A field declared in a bulk edit or a `ManagePage` form is now written
-  even where the model guards it.
+  `$fillable` threw `MassAssignmentException` from `ManagePage`. `ManagePage` now writes exactly the form's
+  writable fields (`forceCreate()` / `forceFill()` over `writableData()`), as a form page does. `BulkEditAction`
+  writes a listed field only where a form save would (`StateDehydrator::writesBrowserValue()`): a hidden,
+  disabled, read-only or `dehydrated(false)` field is no longer written through a forged switch, and a field's
+  own `visible()` is kept next to its switch (`HasVisibility::andVisible()`) instead of being replaced. It still
+  honours the model's guard, but loudly: a record that refuses a changed attribute is skipped and counted
+  instead of being reported as updated. A field declared in a `ManagePage` form is now written even where the
+  model guards it.
 
 ## [2.11.13]
 

@@ -193,6 +193,21 @@ final class StateDehydrator
     }
 
     /**
+     * Whether a save takes this one component's value from the browser: shown,
+     * editable (or explicitly `dehydrated()`), stored, and not one that writes
+     * itself after the record. The per-component half of what
+     * {@see unwritableComponents()} decides over a schema — for a caller with
+     * no layout around its fields, such as a bulk edit.
+     */
+    public function writesBrowserValue(Field|Repeater $component): bool
+    {
+        return StateAccess::isShown($component)
+            && StateAccess::acceptsBrowserValue($component)
+            && $component->isDehydrated()
+            && ! $this->savesAfterRecord($component);
+    }
+
+    /**
      * The rows of every repeater in `$data`, minus what the user could not edit
      * in that row — the rule {@see unwritableComponents()} states for the form,
      * applied to each row on the row's own copy of the schema, so a child's

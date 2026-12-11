@@ -184,11 +184,13 @@ která na každém vybraném záznamu nastaví pole na stejnou hodnotu.
 která by zapsala každé zobrazené pole, by vymazala všechno, co chtěl uživatel
 nechat být. Klíč, který formulář pošle a vy jste ho neuvedli, se ignoruje, stejně
 jako zakázané pole, a hodnoty se před zápisem ověří pravidly každého pole a — u
-selectu — jeho množinou voleb. Uvedená pole tvoří allow-list jako při uložení
-formuláře: zapíšou se, ať `$fillable` / `$guarded` modelu říkají cokoli (přes
-`fill()` model bez `$fillable` vyhodil výjimku), a nic jiného se nezapíše. Záznamy
-se ukládají jeden po druhém přes Eloquent, takže casty, observery, auditní stopa
-i `optimisticLock()` vidí obyčejné uložení. Když má model policy
+selectu — jeho množinou voleb. Uvedené pole se zapíše jen tehdy, když by ho
+zapsalo i uložení formuláře: skryté (vlastní `visible()` / `hidden()` platí vedle
+přepínače dál), disabled, read-only nebo `dehydrated(false)` se nezapíše, ať
+request zapnul cokoli. Poslední slovo má i model: záznam, jehož `$fillable` /
+`$guarded` změněný atribut odmítne, se přeskočí a započítá, nikdy se potichu
+nezapíše napůl. Záznamy se ukládají jeden po druhém přes Eloquent, takže casty,
+observery, auditní stopa i `optimisticLock()` vidí obyčejné uložení. Když má model policy
 s metodou `update`, záznam, který odmítne, se přeskočí a započítá, nikdy nezapíše;
 bez takové policy se zapíše každý vybraný záznam. Oznámení o úspěchu řekne, kolik
 se změnilo a kolik zůstalo beze změny. Výběr je omezená kolekce tabulky

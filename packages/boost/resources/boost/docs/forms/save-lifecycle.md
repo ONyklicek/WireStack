@@ -241,8 +241,9 @@ consulted — a declared field is written even on a model with no `$fillable` at
 all. Mass-assignment protection guards a request array handed to `fill()`; a form
 never hands the request to the model. What your own server code adds —
 `mutateDataBeforeSave()`, a `form.saving` hook — is yours, and is written as
-given. A panel `ManagePage` modal and a `BulkEditAction` follow the same rule:
-the declared fields, and only those, whatever the guard says.
+given. A panel `ManagePage` modal follows the same rule. A `BulkEditAction`
+writes the same fields a form would, and in addition asks the model: a record
+that guards a changed attribute is skipped and counted.
 
 **A value you set on the server needs `->dehydrated()`.** A disabled field that a
 sibling fills through `$set` (a computed total, a slug, a looked-up price) is

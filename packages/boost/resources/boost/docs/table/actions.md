@@ -185,11 +185,13 @@ sets fields to the same value on every selected record.
 it showed would blank whatever the user meant to leave alone. A key the form sends
 that you did not list is ignored, so is a disabled field, and the values are
 validated against each field's rules and — for a select — its option set before
-anything is written. The listed fields are the allow-list, as in a form save: they
-are written whatever the model's `$fillable` / `$guarded` say (through `fill()` a
-model with no `$fillable` threw), and nothing else is. Records are saved one by
-one through Eloquent, so casts, observers, the audit trail and `optimisticLock()`
-see an ordinary save.
+anything is written. A listed field is written only when a form save would write
+it: one that is hidden (its own `visible()` / `hidden()` still counts next to the
+switch), disabled, read-only or `dehydrated(false)` is not, whatever the request
+switched on. The model keeps the last word as well: a record whose `$fillable` /
+`$guarded` refuses a changed attribute is skipped and counted, never half-written
+in silence. Records are saved one by one through Eloquent, so casts, observers,
+the audit trail and `optimisticLock()` see an ordinary save.
 Where the model has a policy with an `update` method, a record it refuses is
 skipped and counted, never written; with no such policy every selected record is
 written. The success notification says how many changed and how many were left

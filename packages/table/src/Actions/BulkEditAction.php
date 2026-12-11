@@ -15,6 +15,7 @@ use NyonCode\WireCore\Core\Hydration\Dehydrator;
 use NyonCode\WireCore\Core\Support\Trans;
 use NyonCode\WireForms\Components\Field;
 use NyonCode\WireForms\Components\Toggle;
+use NyonCode\WireForms\Forms\Runtime\StateDehydrator;
 use NyonCode\WireTable\Table;
 
 /**
@@ -77,7 +78,10 @@ class BulkEditAction extends BulkAction
             $schema[] = Toggle::make($switch)
                 ->label(Trans::get('wire-table::messages.bulk_edit_change', ['field' => (string) $field->getLabel()]))
                 ->live();
-            $schema[] = $field->visible(static fn ($get): bool => (bool) $get($switch));
+            // A copy is drawn, shown once its switch is on *and* when its own
+            // visibility says so; the field as declared is kept to decide what
+            // is written, which the switch has already answered from the data.
+            $schema[] = (clone $field)->andVisible(static fn ($get): bool => (bool) $get($switch));
         }
 
         $this->formSchema = $schema;
@@ -98,8 +102,10 @@ class BulkEditAction extends BulkAction
     }
 
     /**
-     * The attributes the form asked to change: the switched-on fields, and
-     * nothing that was not listed.
+     * The attributes the form asked to change: the switched-on fields the form
+     * would write — not hidden, disabled, read-only or `dehydrated(false)`,
+     * the rule a form save applies ({@see StateDehydrator::writesBrowserValue()})
+     * — and nothing that was not listed.
      *
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
@@ -108,11 +114,14 @@ class BulkEditAction extends BulkAction
     {
         $changes = [];
 
+        $dehydrator = new StateDehydrator;
+
         foreach ($this->editableFields as $field) {
             $name = $field->getName();
 
-            // A disabled field is shown, not offered: nothing is written through it.
-            if ($field->isDisabled()) {
+            // A field the form would not write is not written through a bulk
+            // edit either, whatever the request switched on.
+            if (! $dehydrator->writesBrowserValue($field)) {
                 continue;
             }
 
@@ -188,18 +197,16 @@ class BulkEditAction extends BulkAction
         $dehydrator = app(Dehydrator::class);
 
         foreach ($records as $record) {
-            if (! $record instanceof Model || ! self::mayUpdate($record)) {
+            // The model has the last word too: a record that guards a listed
+            // attribute is skipped and counted, never half-written in silence.
+            if (! $record instanceof Model || ! self::mayUpdate($record) || ! self::accepts($record, $changes)) {
                 $skipped++;
 
                 continue;
             }
 
-            // The declared fields are the allow-list, exactly as for a form save:
-            // changesFrom() has already dropped every key that is not one, so the
-            // model's $fillable / $guarded are not asked — through fill() they
-            // refused a declared field (or, on a model with no $fillable, threw)
-            // that the same field in a form writes. Through the form's own
-            // Dehydrator, so a value is cast back the way a form save casts it.
+            // Through the form's own Dehydrator, so a value is cast back the way
+            // a form save casts it.
             $dehydrator->dehydrate($changes, $record);
             $record->save();
             $updated++;
@@ -226,6 +233,22 @@ class BulkEditAction extends BulkAction
         }
 
         return Gate::allows('update', $record);
+    }
+
+    /**
+     * Whether the model lets every changed attribute be mass-assigned.
+     *
+     * @param  array<string, mixed>  $changes
+     */
+    private static function accepts(Model $record, array $changes): bool
+    {
+        foreach (array_keys($changes) as $attribute) {
+            if (! $record->isFillable($attribute)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /** The switch that says a field is to be written. */
