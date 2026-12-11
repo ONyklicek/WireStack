@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use NyonCode\WireCore\Core\Tenancy\Concerns\BelongsToTenant;
 use NyonCode\WireCore\Core\Tenancy\CurrentTenant;
 use NyonCode\WireCore\Core\Tenancy\Tenancy;
 use NyonCode\WireCore\Exceptions\TenancyException;
@@ -59,6 +60,37 @@ class MtUser extends Authenticatable implements HasTenants
     protected $guarded = [];
 
     public $timestamps = false;
+}
+
+class MtScopedPost extends Model
+{
+    use BelongsToTenant;
+    use HasMedia;
+    use SyncsMediaUsage;
+
+    protected $table = 'mt_posts';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+
+    /** @var array<int, string> */
+    protected array $mediaContent = ['body'];
+}
+
+class MtLoosePost extends Model
+{
+    use HasMedia;
+    use SyncsMediaUsage;
+
+    protected $table = 'mt_loose_posts';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+
+    /** @var array<int, string> */
+    protected array $mediaContent = ['body'];
 }
 
 class MtPost extends Model
@@ -129,6 +161,7 @@ beforeEach(function () {
     Schema::create('mt_posts', function (Blueprint $t) {
         $t->id();
         $t->text('body')->nullable();
+        $t->unsignedBigInteger('tenant_id')->nullable();
     });
 
     mtMigrate();
@@ -333,16 +366,71 @@ it('makes thumbnails for every company from the console, or for the ones named',
     expect($made('acme-real.png'))->not->toBeNull();
 });
 
-it('finds where files are used, company by company', function () {
-    app(CurrentTenant::class)->leave();
+/**
+ * One post per company, each naming both companies' files — by key and by URL —
+ * written past every scope, with no links yet.
+ */
+function mtPostsInBothCompanies(string $table, MtCompany $acme, MtCompany $globex, Media $acmeFile, Media $globexFile): void
+{
+    $body = '<img data-media-id="'.$acmeFile->id.'"><img data-media-id="'.$globexFile->id.'">'
+        .'<img src="/storage/media/acme.png"><img src="/storage/media/globex.png">';
 
-    // A post of acme that names both files by key: only acme's may be linked.
-    MtPost::query()->create(['body' => '<img data-media-id="'.$this->acmeFile->id.'"><img data-media-id="'.$this->globexFile->id.'">']);
+    DB::table($table)->insert([
+        ['id' => 1, 'body' => $body, 'tenant_id' => $acme->id],
+        ['id' => 2, 'body' => $body, 'tenant_id' => $globex->id],
+    ]);
     DB::table('wire_mediables')->delete();
+}
 
+/** @return array<int, array<int, int>> media ids linked per post id */
+function mtLinks(): array
+{
+    return DB::table('wire_mediables')->orderBy('media_id')->get()
+        ->groupBy('mediable_id')
+        ->map(fn ($rows) => $rows->pluck('media_id')->map(fn ($id) => (int) $id)->all())
+        ->sortKeys()
+        ->all();
+}
+
+it('links a record that is not tenant-scoped only to its own company-s files, in its own company-s pass', function () {
+    // The host model has a tenant column and no scope: every pass would read
+    // every post, and the last company's pass would win.
+    app(CurrentTenant::class)->leave();
+    mtPostsInBothCompanies('mt_posts', $this->acme, $this->globex, $this->acmeFile, $this->globexFile);
+
+    $this->artisan('wire-module-media:usage', ['--model' => MtPost::class])->assertSuccessful();
+
+    expect(mtLinks())->toBe([1 => [$this->acmeFile->id], 2 => [$this->globexFile->id]]);
+
+    // Named: only that company's records are touched.
+    DB::table('wire_mediables')->delete();
     $this->artisan('wire-module-media:usage', ['--model' => MtPost::class, '--tenant' => ['acme']])->assertSuccessful();
 
-    expect(DB::table('wire_mediables')->pluck('media_id')->all())->toBe([$this->acmeFile->id]);
+    expect(mtLinks())->toBe([1 => [$this->acmeFile->id]]);
+});
+
+it('links a tenant-scoped record only to its own company-s files', function () {
+    app(CurrentTenant::class)->leave();
+    mtPostsInBothCompanies('mt_posts', $this->acme, $this->globex, $this->acmeFile, $this->globexFile);
+
+    $this->artisan('wire-module-media:usage', ['--model' => MtScopedPost::class])->assertSuccessful();
+
+    expect(mtLinks())->toBe([1 => [$this->acmeFile->id], 2 => [$this->globexFile->id]]);
+});
+
+it('refuses a model whose records cannot be told apart by company', function () {
+    app(CurrentTenant::class)->leave();
+    Schema::create('mt_loose_posts', function (Blueprint $t) {
+        $t->id();
+        $t->text('body')->nullable();
+    });
+    DB::table('mt_loose_posts')->insert(['body' => '<img data-media-id="'.$this->globexFile->id.'">']);
+
+    $this->artisan('wire-module-media:usage', ['--model' => MtLoosePost::class])
+        ->expectsOutputToContain('cannot be matched to a tenant')
+        ->assertFailed();
+
+    expect(DB::table('wire_mediables')->count())->toBe(0);
 });
 
 it('clears a crop-s pointer to its original when the original is deleted outside any company', function () {

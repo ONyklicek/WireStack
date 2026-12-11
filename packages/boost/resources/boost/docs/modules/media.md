@@ -329,6 +329,12 @@ php artisan wire-module-media:thumbnails --tenant=acme      # key or route key, 
 php artisan wire-module-media:usage --model="App\Models\Post" --tenant=acme
 ```
 
+`usage` matches each record against its own company's library and syncs it in
+that company's pass only, so the model it scans must say whose a record is: a
+model using `BelongsToTenant` is read through its scope, any other is filtered
+on its tenant column, and one with neither is refused rather than linked to
+every company's files in turn.
+
 **The switch.** `tenancy` is read only while `wire-core.tenancy.enabled` is on;
 an application without tenancy never reaches it, reads no column and asks the
 schema nothing.
@@ -339,8 +345,9 @@ schema nothing.
 | `true` | Scoped regardless — a missing column is an error rather than a shared library |
 | `false` | One library shared by every company |
 
-**Upgrading an application that already has tenancy on.** `php artisan migrate`
-adds a nullable `tenant_id` — the name `wire-core.tenancy.column` gives, and the
+**Upgrading an application that already has tenancy on.** Publish the new
+migration (`php artisan vendor:publish --tag=wire-module-media-migrations`) and
+run `php artisan migrate`. It adds a nullable `tenant_id` — the name `wire-core.tenancy.column` gives, and the
 type of your tenant model's key — to both media tables, and makes a folder path
 unique per company. From then on `auto` scopes, and the files already in the
 library, which have no company, are hidden from every company until you assign

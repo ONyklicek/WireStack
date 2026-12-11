@@ -6,9 +6,13 @@ namespace NyonCode\WireModuleMedia\Console;
 
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Schema;
+use NyonCode\WireCore\Core\Tenancy\Tenancy;
+use NyonCode\WireCore\Core\Tenancy\TenantScope;
 use NyonCode\WireModuleMedia\Concerns\SyncsMediaUsage;
 use NyonCode\WireModuleMedia\Console\Concerns\RunsInEachTenant;
 use NyonCode\WireModuleMedia\Support\ContentMedia;
+use NyonCode\WireModuleMedia\Support\MediaTenancy;
 use NyonCode\WireModuleMedia\Support\MediaUsage;
 
 /**
@@ -68,14 +72,32 @@ class SyncUsageCommand extends Command
 
         // Inside each tenant in turn: the library a body is matched against is
         // that tenant's, and so are the records being scanned.
-        return $this->inEachTenant(fn (): int => $this->scan($class, $attributes, $dry));
+        // Each record is matched against its own tenant's library, and synced in
+        // that tenant's pass only. A model the tenant scope already constrains
+        // is read as it is; any other must carry the tenant column, and is
+        // filtered on it. Without either there is no telling whose a record is,
+        // and matching it against every tenant's library in turn would link it
+        // to files of companies it does not belong to — so that is refused.
+        $byColumn = $this->filtersByTenantColumn($instance);
+
+        if ($byColumn === null) {
+            $this->error(sprintf(
+                '%s is not tenant-scoped and has no %s column, so its records cannot be matched to a tenant. Use BelongsToTenant on it, or add the column.',
+                class_basename($class),
+                app(Tenancy::class)->column(),
+            ));
+
+            return self::FAILURE;
+        }
+
+        return $this->inEachTenant(fn (): int => $this->scan($class, $attributes, $dry, $byColumn));
     }
 
     /**
      * @param  class-string<Model>  $class
      * @param  array<int, string>  $attributes
      */
-    private function scan(string $class, array $attributes, bool $dry): int
+    private function scan(string $class, array $attributes, bool $dry, bool $byColumn): int
     {
         $lookup = ContentMedia::lookup();
 
@@ -91,7 +113,14 @@ class SyncUsageCommand extends Command
 
         // Chunked, because the table being scanned is the application's own and
         // may be the largest one it has.
-        $class::query()->chunkById(200, function ($rows) use ($attributes, $lookup, $dry, &$scanned, &$linked, &$records): void {
+        $query = $class::query();
+
+        if ($byColumn) {
+            $tenancy = app(Tenancy::class);
+            $query->where((new $class)->qualifyColumn($tenancy->column()), $tenancy->current());
+        }
+
+        $query->chunkById(200, function ($rows) use ($attributes, $lookup, $dry, &$scanned, &$linked, &$records): void {
             foreach ($rows as $record) {
                 $scanned++;
                 $ids = [];
@@ -137,5 +166,22 @@ class SyncUsageCommand extends Command
         }
 
         return self::SUCCESS;
+    }
+
+    /**
+     * How a scan reads the host model under tenancy: false — as it is, because
+     * it is unscoped or already tenant-scoped; true — filtered on its tenant
+     * column; null — it cannot be told whose a record is.
+     */
+    private function filtersByTenantColumn(Model $instance): ?bool
+    {
+        $tenancy = app(Tenancy::class);
+
+        if (! app(MediaTenancy::class)->scoped()
+            || ($instance::hasGlobalScope(TenantScope::class) && $tenancy->scopes($instance))) {
+            return false;
+        }
+
+        return Schema::hasColumn($instance->getTable(), $tenancy->column()) ? true : null;
     }
 }

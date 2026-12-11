@@ -321,6 +321,12 @@ php artisan wire-module-media:thumbnails --tenant=acme      # klíč nebo route 
 php artisan wire-module-media:usage --model="App\Models\Post" --tenant=acme
 ```
 
+`usage` porovná každý záznam s knihovnou jeho vlastní firmy a synchronizuje ho
+jen v průchodu té firmy, takže model, který prochází, musí říct, komu záznam
+patří: model s `BelongsToTenant` se čte přes svůj scope, jakýkoli jiný se filtruje
+podle sloupce tenanta a model bez obojího se odmítne, místo aby se postupně
+propojil se soubory všech firem.
+
 **Přepínač.** `tenancy` se čte jen se zapnutým `wire-core.tenancy.enabled`;
 aplikace bez tenancy se k němu vůbec nedostane, nečte žádný sloupec a na nic se
 neptá schématu.
@@ -331,8 +337,9 @@ neptá schématu.
 | `true` | Scopuje vždy — chybějící sloupec je chyba, ne sdílená knihovna |
 | `false` | Jedna knihovna sdílená všemi firmami |
 
-**Upgrade aplikace, která už tenancy zapnutou má.** `php artisan migrate`
-přidá do obou tabulek médií nullable `tenant_id` — pod jménem z
+**Upgrade aplikace, která už tenancy zapnutou má.** Publikujte novou migraci
+(`php artisan vendor:publish --tag=wire-module-media-migrations`) a spusťte
+`php artisan migrate`. Přidá do obou tabulek médií nullable `tenant_id` — pod jménem z
 `wire-core.tenancy.column` a typem klíče vašeho modelu tenanta — a cestu složky
 udělá unikátní v rámci firmy. Od té chvíle `auto` scopuje a soubory, které už
 v knihovně jsou a žádnou firmu nemají, jsou skryté před všemi firmami, dokud je

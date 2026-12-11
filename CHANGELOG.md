@@ -15,10 +15,13 @@ All notable changes to the Wire ecosystem will be documented in this file.
   tenant zone: it finds the file in its own company and streams it (original, download or thumbnail) only to a
   member of that company (`HasTenants::canAccessTenant()`), and answers 404 to anybody else. `attachMedia()` and
   `syncMedia()` skip a key the current tenant cannot see. A queued thumbnail runs in the upload's company, and
-  `wire-module-media:thumbnails` / `:usage` run once per company, or for those named with `--tenant=`.
+  `wire-module-media:thumbnails` / `:usage` run once per company, or for those named with `--tenant=`; `:usage`
+  scans only the company's own records (through `BelongsToTenant`, else the model's tenant column) and refuses a
+  model with neither.
   - **Migration**: `update_wire_media_tables_add_tenant` adds a nullable, indexed tenant column (named by
     `wire-core.tenancy.column`, typed after the tenant model's key) to `wire_media` and `wire_media_folders`, and
-    makes a folder path unique per tenant. Run `php artisan migrate`; files already in the library have no tenant
+    makes a folder path unique per tenant. Publish it (`vendor:publish --tag=wire-module-media-migrations`) and
+    migrate; files already in the library have no tenant
     and stay hidden from every company until assigned one (`Media::acrossAllTenants()->whereNull('tenant_id')->update(…)`).
   - **Switch**: `wire-module-media.tenancy` (`WIRE_MEDIA_TENANCY`) — `auto` (default) scopes once the column is
     migrated, `true` always, `false` keeps one library shared by every tenant. Read only while tenancy is on: an
