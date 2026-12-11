@@ -8,6 +8,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\View\Component;
 use NyonCode\WireCore\Foundation\Concerns\HasColor;
 use NyonCode\WireCore\Foundation\Enums\FileKind;
+use NyonCode\WireCore\Foundation\Support\Srcset;
 
 /**
  * Blade component: <x-wire::file-thumb :name :mime :url />
@@ -48,13 +49,15 @@ class FileThumb extends Component
         public ?string $url = null,
         public ?string $alt = null,
         public string $size = 'md',
-        /** Resolution descriptors (`… 1x, … 2x`), for a retina screen. */
+        /** Candidates: densities (`… 1x, … 2x`) for a retina screen, or widths (`… 640w`). */
         public ?string $srcset = null,
         /** The picture's own dimensions, so the page does not reflow as it lands. */
         public ?int $width = null,
         public ?int $height = null,
         /** The average colour, painted before the image arrives. */
         public ?string $placeholder = null,
+        /** How wide the box is drawn, for a width srcset — default `wire-core.images.sizes`. */
+        public ?string $sizes = null,
     ) {
         $this->kind = FileKind::for($mime, $name);
 
@@ -65,6 +68,9 @@ class FileThumb extends Component
 
         $this->colorClasses = self::getBadgeColorClasses($this->kind->color()->value);
         $this->showsImage = $this->kind->isImage() && $this->url !== null;
+
+        // Only beside width candidates: a density srcset has no use for it.
+        $this->sizes = Srcset::sizesFor($this->srcset, $this->sizes);
 
         $this->scale = match ($size) {
             // A 32-pixel row has no room for both, and the letters are the part

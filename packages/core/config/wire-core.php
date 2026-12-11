@@ -646,4 +646,24 @@ return [
         'from_name' => env('WIRE_LABELS_FROM_NAME', 'headline'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Responsive Images
+    |--------------------------------------------------------------------------
+    |
+    | The `sizes` attribute an image is given when its `srcset` lists widths
+    | (`… 640w, … 1280w`) and the surface named none: how wide the picture is
+    | drawn, which is what the browser picks a candidate by. One owner reads
+    | it: `Foundation\Support\Srcset`.
+    |
+    | Only width candidates carry it. A `1x`/`2x` srcset is chosen by the
+    | screen's density and has no use for one, so those render as they always
+    | did. `->sizes()` on an image entry or column, or `sizes=` on
+    | `<x-wire::file-thumb>`, wins over this.
+    |
+    */
+    'images' => [
+        'sizes' => env('WIRE_IMAGE_SIZES', '100vw'),
+    ],
+
 ];

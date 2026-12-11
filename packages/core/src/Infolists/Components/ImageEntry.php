@@ -41,27 +41,45 @@ class ImageEntry extends Entry
      */
     public function getImageUrls(): array
     {
+        return array_column($this->getImageSources(), 'url');
+    }
+
+    /**
+     * Each image to draw: its URL, and its `srcset` and `sizes` when it has
+     * them ({@see srcset()}, {@see sizes()}).
+     *
+     * The fallback image takes no srcset: the candidates describe the record's
+     * own picture, and the placeholder is not it.
+     *
+     * @return array<int, array{url: string, srcset: string|null, sizes: string|null}>
+     */
+    public function getImageSources(): array
+    {
         $state = $this->getState();
 
         $values = is_iterable($state)
             ? (is_array($state) ? $state : iterator_to_array($state))
             : ($state === null || $state === '' ? [] : [$state]);
 
-        $urls = [];
+        $sources = [];
 
         foreach ($values as $value) {
             $url = $this->resolveUrl($value);
 
-            if ($url !== null) {
-                $urls[] = $url;
+            if ($url === null) {
+                continue;
             }
+
+            $srcset = is_string($value) && $value !== '' ? $this->getSrcset($value, $this->record) : null;
+
+            $sources[] = ['url' => $url, 'srcset' => $srcset, 'sizes' => $this->getSizes($srcset, $this->record)];
         }
 
-        if ($urls === [] && $this->defaultImageUrl !== null) {
-            $urls[] = $this->defaultImageUrl;
+        if ($sources === [] && $this->defaultImageUrl !== null) {
+            $sources[] = ['url' => $this->defaultImageUrl, 'srcset' => null, 'sizes' => null];
         }
 
-        return $urls;
+        return $sources;
     }
 
     private function resolveUrl(mixed $value): ?string
