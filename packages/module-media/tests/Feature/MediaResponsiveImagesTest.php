@@ -419,6 +419,18 @@ it('fills in the widths for files made before they were configured, and only tho
     expect(RiBucket::$writes)->toBe([]);
 });
 
+it('adds a width to the list without remaking the widths already there', function () {
+    config()->set('wire-module-media.thumbnails.responsive.widths', [320]);
+    $media = riMedia();
+    config()->set('wire-module-media.thumbnails.responsive.widths', [320, 640]);
+    RiBucket::$writes = [];
+
+    $this->artisan('wire-module-media:thumbnails', ['--widths' => true])->assertSuccessful();
+
+    expect(array_keys($media->fresh()->responsive_variants))->toBe([320, 640])
+        ->and(array_keys(RiBucket::$writes))->toBe([MakeThumbnail::pathForWidth($media, 640)]);
+});
+
 it('picks up the missing widths on a plain run, too', function () {
     config()->set('wire-module-media.thumbnails.responsive.widths', []);
     $media = riMedia();

@@ -400,7 +400,11 @@ it('makes width copies on the queue from the console, in each file-s own company
         ->toBe([$this->globex->id, $this->globex->id]);
 
     app()->forgetScopedInstances();
-    Artisan::call('queue:work', ['connection' => 'database', '--stop-when-empty' => true, '--tries' => 1]);
+    // One job a run: a long-running worker's exit checks carry state from
+    // other tests in the same process, a single pass does not.
+    foreach (range(1, 2) as $run) {
+        Artisan::call('queue:work', ['connection' => 'database', '--once' => true, '--tries' => 1]);
+    }
 
     expect(DB::table('jobs')->count())->toBe(0)
         ->and(array_keys(Media::acrossAllTenants()->find($file->id)?->responsive_variants ?? []))->toBe([16]);

@@ -174,6 +174,16 @@ it('renders exactly as before without a srcset, and the default image without on
         ->and($fallback)->toContain('<img src="https://example.test/d.png" alt=""');
 });
 
+it('keeps the default image of an empty state even when the default resolves to nothing', function () {
+    // The resolver answers an empty default as no address; the column has
+    // always fallen back to the configured default itself, without a srcset.
+    $html = ImageColumn::make('avatar')->srcset('/x 640w')->defaultImageUrl('')
+        ->renderCell(imageRecord(['avatar' => null]));
+
+    expect($html)->toContain('<img src=""')
+        ->and($html)->not->toContain('srcset=');
+});
+
 it('leaves sizes off a density srcset', function () {
     $html = ImageColumn::make('avatar')->srcset('/a.png 1x, /b.png 2x')->sizes('40px')
         ->renderCell(imageRecord(['avatar' => 'https://example.test/a.png']));
