@@ -27,6 +27,7 @@ use Throwable;
 use Workbench\App\Actions\Fortify\CreateNewUser;
 use Workbench\App\Actions\Fortify\ResetUserPassword;
 use Workbench\App\Clusters\Setup;
+use Workbench\App\Http\Middleware\ScopeMediaByTenant;
 use Workbench\App\Livewire\Dashboards\ShowOverview;
 use Workbench\App\Livewire\Pages\Setup\Appearance;
 use Workbench\App\Livewire\Pages\Setup\General;
@@ -373,6 +374,11 @@ class WorkbenchServiceProvider extends ServiceProvider
 
             Livewire::component($name, $component);
         }
+
+        // The preview library kept per tenant stays so on a round trip: the
+        // picker's configure call is a request to /livewire/update, which the
+        // route's own middleware would otherwise never see.
+        Livewire::addPersistentMiddleware([ScopeMediaByTenant::class]);
     }
 
     /**

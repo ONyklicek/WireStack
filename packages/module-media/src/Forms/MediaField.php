@@ -9,6 +9,7 @@ use NyonCode\WireForms\Components\Field;
 use NyonCode\WireForms\Contracts\SavesAfterRecord;
 use NyonCode\WireModuleMedia\Concerns\HasMedia;
 use NyonCode\WireModuleMedia\Models\Media;
+use NyonCode\WireModuleMedia\Support\MediaTenancy;
 
 /**
  * Files from the library, on any form: `MediaField::make('gallery')`.
@@ -94,6 +95,17 @@ class MediaField extends Field implements SavesAfterRecord
     public function getAccepts(): string
     {
         return $this->accepts;
+    }
+
+    /**
+     * Whether the library is tenant-scoped and this page is in no tenant.
+     *
+     * Then there is nothing to choose from and nowhere to store a new file, so
+     * the field says so in place of a button that opens an empty library.
+     */
+    public function isMissingTenant(): bool
+    {
+        return app(MediaTenancy::class)->missingTenant();
     }
 
     /**

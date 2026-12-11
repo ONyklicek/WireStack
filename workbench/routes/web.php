@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use NyonCode\WireCore\Core\Resources\Workspace;
 use NyonCode\WireCore\Tours\TourLedger;
+use Workbench\App\Http\Middleware\ScopeMediaByTenant;
 use Workbench\App\Http\Middleware\SignInDemoUser;
 use Workbench\App\Http\Middleware\UseBarNavigation;
 use Workbench\App\Livewire\Dashboards\ShowOverview;
@@ -687,6 +688,14 @@ Route::prefix('tenants')->middleware([SignInDemoUser::class, 'auth'])->group(fn 
 Route::delete('previews/fixtures/unsaved-invoices', fn () => response()->json([
     'deleted' => Invoice::query()->where('number', 'like', 'UNSAVED-%')->delete(),
 ]))->withoutMiddleware(ValidateCsrfToken::class);
+
+// The media library kept per tenant and opened outside every tenant, for
+// verify-media-no-tenant: the admin zone of an application whose tenants live in
+// a zone of their own. The library, the picker and the invoice form's media
+// field each say there is no tenant here, instead of drawing an empty library.
+Route::name('media-no-tenant.')->prefix('previews/media-no-tenant')->middleware([SignInDemoUser::class, ScopeMediaByTenant::class])->group(function (): void {
+    Route::wireResources(only: ['media', 'invoices']);
+});
 
 // The admin zone's menu drawn as a bar under the header, for verify-topnav. Not
 // in $zoneMembership: it is the same zone's pages in the other shape, not a

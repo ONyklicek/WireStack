@@ -21,6 +21,7 @@ use NyonCode\WireModuleMedia\Exceptions\MediaException;
 use NyonCode\WireModuleMedia\Models\Media;
 use NyonCode\WireModuleMedia\Models\MediaFolder;
 use NyonCode\WireModuleMedia\Support\MediaAccess;
+use NyonCode\WireModuleMedia\Support\MediaTenancy;
 use NyonCode\WireModuleMedia\Support\MediaUsage;
 use NyonCode\WireModuleMedia\Support\Thumbnails;
 
@@ -946,6 +947,14 @@ class MediaManager extends Component
 
     public function render(): View
     {
+        // A tenant-scoped library opened outside every tenant zone. The scope
+        // would answer nothing and an upload would have no tenant to belong
+        // to, so the screen says that — and how to fix it — instead of
+        // drawing an empty library somebody takes for a lost one.
+        if (app(MediaTenancy::class)->missingTenant()) {
+            return view('wire-module-media::no-tenant');
+        }
+
         /** @var LengthAwarePaginator<int, Media> $files */
         $query = Media::query()
             // Nothing at all to somebody the policy refuses. A filter rather

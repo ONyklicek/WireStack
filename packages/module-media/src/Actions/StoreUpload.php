@@ -12,6 +12,7 @@ use League\Flysystem\FilesystemException;
 use NyonCode\WireModuleMedia\Models\Media;
 use NyonCode\WireModuleMedia\Models\MediaFolder;
 use NyonCode\WireModuleMedia\Support\MediaAccess;
+use NyonCode\WireModuleMedia\Support\MediaTenancy;
 use NyonCode\WireModuleMedia\Support\StoredFileFacts;
 use NyonCode\WireModuleMedia\Support\Thumbnails;
 use NyonCode\WireModuleMedia\Support\UploadLimits;
@@ -50,11 +51,14 @@ final readonly class StoreUpload
      * "already in the library" is worth telling a person and is not an error.
      *
      * @throws ValidationException when the file is not one the library takes
-     *                             ({@see UploadLimits}) — refused before a byte is written
+     *                             ({@see UploadLimits}), or there is no tenant
+     *                             for it to belong to — refused before a byte is written
      */
     public function __invoke(UploadedFile $upload, ?MediaFolder $folder = null, ?bool &$duplicate = null): ?Media
     {
         $duplicate = false;
+
+        $this->refuseWithoutTenant();
 
         UploadLimits::check($upload);
 
@@ -81,11 +85,24 @@ final readonly class StoreUpload
      * resource's create page has its file stored by `FileUpload` and comes in
      * here, so its rows are hashed, measured, de-duplicated and thumbnailed
      * exactly like the drop zone's.
+     *
+     * @throws ValidationException when the file is not one the library takes,
+     *                             or there is no tenant for it to belong to —
+     *                             and the stored file is deleted either way
      */
     public function record(string $disk, string $path, string $name, ?MediaFolder $folder = null, ?bool &$duplicate = null): Media
     {
         $duplicate = false;
         $storage = Storage::disk($disk);
+
+        try {
+            $this->refuseWithoutTenant();
+        } catch (ValidationException $refused) {
+            // Stored already, and no row will ever point at it.
+            $storage->delete($path);
+
+            throw $refused;
+        }
 
         UploadLimits::checkStored($storage, $path);
 
@@ -140,6 +157,23 @@ final readonly class StoreUpload
         Thumbnails::make($media);
 
         return $media;
+    }
+
+    /**
+     * Refuse a file that would belong to no tenant, the way a bad file is refused.
+     *
+     * The library is scoped and no tenant is current — the admin zone of an
+     * application whose tenants live elsewhere. The create would throw on the
+     * attribution and end as a 500; this says what is wrong instead, under the
+     * same `file` key the upload rules use.
+     *
+     * @throws ValidationException
+     */
+    private function refuseWithoutTenant(): void
+    {
+        if (app(MediaTenancy::class)->missingTenant()) {
+            throw ValidationException::withMessages(['file' => __('wire-module-media::messages.no_tenant_upload')]);
+        }
     }
 
     /**

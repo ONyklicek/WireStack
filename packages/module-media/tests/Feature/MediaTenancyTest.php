@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
+use Livewire\Component;
 use Livewire\Livewire;
 use NyonCode\WireCore\Core\Tenancy\Concerns\BelongsToTenant;
 use NyonCode\WireCore\Core\Tenancy\CurrentTenant;
@@ -23,6 +25,7 @@ use NyonCode\WireModuleMedia\Livewire\MediaManager;
 use NyonCode\WireModuleMedia\Livewire\MediaPicker;
 use NyonCode\WireModuleMedia\Models\Media;
 use NyonCode\WireModuleMedia\Models\MediaFolder;
+use NyonCode\WireModuleMedia\Pages\CreateMedia;
 use NyonCode\WireModuleMedia\Support\MediaTenancy;
 use NyonCode\WirePanels\Concerns\InteractsWithTenants;
 use NyonCode\WirePanels\Contracts\HasTenants;
@@ -106,6 +109,20 @@ class MtPost extends Model
 
     /** @var array<int, string> */
     protected array $mediaContent = ['body'];
+}
+
+/** A page with one media field on it, the way a resource form renders one. */
+class MtFieldHost extends Component
+{
+    /** @var array<string, mixed> */
+    public array $data = ['gallery' => []];
+
+    public function render(): string
+    {
+        return <<<'BLADE'
+            <div>{!! \NyonCode\WireForms\Forms\Form::make()->statePath('data')->schema([\NyonCode\WireModuleMedia\Forms\MediaField::make('gallery')])->toHtml() !!}</div>
+            BLADE;
+    }
 }
 
 function mtMigrate(bool $withTenantColumn = true): void
@@ -274,9 +291,90 @@ it('attributes a new file to the current company, and refuses one with no compan
     expect($media?->tenant_id)->toBe($this->acme->id);
 
     app(CurrentTenant::class)->leave();
+    $stored = Storage::disk('public')->allFiles('media');
 
-    (new StoreUpload)(UploadedFile::fake()->createWithContent('orphan.png', 'orphan-bytes'));
+    // Refused the way a bad file is — before a byte is written — rather than
+    // thrown out of the attribution as a 500.
+    expect(fn () => (new StoreUpload)(UploadedFile::fake()->createWithContent('orphan.png', 'orphan-bytes')))
+        ->toThrow(ValidationException::class, __('wire-module-media::messages.no_tenant_upload'))
+        ->and(Storage::disk('public')->allFiles('media'))->toBe($stored);
+});
+
+it('still refuses a folder with no company the way the model refuses one', function () {
+    app(CurrentTenant::class)->leave();
+
+    MediaFolder::createIn(null, 'Orphans');
 })->throws(TenancyException::class);
+
+/* ── Outside every tenant zone ───────────────────────────────────────────── */
+
+it('says the library belongs to a tenant, instead of drawing it empty, outside every company', function (string $component) {
+    app(CurrentTenant::class)->leave();
+
+    Livewire::test($component)
+        ->assertSeeHtml('data-testid="media-no-tenant"')
+        ->assertSee(__('wire-module-media::messages.no_tenant_heading'))
+        ->assertSee('WIRE_MEDIA_TENANCY=false')
+        ->assertDontSeeHtml('data-testid="media-empty"')
+        ->assertDontSee('acme.png');
+})->with([MediaManager::class, MediaPicker::class]);
+
+it('draws the library as it was inside a company', function () {
+    Livewire::test(MediaManager::class)
+        ->assertDontSeeHtml('data-testid="media-no-tenant"')
+        ->assertSee('acme.png');
+});
+
+it('says so in a media field outside every company, in place of the button', function () {
+    Livewire::test(MtFieldHost::class)
+        ->assertSeeHtml('data-testid="media-field-open"')
+        ->assertDontSeeHtml('data-testid="media-field-no-tenant"');
+
+    app(CurrentTenant::class)->leave();
+
+    Livewire::test(MtFieldHost::class)
+        ->assertSeeHtml('data-testid="media-field-no-tenant"')
+        ->assertSee(__('wire-module-media::messages.no_tenant_heading'))
+        ->assertDontSeeHtml('data-testid="media-field-open"');
+
+    expect(MediaField::make('gallery')->isMissingTenant())->toBeTrue();
+});
+
+it('refuses an upload outside every company as a refused file, not a server error', function () {
+    app(CurrentTenant::class)->leave();
+
+    Livewire::test(MediaManager::class)
+        ->set('uploads', [UploadedFile::fake()->createWithContent('orphan.png', 'orphan-bytes')])
+        ->assertOk()
+        ->assertSet('tray.0.state', 'failed')
+        ->assertSet('tray.0.reason', __('wire-module-media::messages.no_tenant_upload'));
+
+    expect(Media::acrossAllTenants()->count())->toBe(2);
+});
+
+it('refuses the create page-s upload outside every company, and deletes the stored file', function () {
+    app(CurrentTenant::class)->leave();
+    config()->set('wire-module-media.route.enabled', false);
+
+    Livewire::test(CreateMedia::class)
+        ->set('data.path', UploadedFile::fake()->createWithContent('orphan.png', 'orphan-bytes'))
+        ->call('save')
+        ->assertHasErrors('file')
+        ->tap(fn ($page) => expect($page->errors()->first('file'))->toBe(__('wire-module-media::messages.no_tenant_upload')));
+
+    expect(Media::acrossAllTenants()->count())->toBe(2)
+        ->and(Storage::disk('public')->allFiles('media'))->toBe(['media/acme.png', 'media/globex.png']);
+});
+
+it('leaves a shared library usable outside every company', function () {
+    config()->set('wire-module-media.tenancy', false);
+    app(CurrentTenant::class)->leave();
+
+    Livewire::test(MediaManager::class)
+        ->assertDontSeeHtml('data-testid="media-no-tenant"')
+        ->assertSee('acme.png')
+        ->assertSee('globex.png');
+});
 
 /* ── The file route ──────────────────────────────────────────────────────── */
 
