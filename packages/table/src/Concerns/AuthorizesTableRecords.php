@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Gate;
 use NyonCode\WireCore\Actions\ActionGroup;
 use NyonCode\WireCore\Actions\BaseAction;
 use NyonCode\WireCore\Actions\Concerns\ExercisesRecordAbility;
+use NyonCode\WireCore\Actions\ModalFooterAction;
 use NyonCode\WireCore\Foundation\Contracts\AuthorizesRecordAbilities;
 use NyonCode\WireTable\Support\RecordAction;
 use NyonCode\WireTable\Table;
@@ -124,8 +125,10 @@ trait AuthorizesTableRecords
                 : $this->authorizeCreate;
         }
 
-        if ($this->usePolicy && $this->model) {
-            return Gate::allows('create', $this->model);
+        $model = $this->authorizedModelClass();
+
+        if ($this->usePolicy && $model !== null) {
+            return Gate::allows('create', $model);
         }
 
         return true;
@@ -173,6 +176,13 @@ trait AuthorizesTableRecords
             return true;
         }
 
+        // A record of another model — a sub-row's child — answers to its own
+        // policy when the table asks one. The overrides are written for the
+        // table's model (`fn (Order $record)`) and are never handed a child.
+        if (! $this->ownsRecord($record)) {
+            return ! $this->usePolicy || Gate::allows($ability, $record);
+        }
+
         return match ($ability) {
             'update' => $this->canUpdate($record),
             'delete' => $this->canDelete($record),
@@ -200,8 +210,9 @@ trait AuthorizesTableRecords
     }
 
     /**
-     * Make this table the authority for every action in the list, inside
-     * groups and record-action bindings too.
+     * Make this table the authority for every action in the list — inside
+     * groups, record-action bindings, the actions a modal registers and its
+     * footer actions too, at any depth.
      *
      * @param  iterable<mixed>  $actions
      */
@@ -216,8 +227,30 @@ trait AuthorizesTableRecords
                 $this->handRecordAuthorityTo($action->getActions());
             } elseif ($action instanceof BaseAction) {
                 $action->setRecordAuthority($this);
+                $this->handRecordAuthorityTo($action->getRegisteredActions());
+                $this->handRecordAuthorityTo($action->getModalFooterActions());
+            } elseif ($action instanceof ModalFooterAction) {
+                $action->setRecordAuthority($this);
             }
         }
+    }
+
+    /** The model this table lists, from `model()` or the query it was given. */
+    private function authorizedModelClass(): ?string
+    {
+        if ($this->model !== null) {
+            return $this->model;
+        }
+
+        return $this->query !== null ? $this->query->getModel()::class : null;
+    }
+
+    /** Whether the record is one of this table's own, rather than a sub-row's child. */
+    private function ownsRecord(Model $record): bool
+    {
+        $model = $this->authorizedModelClass();
+
+        return $model === null || $record instanceof $model;
     }
 
     /** An override when there is one, else the policy when asked, else allowed. */

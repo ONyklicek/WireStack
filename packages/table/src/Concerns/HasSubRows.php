@@ -286,6 +286,7 @@ trait HasSubRows
     public function subRowActions(array $actions): static
     {
         $this->subRowActions = $actions;
+        $this->handRecordAuthorityTo($actions);
 
         return $this;
     }

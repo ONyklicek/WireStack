@@ -7,6 +7,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Support\Facades\Gate;
 use NyonCode\WireCore\Actions\Action;
 use NyonCode\WireCore\Actions\ActionGroup;
+use NyonCode\WireCore\Actions\ModalFooterAction;
 use NyonCode\WireTable\Support\RecordAction;
 use NyonCode\WireTable\Table;
 
@@ -252,4 +253,54 @@ it('becomes the authority of every action it registers, inside groups and bindin
         ->and($added->canExecute($record))->toBeFalse()
         // A selection is answered per record by the host that runs it.
         ->and($added->canExecute(collect([$record])))->toBeTrue();
+});
+
+class TableAuthorizationChild extends Model
+{
+    protected $guarded = [];
+}
+
+class TableAuthorizationChildPolicy
+{
+    public function delete($user, TableAuthorizationChild $child): bool
+    {
+        return $child->getAttribute('id') === 1;
+    }
+}
+
+it('hands its authority to the actions a modal registers and to its footer actions', function () {
+    $nested = Action::make('nested')->recordAbility('delete');
+    $footer = ModalFooterAction::make('purge')->recordAbility('delete');
+    $record = new TableAuthorizationRecord(['id' => 1]);
+
+    Table::make()
+        ->model(TableAuthorizationRecord::class)
+        ->authorizeDelete(false)
+        ->actions([Action::make('open')->registerActions([$nested])->modalFooterActions([$footer])]);
+
+    expect($nested->canExecute($record))->toBeFalse()
+        ->and($footer->canExecute($record))->toBeFalse();
+});
+
+it('asks a sub-row record its own policy, never the overrides written for the table model', function () {
+    actAsTableAuthorizationUser();
+    Gate::policy(TableAuthorizationChild::class, TableAuthorizationChildPolicy::class);
+
+    $delete = Action::make('remove')->recordAbility('delete');
+
+    Table::make()
+        ->query(TableAuthorizationRecord::query())
+        ->authorize()
+        ->authorizeDelete(fn (TableAuthorizationRecord $record) => true)
+        ->subRowActions([$delete]);
+
+    expect($delete->canExecute(new TableAuthorizationChild(['id' => 1])))->toBeTrue()
+        ->and($delete->canExecute(new TableAuthorizationChild(['id' => 2])))->toBeFalse();
+
+    $open = Action::make('remove')->recordAbility('delete');
+
+    Table::make()->model(TableAuthorizationRecord::class)->authorizeDelete(false)->subRowActions([$open]);
+
+    // No policy asked, so a child is not refused by the parent's override.
+    expect($open->canExecute(new TableAuthorizationChild(['id' => 2])))->toBeTrue();
 });
