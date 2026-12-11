@@ -13,6 +13,7 @@ use NyonCode\WireCore\Tours\TourLedger;
 use Workbench\App\Http\Middleware\SignInDemoUser;
 use Workbench\App\Http\Middleware\UseBarNavigation;
 use Workbench\App\Livewire\Dashboards\ShowOverview;
+use Workbench\App\Livewire\Pages\MenuTree;
 use Workbench\App\Livewire\Pages\TaskBoard;
 use Workbench\App\Livewire\Previews\ActionPreview;
 use Workbench\App\Livewire\Previews\CorePreview;
@@ -322,6 +323,7 @@ $resourcePages = [
     'resource-view' => ['Invoice (view)', 'ViewPage: a read-only infolist plus the same relation manager.', ViewInvoice::class, ['record' => 1]],
     'resource-manage' => ['Teams (manage)', 'ManagePage: the list, with create and edit in modals over it.', ManageTeams::class, []],
     'task-board' => ['Tasks (board)', 'A Page composing WithBoard: the tasks in lanes by status, dragged between them.', TaskBoard::class, []],
+    'menu-tree' => ['Site menu (tree)', 'A Page composing WithTree: a three-level menu, dragged up, down, in and out, with the keyboard moves and open/close.', MenuTree::class, []],
 ];
 
 // The workspace shell: one sidebar built from Workspace::navigation() over every
