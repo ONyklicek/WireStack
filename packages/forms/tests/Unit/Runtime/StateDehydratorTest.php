@@ -3,6 +3,9 @@
 declare(strict_types=1);
 
 use NyonCode\WireCore\Foundation\Schema\Section;
+use NyonCode\WireForms\Components\Block;
+use NyonCode\WireForms\Components\Builder;
+use NyonCode\WireForms\Components\FileUpload;
 use NyonCode\WireForms\Components\Repeater;
 use NyonCode\WireForms\Components\Select;
 use NyonCode\WireForms\Components\TextInput;
@@ -67,4 +70,23 @@ it('leaves a child key an item does not carry out of the item', function () {
 
     expect((new StateDehydrator)->dehydrate(['rows' => [['other' => '']]], $schema))
         ->toBe(['rows' => [['other' => '']]]);
+});
+
+it('dehydrates a builder item against the schema of the block it names', function () {
+    $schema = [
+        Builder::make('content')->blocks([
+            Block::make('file')->schema([
+                FileUpload::make('attachment'),
+                TextInput::make('code')->dehydrateStateUsing(fn (mixed $state): string => strtoupper((string) $state)),
+            ]),
+        ]),
+    ];
+
+    $clean = (new StateDehydrator)->dehydrate(['content' => [
+        ['type' => 'file', 'data' => ['attachment' => '/etc/passwd', 'code' => 'abc']],
+    ]], $schema);
+
+    // A path the browser made up is dropped, as it is outside a builder.
+    expect($clean['content'][0]['data']['attachment'])->toBeIn([null, []])
+        ->and($clean['content'][0]['data']['code'])->toBe('ABC');
 });

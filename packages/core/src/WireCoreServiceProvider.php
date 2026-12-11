@@ -60,6 +60,8 @@ use NyonCode\WireCore\Foundation\Components\Component;
 use NyonCode\WireCore\Foundation\Contracts\ClassifiesComponentActions;
 use NyonCode\WireCore\Foundation\Contracts\ResolvesRecordUrls;
 use NyonCode\WireCore\Foundation\Contracts\RunsComponentActions;
+use NyonCode\WireCore\Foundation\Contracts\SanitizesHtml;
+use NyonCode\WireCore\Foundation\Html\SymfonyHtmlSanitizer;
 use NyonCode\WireCore\Foundation\Icons\IconManager;
 use NyonCode\WireCore\Foundation\Icons\IconSet;
 use NyonCode\WireCore\Foundation\Icons\IconSprite;
@@ -797,6 +799,12 @@ class WireCoreServiceProvider extends PackageServiceProvider
             $app->make(MentionRegistry::class),
             $app->make(ResolvesRecordUrls::class),
         ));
+
+        // The one owner of HTML sanitisation: rich-text fields call it on the way
+        // into the database, every rich-content surface on the way out. A
+        // singleton so a configured sanitiser is built once per policy, not per
+        // table cell; singletonIf so an application can bind its own.
+        $this->app->singletonIf(SanitizesHtml::class, SymfonyHtmlSanitizer::class);
     }
 
     /**

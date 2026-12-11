@@ -308,13 +308,17 @@ TextColumn::make('body')->richContent()
 ```
 
 Všechny tři vedou přes jednoho vlastníka
-(`NyonCode\WireCore\Foundation\Mentions\MentionRenderer`), kterého lze zavolat i
-přímo:
+(`NyonCode\WireCore\Foundation\Html\RichContentRenderer`): uložený markup nejdřív
+[sanitizuje](#sanitizace) a potom přes `MentionRenderer` dohledá jeho zmínky.
+Aplikace může zavolat kteréhokoli z nich i přímo — ale samotný `MentionRenderer`
+jen dohledává zmínky, nesanitizuje:
 
 ```php
+use NyonCode\WireCore\Foundation\Html\HtmlPolicy;
+use NyonCode\WireCore\Foundation\Html\RichContentRenderer;
 use NyonCode\WireCore\Foundation\Mentions\MentionRenderer;
 
-$html = app(MentionRenderer::class)->render($post->body);
+$html = app(RichContentRenderer::class)->render($post->body, HtmlPolicy::richContent());
 
 // Jen identity — třeba pro rozeslání notifikací.
 $mentioned = app(MentionRenderer::class)->extract($post->body);
@@ -358,6 +362,57 @@ TiptapEditor::make('body')->outputHtml()
 // Uložit jako TipTap JSON dokument (serializovaný jako JSON řetězec)
 TiptapEditor::make('body')->outputJson()
 ```
+
+## Sanitizace
+
+Hodnota se sanitizuje **na serveru**, když se záznam načte do pole, a znovu, když
+se formulář ukládá — i v řádku repeateru a v bloku builderu. Editor v prohlížeči
+žádnou hranicí není: Livewire property vezme jakýkoli řetězec, který jí kdokoli
+pošle, takže o tom, co dojde do sloupce, se rozhoduje tady.
+
+**Přežije to, co tento editor umí napsat**, a čte se to z jeho rozšíření, ne z
+toolbaru. StarterKit je zapnutý vždy a jeho input rules napíšou nadpis za `# `
+nebo seznam za `- `, ať tlačítko v toolbaru je, nebo ne:
+
+| Vždy | S |
+|------|---|
+| odstavce, nadpisy 1–3, tučné, kurzíva, podtržení, přeškrtnutí, inline kód, bloky kódu, seznamy, citace, odkazy, zalomení řádku, oddělovače | |
+| obrázky (`src`, `alt`, `title`, rozměry, `data-media-id`) | `withImages()` |
+| tabulky, jejich buňky a šířky sloupců | `withTables()` |
+| `mark` | `withHighlight()` |
+| `text-align` na odstavcích a nadpisech | `withTextAlign()` |
+| identita zmínky (`data-type`, `data-id`, …) | `mentions()` |
+
+Odkaz si nechá jen `http`, `https`, `mailto`, `tel` nebo relativní URL a vždy
+dostane `rel="noopener noreferrer nofollow"`; obrázek jen `http`, `https` nebo
+relativní URL. Skripty, styly, iframy ani event handlery nepřežijí nikdy. Úplná
+pravidla popisuje [HtmlPolicy](../../core/foundation/html-policy.md).
+
+**JSON dokument se kontroluje uzel po uzlu** pod `outputJson()`: neznámý typ uzlu
+zmizí i s obsahem, neznámá značka nebo atribut zmizí, odkaz s nebezpečným `href`
+a obrázek s nebezpečným `src` jdou pryč a každý další atribut musí projít svým
+pravidlem (úroveň nadpisu 1–3, zarovnání, název jazyka bloku kódu). Text v JSON
+dokumentu nikdy není HTML, takže zůstává textem.
+
+Politiku lze zúžit nebo rozšířit, nebo — pro obsah, který píšou jen důvěryhodní
+autoři — vypnout:
+
+```php
+use NyonCode\WireCore\Foundation\Html\HtmlPolicy;
+
+TiptapEditor::make('comment')
+    ->sanitizeUsing(fn (HtmlPolicy $policy) => $policy->withoutElements('blockquote'))
+
+TiptapEditor::make('landing')
+    ->dangerouslySkipSanitization()   // jen důvěryhodní autoři — nikdy uživatelský vstup
+```
+
+Closure v `sanitizeUsing()` dostane výchozí politiku tohoto editoru — už zúženou na
+jeho rozšíření — a vrátí tu, která se má použít.
+
+> **Obsah uložený před verzí 2.12 se nepřepíše**, dokud ho někdo znovu neuloží.
+> Zobrazovací povrchy sanitizují samy, takže při vytištění přes ně skript spustit
+> nemůže.
 
 ## Limit znaků
 
@@ -461,6 +516,8 @@ symboly, ne slova; překládá se tooltip.
 | `withTextAlign(bool)` | bool | Zapnout rozšíření text-align + tlačítka |
 | `withHighlight(bool)` | bool | Zapnout rozšíření zvýraznění + tlačítko |
 | `mentions(Mention\|array ...)` | Mention | Triggery zmínek, které editor nabízí |
+| `sanitizeUsing(HtmlPolicy\|Closure\|null)` | HtmlPolicy | Nahradí nebo upraví, co přežije [sanitizaci](#sanitizace) |
+| `dangerouslySkipSanitization(bool)` | bool | Ukládá a načítá HTML tak, jak je — jen důvěryhodní autoři |
 | `minHeight(int)` | int | Minimální výška editoru v pixelech (výchozí `240`) |
 | `maxLength(int\|null)` | int | Limit znaků s živým počítadlem |
 | `disabled(bool\|Closure)` | bool | Znepřístupnit editor |

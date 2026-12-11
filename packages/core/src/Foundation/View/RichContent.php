@@ -6,7 +6,9 @@ namespace NyonCode\WireCore\Foundation\View;
 
 use Illuminate\Contracts\View\View;
 use Illuminate\View\Component;
-use NyonCode\WireCore\Foundation\Mentions\MentionRenderer;
+use NyonCode\WireCore\Foundation\Contracts\SanitizesHtml;
+use NyonCode\WireCore\Foundation\Html\HtmlPolicy;
+use NyonCode\WireCore\Foundation\Html\RichContentRenderer;
 use NyonCode\WireForms\Components\TiptapEditor;
 
 /**
@@ -19,12 +21,12 @@ use NyonCode\WireForms\Components\TiptapEditor;
  * deliberately not in there, so that a renamed record reads renamed everywhere
  * it was ever mentioned and a link cannot outlive the permission behind it.
  *
- * Content with no mentions passes through untouched, so this is safe to use as
- * the default way to print editor output.
- *
- * The markup itself is trusted exactly as much as it was before: this resolves
- * mentions, it does not sanitise. What an application allowed into the column is
- * what it gets back out.
+ * The markup is sanitised first ({@see SanitizesHtml}, against
+ * {@see HtmlPolicy::richContent()} unless a `policy` is passed), so a stored
+ * `<img onerror>` or `javascript:` link is gone before anything is printed —
+ * including content saved before the editors sanitised on write. Content that
+ * only trusted authors can write may opt out, loudly:
+ * `<x-wire::rich-content :html="$page->body" dangerously-skip-sanitization />`.
  */
 class RichContent extends Component
 {
@@ -34,13 +36,21 @@ class RichContent extends Component
      * @param  string|null  $html  The stored document.
      * @param  string|null  $zone  The mount point the calling page read in `mount()`,
      *                             for mentions linked through a resource's own pages.
+     * @param  HtmlPolicy|null  $policy  What survives sanitisation; default {@see HtmlPolicy::richContent()}.
+     * @param  bool  $dangerouslySkipSanitization  Print the stored markup as it is. Trusted content only.
      */
     public function __construct(
         ?string $html = null,
         ?string $zone = null,
         public ?string $class = null,
+        ?HtmlPolicy $policy = null,
+        bool $dangerouslySkipSanitization = false,
     ) {
-        $this->content = app(MentionRenderer::class)->render($html ?? '', $zone);
+        $renderer = app(RichContentRenderer::class);
+
+        $this->content = $dangerouslySkipSanitization
+            ? $renderer->renderTrusted($html ?? '', $zone)
+            : $renderer->render($html ?? '', $policy ?? HtmlPolicy::richContent(), $zone);
     }
 
     public function render(): View

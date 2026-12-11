@@ -4,10 +4,17 @@ declare(strict_types=1);
 
 namespace NyonCode\WireForms\Components;
 
+use Illuminate\Database\Eloquent\Model;
 use NyonCode\WireCore\Foundation\Concerns\HasDefault;
+use NyonCode\WireCore\Foundation\Concerns\InteractsWithHtmlSanitization;
+use NyonCode\WireCore\Foundation\Contracts\DehydratesState;
+use NyonCode\WireCore\Foundation\Contracts\HydratesState;
+use NyonCode\WireCore\Foundation\Html\HtmlPolicy;
 use NyonCode\WireCore\Foundation\Mentions\MentionRenderer;
 use NyonCode\WireForms\Exceptions\FormConfigurationException;
+use NyonCode\WireForms\Services\TiptapContentSanitizer;
 use NyonCode\WireForms\Support\FieldBounds;
+use NyonCode\WireForms\Support\TiptapSchema;
 
 /**
  * TipTap rich text editor with a fully configurable toolbar and extension system.
@@ -15,9 +22,17 @@ use NyonCode\WireForms\Support\FieldBounds;
  * The editor JS ships pre-bundled inside this package and is injected
  * automatically by the field's Blade view, so no npm install, build step, or
  * manual import is required. See docs/forms/fields/tiptap-editor.md.
+ *
+ * The value is sanitised on the server in both directions — when a record is
+ * loaded into the field and when the field is saved — against what this
+ * editor's extensions can produce ({@see TiptapSchema}). The browser's editor
+ * is not a security boundary: anybody can post any value to a Livewire
+ * property.
  */
-class TiptapEditor extends Field
+class TiptapEditor extends Field implements DehydratesState, HydratesState
 {
+    use InteractsWithHtmlSanitization;
+
     /** @var array<int, string> */
     protected array $toolbarButtons = self::DEFAULT_TOOLBAR;
 
@@ -369,6 +384,47 @@ class TiptapEditor extends Field
                 $this->mentions,
             ),
         ];
+    }
+
+    // ─── Sanitisation ──────────────────────────────────────────────
+
+    /** The node, mark and attribute allow-list of this editor's document. */
+    public function getDocumentSchema(): TiptapSchema
+    {
+        return TiptapSchema::for($this);
+    }
+
+    /** A stored value, sanitised before the editor (or the browser) sees it. */
+    public function hydrateState(mixed $value, ?Model $record = null): mixed
+    {
+        return $this->sanitizeState($value);
+    }
+
+    /** The submitted value, sanitised before it is written. */
+    public function dehydrateState(mixed $state, ?Model $record = null): mixed
+    {
+        return $this->sanitizeState($state);
+    }
+
+    /** The value reduced to this editor's schema, in the shape it came in. */
+    public function sanitizeState(mixed $state): mixed
+    {
+        if (! $this->isHtmlSanitized()) {
+            return $state;
+        }
+
+        return app(TiptapContentSanitizer::class)->sanitize(
+            $state,
+            $this->outputFormat,
+            $this->getDocumentSchema(),
+            $this->getHtmlPolicy(),
+        );
+    }
+
+    /** What this editor's extensions can write — see {@see TiptapSchema::htmlPolicy()}. */
+    protected function defaultHtmlPolicy(): HtmlPolicy
+    {
+        return $this->getDocumentSchema()->htmlPolicy();
     }
 
     protected function viewName(): string

@@ -7,6 +7,7 @@ namespace NyonCode\WireForms\Forms\Runtime;
 use Illuminate\Database\Eloquent\Model;
 use NyonCode\WireCore\Foundation\Components\LayoutComponent;
 use NyonCode\WireCore\Foundation\Contracts\DehydratesState;
+use NyonCode\WireForms\Components\Builder;
 use NyonCode\WireForms\Components\Field;
 use NyonCode\WireForms\Components\Repeater;
 use NyonCode\WireForms\Contracts\SavesAfterRecord;
@@ -88,12 +89,46 @@ final class StateDehydrator
     private function dehydrateRows(Repeater $repeater, array $rows, ?Model $record): array
     {
         foreach ($rows as $index => $row) {
-            if (is_array($row)) {
-                $rows[$index] = $this->dehydrate($row, $repeater->getSchema(), $record);
+            if (! is_array($row)) {
+                continue;
             }
+
+            $rows[$index] = $repeater instanceof Builder
+                ? $this->dehydrateBlock($repeater, $row, $record)
+                : $this->dehydrate($row, $repeater->getSchema(), $record);
         }
 
         return $rows;
+    }
+
+    /**
+     * One builder item: its `data` against the schema of the block its `type`
+     * names. A builder declares no schema of its own — each item picks one — so
+     * without this a rich-text field inside a block was written exactly as the
+     * browser sent it.
+     *
+     * Fails closed: an item whose type names no declared block — unknown,
+     * missing, or not a string — keeps no data. Nothing in it could be
+     * dehydrated (or sanitised) by a schema, and keeping it would let a client
+     * write past every field's transform by naming a type nobody declared.
+     *
+     * @param  array<int|string, mixed>  $row
+     * @return array<int|string, mixed>
+     */
+    private function dehydrateBlock(Builder $builder, array $row, ?Model $record): array
+    {
+        $type = $builder->getItemType($row);
+        $block = $type !== null ? $builder->getBlock($type) : null;
+
+        if ($block === null || ! is_array($row['data'] ?? null)) {
+            $row['data'] = [];
+
+            return $row;
+        }
+
+        $row['data'] = $this->dehydrate($row['data'], $block->getSchema(), $record);
+
+        return $row;
     }
 
     /**

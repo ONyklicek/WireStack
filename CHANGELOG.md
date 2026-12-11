@@ -4,6 +4,55 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+### Security
+
+- **Rich text is sanitised on the server, on the way in and on the way out.** `TiptapEditor` and `RichEditor`
+  stored whatever string was posted to their Livewire property, and `<x-wire::rich-content>`, `HtmlEntry` and
+  `TextColumn::richContent()` printed what was stored as it was: an `<img src=x onerror=…>`, a
+  `javascript:` link, a `<script>`, an `iframe srcdoc`, a `data:` URL or a TipTap JSON link mark with a
+  `javascript:` `href` ran in the browser of everybody who opened the record — and, in a `RichEditor`, the
+  moment its edit form opened, because the stored value is written into a `contenteditable` through
+  `innerHTML`. Every one of those surfaces now goes through one owner, the `SanitizesHtml` contract
+  (`symfony/html-sanitizer` underneath, a new dependency of `wire-core`), against an `HtmlPolicy`:
+  - the editors sanitise when a record is loaded into the form and when it is saved, in repeater rows and
+    builder blocks too, against what their extensions can write (`withImages()` keeps `img`,
+    `withTables()` tables and column widths, `withTextAlign()` the alignment, `mentions()` the mention
+    identity). A TipTap JSON document (`outputJson()`) is checked node by node: unknown nodes, marks and
+    attributes are dropped, a link with an unsafe `href` and an image with an unsafe `src` go, a heading
+    level, alignment or code language must be one the editor can write;
+  - the display surfaces sanitise before they print, against `HtmlPolicy::richContent()` — everything any
+    WireStack editor writes — so content stored before this release is safe to show without a migration;
+  - links keep `http`, `https`, `mailto`, `tel` and relative URLs and always carry
+    `rel="noopener noreferrer nofollow"`; images keep `http`, `https` and relative URLs; `style` keeps only
+    `text-align` and table widths; `class` keeps only the classes the editors write. Scripts, styles,
+    embedded documents, form controls, SVG and MathML are removed with their content; any other unknown
+    element is unwrapped and its text kept.
+
+  New API: `HtmlPolicy` (`Foundation\Html`), `SanitizesHtml` (`Foundation\Contracts`, bound to
+  `SymfonyHtmlSanitizer`, replaceable), `RichContentRenderer`, and on `TiptapEditor`, `RichEditor`,
+  `HtmlEntry` and `TextColumn` the shared `->sanitizeUsing(HtmlPolicy|Closure)` and
+  `->dangerouslySkipSanitization()` switches; `<x-wire::rich-content>` takes `:policy` and
+  `dangerously-skip-sanitization`. See [HtmlPolicy](docs/core/foundation/html-policy.md).
+
+  **Behaviour change.** Markup that was accepted before and falls outside the policy is now stripped: event
+  handlers, unsafe URLs, `iframe`/`script`/`style`, arbitrary classes and inline styles, and — on an editor —
+  elements its extensions cannot write (an `img` on a `TiptapEditor` without `withImages()`, a table on a
+  `RichEditor`). Stored values are not rewritten until they are saved again; saving re-serialises them, so a
+  `"` in text is stored as `&#34;` and a void tag as `<img />`. Content only trusted authors write can keep
+  the old behaviour with `dangerouslySkipSanitization()`. A plain `TextColumn::html()` column is unchanged
+  and still prints what it is given.
+
+### Fixed
+
+- **A field inside a builder block is dehydrated on save.** `Builder` items were written exactly as the
+  browser sent them, because the dehydrator asked the builder for a schema it does not have — each item
+  picks its block. A block's fields now get the same treatment as a repeater row's: a `TiptapEditor` or
+  `RichEditor` is sanitised, a `FileUpload` moves its upload to its disk (and drops a path the browser
+  made up), a cleared `Select` or numeric input writes `null`, a `DateTimePicker` applies its storage
+  format, and a field's `dehydrateStateUsing()` runs. An item whose type names no declared
+  block — unknown, missing or not a string — keeps no data, so naming a type nobody declared is not a way
+  past the fields' transforms.
+
 ## [2.11.13]
 
 ### Changed

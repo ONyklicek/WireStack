@@ -75,6 +75,30 @@ RichEditor::make('summary')
     ->maxLength(500)
 ```
 
+## Sanitisation
+
+The value is sanitised on the server when a record is loaded into the field and
+again when the form is saved. Loading matters here more than anywhere: the editor
+is a `contenteditable` filled through `innerHTML`, so a stored
+`<img src=x onerror=…>` would run the moment the form opened.
+
+What survives is the editor's own vocabulary — paragraphs, headings, bold,
+italic, underline, strike, lists, blockquote, code and links with a safe scheme
+(`http`, `https`, `mailto`, `tel` or relative). It has no image, table or
+highlight button, so those are not kept either; a `<div>` or `<span>` the browser
+wrote while editing is unwrapped and its text kept. The complete rules are
+[HtmlPolicy](../../core/foundation/html-policy.md).
+
+```php
+use NyonCode\WireCore\Foundation\Html\HtmlPolicy;
+
+RichEditor::make('content')
+    ->sanitizeUsing(fn (HtmlPolicy $policy) => $policy->allowElement('img', ['src', 'alt']))
+
+RichEditor::make('legal_text')
+    ->dangerouslySkipSanitization()   // trusted authors only — never user input
+```
+
 ## Localization
 
 Toolbar tooltips and the link prompt come from the shared editor vocabulary
@@ -99,6 +123,8 @@ php artisan vendor:publish --tag=wire-forms::translations
 | `disableToolbarButtons(array)` | array | Remove specific buttons from the toolbar |
 | `disableAllToolbarButtons()` | — | Show no toolbar (plain rich text) |
 | `maxLength(int\|null)` | int | Character limit |
+| `sanitizeUsing(HtmlPolicy\|Closure\|null)` | HtmlPolicy | Replace or adjust what survives [sanitisation](#sanitisation) |
+| `dangerouslySkipSanitization(bool)` | bool | Store and load the HTML as written — trusted authors only |
 | `disabled(bool\|Closure)` | bool | Disable the editor |
 | `readOnly(bool\|Closure)` | bool | Read-only mode |
 | `required()` | — | Mark as required |

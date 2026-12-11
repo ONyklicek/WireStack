@@ -310,13 +310,17 @@ TextColumn::make('body')->richContent()
 ```
 
 All three go through the same owner
-(`NyonCode\WireCore\Foundation\Mentions\MentionRenderer`), which an application
-can also call directly:
+(`NyonCode\WireCore\Foundation\Html\RichContentRenderer`): it
+[sanitises](#sanitisation) the stored markup first, then resolves its mentions
+through `MentionRenderer`. An application can call either directly — but
+`MentionRenderer` on its own only resolves mentions, it does not sanitise:
 
 ```php
+use NyonCode\WireCore\Foundation\Html\HtmlPolicy;
+use NyonCode\WireCore\Foundation\Html\RichContentRenderer;
 use NyonCode\WireCore\Foundation\Mentions\MentionRenderer;
 
-$html = app(MentionRenderer::class)->render($post->body);
+$html = app(RichContentRenderer::class)->render($post->body, HtmlPolicy::richContent());
 
 // Just the identities — for a notification sweep, say.
 $mentioned = app(MentionRenderer::class)->extract($post->body);
@@ -362,6 +366,57 @@ TiptapEditor::make('body')->outputHtml()
 // Store as TipTap JSON document (serialised as a JSON string)
 TiptapEditor::make('body')->outputJson()
 ```
+
+## Sanitisation
+
+The value is sanitised **on the server**, when a record is loaded into the field
+and again when the form is saved — in a repeater row and a builder block too. The
+editor in the browser is no boundary: a Livewire property takes any string anybody
+posts to it, so what reaches the column is decided here.
+
+**What survives is what this editor can write**, read from its extensions rather
+than its toolbar. StarterKit is always on, and its input rules write a heading for
+`# ` or a list for `- ` whether a toolbar button exists or not:
+
+| Always | With |
+|--------|------|
+| paragraphs, headings 1–3, bold, italic, underline, strike, inline code, code blocks, lists, blockquote, links, hard breaks, rules | |
+| images (`src`, `alt`, `title`, size, `data-media-id`) | `withImages()` |
+| tables, their cells and column widths | `withTables()` |
+| `mark` | `withHighlight()` |
+| `text-align` on paragraphs and headings | `withTextAlign()` |
+| the mention identity (`data-type`, `data-id`, …) | `mentions()` |
+
+A link keeps only `http`, `https`, `mailto`, `tel` or a relative URL and always
+gets `rel="noopener noreferrer nofollow"`; an image only `http`, `https` or a
+relative URL. Scripts, styles, iframes and event handlers never survive. The
+complete rules are [HtmlPolicy](../../core/foundation/html-policy.md).
+
+**A JSON document is checked node by node** under `outputJson()`: an unknown node
+type is dropped with its content, an unknown mark or attribute is dropped, a link
+mark with an unsafe `href` and an image with an unsafe `src` go, and every other
+attribute must pass its rule (a heading level 1–3, an alignment, a code language
+name). Text is never HTML in a JSON document, so it is left as text.
+
+Narrow or widen the policy, or — for content only trusted authors write — switch
+it off:
+
+```php
+use NyonCode\WireCore\Foundation\Html\HtmlPolicy;
+
+TiptapEditor::make('comment')
+    ->sanitizeUsing(fn (HtmlPolicy $policy) => $policy->withoutElements('blockquote'))
+
+TiptapEditor::make('landing')
+    ->dangerouslySkipSanitization()   // trusted authors only — never user input
+```
+
+Under `sanitizeUsing()` the closure receives this editor's default — already
+narrowed to its extensions — and returns the policy to use.
+
+> **Content saved before 2.12 is not rewritten** until somebody saves it again.
+> The display surfaces sanitise on their own, so it cannot run script when it is
+> printed through them.
 
 ## Character Limit
 
@@ -464,6 +519,8 @@ not words; the tooltip is what gets translated.
 | `withTextAlign(bool)` | bool | Enable text-align extension + buttons |
 | `withHighlight(bool)` | bool | Enable highlight extension + button |
 | `mentions(Mention\|array ...)` | Mention | Mention triggers offered by the editor |
+| `sanitizeUsing(HtmlPolicy\|Closure\|null)` | HtmlPolicy | Replace or adjust what survives [sanitisation](#sanitisation) |
+| `dangerouslySkipSanitization(bool)` | bool | Store and load the HTML as written — trusted authors only |
 | `minHeight(int)` | int | Minimum editor height in pixels (default `240`) |
 | `maxLength(int\|null)` | int | Character limit with live counter |
 | `disabled(bool\|Closure)` | bool | Disable the editor |
