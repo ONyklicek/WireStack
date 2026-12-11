@@ -39,6 +39,7 @@ return [
     'restore_bulk_label' => 'Restore selected',
     'restore_bulk_heading' => 'Restore selected records',
     'restore_bulk_description' => 'Are you sure you want to restore the selected records?',
+    'preset_without_action' => 'This action has nothing to run: give it a callback with ->action().',
     'restore_submit' => 'Restore',
 
     // Action labels

@@ -24,6 +24,12 @@ class RenamedTimestampModel extends Model
 class RecordDisabledStateHost
 {
     use InteractsWithRecordDisabledState;
+
+    // The trait is a column's; a column answers this through CanBeEdited.
+    public function canInlineEdit(?Model $record = null): bool
+    {
+        return true;
+    }
 }
 
 class EvaluatesRecordClosuresHost

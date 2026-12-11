@@ -109,17 +109,41 @@ final class CellFillWriter
             return $this->refuseAll($fill, $failure);
         }
 
+        // A refusal that needs the record — the table's update rule, the column's
+        // inline ability, a cell hidden for that record — is answered before the
+        // value is dehydrated, exactly as a single cell's write does: a record it
+        // refuses is never written, and a drag it refuses everywhere runs no
+        // column hook at all.
+        $outcomes = [];
+        $allowed = $fill->records;
+
+        if ($this->pipeline->guardsRecordBeforeWrite($column, $table)) {
+            foreach ($fill->records as $recordKey => $clientVersion) {
+                $record = $records[$recordKey] ?? null;
+                $failure = $record
+                    ? $this->pipeline->guardRecord($column, $record, $table)
+                    : CellEditOutcome::rejected(__('wire-table::messages.record_not_found'));
+
+                if ($failure !== null) {
+                    $outcomes[$recordKey] = $failure;
+                    unset($allowed[$recordKey]);
+                }
+            }
+
+            if ($allowed === []) {
+                return $outcomes;
+            }
+        }
+
         // The value is the same for every record, so the column-level stages run
         // once for the whole drag rather than once per row.
         $value = $this->pipeline->dehydrate($column, $fill->value);
 
         if ($failure = $this->pipeline->validateWithoutRecord($column, $fill->column, $value)) {
-            return $this->refuseAll($fill, $failure);
+            return $outcomes + array_fill_keys(array_keys($allowed), $failure);
         }
 
-        $outcomes = [];
-
-        foreach ($fill->records as $recordKey => $clientVersion) {
+        foreach ($allowed as $recordKey => $clientVersion) {
             event(new CellUpdating($hostId, $fill->column, $recordKey, $value));
 
             $record = $records[$recordKey] ?? null;
@@ -139,7 +163,16 @@ final class CellFillWriter
             }
         }
 
-        return $outcomes;
+        // In the order the entry named them.
+        $ordered = [];
+
+        foreach (array_keys($fill->records) as $recordKey) {
+            if (isset($outcomes[$recordKey])) {
+                $ordered[$recordKey] = $outcomes[$recordKey];
+            }
+        }
+
+        return $ordered;
     }
 
     /**

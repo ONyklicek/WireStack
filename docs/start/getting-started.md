@@ -386,10 +386,10 @@ class UserTable extends Component
                 Action::make('edit')
                     ->icon('pencil')
                     ->url(fn (User $r) => route('users.edit', $r)),
-                DeleteAction::make(),
+                DeleteAction::make()->action(fn ($record) => $record->delete()),
             ])
             ->bulkActions([
-                DeleteBulkAction::make(),
+                DeleteBulkAction::make()->action(fn ($records) => $records->each->delete()),
             ])
             ->defaultSort('name')
             ->searchable()

@@ -28,7 +28,7 @@ use NyonCode\WireCore\Actions\DeleteAction;
         ->icon('pencil')
         ->url(fn (User $record) => route('users.edit', $record)),
 
-    DeleteAction::make(),
+    DeleteAction::make()->action(fn ($record) => $record->delete()),
 ])
 ```
 
@@ -84,7 +84,7 @@ use NyonCode\WireCore\Actions\DeleteBulkAction;
         ->color('gray')
         ->action(fn ($records) => $this->exportUsers($records)),
 
-    DeleteBulkAction::make(), // [tl! focus]
+    DeleteBulkAction::make()->action(fn ($records) => $records->each->delete()), // [tl! focus]
 ])
 ```
 
@@ -188,7 +188,12 @@ selectu — jeho množinou voleb. Záznamy se ukládají jeden po druhém přes
 `fill()` v Eloquentu (platí `$fillable` / `$guarded` modelu), takže casty, observery,
 auditní stopa i `optimisticLock()` vidí obyčejné uložení. Když má model policy
 s metodou `update`, záznam, který odmítne, se přeskočí a započítá, nikdy nezapíše;
-bez takové policy se zapíše každý vybraný záznam. Oznámení o úspěchu řekne, kolik
+bez takové policy se zapíše každý vybraný záznam. Ještě předtím tabulka vynechá,
+co odmítá sama: záznam, který `rowInactive()` zamyká pro editaci, a záznam, který
+odmítne její `authorize()` / `authorizeUpdate()` (viz
+[Hromadné akce běží po záznamech](#hromadne-akce-bezi-po-zaznamech)). Když se tabulka
+na `update` ptá sama, zápis se řídí její odpovědí: `authorizeUpdate()`, které
+záznam povolí, ho zapíše i tam, kde by ho policy odmítla. Oznámení o úspěchu řekne, kolik
 se změnilo a kolik zůstalo beze změny. Výběr je omezená kolekce tabulky
 (`bulkMaxRecords()` výše).
 
@@ -428,6 +433,33 @@ platí bez ohledu na to, co prohlížeč pošle:
   `wire:click`. Viz
   [Co smí volat prohlížeč](../start/authorization.md#co-smi-volat-prohlizec).
 
+### Hromadné akce běží po záznamech
+
+Hromadná akce pracuje se záznamy, a tak se její autorizace ptá každého z nich.
+Tlačítko se vykreslí bez otázky na jednotlivý záznam; když akce běží, zeptá se
+postupně každého vybraného záznamu a odmítnuté vynechá:
+
+- vlastní `authorize()`, `permission()` a `authorizeUsing()` akce, se záznamem —
+  takže `->authorize('delete')` se ptá policy `delete` pro každý záznam, místo
+  aby odmítla všechny, jako když se ptala na žádný. Callback `authorizeUsing()`,
+  který bere jen uživatele, `fn (User $user)`, se ptá i předtím, než je nějaký
+  záznam, takže tlačítko uživateli, kterého odmítne, dál skryje;
+- pravidlo tabulky pro ability, kterou akce uplatňuje — `delete` u
+  `DeleteBulkAction`, `update` u `BulkEditAction` — když se ho tabulka ptá
+  ([Autorizace](../start/authorization.md#policies-tabulky));
+- zámky neaktivních řádků — řádek, který nejde zaškrtnout, a u akce, která
+  upravuje, řádek zamčený pro editaci ([Neaktivní záznamy](inactive-records.md)).
+
+Callback dostane jen povolené záznamy. Uživatel se dozví, kolik jich bylo
+vynecháno, a běh, ve kterém žádný nezbude, je odmítnut se zprávou, místo aby
+běžel nad ničím. Hromadná akce ve frontě nese jen klíče povolených záznamů.
+
+```php
+BulkAction::make('purge')
+    ->authorize('delete')   // policy delete, pro každý vybraný záznam
+    ->action(fn (Collection $records) => $records->each->delete());
+```
+
 ## Skupiny akcí
 
 Skupiny akcí použijte, když máte pro jeden řádek příliš mnoho řádkových akcí.
@@ -443,7 +475,7 @@ use NyonCode\WireCore\Actions\ActionGroup;
             ->url(fn (User $record) => route('users.edit', $record)),
         Action::make('duplicate')->label('Duplicate')->icon('outline:document-duplicate')
             ->action(fn (User $record) => $record->replicate()->save()),
-        DeleteAction::make(),
+        DeleteAction::make()->action(fn ($record) => $record->delete()),
     ]),
 ])
 ```
@@ -482,7 +514,7 @@ class ListInvoices extends Component
             ])
             ->actions([
                 Action::make('edit')->icon('pencil')->url(fn (Invoice $record) => route('invoices.edit', $record)),
-                DeleteAction::make(),
+                DeleteAction::make()->action(fn ($record) => $record->delete()),
             ])
             ->striped()
             ->stickyActions(); // [tl! focus]

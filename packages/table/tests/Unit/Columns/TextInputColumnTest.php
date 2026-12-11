@@ -8,6 +8,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Support\Facades\Gate;
 use NyonCode\WireCore\Foundation\View\Palette;
 use NyonCode\WireTable\Columns\TextInputColumn;
+use Spatie\Permission\Exceptions\PermissionDoesNotExist;
 use Workbench\App\Models\User;
 
 function ticRecord(array $attributes = []): Model
@@ -187,11 +188,29 @@ it('can edit by default and respects edit permission with no user', function () 
         ->and(TextInputColumn::make('a')->editPermission('edit-tasks')->canEdit(ticRecord()))->toBeFalse();
 });
 
-it('grants edit to Super Admin role', function () {
-    // The signature is the permission package's, not a narrower one of this
-    // test's choosing: the workbench user carries
-    // `nyoncode/laravel-permission-extended`'s `HasRoles`, and an override that
-    // tightened `string $role` would be a fatal at class-declaration time.
+// editPermission() asks the Gate, so the super-admin the permission package
+// registers on Gate::before — whatever role the application configured it as —
+// passes, and a role that merely happens to be called "Super Admin" does not.
+it('lets the Gate::before super-admin through, whatever the role is called', function () {
+    $user = new class extends User
+    {
+        public function hasRole($roles, ?string $guard = null): bool
+        {
+            return $roles === 'Owner';
+        }
+
+        public function hasPermissionTo($permission, ?string $guardName = null): bool
+        {
+            throw PermissionDoesNotExist::create((string) $permission, $guardName ?? 'web');
+        }
+    };
+    Gate::before(fn ($user) => $user->hasRole('Owner') ?: null);
+    $this->actingAs($user);
+
+    expect(TextInputColumn::make('a')->editPermission('edit-tasks')->canEdit(ticRecord()))->toBeTrue();
+});
+
+it('no longer lets a role named Super Admin past the Gate', function () {
     $user = new class extends User
     {
         public function hasRole($roles, ?string $guard = null): bool
@@ -201,10 +220,10 @@ it('grants edit to Super Admin role', function () {
     };
     $this->actingAs($user);
 
-    expect(TextInputColumn::make('a')->editPermission('edit-tasks')->canEdit(ticRecord()))->toBeTrue();
+    expect(TextInputColumn::make('a')->editPermission('edit-tasks')->canEdit(ticRecord()))->toBeFalse();
 });
 
-it('delegates to hasPermissionTo when present', function () {
+it('refuses, without throwing, a permission that does not exist', function () {
     $user = new class extends User
     {
         public function hasRole($roles, ?string $guard = null): bool
@@ -214,13 +233,23 @@ it('delegates to hasPermissionTo when present', function () {
 
         public function hasPermissionTo($permission, ?string $guardName = null): bool
         {
-            return $permission === 'edit-tasks';
+            throw PermissionDoesNotExist::create((string) $permission, $guardName ?? 'web');
         }
     };
     $this->actingAs($user);
 
-    expect(TextInputColumn::make('a')->editPermission('edit-tasks')->canEdit(ticRecord()))->toBeTrue()
-        ->and(TextInputColumn::make('a')->editPermission('other')->canEdit(ticRecord()))->toBeFalse();
+    expect(TextInputColumn::make('a')->editPermission('edit-tasks')->canEdit(ticRecord()))->toBeFalse();
+});
+
+it('asks the permission with the record, so a policy can answer per row', function () {
+    Gate::define('edit-tasks', fn ($user, Model $record) => $record->getAttribute('id') === 1);
+    $this->actingAs(new TicGateOnlyUser);
+
+    $column = TextInputColumn::make('a')->editPermission('edit-tasks');
+
+    expect($column->canEdit(ticRecord(['id' => 1])))->toBeTrue()
+        ->and($column->canEdit(ticRecord(['id' => 2])))->toBeFalse()
+        ->and($column->getInlineEditAbility())->toBe('edit-tasks');
 });
 
 it('falls back to the can() gate check', function () {

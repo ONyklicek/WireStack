@@ -201,7 +201,7 @@ return $table
         BulkAction::make('activate')->label('Activate')->icon('check')->color('success'),
         BulkAction::make('archive')->label('Archive')->icon('outline:archive-box')->color('warning'),
         BulkAction::make('export')->label('Export selected')->icon('outline:arrow-down-tray')->color('gray'),
-        DeleteBulkAction::make(),
+        DeleteBulkAction::make()->action(fn ($records) => $records->each->delete()),
     ])
     ->defaultSort('name')
     ->paginated(false)
@@ -410,7 +410,7 @@ $table->model(Post::class)->columns([...]);
 project:
 
 ```php
-$table->gestures()->selectable()->bulkActions([DeleteBulkAction::make()]);
+$table->gestures()->selectable()->bulkActions([DeleteBulkAction::make()->action(fn ($records) => $records->each->delete())]);
 ```
 
 **Click a row to open it, on an otherwise quiet table.** A declared record action

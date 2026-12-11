@@ -645,8 +645,16 @@ trait InteractsWithTableActions
             return;
         }
 
-        // Get selected records for dynamic form fields/defaults
-        $selectedRecords = $this->getSelectedRecords();
+        // The records the action may run on, for dynamic form fields/defaults —
+        // never the raw selection. A modal that could only end in a refusal
+        // because every record is refused is not opened.
+        [$selectedRecords, $skipped] = $this->allowedSelectedRecords($action);
+
+        if ($skipped > 0 && $selectedRecords->isEmpty()) {
+            $this->sendNotification(Notification::error(__('wire-table::messages.bulk_no_records_allowed')));
+
+            return;
+        }
 
         // Stack a new live frame on top instead of replacing the current modal
         // (refused only at the runaway safety depth cap).

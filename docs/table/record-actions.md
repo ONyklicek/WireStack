@@ -200,7 +200,7 @@ never runs a bound record action. Bulk actions are untouched:
 
 ```php
 ->selectable()
-->bulkActions([DeleteBulkAction::make()])
+->bulkActions([DeleteBulkAction::make()->action(fn ($records) => $records->each->delete())])
 ->recordActions([
     Action::make('open')->onDoubleClick()->action(/* … */),
 ])

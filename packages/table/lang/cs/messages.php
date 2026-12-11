@@ -136,6 +136,8 @@ return [
     'import_result' => 'Naimportováno :imported řádků, :failed selhalo.',
 
     'bulk_too_many' => 'Výběr :count záznamů překračuje limit :max pro jednu akci. Zužte filtr nebo zvyšte bulkMaxRecords().',
+    'bulk_records_skipped' => '{1} :count vybraný záznam byl vynechán: tuto akci s ním provést nesmíte.|[2,4] :count vybrané záznamy byly vynechány: tuto akci s nimi provést nesmíte.|[5,*] :count vybraných záznamů bylo vynecháno: tuto akci s nimi provést nesmíte.',
+    'bulk_no_records_allowed' => 'Žádný z vybraných záznamů nelze tímto způsobem změnit.',
 
     // Selection
     'select_all' => 'Vybrat vše',

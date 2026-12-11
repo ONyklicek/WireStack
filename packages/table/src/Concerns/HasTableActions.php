@@ -101,6 +101,7 @@ trait HasTableActions
         }
 
         $this->actions = $actions;
+        $this->handRecordAuthorityTo($actions);
 
         return $this;
     }
@@ -153,6 +154,7 @@ trait HasTableActions
     public function bulkActions(array $bulkActions): static
     {
         $this->bulkActions = $bulkActions;
+        $this->handRecordAuthorityTo($bulkActions);
 
         return $this;
     }
@@ -171,6 +173,7 @@ trait HasTableActions
     public function headerActions(array $headerActions): static
     {
         $this->headerActions = $headerActions;
+        $this->handRecordAuthorityTo($headerActions);
 
         return $this;
     }
@@ -197,6 +200,7 @@ trait HasTableActions
     public function emptyStateActions(array $actions): static
     {
         $this->emptyStateActions = $actions;
+        $this->handRecordAuthorityTo($actions);
 
         return $this;
     }

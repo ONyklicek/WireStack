@@ -76,17 +76,21 @@ it('refuses a column whose permission the user does not hold', function () {
 });
 
 // authorizeInline() is a *separate* ability from permission(): the latter guards
-// seeing the column at all, the former guards writing it inline. The pipeline
-// checked only the first, so `->authorizeInline('x')` was a silent no-op — the
-// author believed the cell was protected and every edit went through.
+// seeing the column at all, the former guards writing it inline. It is asked with
+// the record, so it lives in guardRecord(): a policy's update() needs the row.
 it('refuses a column whose inline-edit ability the user does not hold', function () {
     Gate::define('edit-prices', fn () => false);
 
-    $outcome = cepPipeline()->guard(TextInputColumn::make('price')->authorizeInline('edit-prices'));
+    $column = TextInputColumn::make('price')->authorizeInline('edit-prices');
+    $record = new class extends Model {};
+
+    expect(cepPipeline()->guard($column))->toBeNull();
+
+    $outcome = cepPipeline()->guardRecord($column, $record);
 
     expect($outcome)->toBeInstanceOf(CellEditOutcome::class)
         ->and($outcome->success)->toBeFalse()
-        ->and($outcome->message)->toBe(__('wire-table::messages.no_permission_view'));
+        ->and($outcome->message)->toBe(__('wire-table::messages.no_permission_edit'));
 });
 
 it('allows a column whose inline-edit ability the user does hold', function () {

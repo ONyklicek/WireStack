@@ -21,9 +21,9 @@ Build a data table inside a Livewire component using the `WithTable` trait and a
                 ->filters([
                     SelectFilter::make('status')->options(Status::class),
                 ])
-                ->actions([EditAction::make(), DeleteAction::make()])
+                ->actions([EditAction::make(), DeleteAction::make()->action(fn ($record) => $record->delete())])
                 ->headerActions([HeaderAction::make('create')])
-                ->bulkActions([DeleteBulkAction::make()]);
+                ->bulkActions([DeleteBulkAction::make()->action(fn ($records) => $records->each->delete())]);
         }
     }
 
@@ -372,7 +372,18 @@ browser sends:
   is cut to `wire-core.search.max_terms` words (16; `SearchConfig::maxTerms()` per table).
 - Changing the filters in any way (clear, remove, cell filter, saved view) drops an "all matching" selection
   back to an explicit one.
-- Inline writes: a plain `->editable()` column honours `rowInactive()` too; `ToggleColumn`/`CheckboxColumn`
+- `Table::authorize()` (the model's policy) and `authorizeCreate|Update|Delete|View()` are enforced and fail
+  closed: an inline write or fill asks `update` (the editor is drawn read-only), an action asks the ability it
+  exercises — `DeleteAction` `delete`, `EditAction` `update`, `ViewAction` `view`, an action of your own via
+  `->recordAbility('delete')`, a header action via `->recordAbility('create')`. It never filters rows; scope
+  the query for that.
+- Bulk actions are authorized per record: `->authorize('delete')` / `permission()` / `authorizeUsing()` on a
+  `BulkAction`, the table's rule for its record ability, and the inactive-row locks (`selectable(false)`, and
+  the edit lock for an `update` action such as `BulkEditAction`) are asked of each selected record — "select
+  all matching" included. Refused records are left out and counted; a run with none left is refused.
+- Inline writes: `authorizeInline($ability)` is asked with the record (a policy's `update` works) for every
+  editable column, and a cell `visibleForRecord()` hides is not writable for that record. A plain
+  `->editable()` column honours `rowInactive()` too; `ToggleColumn`/`CheckboxColumn`
   store booleans only; a failed write is reported and the browser sees a generic "Save failed".
 
 **Queued exports, imports and actions run as the user who started them** (`QueuedInitiator`): signed in on

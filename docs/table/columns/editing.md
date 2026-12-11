@@ -167,7 +167,7 @@ return $table
 ->isEditable(): bool
 ->authorizeInline(?string $ability): static
 ->getInlineEditAbility(): ?string
-->canInlineEdit(): bool
+->canInlineEdit(?Model $record = null): bool
 ->fillable(bool $condition = true): static
 ->isFillable(): bool
 ->editableRules(Closure $callback): static // fn (?Model $record): array
@@ -176,7 +176,11 @@ return $table
 ->getEditableCallback(): ?Closure
 ```
 
-`authorizeInline()` names a Laravel Gate ability checked for inline edits.
+`authorizeInline()` names a Laravel Gate ability checked for inline edits. It is
+asked with the record being written, so a policy's `update(User $user, Order $order)`
+answers per row; the editor is drawn read-only on a row it refuses, and the
+server refuses the write, its live validation and a fill there. A cell that
+`visibleForRecord()` hides for a record cannot be written for that record either.
 `editable(false)` disables the editor and refuses writes for that column;
 `fillable(false)` separately prevents the fill handle from writing it.
 `editableUsing()` replaces the default attribute write with a custom persistence

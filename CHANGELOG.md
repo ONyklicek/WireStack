@@ -4,6 +4,57 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+### Security
+
+- **`Table::authorize()` and the `authorizeCreate|Update|Delete|View()` overrides are enforced.** They were
+  documented as the table's policy checks and nothing asked them: an inline edit, a delete or a view went
+  through whatever the policy said. The table now asks them on the server wherever it acts on a record. An
+  inline edit, its live validation and a fill ask `update`, and the editors are drawn read-only for a record
+  it refuses. An action asks the ability it exercises — `DeleteAction` `delete`, `EditAction` `update`,
+  `ViewAction` `view`, `RestoreAction` / `ForceDeleteAction` their own — so the button is not drawn and a
+  forged call is refused. An action of your own names its ability with the new `->recordAbility('delete')`,
+  and a header action that creates with `->recordAbility('create')`. With `authorize()` on it fails closed: a
+  model without a policy, or a policy without the ability, refuses. A table that never called either changes
+  nothing. `authorizeView()` hides the view action; it never filtered rows and still does not — the docs'
+  example that used it to keep another tenant's rows out of the list now points at the query instead.
+- **Bulk actions are authorized per record.** They were asked once, about no record: `->authorize('delete')`
+  on a bulk action refused everybody, nothing filtered the selection per record, a "select all matching"
+  selection carried inactive rows that `selectable(false)` withholds, and `BulkEditAction` wrote rows the
+  table's edit lock refuses to inline editing. Now the button is drawn without asking about a single record,
+  and the run asks every selected record: the action's own `authorize()` / `permission()` /
+  `authorizeUsing()` with the record, the table's rule for the ability it exercises (`DeleteBulkAction`
+  `delete`, `BulkEditAction` `update`), the selection lock, and the edit lock for an action that updates.
+  The callback gets only the records allowed, the user is told how many were left out, and a run with none
+  left is refused with a message. A queued bulk action carries only the allowed keys. An `authorizeUsing()`
+  callback that requires the record is not handed `null` to draw the button (`fn ($user, Order $record)`
+  threw); one that takes only the user is still asked first and still hides it. `BulkEditAction` writes what
+  the table's `update` rule allows when the table asks one, `authorizeUpdate()` over the policy included.
+- **`authorizeInline()` is asked with the record.** It asked the Gate about no record and before the record
+  was loaded, so `->authorizeInline('update')` against a model policy refused everybody but a `Gate::before`
+  super-admin, and a rule per row was impossible. It is now asked with the record being written, on the
+  write, its live validation and a fill, for every editable column (text input, select, toggle, checkbox, a
+  plain `->editable()` column), and the editors are drawn read-only on a row it refuses. A gate defined
+  without a record argument keeps working.
+- **A delete, force-delete or restore preset with no callback no longer looks like it worked.** `DeleteAction`,
+  `DeleteBulkAction`, `ForceDeleteAction`, `ForceDeleteBulkAction`, `RestoreAction` and `RestoreBulkAction`
+  ship a label, an icon and a confirmation, and leave the behaviour to `->action()`. Given none, the user
+  confirmed, the modal closed, and nothing changed. They now refuse with an error notification naming the
+  missing callback. Every example in the docs now passes one.
+- **`TextInputColumn::editPermission()` asks the Gate.** It let any user with a role literally named
+  `Super Admin` through, ignored the super-admin role an application configures for its permission package,
+  and threw `PermissionDoesNotExist` for a permission that was never created. It is now another name for
+  `authorizeInline()`: asked of the Gate with the record, so `Gate::before` (the configurable super-admin
+  included), gates and policies answer, and an unknown permission refuses instead of throwing. A role that is
+  only *called* `Super Admin`, without being the configured super-admin, no longer passes.
+- **A cell hidden for a record by `visibleForRecord()` can no longer be written for that record.** The cell
+  was not drawn, but a forged `updateTableCell()` still wrote it.
+- **wire-boost requires `laravel/mcp` `^1.2.1`.** The `^0.8` constraint allowed only releases with published
+  security advisories (among them an SSRF through followed redirects), and Composer now refuses to install
+  those, so wire-boost could not be resolved at all. 1.2.1 is the first release clear of every one of them.
+  The MCP server, its tools and its resources are unchanged: clients that still open with `initialize` keep
+  working, and clients on the 2026-07-28 protocol revision are served too. The monorepo's development
+  `laravel/boost` moves to `^2.9`, the first line that accepts `laravel/mcp` 1.x.
+
 ## [2.11.13]
 
 ### Changed

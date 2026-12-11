@@ -19,6 +19,8 @@ class ForceDeleteAction extends Action
     public function __construct(string $name = 'forceDelete')
     {
         parent::__construct($name);
+        $this->recordAbility('forceDelete');
+        $this->refuseUntilGivenAnAction();
         $this->label(Trans::get('wire-core::actions.force_delete_label'))->icon('trash')->color('danger')
             ->requiresConfirmation()
             ->modalHeading(Trans::get('wire-core::actions.force_delete_heading'))

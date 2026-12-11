@@ -134,7 +134,7 @@ $table
         Action::make('view')->icon('outline:eye'),
         Action::make('edit')->icon('pencil')->color('primary'),
         Action::make('approve')->icon('check')->color('success')->solid(), // zůstane plné tlačítko
-        DeleteAction::make(),                                              // čitelně červené v klidu
+        DeleteAction::make()->action(fn ($record) => $record->delete()),                                              // čitelně červené v klidu
     ])
     ->actionsStyle('quiet');
 ```
