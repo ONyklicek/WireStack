@@ -16,6 +16,7 @@ use NyonCode\WireCore\Foundation\Icons\IconManager;
 use NyonCode\WireForms\Components\Console\MakeFieldCommand;
 use NyonCode\WireForms\Forms\Form;
 use NyonCode\WireForms\Forms\Runtime\FieldPartialHook;
+use NyonCode\WireForms\Forms\Runtime\SearchRenderGuard;
 use NyonCode\WireForms\Forms\Support\FormModalFormFactory;
 use NyonCode\WireForms\Integration\ActionMacros;
 use NyonCode\WireForms\Support\Icons\FormsIconSet;
@@ -38,6 +39,10 @@ class WireFormsServiceProvider extends PackageServiceProvider
         // a hook added later is silently absent for the first component of the
         // process.
         ComponentHookRegistry::register(FieldPartialHook::class);
+
+        // A search that changed the state renders after all, as every search
+        // did before a search that changes nothing became renderless.
+        ComponentHookRegistry::register(SearchRenderGuard::class);
     }
 
     public function configure(Packager $packager): void

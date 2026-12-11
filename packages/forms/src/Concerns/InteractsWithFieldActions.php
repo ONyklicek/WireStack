@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace NyonCode\WireForms\Concerns;
 
+use Closure;
 use Livewire\Component;
 use NyonCode\WireCore\Actions\BaseAction;
+use NyonCode\WireCore\Foundation\Attributes\ServerOnly;
 use NyonCode\WireCore\Foundation\Components\Component as FieldComponent;
 use NyonCode\WireCore\Foundation\Contracts\ActionContract;
 use NyonCode\WireCore\Foundation\Contracts\HasFieldActions;
@@ -15,6 +17,8 @@ use NyonCode\WireForms\Components\Field;
 use NyonCode\WireForms\Components\Select;
 use NyonCode\WireForms\Components\TiptapEditor;
 use NyonCode\WireForms\Forms\Form;
+use NyonCode\WireForms\Forms\Runtime\SearchRenderGuard;
+use NyonCode\WireForms\Support\SearchStateFingerprint;
 use NyonCode\WireForms\Support\StateAccess;
 
 /**
@@ -34,6 +38,92 @@ use NyonCode\WireForms\Support\StateAccess;
  */
 trait InteractsWithFieldActions
 {
+    /**
+     * The endpoints that only answer with data: a search returns its matches
+     * to the browser and changes nothing the page shows.
+     *
+     * @var list<string>
+     */
+    private const DATA_ONLY_FIELD_ENDPOINTS = ['searchSelectOptions', 'searchEditorMentions'];
+
+    /** Whether this request wrote any property before its calls ran. */
+    private bool $fieldActionRequestWroteState = false;
+
+    /** Whether a search of this request changed the component's state. */
+    private bool $fieldSearchWroteState = false;
+
+    /**
+     * Livewire trait hook (fires for every property written by the request).
+     *
+     * A write that rides along with a search — a deferred `wire:model` is sent
+     * with the next request, whatever that request is — still needs the render
+     * it always had: a field whose visibility or label reads that value must
+     * show the new one. Only a search that arrives alone skips the render.
+     */
+    public function updatingInteractsWithFieldActions(string $name, mixed $value): void
+    {
+        $this->fieldActionRequestWroteState = true;
+    }
+
+    /**
+     * A search arriving on its own is answered without re-rendering the host.
+     *
+     * Rendering it again was the whole cost of a keystroke in a remote select —
+     * the form, every repeater item and every option list, to hand back fifty
+     * matches the browser draws itself. Livewire already knows how to skip that
+     * render (`#[Renderless]`), and asks this method; answering here instead of
+     * with the attribute is what lets a request that also writes state keep its
+     * render, which the attribute alone cannot say.
+     *
+     * Livewire's own question, asked from PHP — never a browser call.
+     *
+     * @param  string  $method
+     */
+    #[ServerOnly]
+    public function isRenderlessMethod($method)
+    {
+        $isSearch = in_array($method, self::DATA_ONLY_FIELD_ENDPOINTS, true);
+        $renderless = ($isSearch && ! $this->fieldActionRequestWroteState) || parent::isRenderlessMethod($method);
+
+        // Asked after a search that changed the state, the search is a call like
+        // any other: the island it was aimed at renders, as it always did.
+        if ($isSearch && $this->fieldSearchWroteState) {
+            return parent::isRenderlessMethod($method);
+        }
+
+        return $renderless;
+    }
+
+    /**
+     * Run a search, noting whether it changed the component's state.
+     *
+     * The state is read before and after as plain values — arrays, scalars, and
+     * models, collections, enums and dates by what they hold — so a search that
+     * edits a model in place is seen as well as one that replaces it. Anything
+     * that cannot be read that way counts as changed: when in doubt, the search
+     * renders, exactly as it did before searches became renderless.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $search
+     * @return T
+     */
+    private function answerFieldSearch(Closure $search): mixed
+    {
+        $before = SearchStateFingerprint::of($this->all());
+
+        try {
+            return $search();
+        } finally {
+            $after = SearchStateFingerprint::of($this->all());
+
+            if ($before === null || $after === null || $before !== $after) {
+                $this->fieldSearchWroteState = true;
+                SearchRenderGuard::wroteState($this);
+            }
+        }
+    }
+
     public function callFieldAction(string $statePath, string $actionName): void
     {
         $field = $this->resolveFieldForAction($statePath);
@@ -88,7 +178,7 @@ trait InteractsWithFieldActions
             return [];
         }
 
-        return $field->getSearchResults($search);
+        return $this->answerFieldSearch(fn (): array => $field->getSearchResults($search));
     }
 
     /**
@@ -110,7 +200,7 @@ trait InteractsWithFieldActions
             return [];
         }
 
-        return $field->findMention($trigger)?->search($search) ?? [];
+        return $this->answerFieldSearch(fn (): array => $field->findMention($trigger)?->search($search) ?? []);
     }
 
     /**

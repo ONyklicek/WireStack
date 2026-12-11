@@ -102,6 +102,16 @@ final class RelationshipSaveHandler
         $existingIds = $relation->pluck($primaryKey)->all();
         $keptIds = [];
 
+        // The rows about to be updated, read in one query instead of one each.
+        // Only where nothing can run between two saves — no event code, no
+        // setter of a filled attribute — that a later row's read would have
+        // seen; otherwise every row is read just before its save.
+        $loaded = $mutator === null
+            && $this->savesRunNoUserCode($relatedModel)
+            && $this->fillsRunNoUserCode($relatedModel, $items, $orderColumn)
+            ? $this->loadExistingRows($record, $relationName, $items, $existingIds, $primaryKey)
+            : [];
+
         $position = 0;
 
         foreach ($items as $itemData) {
@@ -137,7 +147,7 @@ final class RelationshipSaveHandler
                 // do not. This mirrors the create branch (casts via the model) and
                 // the delete branch (loads models to fire events / respect
                 // SoftDeletes); both halves are pinned by their own tests.
-                $existing = $record->{$relationName}()->find($id);
+                $existing = $this->takeLoadedRow($loaded, $id) ?? $record->{$relationName}()->find($id);
                 if ($existing !== null) {
                     $existing->fill($itemData)->save();
                     $keptIds[] = $id;
@@ -154,6 +164,129 @@ final class RelationshipSaveHandler
         if (! empty($toDelete)) {
             $record->{$relationName}()->whereIn($primaryKey, $toDelete)->get()->each->delete();
         }
+    }
+
+    /**
+     * Whether saving one of these rows runs only Eloquent's own code: no
+     * listener or observer on any of the model's events (a wildcard counts),
+     * no event class of its own, and no save() of its own.
+     *
+     * That is what makes reading the rows up front the same as reading each
+     * just before its save. Code that runs between two saves could write a
+     * later row — and that row, read before the write, would then compare its
+     * form values against what the database no longer holds.
+     */
+    private function savesRunNoUserCode(Model $model): bool
+    {
+        $dispatcher = Model::getEventDispatcher();
+
+        if ($dispatcher !== null) {
+            $class = $model::class;
+
+            foreach ($model->getObservableEvents() as $event) {
+                if ($dispatcher->hasListeners("eloquent.{$event}: {$class}")) {
+                    return false;
+                }
+            }
+
+            /** @var array<string, class-string> $eventClasses */
+            $eventClasses = (fn (): array => $this->dispatchesEvents)->call($model);
+
+            if ($eventClasses !== []) {
+                return false;
+            }
+        }
+
+        return (new \ReflectionMethod($model, 'save'))->getDeclaringClass()->getName() === Model::class;
+    }
+
+    /**
+     * Whether filling one of these rows with the items runs only Eloquent's own
+     * code: no attribute the items fill has a setter of the model's own — a
+     * `set…Attribute()` method, an `Attribute` with a `set`, or a cast to a
+     * class (an enum aside). The fill runs between two saves as much as an
+     * event does, and a setter can write a later row just the same.
+     *
+     * @param  array<int|string, mixed>  $items
+     */
+    private function fillsRunNoUserCode(Model $model, array $items, ?string $orderColumn): bool
+    {
+        $keys = $orderColumn !== null ? [$orderColumn => true] : [];
+
+        foreach ($items as $itemData) {
+            if (is_array($itemData)) {
+                $keys += array_fill_keys(array_map('strval', array_keys($itemData)), true);
+            }
+        }
+
+        $casts = $model->getCasts();
+
+        foreach (array_keys($keys) as $key) {
+            if ($model->hasSetMutator($key) || $model->hasAttributeSetMutator($key)) {
+                return false;
+            }
+
+            $castClass = is_string($casts[$key] ?? null) ? explode(':', $casts[$key], 2)[0] : '';
+
+            if (class_exists($castClass) && ! enum_exists($castClass)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * The existing rows the items name, keyed by their key — read in chunks of
+     * one query each instead of a `find()` per row.
+     *
+     * Only an integer key or a non-empty string one is read here: it finds by
+     * array key exactly the row the database would find by it. Anything else
+     * is left to the `find()` it always had.
+     *
+     * @param  array<int|string, mixed>  $items
+     * @param  array<int, mixed>  $existingIds
+     * @return array<int|string, Model>
+     */
+    private function loadExistingRows(Model $record, string $relationName, array $items, array $existingIds, string $primaryKey): array
+    {
+        $ids = [];
+
+        foreach ($items as $itemData) {
+            $id = is_array($itemData) ? ($itemData[$primaryKey] ?? null) : null;
+
+            if ((is_int($id) || (is_string($id) && $id !== '')) && in_array($id, $existingIds)) {
+                $ids[$id] = $id;
+            }
+        }
+
+        $loaded = [];
+
+        foreach (array_chunk(array_values($ids), 500) as $chunk) {
+            foreach ($record->{$relationName}()->whereKey($chunk)->get() as $row) {
+                $loaded[$row->getKey()] = $row;
+            }
+        }
+
+        return $loaded;
+    }
+
+    /**
+     * The row read up front for `$id`, handed out once — a key the items name
+     * twice is read again for its second save, exactly as before.
+     *
+     * @param  array<int|string, Model>  $loaded
+     */
+    private function takeLoadedRow(array &$loaded, mixed $id): ?Model
+    {
+        if (! is_int($id) && ! (is_string($id) && $id !== '')) {
+            return null;
+        }
+
+        $row = $loaded[$id] ?? null;
+        unset($loaded[$id]);
+
+        return $row;
     }
 
     /**

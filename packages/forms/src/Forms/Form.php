@@ -20,6 +20,7 @@ use NyonCode\WireCore\Core\Plugin\Hooks\FormFillingPayload;
 use NyonCode\WireCore\Core\Plugin\HookTarget;
 use NyonCode\WireCore\Foundation\Enums\Hook;
 use NyonCode\WireCore\Foundation\Schema\Wizard;
+use NyonCode\WireCore\Foundation\Support\ReadPass;
 use NyonCode\WireForms\Components\Field;
 use NyonCode\WireForms\Components\Repeater;
 use NyonCode\WireForms\Contracts\SavesAfterRecord;
@@ -674,6 +675,10 @@ class Form implements Htmlable, ModalForm
      * whose markup lacked the anchor would not match the element it replaces, and
      * the next update would find nothing to morph into.
      *
+     * The render is one {@see ReadPass}: nothing writes state while a form
+     * draws itself, so a field may keep what it worked out (its label, its
+     * options) for the rest of the render instead of asking its closures again.
+     *
      * @param  Closure(): string  $render
      */
     public function renderingFields(Closure $render): string
@@ -681,7 +686,7 @@ class Form implements Htmlable, ModalForm
         $revert = Utils::shareWithViews('fieldPartials', $this->fieldPartials);
 
         try {
-            return $render();
+            return ReadPass::run($render);
         } finally {
             $revert();
         }
