@@ -49,3 +49,11 @@ public function table(Table $table): Table
   (`use WithBoard;` + `protected static string $view = 'wire-sortable::board.content';`) or any Livewire
   component. The drag is Livewire's `wire:sort` — no script to write; guard transitions in
   `canMoveBoardCard()`, react in `boardCardMoved()`.
+- **A menu or page tree is `Tree` + `WithTree`**, not a table: `Tree::make()->model(MenuItem::class)
+  ->parentColumn('parent_id')->orderColumn('position')->maxDepth(3)->nodeTitle('title')`, hosted like a board
+  (`use WithTree;` + `protected static string $view = 'wire-sortable::tree.content';`). Never write the parent
+  or order column yourself on a drop: `MoveTreeNode` refuses loops, depth past `maxDepth()`, keys outside the
+  tree's `query()` and a stale parent, inside one locked transaction, then keeps both sibling lists `1..n`.
+  Guard in `canMoveTreeNode(Model $record, ?Model $parent)` or `->reorderable(fn () => …)`; react in
+  `treeNodeMoved()` or a model `saved` listener (the moved node is `save()`d). For kalnoy/nestedset implement
+  `MovesTreeNodes` and pass it to `->moveUsing()`; order by `_lft`.

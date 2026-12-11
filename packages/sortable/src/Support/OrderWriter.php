@@ -55,4 +55,51 @@ final class OrderWriter
         // @phpstan-ignore argument.type
         $query->whereIn($primaryKey, array_keys($orders))->update([$orderColumn => new Expression($case)]);
     }
+
+    /**
+     * Write the siblings of a moved record: in one statement, unless something
+     * hears the model's saves — then each sibling is saved as a model, so an
+     * observer keeping a search index or an audit trail in step still hears
+     * about every row whose position changed.
+     *
+     * @param  Builder<Model>  $scope
+     * @param  array<array-key, int|float|string>  $orders  key => order value
+     */
+    public function writeSiblings(Builder $scope, Model $record, string $orderColumn, array $orders): void
+    {
+        if ($orders === []) {
+            return;
+        }
+
+        $keyName = $record->getKeyName();
+
+        if (! $this->observed($record)) {
+            $this->write($scope, $orderColumn, $keyName, $orders);
+
+            return;
+        }
+
+        foreach ((clone $scope)->reorder()->whereKey(array_keys($orders))->get() as $sibling) {
+            $sibling->setAttribute($orderColumn, $orders[$sibling->getKey()]);
+            $sibling->save();
+        }
+    }
+
+    /** Whether a `save()` of this model is heard by anything — an observer, a listener, a booted closure. */
+    private function observed(Model $record): bool
+    {
+        $events = $record::getEventDispatcher();
+
+        if ($events === null) {
+            return false;
+        }
+
+        foreach (['saving', 'saved', 'updating', 'updated'] as $event) {
+            if ($events->hasListeners('eloquent.'.$event.': '.$record::class)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
 }

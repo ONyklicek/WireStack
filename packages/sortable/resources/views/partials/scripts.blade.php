@@ -166,6 +166,55 @@
         cursor: grabbing;
     }
 
+    /* ── Tree (wire-sortable::tree.tree) ─────────────── */
+
+    /* The level is a custom property the server writes and the drag moves,
+       so the placeholder shows the level a drop would take. */
+    .wire-tree-node {
+        padding-inline-start: calc(var(--wire-tree-depth, 0) * 1.5rem);
+        transition: padding-inline-start 120ms ease;
+    }
+
+    .wire-tree-node[hidden] {
+        display: none;
+    }
+
+    .wire-tree-node:focus-visible > .wire-tree-row {
+        outline: 2px solid rgb(79 70 229);
+        outline-offset: 1px;
+    }
+
+    .wire-tree-ghost > .wire-tree-row {
+        border-style: dashed;
+        border-color: rgb(99 102 241);
+        background-color: rgb(238 242 255);
+        box-shadow: none;
+    }
+
+    .wire-tree-ghost > .wire-tree-row > * {
+        opacity: 0.4;
+    }
+
+    .dark .wire-tree-ghost > .wire-tree-row {
+        border-color: rgb(129 140 248);
+        background-color: rgb(49 46 129 / 0.3);
+    }
+
+    .wire-tree-invalid > .wire-tree-row,
+    .dark .wire-tree-invalid > .wire-tree-row {
+        border-color: rgb(220 38 38);
+    }
+
+    .wire-tree-fallback {
+        opacity: 0.95 !important;
+    }
+
+    .wire-tree-fallback > .wire-tree-row {
+        box-shadow:
+            0 10px 30px -5px rgb(0 0 0 / 0.12),
+            0 4px 12px -2px rgb(0 0 0 / 0.08) !important;
+    }
+
     /* ── Global: disable text selection during drag ──── */
 
     .wire-sortable-active {
