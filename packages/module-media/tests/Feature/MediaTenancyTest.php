@@ -317,7 +317,11 @@ it('says the library belongs to a tenant, instead of drawing it empty, outside e
         ->assertSee('WIRE_MEDIA_TENANCY=false')
         ->assertDontSeeHtml('data-testid="media-empty"')
         ->assertDontSee('acme.png');
-})->with([MediaManager::class, MediaPicker::class]);
+})->with([
+    // Keyed: a bare pair of class strings reads to Pest as a [class, method] callable.
+    'the library' => [MediaManager::class],
+    'the picker' => [MediaPicker::class],
+]);
 
 it('draws the library as it was inside a company', function () {
     Livewire::test(MediaManager::class)
