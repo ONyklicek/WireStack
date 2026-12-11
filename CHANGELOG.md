@@ -38,6 +38,15 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ### Fixed
 
+- **Sorting by a `hasOne` that is one of many no longer lists a row twice.** A relation sort LEFT JOINed the
+  related table on the foreign key alone, so an order whose `latestPayment()` (`latestOfMany()`) had two
+  payments — or any `hasOne` with several rows behind it — came back once per related row, and the
+  paginator's total, the footer's sums and an "all matching" selection counted it that many times. A relation
+  sort now reads one value per row with a correlated subquery built from the relation (its `where()`s, the
+  related model's global scopes, the one-of-many choice).
+- **A relation sort no longer joins into the count and the totals.** The sort's join rode into every
+  `COUNT` and aggregate over the same query; for a `belongsTo` that was correct but slower. With the sort a
+  subquery, `COUNT` and the footer's aggregates run on the base table alone.
 - **`defaultSort()` is kept when it names no sortable column.** It was dropped without a word unless it named a
   declared, `sortable()` column, so `defaultSort('created_at', 'desc')` on a list that shows no date column
   listed the rows in the database's order. The developer's default now orders by a declared column that is not

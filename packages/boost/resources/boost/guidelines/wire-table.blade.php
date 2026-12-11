@@ -92,8 +92,10 @@ Column visibility has three meanings, and only one of them is authorization:
 Dot-notation relation columns (`TextColumn::make('company.name')`) resolve by mechanism, not one JOIN for
 everything. **Display** always eager-loads the relation (`with()`) — every relation type, including nested chains
 like `company.country.name` — so a shown relation value never triggers an N+1 and never depends on a join.
-**Sorting** by a singular relation (`belongsTo`/`hasOne`/`hasOneThrough`) uses a real `LEFT JOIN`; the joined
-side is a scoped subquery that honours the related model's global scopes and any `->where()` on the relation.
+**Sorting** by a singular relation (`belongsTo`/`hasOne` incl. `latestOfMany()`/`hasOneThrough`) orders by a
+correlated subquery built from the relation (one value per row: no duplicate rows, nothing joined into
+`COUNT`/aggregates); it honours the related model's global scopes and any `->where()` on the relation.
+**Searching** a relation column still LEFT JOINs it (a scoped subquery when the relation has constraints).
 **Filtering** by a relation column uses Eloquent's native `whereHas()` (an `EXISTS` subquery), so it works for
 any relation type — including `hasMany`/`belongsToMany` — and honours the relation's keys, scopes, and
 constraints automatically.

@@ -77,7 +77,6 @@ docs/table/columns/editing.md#51ad2350
 docs/table/columns/patterns.md#c87baab9
 docs/table/columns/patterns.md#c98a78b0
 docs/table/columns/poll.md#465391df
-docs/table/columns/relations.md#1c495c2e
 docs/table/columns/text.md#e2fffdd0
 docs/table/exports.md#90c7b94b
 docs/table/exports.md#e1dce952
