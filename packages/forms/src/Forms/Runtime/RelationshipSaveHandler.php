@@ -6,9 +6,9 @@ namespace NyonCode\WireForms\Forms\Runtime;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-use Illuminate\Database\Eloquent\Relations\HasOneOrMany;
 use NyonCode\WireCore\Foundation\Components\Component;
 use NyonCode\WireCore\Foundation\Components\LayoutComponent;
+use NyonCode\WireCore\Foundation\Support\RecordVersion;
 use NyonCode\WireForms\Components\Repeater;
 
 /**
@@ -33,21 +33,46 @@ final class RelationshipSaveHandler
     /**
      * Save all relationship fields for the given record.
      *
+     * `$baselines` is what each repeater was filled with
+     * ({@see RelationshipBaseline}); a repeater missing from it falls back to
+     * "the submitted rows are the whole relation". `$lockRows` also refuses a
+     * row someone else edited since — the form's own optimistic lock, carried
+     * down to its rows.
+     *
+     * Returns, per repeater writing an owned relation, the key of every row it
+     * wrote, by the row's index in the submitted list — so the form can hold
+     * the key of a row it just created.
+     *
      * @param  array<int, Component|LayoutComponent>  $schema
      * @param  array<string, mixed>  $data
+     * @param  array<string, array<int|string, string|null>>|null  $baselines
+     * @return array<string, array{keyName: string, keys: array<int|string, mixed>}>
+     *
+     * @throws StaleModelException
      */
-    public function save(Model $record, array $schema, array $data): void
+    public function save(Model $record, array $schema, array $data, ?array $baselines = null, bool $lockRows = false): array
     {
-        foreach ($this->findRepeaters($schema) as $repeater) {
-            $this->saveRepeater($record, $repeater, $data);
+        $written = [];
+
+        foreach ($this->relationshipRepeaters($schema) as $repeater) {
+            $baseline = $baselines[$repeater->getName()] ?? null;
+            $keys = $this->saveRepeater($record, $repeater, $data, is_array($baseline) ? $baseline : null, $lockRows);
+
+            if ($keys !== null) {
+                $written[$repeater->getName()] = $keys;
+            }
         }
+
+        return $written;
     }
 
     /**
-     * @param  array<int, Component|LayoutComponent>  $schema
+     * Every repeater in the schema bound to a relationship, through layouts.
+     *
+     * @param  array<int, mixed>  $schema
      * @return array<int, Repeater>
      */
-    private function findRepeaters(array $schema): array
+    public function relationshipRepeaters(array $schema): array
     {
         $repeaters = [];
 
@@ -55,7 +80,7 @@ final class RelationshipSaveHandler
             if ($component instanceof Repeater && $component->getRelationship() !== null) {
                 $repeaters[] = $component;
             } elseif ($component instanceof LayoutComponent) {
-                $repeaters = array_merge($repeaters, $this->findRepeaters($component->getSchema()));
+                $repeaters = array_merge($repeaters, $this->relationshipRepeaters($component->getSchema()));
             }
         }
 
@@ -64,47 +89,42 @@ final class RelationshipSaveHandler
 
     /**
      * @param  array<string, mixed>  $data
+     * @param  array<int|string, string|null>|null  $baseline
+     * @return array{keyName: string, keys: array<int|string, mixed>}|null
      */
-    private function saveRepeater(Model $record, Repeater $repeater, array $data): void
+    private function saveRepeater(Model $record, Repeater $repeater, array $data, ?array $baseline, bool $lockRows): ?array
     {
-        $relationName = $repeater->getRelationship();
-        if ($relationName === null || ! method_exists($record, $relationName)) {
-            return;
-        }
+        $relation = RelationshipBaseline::relation($record, $repeater);
+        $relationName = (string) $repeater->getRelationship();
 
-        $relation = $record->{$relationName}();
-
-        $fieldName = $repeater->getName();
-        $items = $data[$fieldName] ?? [];
-        if (! is_array($items)) {
-            return;
+        $items = $data[$repeater->getName()] ?? [];
+        if ($relation === null || ! is_array($items)) {
+            return null;
         }
 
         $mutator = $repeater->getMutateRelationshipDataBeforeSaveUsing();
         $orderColumn = $repeater->getOrderColumn();
 
         if ($relation instanceof BelongsToMany) {
-            $this->syncBelongsToMany($record, $relationName, $items, $mutator, $orderColumn);
+            $this->syncBelongsToMany($relation, $items, $mutator, $orderColumn, $baseline);
 
-            return;
+            return null;
         }
 
         // HasMany and MorphMany (both HasOneOrMany) share the same create/update/
         // delete cascade — a morph create() sets the *_type/*_id on its own.
-        if (! $relation instanceof HasOneOrMany) {
-            return;
-        }
+        $primaryKey = $relation->getRelated()->getKeyName();
 
-        $relatedModel = $relation->getRelated();
-        $primaryKey = $relatedModel->getKeyName();
+        // Every row the relation holds now, read once and locked for the rest
+        // of the save's transaction: what is checked below is what is written.
+        $existing = $relation->lockForUpdate()->get()->keyBy($primaryKey);
 
-        // Track existing IDs for deletion
-        $existingIds = $relation->pluck($primaryKey)->all();
-        $keptIds = [];
-
+        // Pass 1: shape each row and decide what happens to it — before any of
+        // them is written, so a refused row leaves nothing half-done.
+        $rows = [];
         $position = 0;
 
-        foreach ($items as $itemData) {
+        foreach ($items as $index => $itemData) {
             if ($mutator) {
                 $itemData = $mutator($itemData);
             }
@@ -127,32 +147,75 @@ final class RelationshipSaveHandler
             // to match existing rows, not to write into create/update payloads).
             unset($itemData[$primaryKey]);
 
-            if ($id && in_array($id, $existingIds)) {
-                // Fetch the model and fill+save so casts, mutators and model events
-                // fire — a query-builder `->update()` runs none of them. A plain
-                // 'array'/'json' cast survives it by accident (the query grammar
-                // json_encodes an array binding on its own), which is why that half
-                // reads as safe; a cast whose set() transforms the value —
-                // 'encrypted', an enum, any CastsAttributes — and every model event
-                // do not. This mirrors the create branch (casts via the model) and
-                // the delete branch (loads models to fire events / respect
-                // SoftDeletes); both halves are pinned by their own tests.
-                $existing = $record->{$relationName}()->find($id);
-                if ($existing !== null) {
-                    $existing->fill($itemData)->save();
-                    $keptIds[] = $id;
-                }
-            } else {
-                // Create new — use fresh query
-                $newRecord = $record->{$relationName}()->create($itemData);
-                $keptIds[] = $newRecord->getKey();
+            $row = null;
+
+            if (is_int($id) || (is_string($id) && $id !== '')) {
+                // A key the relation does not hold is not a new row. Either the
+                // row was deleted after the form was opened — writing it back
+                // would undo somebody's delete — or the key was never one of
+                // this record's rows. Creating one would do either silently.
+                $row = $existing->get($id) ?? throw StaleModelException::rowGone($record, $relationName, $primaryKey, $id);
+
+                $this->guardRow($record, $relationName, $row, $baseline, $lockRows);
             }
+
+            $rows[$index] = [$row, $itemData];
+        }
+
+        $kept = array_map(fn (array $row): mixed => $row[0]?->getKey(), $rows);
+
+        // Removed is what the form was filled with and no longer lists. A row
+        // the form never showed — added by someone else since — is not this
+        // user's to remove. Without a baseline, the submitted list is all there
+        // is to go by.
+        $candidates = $baseline === null ? $existing->keys()->all() : array_keys($baseline);
+        $removed = $existing->only(array_diff($candidates, array_filter($kept, fn (mixed $key): bool => $key !== null)));
+
+        foreach ($removed as $row) {
+            $this->guardRow($record, $relationName, $row, $baseline, $lockRows);
+        }
+
+        // Pass 2: write.
+        $keys = [];
+
+        foreach ($rows as $index => [$row, $itemData]) {
+            if ($row instanceof Model) {
+                // fill+save rather than a query-builder `->update()`, so casts,
+                // mutators and model events fire — a plain 'array'/'json' cast
+                // survives the builder by accident (the grammar json_encodes an
+                // array binding on its own), which is why that half reads as
+                // safe; a cast whose set() transforms the value — 'encrypted', an
+                // enum, any CastsAttributes — and every model event do not. This
+                // mirrors the create branch (casts via the model) and the delete
+                // branch (models, so events fire and SoftDeletes is respected).
+                $row->fill($itemData)->save();
+            } else {
+                $row = $relation->create($itemData);
+            }
+
+            $keys[$index] = $row->getKey();
         }
 
         // Delete removed items individually to fire model events and respect SoftDeletes
-        $toDelete = array_diff($existingIds, $keptIds);
-        if (! empty($toDelete)) {
-            $record->{$relationName}()->whereIn($primaryKey, $toDelete)->get()->each->delete();
+        $removed->each->delete();
+
+        return ['keyName' => $primaryKey, 'keys' => $keys];
+    }
+
+    /**
+     * Refuse a row someone else edited since the form was filled — only for a
+     * form that locks, and only for a row whose stamp was taken.
+     *
+     * @param  array<int|string, string|null>|null  $baseline
+     *
+     * @throws StaleModelException
+     */
+    private function guardRow(Model $record, string $relationName, Model $row, ?array $baseline, bool $lockRows): void
+    {
+        $stamp = $lockRows ? ($baseline[$row->getKey()] ?? null) : null;
+
+        if ($stamp !== null && app(RecordVersion::class)->conflicts($row, $stamp)) {
+            throw StaleModelException::rowChanged($record, $relationName, $row);
         }
     }
 
@@ -162,11 +225,16 @@ final class RelationshipSaveHandler
      * `sync()`ed so unlisted rows detach, listed ones attach, and pivot columns
      * update — in one statement.
      *
+     * With a baseline, only what the form was filled with and no longer lists
+     * is detached: a link someone else made since is not this user's to undo.
+     *
+     * @param  BelongsToMany<Model, Model>  $relation
      * @param  array<int, mixed>  $items
+     * @param  array<int|string, string|null>|null  $baseline
      */
-    private function syncBelongsToMany(Model $record, string $relationName, array $items, ?\Closure $mutator, ?string $orderColumn = null): void
+    private function syncBelongsToMany(BelongsToMany $relation, array $items, ?\Closure $mutator, ?string $orderColumn, ?array $baseline): void
     {
-        $relatedKeyName = $record->{$relationName}()->getRelated()->getKeyName();
+        $relatedKeyName = $relation->getRelated()->getKeyName();
 
         /** @var array<int|string, array<string, mixed>> $sync */
         $sync = [];
@@ -205,6 +273,18 @@ final class RelationshipSaveHandler
             $sync[$relatedId] = $itemData;
         }
 
-        $record->{$relationName}()->sync($sync);
+        if ($baseline === null) {
+            $relation->sync($sync);
+
+            return;
+        }
+
+        $relation->sync($sync, detaching: false);
+
+        $removed = array_diff(array_map(strval(...), array_keys($baseline)), array_map(strval(...), array_keys($sync)));
+
+        if ($removed !== []) {
+            $relation->detach(array_values($removed));
+        }
     }
 }

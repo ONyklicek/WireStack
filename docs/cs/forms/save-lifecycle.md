@@ -397,6 +397,52 @@ Po perzistenci modelu `RelationshipSaveHandler` nakaskáduje data Repeater polí
 
 Uživatelský kód s tímto krokem přímo neinteraguje; řeší se automaticky pro Repeater pole s nakonfigurovaným `->relationship()`.
 
+<a id="when-someone-else-changed-the-rows"></a>
+### Když řádky mezitím změnil někdo jiný
+
+Řádky téhož záznamu mohou mít otevřené dva lidé. Mezi naplněním tohoto formuláře
+a jeho uložením mohl ten druhý řádek smazat, přidat nebo upravit. Z odeslaného
+seznamu nejde poznat, které jeho mezery způsobil tento uživatel, proto si
+formulář pamatuje, čím byl naplněn: když se plní z uloženého záznamu
+(`->model($record)` před `->fill()`), klíče řádků každého relačního repeateru se
+nesou ve stavu formuláře pod `_relationshipBaseline`, vedle lock sloupce. Při
+uložení se uvnitř transakce uložení jednou načtou aktuální řádky relace pod
+`lockForUpdate()` a odeslaný seznam se porovná s oběma:
+
+- **Odeslaný řádek, jehož klíč relace už nemá, se odmítne.** Byl smazán po
+  otevření formuláře — nebo klíč nikdy nepatřil tomuto záznamu — a jeho nové
+  vytvoření by smazání potichu vrátilo. Uložení skončí `StaleModelException`
+  (její `relation` jmenuje relaci repeateru, `lockColumn` sloupec klíče řádku).
+  Nový řádek klíč nemá a vytvoří se jako dřív; `cloneable()` klíč z kopie
+  odstraňuje právě proto.
+- **Odebrat jde jen řádky, kterými byl formulář naplněn.** Řádek, který mezitím
+  přidal někdo jiný, v baseline není, a tak zůstane. Repeater nad `BelongsToMany`
+  odpojuje stejně: `sync()` bez odpojování, pak `detach()` toho, co tento
+  uživatel odebral.
+- **S `optimisticLock()` se odmítne i upravený řádek.** Baseline pak drží i verzi
+  každého řádku (`updated_at`, nebo vedle něj přesnou verzi z `HasLockVersion` —
+  stejné razítko, jaké porovnává inline buňka tabulky), a řádek, který toto
+  uložení zapisuje nebo odebírá, ji musí pořád nést. Bez zámku se řádek upravený
+  jinde přepíše hodnotami tohoto formuláře, jako vždy.
+
+Po úspěšném uložení formulář drží klíče řádků, které vytvořil, a baseline si
+vezme znovu, takže stránka úprav, která zůstane otevřená, může uložit podruhé,
+aniž by nové řádky vytvořila dvakrát. Formulář naplněný dřív, než dostal model,
+baseline nemá; pak se odeslaný seznam bere jako celá relace a každý neuvedený
+řádek se odebere, jako dřív.
+
+```php
+$form
+    ->model($order)              // před fill(): baseline potřebuje záznam
+    ->optimisticLock()           // objednávka i každý její řádek
+    ->schema([
+        Repeater::make('lines')->relationship('lines')->schema([
+            TextInput::make('label')->required(),
+        ]),
+    ])
+    ->fill(['lines' => $order->lines->map->only('id', 'label')->all()]);
+```
+
 ---
 
 ## Krok 7: After save

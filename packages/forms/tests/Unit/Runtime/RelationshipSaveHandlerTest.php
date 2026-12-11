@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use NyonCode\WireForms\Components\Repeater;
 use NyonCode\WireForms\Forms\Runtime\RelationshipSaveHandler;
+use NyonCode\WireForms\Forms\Runtime\StaleModelException;
 
 beforeEach(function () {
     Schema::dropIfExists('rsh_children');
@@ -304,23 +305,70 @@ test('soft-deleted children are soft-deleted not hard-deleted', function () {
     Schema::dropIfExists('rsh_soft_children');
 });
 
-test('does not mass-assign a client-supplied primary key on create (regression)', function () {
+test('a client-supplied key that matches no child is refused, never written (regression)', function () {
     $parent = createRshParent();
     $handler = new RelationshipSaveHandler;
     $repeater = Repeater::make('children')->relationship('children');
 
-    // A client-supplied id that does NOT match any existing child must not be
-    // written as the new row's primary key; the row is created with a fresh id.
-    $handler->save($parent, [$repeater], [
+    // A client-supplied id that does NOT match any existing child is neither
+    // written as a new row's primary key nor turned into a new row: it names a
+    // row that was deleted since, or one that is not this parent's.
+    expect(fn () => $handler->save($parent, [$repeater], [
         'children' => [
             ['id' => 999, 'label' => 'Forged', 'sort_order' => 1],
         ],
-    ]);
+    ]))->toThrow(StaleModelException::class, 'has no "children" row with id "999"');
 
-    $child = $parent->children()->first();
-    expect($child)->not->toBeNull()
-        ->and($child->id)->not->toBe(999)
-        ->and($child->label)->toBe('Forged');
+    expect($parent->children()->count())->toBe(0);
+});
+
+test('a refused row carries the record, the relation and the key column', function () {
+    $parent = createRshParent();
+
+    try {
+        (new RelationshipSaveHandler)->save($parent, [Repeater::make('children')->relationship('children')], [
+            'children' => [['id' => 999, 'label' => 'Gone']],
+        ]);
+        expect()->fail('Expected StaleModelException');
+    } catch (StaleModelException $e) {
+        expect($e->model->is($parent))->toBeTrue()
+            ->and($e->relation)->toBe('children')
+            ->and($e->lockColumn)->toBe('id');
+    }
+});
+
+test('with a baseline, a belongsToMany detaches only what the form was filled with', function () {
+    Schema::create('rsh_tags', function (Blueprint $t) {
+        $t->id();
+        $t->string('label');
+    });
+    Schema::create('rsh_parent_tag', function (Blueprint $t) {
+        $t->id();
+        $t->unsignedBigInteger('parent_id');
+        $t->unsignedBigInteger('tag_id');
+        $t->string('note')->nullable();
+        $t->integer('position')->default(0);
+    });
+
+    [$a, $b, $c] = [RshTag::create(['label' => 'a']), RshTag::create(['label' => 'b']), RshTag::create(['label' => 'c'])];
+    $parent = RshBtmParent::create(['name' => 'P']);
+    $parent->tags()->attach([$a->id, $b->id]);
+
+    // The form showed a and b. Someone else links c meanwhile; this user drops b.
+    $parent->tags()->attach($c->id);
+
+    (new RelationshipSaveHandler)->save(
+        $parent,
+        [Repeater::make('tags')->relationship('tags')],
+        ['tags' => [['id' => $a->id, 'note' => 'kept']]],
+        ['tags' => [$a->id => null, $b->id => null]],
+    );
+
+    expect($parent->tags()->orderBy('rsh_tags.id')->pluck('rsh_tags.id')->all())->toBe([$a->id, $c->id])
+        ->and($parent->tags()->find($a->id)->pivot->note)->toBe('kept');
+
+    Schema::dropIfExists('rsh_parent_tag');
+    Schema::dropIfExists('rsh_tags');
 });
 
 // ─── Helpers ──────────────────────────────────────────────────────────

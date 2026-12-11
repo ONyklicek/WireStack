@@ -254,7 +254,53 @@ final class FormRuntime
 
         $data = $this->captureOptimisticLockBaseline($data);
 
+        $model = $this->config->model;
+
+        if ($model instanceof Model && $model->exists) {
+            $baseline = $this->relationshipBaseline($model, $data);
+
+            if ($baseline !== null) {
+                $data[RelationshipBaseline::STATE_KEY] = $baseline;
+            }
+        }
+
         $this->stateManager->fill($data);
+    }
+
+    /**
+     * Take the relationship baseline again from the state the form holds now —
+     * after a save, which wrote exactly that.
+     */
+    public function captureRelationshipBaseline(Model $record): void
+    {
+        $baseline = $this->relationshipBaseline($record, $this->stateManager->getState());
+
+        if ($baseline !== null) {
+            $this->stateManager->set(RelationshipBaseline::STATE_KEY, $baseline);
+        }
+    }
+
+    /**
+     * The rows each relationship repeater holds in `$state`, or null for a form
+     * without one — it then carries no baseline at all.
+     *
+     * @param  array<string, mixed>  $state
+     * @return array<string, array<int|string, string|null>>|null
+     */
+    private function relationshipBaseline(Model $record, array $state): ?array
+    {
+        $repeaters = (new RelationshipSaveHandler)->relationshipRepeaters($this->config->schema);
+
+        if ($repeaters === []) {
+            return null;
+        }
+
+        return app(RelationshipBaseline::class)->capture(
+            $record,
+            $repeaters,
+            $state,
+            withVersions: $this->config->optimisticLockColumn !== null,
+        );
     }
 
     /**

@@ -4,6 +4,21 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A relationship repeater no longer brings back rows someone else deleted, nor drops rows someone else
+  added.** The save matched the submitted rows against the relation as it was at save time: a submitted key
+  that no longer existed was created again under a new id, and every row the submission did not list was
+  deleted — including rows another user added after the form opened. A form filled from its record now
+  remembers each repeater's row keys (`_relationshipBaseline` in the form state). A submitted key the
+  relation no longer has aborts the save with `StaleModelException` (new `relation` property; a forged or
+  foreign key is refused the same way instead of being turned into a new row), and only rows the form was
+  filled with are removed — for a `BelongsToMany` too. With `optimisticLock()` each row's version is kept as
+  well, and a row edited elsewhere since is refused rather than overwritten. The rows are read once, under
+  `lockForUpdate()`, instead of once per row. After a save the form holds the keys of the rows it created,
+  so saving again on an edit page no longer re-creates them. A form filled before `->model()` keeps the old
+  behaviour (the submitted list is the whole relation).
+
 ## [2.11.13]
 
 ### Changed

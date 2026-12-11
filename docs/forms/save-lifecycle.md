@@ -392,6 +392,52 @@ After the model is persisted, `RelationshipSaveHandler` cascades any Repeater fi
 
 User code does not interact with this step directly; it is handled automatically for Repeater fields with `->relationship()` configured.
 
+### When Someone Else Changed The Rows
+
+Two people can have the same record's rows open. Between the moment this form was
+filled and the moment it saves, the other person may have deleted a row, added
+one, or edited one. The submitted list cannot say which of its gaps are this
+user's doing, so the form remembers what it was filled with: when it is filled
+from a persisted record (`->model($record)` before `->fill()`), each relationship
+repeater's row keys travel in the form state under `_relationshipBaseline`, beside
+the lock column. On save, inside the save's transaction, the relation's current
+rows are read once under `lockForUpdate()` and the submitted list is compared
+with both:
+
+- **A submitted row whose key the relation no longer has is refused.** It was
+  deleted after the form opened — or the key was never one of this record's —
+  and creating it again would silently undo the delete. The save is aborted with
+  `StaleModelException` (its `relation` names the repeater's relation, its
+  `lockColumn` the row's key column). A new row has no key and is created as
+  before; `cloneable()` strips the key from a copy for exactly this reason.
+- **Only rows the form was filled with can be removed.** A row someone else added
+  since is not in the baseline, so it is kept. A `BelongsToMany` repeater detaches
+  the same way: `sync()` without detaching, then `detach()` of what this user
+  dropped.
+- **With `optimisticLock()`, an edited row is refused too.** The baseline then also
+  holds each row's version (`updated_at`, or `HasLockVersion`'s exact version
+  beside it — the same stamp an inline table cell compares), and a row that is
+  written or removed by this save must still carry it. Without the lock, a row
+  edited elsewhere is overwritten by this form's values, as it always was.
+
+After a successful save the form holds the keys of the rows it created and takes
+the baseline again, so an edit page that stays open can save a second time
+without creating its new rows twice. A form filled before its model was set has
+no baseline; then the submitted list is taken as the whole relation and every
+unlisted row is removed, which is the behaviour from before.
+
+```php
+$form
+    ->model($order)              // before fill(): the baseline needs the record
+    ->optimisticLock()           // the order and each of its lines
+    ->schema([
+        Repeater::make('lines')->relationship('lines')->schema([
+            TextInput::make('label')->required(),
+        ]),
+    ])
+    ->fill(['lines' => $order->lines->map->only('id', 'label')->all()]);
+```
+
 ---
 
 ## Step 7: After Save

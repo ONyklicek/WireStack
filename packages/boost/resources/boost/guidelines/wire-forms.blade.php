@@ -82,6 +82,10 @@ Every value a save reads came back from the browser, so the server decides what 
       TextInput::make('total')->disabled()->dehydrated(),
 
 - A hidden or disabled relationship `Repeater` leaves its child rows untouched (an empty array no longer deletes them).
+- A relationship `Repeater` filled from its record (`->model($record)` **before** `->fill()`) removes only the rows it
+  was filled with — rows another user added since are kept — and a submitted row key the relation no longer has throws
+  `StaleModelException` (`$e->relation`) instead of re-creating the row. With `optimisticLock()` a row edited elsewhere
+  since is refused too. Fill the item keys (`id`) from the relation; never invent keys for new rows.
 - Writing form data yourself (an action modal, `Model::create($data)`) goes through
   `$form->writableData($data)` — declared, writable keys only — and **`writableData($data, creating: true)` for a new
   record**, so a locked field gets its default instead of being left out (and saved as `null`).
