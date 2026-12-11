@@ -260,18 +260,8 @@ final class StateDehydrator
 
                 $rawRow = is_array($raw[$name][$key] ?? null) ? $raw[$name][$key] : [];
 
-                // A Builder row's fields are its block's, bound under the row's
-                // `data`: the same rule, on the schema of the block the row is.
-                // Its type is read from the raw row too — validation has no
-                // rule that keeps it.
                 if ($repeater instanceof Builder) {
-                    if (is_array($row['data'] ?? null)) {
-                        $rowSchema = $repeater->getBlockRowSchema($key, $repeater->getItemType($row) ?? $repeater->getItemType($rawRow));
-                        $rawData = is_array($rawRow['data'] ?? null) ? $rawRow['data'] : [];
-                        $row['data'] = $this->writableRow($row['data'], $rowSchema, false, $defaultsFor, $rawData, $keyName);
-                    }
-
-                    $data[$name][$key] = $row;
+                    $data[$name][$key] = $this->writableBlockRow($repeater, $key, $row, $rawRow, $defaultsFor);
 
                     continue;
                 }
@@ -281,6 +271,50 @@ final class StateDehydrator
         }
 
         return $data;
+    }
+
+    /**
+     * A Builder row minus what its block does not let the user write: its
+     * `data` cleaned by the rule a repeater row is cleaned by, on the schema of
+     * the block the row is, and stripped to the keys that block declares — a
+     * field of another block, or none at all, is never written through it.
+     *
+     * The block is the row's one type: the validated row's, else the raw
+     * row's (validation keeps no `type`), and the two must not disagree. A row
+     * whose type names no declared block keeps no data: there was nothing the
+     * user could edit in it.
+     *
+     * @param  array<string, mixed>  $row
+     * @param  array<string, mixed>  $rawRow
+     * @param  Closure(array<int, Field|Repeater>): array<string, mixed>  $defaultsFor
+     * @return array<string, mixed>
+     */
+    private function writableBlockRow(Builder $builder, int|string $key, array $row, array $rawRow, Closure $defaultsFor): array
+    {
+        $type = $builder->getItemType($row);
+        $rawType = $builder->getItemType($rawRow);
+        $block = ($type === null || $rawType === null || $type === $rawType)
+            ? $builder->getBlock((string) ($type ?? $rawType))
+            : null;
+
+        if ($block === null || ! is_array($row['data'] ?? null)) {
+            $row['data'] = [];
+
+            return $row;
+        }
+
+        $schema = $builder->getBlockRowSchema($key, $block->getName());
+        $declared = [];
+
+        foreach ($this->payloadComponents($schema) as $component) {
+            $declared[explode('.', $component->getName())[0]] = true;
+        }
+
+        $rawData = is_array($rawRow['data'] ?? null) ? $rawRow['data'] : [];
+        $data = array_intersect_key($row['data'], $declared);
+        $row['data'] = $this->writableRow($data, $schema, false, $defaultsFor, $rawData, $builder->getItemKeyName());
+
+        return $row;
     }
 
     /**

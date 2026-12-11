@@ -47,7 +47,8 @@ All notable changes to the Wire ecosystem will be documented in this file.
   a nested repeater hidden in its row, a disabled child of a relationship row. Each row is now cleaned by the
   same rule, decided by that row's siblings (`StateDehydrator::withoutUnwritableRows()`): a hidden child, and one
   marked `dehydrated(false)`, is not written (in a JSON repeater it is left out of the row; in a `Builder` row,
-  out of its `data`, decided on the row's block — `Builder::getBlockRowSchema()`), and a disabled or read-only child of a relationship row
+  out of its `data`, decided on the row's block — `Builder::getBlockRowSchema()` — which also keeps only the
+  keys that block declares, and no data at all for a row whose type names no block), and a disabled or read-only child of a relationship row
   keeps the child record's column, or gets its `->default()` on a new row. Whether a relationship row is new
   is read by one helper everywhere (`RelationshipBaseline::rowKey()`): an int or non-blank string is a key,
   `null` / `''` a new row, and any other value (`false`, an array, `' '`) is refused.

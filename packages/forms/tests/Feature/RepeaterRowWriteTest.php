@@ -354,6 +354,7 @@ class RrwBuilderSaveHost extends Component
                         TextInput::make('credit')->visible(fn ($get): bool => $get('style') === 'quote'),
                         TextInput::make('draft')->dehydrated(false),
                     ]),
+                    Block::make('image')->schema([TextInput::make('url')]),
                 ]),
             ]);
     }
@@ -382,4 +383,51 @@ it('does not write a Builder block child its row hides or does not store', funct
         ['style' => 'plain'],
         ['style' => 'quote', 'credit' => 'Eva'],
     ]);
+});
+
+it('writes a Builder row only through the fields its own block declares', function () {
+    Livewire::test(RrwBuilderSaveHost::class)
+        ->set('data.content', [
+            // A text block carrying the image block's field.
+            ['type' => 'text', 'data' => ['style' => 'plain', 'url' => 'https://forged.test']],
+            ['type' => 'image', 'data' => ['url' => 'https://a.test', 'style' => 'quote', 'credit' => 'forged']],
+        ])
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect(array_column(RrwPlan::query()->find(1)->content, 'data'))->toBe([
+        ['style' => 'plain'],
+        ['url' => 'https://a.test'],
+    ]);
+});
+
+it('keeps no data of a Builder row whose type names no block', function () {
+    Livewire::test(RrwBuilderSaveHost::class)
+        ->set('data.content', [
+            ['type' => 'unknown', 'data' => ['style' => 'quote', 'credit' => 'forged', 'url' => 'https://forged.test']],
+            ['data' => ['credit' => 'forged']],
+        ])
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect(array_column(RrwPlan::query()->find(1)->content, 'data'))->toBe([[], []]);
+});
+
+it('keeps no data of a Builder row whose validated and raw types disagree', function () {
+    $builder = Builder::make('content')->blocks([
+        Block::make('text')->schema([TextInput::make('body')]),
+        Block::make('image')->schema([TextInput::make('url')]),
+    ]);
+    $clean = fn (array $row, array $raw): array => (new StateDehydrator)->withoutUnwritableRows(
+        ['content' => [$row]],
+        [$builder],
+        fn (array $components): array => [],
+        ['content' => [$raw]],
+    )['content'][0]['data'];
+
+    expect($clean(['type' => 'image', 'data' => ['url' => 'x']], ['type' => 'text', 'data' => ['url' => 'x']]))->toBe([])
+        // Agreeing, or only one of them known, the block decides.
+        ->and($clean(['type' => 'image', 'data' => ['url' => 'x']], ['type' => 'image']))->toBe(['url' => 'x'])
+        ->and($clean(['type' => 'image', 'data' => ['url' => 'x', 'body' => 'y']], []))->toBe(['url' => 'x'])
+        ->and($clean(['type' => 'image', 'data' => 'not rows'], []))->toBe([]);
 });
