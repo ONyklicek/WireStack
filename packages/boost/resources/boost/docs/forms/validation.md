@@ -310,12 +310,40 @@ with no label callback cannot verify a value it never listed, and refuses it.
 and [MorphToSelect](fields/morph-to-select.md#what-is-accepted) hold to their own
 configuration the same way.
 
-### Rules Inside Nested Repeaters
+### Rules Inside Repeater Rows
+
+A repeater's child rules are built **per row, in that row**. A child closure that
+reads a sibling — `options(fn ($get) => …$get('category')…)`,
+`required(fn ($get) => …)`, `visible(fn ($get) => …)` — is evaluated on the row's
+own copy of the field, where `$get('category')` is that row's category, and the
+result is mounted at the row's concrete path (`items.0.product`, `items.1.product`).
+Rules taken once from the field template and mounted at `items.*.product` used to
+evaluate those closures against no row at all, so a valid product failed, or one
+row was checked against another row's option list.
+
+```php
+Repeater::make('items')->schema([
+    Select::make('category')->options(['fruit' => 'Fruit', 'veg' => 'Vegetable']),
+    Select::make('product')->options(fn ($get): array => match ($get('category')) { // this row's category
+        'fruit' => ['apple' => 'Apple'],
+        'veg' => ['carrot' => 'Carrot'],
+        default => [],
+    }),
+    TextInput::make('origin')->required()->visible(fn ($get): bool => $get('category') === 'veg'),
+]),
+```
+
+Visibility is decided per row as well: a child hidden in a row is not required
+there, but stays in the validated data as `nullable`, so whatever the row holds
+for it is saved as before. The rows are read from the Livewire component; a form
+without one (`Form::make()` filled and validated on the server) has no rows to
+read, and falls back to the template rules at the wildcard path. A `Builder`
+keeps the wildcard rules too — its rows differ by block.
 
 A repeater inside a repeater row is validated at its own depth. Its own rules
 (`minItems()`, `required()`) are keyed at its name inside the row, and its
-children's rules one level further down — `contacts.*.phones.*.number`, not
-`contacts.*.number`. A list field inside a row (a multiple select, a checkbox
+children's rules one level further down — `contacts.0.phones.1.number`, not
+`contacts.0.number`. A list field inside a row (a multiple select, a checkbox
 list) has its per-item rules mounted under it as well. Nested rows are
 dehydrated the same way, so a `FileUpload` in a nested row is stored like one
 at the top level.

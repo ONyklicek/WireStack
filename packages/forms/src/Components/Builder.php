@@ -118,6 +118,18 @@ class Builder extends Repeater
     }
 
     /**
+     * The wildcard rules, not per-row ones: a row's fields depend on its block,
+     * and {@see getItemValidationRules()} already merges every block's into one
+     * set keyed under `data`.
+     *
+     * @return array<string, array<int, mixed>>
+     */
+    public function getRowValidationRules(bool $shown = true): array
+    {
+        return $this->getTemplateValidationRules($shown);
+    }
+
+    /**
      * Per-item child rules across every block, keyed under the item's `data`
      * envelope so the resolver mounts them at `<path>.*.data.<field>`.
      *

@@ -46,8 +46,13 @@ synced to whatever came back. A disabled repeater also disables the inputs of
 every row. `->dehydrated()` opts a disabled repeater back in, as it does a field;
 see [Save Lifecycle](../save-lifecycle.md#fields-the-user-could-not-edit).
 
+**Each row is validated in its own context.** A child's closures — options,
+`required()`, `visible()` — see that row's siblings through `$get`, and its rules
+are mounted at the row's own path (`contacts.0.email`); see
+[Validation](../validation.md#rules-inside-repeater-rows).
+
 **A repeater inside a row is a repeater, not a layout.** Its rules are keyed at
-its own depth (`contacts.*.phones.*.number`), and its rows are dehydrated
+its own depth (`contacts.0.phones.1.number`), and its rows are dehydrated
 recursively, so an upload in a nested row is stored like one at the top level.
 
 **A new row starts with its fields' defaults.** `addRepeaterItem` seeds the row

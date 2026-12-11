@@ -121,7 +121,11 @@ Every value a save reads came back from the browser, so the server decides what 
   hidden/disabled/unauthorized action (a disabled `Button` runs nothing); remote search and option modals need a
   shown, editable select; repeater add/clone/remove/move obey `addable()`/`maxItems()`/`deletable()`/
   `reorderable()`/`cloneable()` and a Builder adds only declared block types.
-- A nested `Repeater` validates at its own depth (`contacts.*.phones.*.number`) and dehydrates its rows, uploads included.
+- A `Repeater` validates **each row in its own context**: child rules are built on the row's copy of the field and
+  mounted at the row's path (`items.0.product`), so `options(fn ($get) …)`, `required(fn ($get) …)` and
+  `visible(fn ($get) …)` see that row's siblings; a child hidden in a row is `nullable` there (its value is kept).
+  Only a form without a Livewire component, and a `Builder`, use the template's wildcard rules (`items.*.product`).
+- A nested `Repeater` validates at its own depth (`contacts.0.phones.1.number`) and dehydrates its rows, uploads included.
 
 ### Browser-testing hooks
 

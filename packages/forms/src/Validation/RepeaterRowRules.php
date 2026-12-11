@@ -1,0 +1,110 @@
+<?php
+
+declare(strict_types=1);
+
+namespace NyonCode\WireForms\Validation;
+
+use NyonCode\WireCore\Foundation\Components\LayoutComponent;
+use NyonCode\WireForms\Components\Repeater;
+use NyonCode\WireForms\Contracts\HasValidation;
+use NyonCode\WireForms\Contracts\ProvidesItemValidationRules;
+use NyonCode\WireForms\Support\StateAccess;
+
+/**
+ * The child rules of a repeater, one set per row, each built in that row.
+ *
+ * A child's rules can be closures over its siblings — `options(fn ($get) …)`,
+ * `required(fn ($get) …)`, `visible(fn ($get) …)` — and `$get('category')`
+ * means *this row's* category only on the row's own copy of the field, the one
+ * {@see Repeater::getItemSchema()} binds to `items.{index}`. Rules taken from
+ * the field template and mounted at `items.*.child` evaluated those closures once,
+ * against no row: a valid value failed, or one row was checked against another's
+ * option list. So each row the repeater holds now gets its own rules, at its own
+ * concrete path.
+ *
+ * Visibility is decided per row too. A child hidden in a row is not required
+ * there — the rule a form applies to a hidden field — but stays in the validated
+ * data as `nullable`, so what the row carries for it is still saved, as it was.
+ *
+ * Every key the rows arrive under is validated this way — an index, or any
+ * string the browser chose: the shape of the data never selects weaker rules.
+ * Only a form not bound to a Livewire component, which has no rows to read,
+ * falls back to the template rules, as before.
+ */
+final class RepeaterRowRules
+{
+    /**
+     * @return array<string, array<int, mixed>>
+     */
+    public function for(Repeater $repeater, bool $shown = true): array
+    {
+        $livewire = $repeater->getLivewire();
+
+        if ($livewire === null) {
+            return $repeater->getTemplateValidationRules($shown);
+        }
+
+        $items = data_get($livewire, $repeater->getStatePath());
+        $rules = [];
+
+        // Every key the browser sent gets its own row's rules, an index or not:
+        // the shape of the submitted data must never choose a weaker rule set.
+        foreach (array_keys(is_array($items) ? $items : []) as $key) {
+            $rules = array_merge($rules, $this->collect($repeater->getRowSchema($key), $shown));
+        }
+
+        return $rules;
+    }
+
+    /**
+     * @param  array<int, mixed>  $components
+     * @return array<string, array<int, mixed>>
+     */
+    private function collect(array $components, bool $shown): array
+    {
+        $rules = [];
+
+        foreach ($components as $component) {
+            $visible = $shown && StateAccess::isShown($component);
+
+            // A repeater in a row is not a layout here: its children live in
+            // its own rows, one level further down.
+            if ($component instanceof Repeater) {
+                $container = $visible ? $component->getContainerValidationRules() : [];
+
+                if ($container !== []) {
+                    $rules[$component->getStatePath()] = $container;
+                }
+
+                $rules = array_merge($rules, $component->getRowValidationRules($visible));
+
+                continue;
+            }
+
+            if ($component instanceof LayoutComponent) {
+                $rules = array_merge($rules, $this->collect($component->getSchema(), $visible));
+
+                continue;
+            }
+
+            if (! $component instanceof HasValidation) {
+                continue;
+            }
+
+            // `nullable` for a child with no rules — and for one hidden in this
+            // row: without an entry, validate() leaves the value out of the data
+            // it returns and the relationship save never sees it.
+            $key = $component->getStatePath();
+            $fieldRules = $visible ? $component->getValidationRules() : [];
+            $rules[$key] = $fieldRules !== [] ? $fieldRules : ['nullable'];
+
+            $itemRules = $visible && $component instanceof ProvidesItemValidationRules ? $component->itemValidationRules() : [];
+
+            if ($itemRules !== []) {
+                $rules["{$key}.*"] = $itemRules;
+            }
+        }
+
+        return $rules;
+    }
+}

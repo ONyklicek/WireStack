@@ -34,6 +34,14 @@ All notable changes to the Wire ecosystem will be documented in this file.
   (`{record}~{relation}={related}`, new `Support\CellVersion`), and the commit locks the related row
   `FOR UPDATE` and refuses a stale edit as a conflict. `CellValueWriter::relatedRow()` names the row a column
   writes.
+- **A field in a repeater row is validated against its own row.** A repeater's child rules were taken once
+  from the field template and mounted at `items.*.child`, so a closure reading a sibling —
+  `options(fn ($get) …)` on a `Select`, `required(fn ($get) …)`, `visible(fn ($get) …)` — ran against no row:
+  a valid option failed, or one row was checked against another's list, and a field hidden in a row was still
+  required there. Each row now gets its own rules at its own path, built on the row's copy of the field
+  (`Repeater::getRowValidationRules()`, `Validation\RepeaterRowRules`); a child hidden in a row is `nullable`
+  there and its value is kept. A form without a Livewire component, and a `Builder`, keep the wildcard rules
+  (`Repeater::getTemplateValidationRules()`).
 
 ## [2.11.13]
 
