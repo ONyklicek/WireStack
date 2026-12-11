@@ -195,3 +195,14 @@ it('refuses a fill over a record the cell is hidden for', function () {
     expect(IeaLine::find(1)->salary)->toBe('999')
         ->and(IeaLine::find(2)->salary)->toBe('200');
 });
+
+it('reports a record a fill names that does not exist', function () {
+    $result = Livewire::test(IeaHost::class)->instance()->fillTableCells([[
+        'column' => 'name',
+        'value' => 'Filled',
+        'records' => ['99' => null, '1' => null],
+    ]]);
+
+    expect($result['results']['name']['99']['message'])->toBe(__('wire-table::messages.record_not_found'))
+        ->and(IeaLine::find(1)->name)->toBe('Filled');
+});
