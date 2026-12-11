@@ -663,23 +663,43 @@ class TextInputColumn extends Column implements DehydratesState, HydratesState, 
                 return false;
             }
 
-            // Super Admin persistence
-            if (method_exists($user, 'hasRole') && $user->hasRole('Super Admin')) {
-                return true;
+            // The permission half has no record in it, and this is asked once
+            // per cell: answered once per user and permission.
+            $remembered = $this->rememberedEditPermission;
+
+            if ($remembered !== null && $remembered['user'] === $user && $remembered['permission'] === $this->editPermission) {
+                return $remembered['allowed'];
             }
 
-            if (method_exists($user, 'hasPermissionTo')) {
-                return $user->hasPermissionTo($this->editPermission);
-            }
+            $allowed = $this->userHasEditPermission($user, $this->editPermission);
 
-            if (method_exists($user, 'can')) {
-                return $user->can($this->editPermission);
-            }
+            $this->rememberedEditPermission = ['user' => $user, 'permission' => $this->editPermission, 'allowed' => $allowed];
 
-            return false;
+            return $allowed;
         }
 
         return $this->isEditable();
+    }
+
+    /** @var array{user: Authenticatable, permission: string, allowed: bool}|null */
+    private ?array $rememberedEditPermission = null;
+
+    private function userHasEditPermission(Authenticatable $user, string $permission): bool
+    {
+        // Super Admin persistence
+        if (method_exists($user, 'hasRole') && $user->hasRole('Super Admin')) {
+            return true;
+        }
+
+        if (method_exists($user, 'hasPermissionTo')) {
+            return $user->hasPermissionTo($permission);
+        }
+
+        if (method_exists($user, 'can')) {
+            return $user->can($permission);
+        }
+
+        return false;
     }
 
     public function isReadonly(Model $record): bool

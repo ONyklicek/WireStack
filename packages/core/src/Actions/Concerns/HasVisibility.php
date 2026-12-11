@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace NyonCode\WireCore\Actions\Concerns;
 
 use Closure;
+use NyonCode\WireCore\Actions\Support\RenderVisibility;
 use NyonCode\WireCore\Foundation\Concerns\HasAuthorization;
 use NyonCode\WireCore\Foundation\Concerns\HasContextualVisibility;
 
@@ -63,15 +64,22 @@ trait HasVisibility
     /** Hidden by its own rule, or because a group it sits in is hidden for the context. */
     public function isHidden(mixed $context = null): bool
     {
-        return $this->isHiddenByOwnRule($context) || $this->isHiddenByParentGroup($context);
+        return RenderVisibility::remember(
+            $this,
+            'hidden',
+            $context,
+            fn (): bool => $this->isHiddenByOwnRule($context) || $this->isHiddenByParentGroup($context),
+        );
     }
 
+    /** Asked several times per row while a row is drawn — once per row there ({@see RenderVisibility}). */
     public function canExecute(mixed $context = null): bool
     {
-        if ($this->isHidden($context)) {
-            return false;
-        }
-
-        return $this->isAuthorized($context);
+        return RenderVisibility::remember(
+            $this,
+            'execute',
+            $context,
+            fn (): bool => ! $this->isHidden($context) && $this->isAuthorized($context),
+        );
     }
 }

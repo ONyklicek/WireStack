@@ -959,6 +959,14 @@ final class TableQueryService
             return [];
         }
 
+        // A rollup column orders by the alias its withCount()/withSum() subquery
+        // is selected under, which only the select list knows — qualified with
+        // the base table it named a column that does not exist (a 500 on the
+        // documented `->counts('posts')->sortable()`).
+        if ($columnObj->isAggregate() && $sortTarget === $columnObj->getAggregateAttribute()) {
+            return [SortDefinition::selectAlias($sortTarget, $sortDirection)];
+        }
+
         return [SortDefinition::make(
             column: $sortTarget,
             direction: $sortDirection,
