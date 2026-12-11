@@ -53,7 +53,7 @@ palette find the area without being told.
   `wire-module-media:assign-tenant` (by the records using each file, then `--tenant=`; a file used across tenants
   is reported, never assigned; `--dry-run` prints the plan). Outside every tenant zone a scoped library renders a
   "belongs to a tenant" notice (`media-no-tenant`, `media-field-no-tenant`) and refuses uploads with a validation
-  error under `file` — place it in a tenant zone or set `WIRE_MEDIA_TENANCY=false`.
+  error before storing anything — place it in a tenant zone or set `WIRE_MEDIA_TENANCY=false`.
 - **Fortify owns the security, `wire-module-auth` owns the screens.** Anything Fortify has an answer for
   stays Fortify's. One-time codes are the only authentication this stack owns: four switches under
   `wire-module-auth.codes`, all off by default, each routed by the `auth-codes` group only while on.

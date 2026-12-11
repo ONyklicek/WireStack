@@ -27,6 +27,21 @@ class CreateMedia extends CreatePage
 {
     protected static ?string $resource = MediaResource::class;
 
+    /**
+     * Refuse the save before the form runs it, when the file would have no tenant.
+     *
+     * Before, not inside `using()`: by then the file field has stored the upload,
+     * and the path in the form's state is the client's to write — cleaning up
+     * after a refusal there would delete whatever path it named. Asked here,
+     * nothing has been stored and nothing has to be deleted.
+     */
+    public function save(): mixed
+    {
+        (new StoreUpload)->refuseWithoutTenant('data.path');
+
+        return parent::save();
+    }
+
     public function form(Form $form): Form
     {
         return parent::form($form)->using(static function (array $data): Media {

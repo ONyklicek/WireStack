@@ -399,9 +399,9 @@ tenant zone, or set `WIRE_MEDIA_TENANCY=false` for one library shared by every
 tenant. A `MediaField` shows the same notice in place of its button
 (`isMissingTenant()`). An upload there — the drop zone, the picker, the create
 page — is refused the way a file of the wrong type is, with
-`wire-module-media::messages.no_tenant_upload` under `file`, and a file the
-create page had already stored is deleted; it is never the 500 the attribution
-would throw. The file route is unchanged: outside the file's own company it
+`wire-module-media::messages.no_tenant_upload` (under `file`, on the create page
+under its field), before anything is stored; it is never the 500 the
+attribution would throw. The file route is unchanged: outside the file's own company it
 answers 404. The notices carry the hook names `media-no-tenant` and
 `media-field-no-tenant`.
 

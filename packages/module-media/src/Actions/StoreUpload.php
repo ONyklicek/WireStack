@@ -11,6 +11,7 @@ use Illuminate\Validation\ValidationException;
 use League\Flysystem\FilesystemException;
 use NyonCode\WireModuleMedia\Models\Media;
 use NyonCode\WireModuleMedia\Models\MediaFolder;
+use NyonCode\WireModuleMedia\Pages\CreateMedia;
 use NyonCode\WireModuleMedia\Support\MediaAccess;
 use NyonCode\WireModuleMedia\Support\MediaTenancy;
 use NyonCode\WireModuleMedia\Support\StoredFileFacts;
@@ -87,22 +88,17 @@ final readonly class StoreUpload
      * exactly like the drop zone's.
      *
      * @throws ValidationException when the file is not one the library takes,
-     *                             or there is no tenant for it to belong to —
-     *                             and the stored file is deleted either way
+     *                             or there is no tenant for it to belong to
      */
     public function record(string $disk, string $path, string $name, ?MediaFolder $folder = null, ?bool &$duplicate = null): Media
     {
         $duplicate = false;
         $storage = Storage::disk($disk);
 
-        try {
-            $this->refuseWithoutTenant();
-        } catch (ValidationException $refused) {
-            // Stored already, and no row will ever point at it.
-            $storage->delete($path);
-
-            throw $refused;
-        }
+        // Refused before anything is read or deleted: the path is whatever the
+        // caller holds, and a page asks the same question before it stores
+        // anything ({@see CreateMedia::save()}).
+        $this->refuseWithoutTenant();
 
         UploadLimits::checkStored($storage, $path);
 
@@ -165,14 +161,14 @@ final readonly class StoreUpload
      * The library is scoped and no tenant is current — the admin zone of an
      * application whose tenants live elsewhere. The create would throw on the
      * attribution and end as a 500; this says what is wrong instead, under the
-     * same `file` key the upload rules use.
+     * same `file` key the upload rules use, or the field's own.
      *
      * @throws ValidationException
      */
-    private function refuseWithoutTenant(): void
+    public function refuseWithoutTenant(string $attribute = 'file'): void
     {
         if (app(MediaTenancy::class)->missingTenant()) {
-            throw ValidationException::withMessages(['file' => __('wire-module-media::messages.no_tenant_upload')]);
+            throw ValidationException::withMessages([$attribute => __('wire-module-media::messages.no_tenant_upload')]);
         }
     }
 

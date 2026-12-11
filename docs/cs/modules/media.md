@@ -390,8 +390,8 @@ aby vykreslily prázdnou knihovnu: knihovna patří tenantovi, na téhle stránc
 `MediaField` ukáže totéž upozornění místo svého tlačítka (`isMissingTenant()`).
 Nahrání tam — drop zóna, picker, stránka vytvoření — se odmítne stejně jako
 soubor nepovoleného typu, hláškou `wire-module-media::messages.no_tenant_upload`
-pod klíčem `file`, a soubor, který stránka vytvoření už uložila, se smaže; nikdy
-to není 500, kterou by vyhodilo přiřazení tenanta. Routa souborů se nemění: mimo
+(pod klíčem `file`, na stránce vytvoření pod jejím polem), dřív než se cokoli
+uloží; nikdy to není 500, kterou by vyhodilo přiřazení tenanta. Routa souborů se nemění: mimo
 firmu souboru odpoví 404. Upozornění nesou hook jména `media-no-tenant` a
 `media-field-no-tenant`.
 

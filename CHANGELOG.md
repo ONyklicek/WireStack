@@ -35,8 +35,8 @@ All notable changes to the Wire ecosystem will be documented in this file.
   - **Outside a tenant zone** a scoped library said nothing and uploads failed with a 500 (`TenancyException` from
     the attribution). The library screen, the picker and `MediaField` now show a translated notice — the library
     belongs to a tenant, there is none on this page; open it in a tenant zone or set `WIRE_MEDIA_TENANCY=false` —
-    and an upload there (drop zone, picker, create page) is refused as a validation error under `file`
-    (`messages.no_tenant_upload`), the stored file deleted. New hook names `media-no-tenant`,
+    and an upload there (drop zone, picker, create page) is refused as a validation error
+    (`messages.no_tenant_upload`, under `file`, or the create page's field) before anything is stored. New hook names `media-no-tenant`,
     `media-field-no-tenant`; `MediaField::isMissingTenant()`. The file route is unchanged (404).
   - **Switch**: `wire-module-media.tenancy` (`WIRE_MEDIA_TENANCY`) — `auto` (default) scopes once the column is
     migrated, `true` always, `false` keeps one library shared by every tenant. Read only while tenancy is on: an

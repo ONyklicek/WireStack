@@ -352,18 +352,47 @@ it('refuses an upload outside every company as a refused file, not a server erro
     expect(Media::acrossAllTenants()->count())->toBe(2);
 });
 
-it('refuses the create page-s upload outside every company, and deletes the stored file', function () {
+it('refuses the create page-s upload outside every company, before anything is stored', function () {
     app(CurrentTenant::class)->leave();
     config()->set('wire-module-media.route.enabled', false);
+    $stored = Storage::disk('public')->allFiles();
 
     Livewire::test(CreateMedia::class)
         ->set('data.path', UploadedFile::fake()->createWithContent('orphan.png', 'orphan-bytes'))
         ->call('save')
-        ->assertHasErrors('file')
-        ->tap(fn ($page) => expect($page->errors()->first('file'))->toBe(__('wire-module-media::messages.no_tenant_upload')));
+        ->assertHasErrors('data.path')
+        ->tap(fn ($page) => expect($page->errors()->first('data.path'))->toBe(__('wire-module-media::messages.no_tenant_upload')));
 
     expect(Media::acrossAllTenants()->count())->toBe(2)
-        ->and(Storage::disk('public')->allFiles('media'))->toBe(['media/acme.png', 'media/globex.png']);
+        ->and(Storage::disk('public')->allFiles())->toBe($stored);
+});
+
+it('deletes nothing a forged path names when the create page refuses outside every company', function (string $path) {
+    app(CurrentTenant::class)->leave();
+    config()->set('wire-module-media.route.enabled', false);
+    Storage::disk('public')->put('outside.txt', 'not the library-s');
+
+    // The state is the client's to write: another company's stored file, and a
+    // path that climbs out of the library's directory.
+    Livewire::test(CreateMedia::class)
+        ->set('data.path', $path)
+        ->call('save')
+        ->assertHasErrors('data.path');
+
+    expect(Storage::disk('public')->exists('media/globex.png'))->toBeTrue()
+        ->and(Storage::disk('public')->exists('outside.txt'))->toBeTrue()
+        ->and(Media::acrossAllTenants()->count())->toBe(2);
+})->with([
+    'another company-s file' => ['media/globex.png'],
+    'a path out of the directory' => ['media/../outside.txt'],
+]);
+
+it('refuses a stored path outside every company without touching it', function () {
+    app(CurrentTenant::class)->leave();
+
+    expect(fn () => (new StoreUpload)->record('public', 'media/globex.png', 'theirs.png'))
+        ->toThrow(ValidationException::class)
+        ->and(Storage::disk('public')->exists('media/globex.png'))->toBeTrue();
 });
 
 it('leaves a shared library usable outside every company', function () {
