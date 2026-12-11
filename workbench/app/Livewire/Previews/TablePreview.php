@@ -77,6 +77,12 @@ class TablePreview extends Component
     /** Whether the one-off expansion seed above has already been applied. */
     public bool $expansionSeeded = false;
 
+    /**
+     * A record-action variant with its row menus mounted on first open
+     * (`Table::lazyRowMenus()`): the `-lazy-menus` suffix, stripped in mount().
+     */
+    public bool $lazyMenus = false;
+
     /** Whether the one-off modal auto-open below has already been applied. */
     public bool $modalSeeded = false;
 
@@ -117,6 +123,11 @@ class TablePreview extends Component
             Document::onlyTrashed()
                 ->whereNotIn('title', ['Legacy onboarding', 'Old pricing sheet'])
                 ->restore();
+        }
+
+        if (str_ends_with($this->variant, '-lazy-menus')) {
+            $this->lazyMenus = true;
+            $this->variant = str_replace('-lazy-menus', '', $this->variant);
         }
 
         // Verification aid: the *-tablet variants raise the mobile-sheet
@@ -1684,7 +1695,7 @@ class TablePreview extends Component
         // people look at to see what a table *is* — stay on the shipped
         // default, which is what a consumer gets out of the box.
         if (in_array($this->variant, self::RECORD_ACTION_VARIANTS, true)) {
-            $table->gestures();
+            $table->gestures()->lazyRowMenus($this->lazyMenus);
         }
 
         return $table;

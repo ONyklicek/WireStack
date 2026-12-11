@@ -343,6 +343,74 @@ to vypne, a stejně tak `contextMenu(false)`, protože dlouhé podržení zastup
 pravé tlačítko. `⋯` se ukáže jen tam, kde platí `(pointer: coarse)`; myš ho ani
 přidané položky nikdy neuvidí.
 
+## Menu řádků na dlouhých stránkách
+
+Kontextové menu každého řádku je samostatný panel. Ve výchozím stavu ho každý
+řádek kreslí jako `x-teleport` šablonu a Alpine je všechny naklonuje do
+`<body>` a spustí hned při startu stránky — dřív, než kdokoli na cokoli klikl
+pravým tlačítkem. Na stránce s 25 řádky to není znát. Na stránce s 500 řádky je
+to 500 živých panelů a jejich posluchačů postavených při startu, které každé
+řazení nebo změna stránky zboří a postaví znovu.
+
+`lazyRowMenus()` tu práci odloží na chvíli, kdy se menu opravdu použije:
+
+```php
+->lazyRowMenus()
+```
+
+Řádek pak nese úplně stejný markup panelu v inertní
+`<template data-record-menu-template>`. Při startu stránky ho nic nečte. Když se
+menu řádku poprvé otevře — pravým klikem, dlouhým podržením, přes `⋯` nebo
+`Shift`+`F10` — controller record akcí naklonuje panel do `<body>` stejnými
+kroky, jaké dělá `x-teleport`, takže položky, jejich volání, potvrzení,
+klávesnice i dotykové položky jsou přesně takové jako bez něj. Připojený panel
+pak zůstane, dokud jeho řádek neodejde ze stránky, stejně jako teleportovaný.
+Překreslení otevřené menu aktualizuje na místě.
+
+Co za to dáte a proč to není výchozí:
+
+- **Menu, které se ještě neotevřelo, není v DOM.** Prohlížečový test, skript
+  nebo rozšíření, které hledá `[data-record-menu]` dřív, než menu otevře,
+  nenajde nic. Nejdřív menu otevřete, nebo hledejte šablonu řádku.
+- **První otevření menu každého řádku udělá víc práce.** Panel musí nejdřív
+  naklonovat a spustit, a teprve pak ukázat — cenu, kterou výchozí stav platí
+  za každý řádek předem. Každé další otevření menu téhož řádku stojí tolik co
+  vždy.
+
+Na oplátku stránka startuje rychleji: na stránce se 40 sloupci a 500 řádky
+klesne start Alpine zhruba o pětinu (z 2,2 s na 1,7 s v desktopovém Chrome),
+o 500 panelů, 1 000 posluchačů a 3,5 MB haldy méně, a překreslení po řazení
+udělá o čtvrtinu méně změn v DOM. Sáhněte po tom na
+dlouhých stránkách s menu řádků; kde jsou stránky krátké, nechte to vypnuté.
+
+```php
+use App\Models\Invoice;
+use Livewire\Component;
+use NyonCode\WireCore\Actions\Action;
+use NyonCode\WireTable\Concerns\WithTable;
+use NyonCode\WireTable\Table;
+
+class ListInvoices extends Component
+{
+    use WithTable;
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->model(Invoice::class)
+            ->perPage(500)
+            ->gestures()
+            ->lazyRowMenus() // [tl! focus]
+            ->recordAction(Action::make('edit')->label('Upravit')->onContextMenu())
+            ->recordAction(Action::make('duplicate')->label('Duplikovat')->onContextMenu());
+    }
+}
+```
+
+Přepínač patří tabulce, není to povolení gesta: `contextMenu(false)` menu
+pořád odstraní úplně a `lazyRowMenus()` rozhoduje jen o tom, kdy se menu, které
+existuje, vloží do stránky.
+
 ## Přehled API
 
 Všechno, co vrstva nabízí, na jednom místě.
@@ -356,6 +424,7 @@ Všechno, co vrstva nabízí, na jednom místě.
 | `->gestures(fn (TableGestures $g) => …)` | Nastaví schopnosti téhle tabulky na místě |
 | `->gestures(TableGestures $set)` | Převezme hotovou sadu |
 | `->recordActionButtonsOnMobile(bool)` | Jestli se behavior-only record actions renderují na kartě jako tlačítka (výchozí `true`) |
+| `->lazyRowMenus(bool $condition = true)` | Menu každého řádku se vloží do stránky až při prvním otevření, ne při startu (výchozí vypnuto) |
 
 Čtecí metody, hodí se ve vlastní view nebo v testu:
 
@@ -372,6 +441,7 @@ Všechno, co vrstva nabízí, na jednom místě.
 | `getGestureConfig(): array` | `['sweep' => bool, 'ranges' => bool]` — co konzumuje klientský controller |
 | `getTableRole(): ?string` | `'grid'`, nebo `null` |
 | `hasRowContextMenu(): bool` | Je tu kontextové menu (včetně povolení)? |
+| `usesLazyRowMenus(): bool` | Připojuje se menu řádku až při prvním otevření? |
 | `isFillHandleEnabled(): bool` | Nabízí se fill handle (včetně povolení)? |
 
 ### Na `TableGestures`
@@ -462,6 +532,7 @@ $table->gestures(fn (TableGestures $g) => $g->rangeSelection())->selectable();
 | Fill handle se neobjeví | Potřebuje `->fillHandle()` **a** povolení **a** editovatelný fillable sloupec | Zkontrolovat `isFillHandleEnabled()` a `Column::fillable()` |
 | Vazba `->onKey()` nikdy nevystřelí | Klávesy čte klávesová vrstva | `->gestures()` |
 | Record action je na telefonu nedosažitelná | Fallback byl vypnutý | `->recordActionButtonsOnMobile()` |
+| Test nenajde `[data-record-menu]` před pravým klikem | Je zapnuté `lazyRowMenus()`: neotevřené menu je šablona, ne panel | Nejdřív menu otevřít, nebo zkontrolovat `usesLazyRowMenus()` |
 
 ## Jak vybrat
 
@@ -474,6 +545,7 @@ $table->gestures(fn (TableGestures $g) => $g->rangeSelection())->selectable();
 | Dlouhý seznam, klávesnice se hodí, tažení je riskantní | `->gestures(fn ($g) => $g->keyboard())` |
 | Vložená do stránky s vlastní obsluhou klávesnice | `->gestures(fn ($g) => $g->rangeSelection()->dragSelect())` |
 | Výběr je důležitý, náhodné tažení ne | `->gestures(fn ($g) => $g->rangeSelection())` |
+| Stovky řádků na stránku, každý s kontextovým menu | přidat `->lazyRowMenus()` |
 
 ## Viz také
 

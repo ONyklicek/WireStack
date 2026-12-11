@@ -486,6 +486,15 @@ class FieldPreview extends Component
                     'viewer' => 'Viewer',
                 ]),
 
+            // A list as long as a product or customer catalogue gets: 5 000 options
+            // drawn in the browser, one of them disabled. What keyboard navigation,
+            // the search and a pick cost at that size is what this is for.
+            'select-many' => Select::make('role')
+                ->label('Product')
+                ->searchable()
+                ->options(collect(range(1, 5000))->mapWithKeys(fn (int $i) => [sprintf('p%04d', $i) => sprintf('Product %04d', $i)])->all())
+                ->disabledOptions(['p0004']),
+
             // A multi-select over grouped options with a line under some of them —
             // the permission shape as a dropdown. The search reads the heading
             // and the description too: `invoices` keeps the Invoices group.

@@ -137,7 +137,8 @@ it('reads the selection datasets off a captured element, never off $root', funct
 
     expect($source)->not->toContain('$root.dataset')
         ->toContain("root = el?.closest?.('[data-selection-root]')")
-        ->toContain('get pageKeys() { return JSON.parse(selectionSource()?.dataset.pageKeys')
+        ->toContain('const json = selectionSource()?.dataset.pageKeys')
+        ->toContain('get pageKeys() { return pageKeyList().keys.slice(); }')
         ->toContain('get matching() { return Number(selectionSource()?.dataset.matching')
         // …and the region copy it prefers is this root's, never a nested table's.
         ->toContain("el.closest('[data-selection-root]') === root");

@@ -4,6 +4,26 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **`Table::lazyRowMenus()` — a row's right-click menu put into the page on its first open.** By default every
+  row's menu is an `x-teleport` template, so Alpine starts one live panel per row in `<body>` as the page
+  starts: 500 panels and their listeners on a 500-row page, all rebuilt by every sort or page change. With
+  the switch on, the row ships the same panel markup in an inert `<template data-record-menu-template>` and
+  the record-actions controller mounts it the first time that row's menu opens — the same items, calls,
+  keyboard and touch items. On a 40-column, 500-row page Alpine's start-up drops from 2.2 s to 1.7 s, with
+  500 fewer panels, 1 000 fewer listeners and 3.5 MB less heap. Off by default, and the default markup is
+  unchanged byte for byte: with it on, a menu that has never opened is not in the DOM, and each row's first
+  open also mounts its panel.
+### Security
+
+- **wire-boost requires `laravel/mcp` `^1.2.1`.** The `^0.8` constraint allowed only releases with published
+  security advisories (among them an SSRF through followed redirects), and Composer now refuses to install
+  those, so wire-boost could not be resolved at all. 1.2.1 is the first release clear of every one of them.
+  The MCP server, its tools and its resources are unchanged: clients that still open with `initialize` keep
+  working, and clients on the 2026-07-28 protocol revision are served too. The monorepo's development
+  `laravel/boost` moves to `^2.9`, the first line that accepts `laravel/mcp` 1.x.
+
 ## [2.11.13]
 
 ### Changed

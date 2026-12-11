@@ -8,6 +8,11 @@
 
     <template> is a script-supporting element, valid as a direct child of <tr>.
 
+    $lazy is Table::lazyRowMenus(). Off (the default), the template is an x-teleport
+    one and Alpine starts every row's panel in <body> as the page starts. On, it is an
+    inert <template data-record-menu-template> that wireRecordActions clones into
+    <body> the first time the row's menu opens — x-teleport's own step, on demand.
+
     $touch is the compiled record-touch-menu block (with its own slot) for a table
     that has touch-menu items, and an empty string for one that has none.
 
@@ -15,7 +20,7 @@
     below deliberately touch: a run of whitespace between two tags is one DOM text node
     that the morph walks on every commit. Whitespace between attributes is free.
 --}}
-<template wire:key="ctx-{!! $key !!}" x-teleport="body"><div
+<template wire:key="ctx-{!! $key !!}" {!! $lazy ? 'data-record-menu-template' : 'x-teleport="body"' !!}><div
         data-record-menu="{!! $key !!}"
         class="fixed z-50 min-w-[12rem] origin-top-left rounded-lg bg-white dark:bg-gray-800 shadow-lg ring-1 ring-black/5 dark:ring-white/10 focus:outline-none"
         style="display: none; left: 0; top: 0;"

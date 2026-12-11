@@ -288,6 +288,16 @@ firing with `gestures(false)`. The exception is `->onKey()`, which needs the key
 Selection is likewise untouched — checkboxes, both select-all controls and the bulk bar work with every
 gesture off; you lose the shortcuts to them, not the feature.
 
+**`Table::lazyRowMenus()` — row menus mounted on first open (opt-in, off by default).** By default every
+row's right-click menu is an `x-teleport` template, so Alpine starts one live panel per row in `<body>` as
+the page starts. With `->lazyRowMenus()` the row ships the same panel markup in an inert
+`<template data-record-menu-template>` and the record-actions controller mounts it the first time that
+row's menu opens (right click, long press, the `⋯`, Shift+F10); items, calls, keyboard and touch items are
+unchanged. Trade-off: an unopened menu is not in the DOM (a browser test must open it before looking for
+`[data-record-menu]`), and each row's first open pays for the mount. Worth it on long pages with a row
+menu (hundreds of rows); `usesLazyRowMenus()` reads it. It is not a gesture permission — `contextMenu(false)`
+still removes the menu.
+
 **It is off on the server, not just ignored on the client.** The delegated Alpine controllers are not
 rendered (a table with nothing but the gestures off renders no controller at all and requests no bundle),
 `role="grid"`/`role="row"`/roving tabindex go away, rows stop being focusable so a click steals no focus,

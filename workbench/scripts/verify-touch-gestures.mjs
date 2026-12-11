@@ -22,6 +22,7 @@ import { openPage, checker, sleep } from './lib/cdp.mjs';
  *
  *   Previews: /previews/table-record-actions       (open → double click, view/edit/… → right click)
  *             /previews/table-record-actions-dual  (view → click, edit → double click)
+ *             /previews/table-record-actions-lazy-menus  (the first, with lazyRowMenus())
  */
 
 const origin = process.env.PREVIEW_ORIGIN ?? 'http://127.0.0.1:8085';
@@ -205,6 +206,48 @@ try {
   await tap(dual2);
   await sleep(900);
   check('a double tap runs only the double-click action, never the tap one', (await eval_(`JSON.stringify(window.__calls)`)) === '["edit"]', await eval_(`JSON.stringify(window.__calls)`));
+  await closeModal();
+
+  // ── The same finger on lazyRowMenus(): the menu is put in on first open ──
+  await page('Page.navigate', { url: `${origin}/previews/table-record-actions-lazy-menus` });
+  await waitFor(`!! window.Livewire && !! document.querySelector('tbody tr[data-row-key]') && !! window.Alpine`, { timeout: 15000 });
+  await sleep(300);
+  await eval_(recordCalls);
+  const bodyPanels = `document.querySelectorAll('body > [data-record-menu]').length`;
+  check('lazy: no row menu is in the page before a finger opens one', (await eval_(bodyPanels)) === 0, `${await eval_(bodyPanels)} panels`);
+
+  const lazyTrigger = await eval_(`(() => {
+    const b = document.querySelector('tbody tr[data-row-key] [data-testid="row-touch-menu"]');
+    b.scrollIntoView({ block: 'center', inline: 'center' });
+    const r = b.getBoundingClientRect();
+    return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+  })()`);
+  await tap(lazyTrigger);
+  await waitFor(`!! (${openMenu})`, { timeout: 3000 }).catch(() => {});
+  const lazyFromTrigger = await eval_(openMenu);
+  const lazyFirstKey = await eval_(`document.querySelectorAll('tbody tr[data-row-key]')[0].dataset.rowKey`);
+  check('lazy: tapping ⋯ opens that row\'s menu, as a touch menu', lazyFromTrigger?.key === lazyFirstKey && lazyFromTrigger?.touchItems === true && /Open/.test(lazyFromTrigger?.text ?? '') && /Duplicate/.test(lazyFromTrigger?.text ?? ''), JSON.stringify(lazyFromTrigger));
+  check('lazy: …and only that one menu is now in the page', (await eval_(bodyPanels)) === 1, `${await eval_(bodyPanels)} panels`);
+  await tap({ x: 900, y: 40 });
+  await waitFor(`! (${openMenu})`, { timeout: 2000 }).catch(() => {});
+
+  const lazyCell = await reachableCell(1);
+  await press(lazyCell, 800);
+  await waitFor(`!! (${openMenu})`, { timeout: 2000 }).catch(() => {});
+  const lazyFromPress = await eval_(openMenu);
+  const lazySecondKey = await eval_(`document.querySelectorAll('tbody tr[data-row-key]')[1].dataset.rowKey`);
+  check('lazy: a long press opens the menu of the row it rests on, as a touch menu', lazyFromPress?.key === lazySecondKey && lazyFromPress?.touchItems === true, JSON.stringify(lazyFromPress));
+  check('lazy: …mounting that row\'s menu, and running nothing', (await eval_(bodyPanels)) === 2 && (await eval_(`window.__calls.length`)) === 0, `${await eval_(bodyPanels)} panels, calls ${await eval_(`JSON.stringify(window.__calls)`)}`);
+  await shot('05-lazy-long-press');
+
+  const lazyItem = await eval_(`(() => {
+    const b = [...document.querySelectorAll('[data-record-menu]')].find((p) => p.style.display !== 'none').querySelector('[data-touch-menu] button, [data-touch-menu] [role="menuitem"]');
+    const r = b.getBoundingClientRect();
+    return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+  })()`);
+  await tap(lazyItem);
+  await waitFor(`window.__calls.includes('open')`, { timeout: 5000 }).catch(() => {});
+  check('lazy: choosing a touch item runs that action and closes the menu', (await eval_(`JSON.stringify(window.__calls)`)) === '["open"]' && ! (await eval_(openMenu)), await eval_(`JSON.stringify(window.__calls)`));
   await closeModal();
 
   // ── A mouse is left as it was ──
