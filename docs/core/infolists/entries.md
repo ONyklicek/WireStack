@@ -223,6 +223,19 @@ ImageEntry::make('logo')->disk('public')->defaultImageUrl('/img/placeholder.png'
 ImageEntry::make('gallery')->stacked()->imageSize(40);  // array state → overlapped gallery
 ```
 
+`srcset()` offers each image candidates — a string, or a closure asked per image
+with its own `$state` and the `$record` — and `sizes()` says how wide the entry
+draws it. `sizes` is rendered only beside width candidates (`… 640w`); without
+one, a width srcset gets `wire-core.images.sizes` (default `100vw`). The default
+image never takes a srcset.
+
+```php
+ImageEntry::make('cover_url')
+    ->imageSize(240)
+    ->srcset(fn (Post $record): ?string => $record->cover?->widthSrcset())
+    ->sizes('240px');
+```
+
 ### ImageEntry API
 
 | Method | Description |
@@ -232,6 +245,8 @@ ImageEntry::make('gallery')->stacked()->imageSize(40);  // array state → overl
 | `circular(bool = true)` | Round the image |
 | `stacked(bool = true)` | Overlap multiple images |
 | `defaultImageUrl(?string)` | Fallback when the state is empty |
+| `srcset(string\|Closure\|null)` | Candidates per image; `fn (string $state, $record): ?string` |
+| `sizes(string\|Closure\|null)` | Drawn width for a width srcset — default `wire-core.images.sizes` |
 
 ## ColorEntry
 

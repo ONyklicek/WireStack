@@ -62,6 +62,16 @@ druhý je za varováním, které pojmenuje, co rozbije. Viz
     'sizes' => ['row' => 96, 'preview' => 1200],
     'directory' => 'thumbnails',
     'queue' => false,               // true, nebo jméno fronty, tam kde skutečně běží worker
+    'visibility' => null,           // null: každá kopie stejně neveřejná jako její originál
+    'responsive' => [
+        'widths' => [],             // např. [320, 640, 1280, 1920]: srcset v šířkách; prázdné nevyrobí nic
+        'conversions' => [],        // vlastní seznam jedné velikosti: ['preview' => [480, 960, 1440]]
+    ],
+],
+
+'urls' => [
+    'temporary' => false,           // podepsaná adresa rovnou na neveřejný disk, který ji umí podepsat
+    'expiry' => 60,                 // minuty; adresa platí jednu až dvě takové doby
 ],
 
 'tenancy' => 'auto',                // čte se jen se zapnutou tenancy ve wire-core; viz Tenancy níže
@@ -76,7 +86,9 @@ druhý je za varováním, které pojmenuje, co rozbije. Viz
 
 Každý blok má níž vlastní sekci: [Neveřejné soubory a kdo je smí
 vidět](#neverejne-soubory-a-kdo-je-smi-videt) pro routu, [Tenancy](#tenancy) pro
-`tenancy` a [Náhledy](#nahledy) pro velikosti a frontu. Tři klíče sekci nemají, protože k nim není víc než řádek
+`tenancy`, [Náhledy](#nahledy) pro velikosti a frontu, [Responzivní
+šířky](#responzivni-sirky) pro `responsive` a [Podepsané
+adresy](#podepsane-adresy) pro `urls`. Tři klíče sekci nemají, protože k nim není víc než řádek
 výš:
 
 - **`accepts` a `max_size`** jsou vlastní pravidla knihovny pro upload. Prázdné
@@ -233,6 +245,45 @@ byla veřejná.
 Když route vypnete, nepublikovaný disk zase odpoví `null`, a to schválně: rozbitý
 obrázek je lepší odpověď než veřejné URL k souboru, který měl zůstat neveřejný.
 
+**Routa se kešuje podle verze.** Každá adresa, kterou knihovna sestaví, nese verzi
+záznamu (`?v=…`) a bajty pod jednou verzí se nikdy nemění — přepis posune verzi,
+a tím i adresu. Požadavek na aktuální verzi dostane
+`Cache-Control: private, max-age=31536000, immutable`; požadavek bez ní, nebo na
+verzi, která se už posunula, si ponechá hodinu jako vždy. Obě odpovědi nesou
+`ETag` a `Last-Modified` a prohlížeč, který kopii už má, dostane `304`, aniž by
+se z disku přečetl jediný bajt. Všude `private`, protože sdílená cache, která by
+soubor držela, by obešla kontrolu policy.
+
+### Podepsané adresy
+
+Streamovat každý obrázek neveřejné knihovny na S3 přes aplikaci je jeden
+požadavek na obrázek. Kde disk umí adresu podepsat sám — S3, nebo lokální disk,
+který své soubory servíruje — může knihovna rozdávat rovnou ji:
+
+```php
+'urls' => [ // [tl! focus:3]
+    'temporary' => true,    // WIRE_MEDIA_TEMPORARY_URLS
+    'expiry' => 60,         // WIRE_MEDIA_TEMPORARY_URL_EXPIRY, minuty
+],
+```
+
+`url()`, `previewUrl()` a `widthSrcset()` pak odpovídají v tomto pořadí:
+
+1. **Publikovaný disk** (s klíčem `url`) — jeho vlastní adresa, jako dřív.
+2. **Podepsaná adresa**, když je `temporary` zapnuté, disk ji umí podepsat a
+   soubor se tu smí vydat: patří aktuálnímu tenantovi (viz [Tenancy](#tenancy))
+   a policy Media povolí `view`. Podepsaná adresa platí pro každého, kdo ji má,
+   dokud nevyprší, takže se vydá jen tam, kde by routa soubor stejně poslala.
+3. **Routa** pro všechno ostatní — disk, který podepisovat neumí, soubor jiného
+   tenanta, ať byl načtený jakkoli, konzole nebo worker bez tenanta — a ta se na
+   policy i tenanta ptá znovu při každém stažení.
+
+Platnost se zaokrouhluje na okno `expiry` minut a trvá jedno až dvě, takže stejný
+soubor chvíli odpovídá stejnou adresou: adresa, která se mění s každým
+vykreslením, by byl obrázek, který žádný prohlížeč nenakešuje. Na S3 nese adresa
+navíc `ResponseCacheControl: private, max-age=…`, takže bucket odpoví stejným
+pokynem.
+
 ### Policy
 
 Zaregistrujte ji a platí všude naráz — na obrazovce, ve výběru i na route, která
@@ -311,7 +362,10 @@ neexistuje, dostanou stejné **404**, tutéž odpověď, jakou dává tenantová
 takže routa neprozradí, které soubory existují. URL se nemění.
 
 **Fronta a konzole.** Náhled vyráběný ve frontě běží ve firmě, ve které proběhl
-upload — práce ve frontě si tenanta nese s sebou. Oba příkazy běží bez tenanta,
+upload — práce ve frontě si tenanta nese s sebou, a stejně tak každý job, který
+`wire-module-media:thumbnails --queue` odešle zevnitř průchodu nějakou firmou.
+[Podepsaná adresa](#podepsane-adresy) se vydá jen pro soubor aktuální firmy;
+každý jiný dostane routu, která kontroluje znovu. Oba příkazy běží bez tenanta,
 kde je scopovaná knihovna prázdná, takže se zapnutou tenancy vstoupí postupně do
 každé firmy, nebo jen do vyjmenovaných:
 
@@ -409,10 +463,11 @@ místo aby se čtyřicetkrát přelila, jak obrázky dobíhají. Uložené `widt
 `height` jdou z téhož důvodu na každý `<img>`.
 
 **Náhled je pohodlí, takže kvůli němu nesmí spadnout nahrávání.** PDF nemá
-pixely, SVG rastrovou kopii nepotřebuje, GIF by přišel o animaci, server může být
-postavený bez GD a vzdálený disk nemá lokální soubor ke čtení. Každý z těch
-případů nechá `thumb_path` prázdný a `previewUrl()` se vrátí k originálu — takže
-žádný view nepotřebuje druhou větev a žádné nahrání se kvůli tomu neodmítne.
+pixely, SVG rastrovou kopii nepotřebuje, GIF by přišel o animaci a server může být
+postavený bez GD. Každý z těch případů nechá `thumb_path` prázdný a
+`previewUrl()` se vrátí k originálu — takže žádný view nepotřebuje druhou větev a
+žádné nahrání se kvůli tomu neodmítne. Disk, který selže při zápisu kopií, se
+nahlásí a bere stejně; soubor později dokončí doplňovací příkaz níže.
 
 Mezi puštěním fotky a tím, že ji uvidíte, býval spinner — v lepším případě jeden
 round trip, a delší, když se náhled vyrábí na frontě. Prohlížeč ty bajty už má,
@@ -438,6 +493,114 @@ php artisan wire-module-media:thumbnails --force  # po změně šířky
 Jede po dávkách a hlásí dvě čísla: kolik náhledů vyrobil a na kolik souborů se
 podíval. Rozdíl není chyba k prošetření — to jsou ta PDF.
 
+**Dá se spustit znovu i zastavit v půlce.** Každý soubor se buď dokončí, nebo
+zůstane, jak byl: nejdřív se zapíšou kopie, každý zápis přepisuje a záznam se
+aktualizuje až nakonec a jmenuje jen kopie, které existují. Běh bez `--force` u
+souboru, který má všechno, nečte nic, takže opakovaný běh přes padesát tisíc
+souborů je levný. Soubory, jejichž disk selhal — bucket, který nestihl odpovědět —
+se spočítají, příkaz skončí chybou, aby si toho plánovač všiml, a tentýž příkaz
+je napodruhé dokončí. `--queue` místo toho předá každý soubor frontě; tam selhávající
+disk job uvolní a zkusí znovu (tři pokusy, třicet vteřin od sebe), než to vzdá
+stejně tiše jako nahrávání.
+
+```bash
+php artisan wire-module-media:thumbnails --queue                  # jeden job na soubor, v jeho vlastním tenantovi
+```
+
+### Na S3 a každém jiném disku
+
+Kopie vznikají stejně na každém disku Flysystemu. Originál se přečte streamem
+disku do dočasného souboru, tam se zmenší a každá kopie se zapíše zpátky přes
+disk — s typem obsahu `image/webp`, protože bucket nic neodhadne, a s viditelností
+originálu, protože náhled neveřejného souboru je stejně neveřejný jako soubor.
+Nic se disku neptá na lokální cestu; lokální disk se čte na místě jen proto, že
+jeho adaptér je jediný případ, kdy je cesta zaručeně soubor. Dočasný adresář se
+smaže, ať práce uspěje, nebo vyhodí výjimku.
+
+```php
+'thumbnails' => [
+    'visibility' => null,   // [tl! focus] null: podle originálu; 'public' nebo 'private' ji vynutí
+],
+```
+
+Bucket s vypnutými ACL neumí říct, jakou viditelnost originál má, a pak každá
+kopie dostane výchozí hodnotu disku.
+
+Stejně se čtou i fakta o nahraném souboru. Nové nahrání se zahashuje a změří z
+vlastního dočasného souboru — tytéž bajty, bez cesty do bucketu a zpátky — a
+soubor, který uložila stránka pro vytvoření, se přečte streamem, takže detekce
+duplicit, uložené rozměry i průměrná barva fungují na S3 přesně jako na `public`.
+
+### Responzivní šířky
+
+Pojmenované velikosti obsluhují vlastní obrazovky knihovny, které přesně vědí, jak
+velký obrázek kreslí. Vaše vlastní stránka to často neví: hero, které na telefonu
+zabere celou šířku okna a na desktopu polovinu. Pro takový případ umí knihovna
+vyrobit **šířky** a nabídnout je jako `srcset` v šířkových deskriptorech, ze
+kterých prohlížeč vybírá podle `sizes`, které mu dáte:
+
+```php
+'thumbnails' => [
+    'responsive' => [
+        'widths' => [320, 640, 960, 1280, 1920], // [tl! focus:start]
+        'conversions' => [
+            'preview' => [480, 960, 1440],       // tahle velikost nabízí vlastní seznam
+        ],                                       // [tl! focus:end]
+    ],
+],
+```
+
+`widths` (`WIRE_MEDIA_WIDTHS`, oddělené čárkou) se vyrobí z každého obrázku;
+`conversions` dá jedné pojmenované velikosti vlastní seznam, který
+`$media->widthSrcset('preview')` nabídne místo globálního. Každá šířka se vyrobí
+jednou, ať ji jmenuje kterýkoli seznam.
+
+**Nikdy se nezvětšuje.** Šířka, kterou obrázek nemá, se ořízne na jeho vlastní:
+obrázek široký 1000 pixelů, po kterém se chce `[640, 1280, 1920]`, se vyrobí v 640
+a 1000, takže největší obrazovka pořád dostane každý pixel, který existuje, a
+žádný se nevymýšlí. Deskriptor je skutečná šířka kopie — obrázek na výšku se
+zmenšuje podle šířky, ne podle nejdelší hrany.
+
+**Ve výchozím stavu prázdné a celé volitelné.** Bez šířek se nevyrobí nic,
+`widthSrcset()` odpoví `null` a každý `srcset`, který knihovna vykreslí, zůstane
+`1x`/`2x` jako vždy. Zapnutí potřebuje migraci, která přidá sloupec
+`responsive_variants`, a pak doplnění pro soubory, které už v knihovně jsou:
+
+```bash
+php artisan migrate
+php artisan wire-module-media:thumbnails --widths             # [tl! focus]
+```
+
+`--widths` doplní chybějící šířky a pojmenované velikosti nechá být; obyčejný běh
+je doplní taky. Odeberte šířku ze seznamu a `--force` smaže její kopie, jakmile je
+záznam přestane jmenovat.
+
+```blade
+<img
+    src="{{ $media->previewUrl('preview') }}"
+    srcset="{{ $media->widthSrcset('preview') }}"
+    sizes="(min-width: 1024px) 50vw, 100vw"
+    width="{{ $media->width }}"
+    height="{{ $media->height }}"
+    alt="{{ $media->altText() }}"
+    loading="lazy"
+>
+```
+
+Image entry, image column i `<x-wire::file-thumb>` berou stejnou dvojici fluentně
+a šířkovému srcsetu dají `sizes` z `wire-core.images.sizes` (`100vw`), když žádné
+neurčíte — viz [ImageColumn](../table/columns/image.md#responzivni-obrazky) a
+[ImageEntry](../core/infolists/entries.md#imageentry). Používá to i vlastní
+stránka souboru: její náhled nabízí šířky se `sizes="240px"`. Na neveřejném disku
+jde každá šířka přes routu jako `?variant=640w`, nebo přes [podepsanou
+adresu](#podepsane-adresy), kde jsou zapnuté.
+
+| Metoda | Odpovídá |
+| --- | --- |
+| `widthSrcset(?string $size = null)` | `… 320w, … 640w, …` z vyrobených šířek, nebo `null` |
+| `srcset(string $size)` | `… 1x, … 2x` — pojmenovaná velikost a ta o stupeň větší, jako dřív |
+| `previewUrl(?string $size = null)` | jedna pojmenovaná velikost, nebo `640w` pro jednu šířku |
+
 ### Když nechcete GD
 
 GD je navázané ve výchozím stavu, protože ho většina PHP buildů má. Aplikace s
@@ -460,11 +623,10 @@ v canvasu v prohlížeči — stejným kódem, kterým souborové pole zmenšuje
 z mobilu, rozšířeným o rotaci, volný ořez a stupňovité zmenšování. Ne druhou
 kopií.
 
-**V prohlížeči, a je to rozhodnutí.** Serverový editor by zdědil jediné omezení
-generátoru náhledů: `MakeThumbnail` to na disku, ze kterého neumí přečíst lokální
-soubor, vzdává — takže stejně postavený editor by na S3 tiše neexistoval, což je
-konfigurace, na které velká knihovna nejspíš běží. Prohlížeč čte URL a tu má
-každý disk.
+**V prohlížeči, a je to rozhodnutí.** Serverový editor by kvůli každé úpravě
+stahoval originál a nahrával každý její náhled — na S3, konfiguraci, na které
+velká knihovna nejspíš běží, jeden round trip na kliknutí. Prohlížeč přečte URL
+jednou a tu má každý disk.
 
 Uložení má **dva výsledky a dvě tlačítka**, nikdy ne checkbox, který mění, co
 dělá jedno tlačítko:
@@ -671,9 +833,9 @@ knihovně, ale ne za hranou policy: vrátit záznam, na který uživatel nemá `
 by mu v odpověď na nahrání stejných bajtů prozradilo jeho klíč, jméno i URL.
 Kopie, kterou vidět nesmí, se stane novým záznamem jeho vlastním.
 
-Kontrolní součty se počítají jen na discích, za kterými jsou skutečné soubory. Z
-S3 se soubor kvůli hashi nestahuje zpátky — detekce duplicit je pohodlí, a
-pohodlí, které stahuje každé nahrání dvakrát, pohodlí není.
+Kontrolní součty se počítají na každém disku. Nové nahrání se zahashuje z
+vlastního dočasného souboru, takže S3 nestojí nic navíc; soubor, který už uložila
+stránka pro vytvoření, se jednou přečte zpátky streamem disku.
 
 ## Co dostanete
 

@@ -50,6 +50,14 @@ palette find the area without being told.
   file only to a `HasTenants` member of its tenant (else 404); `HasMedia` skips keys the tenant cannot see; the
   `thumbnails`/`usage` commands run per tenant (`--tenant=`). Never query media with `withoutGlobalScopes()` to
   "fix" an empty library — enter the tenant (`Tenancy::runAs()`), or backfill rows that have no tenant.
+- **Media copies work on any disk, S3 included**: originals are read through the disk's stream, resized in a temp file
+  and written back with `image/webp` and the original's visibility (`thumbnails.visibility` overrides). Never call
+  `Storage::path()` on a media disk. Width srcsets are opt-in: `thumbnails.responsive.widths` (`WIRE_MEDIA_WIDTHS`) /
+  `.conversions` (per size), capped to the original — never upscaled — then `php artisan migrate` and
+  `wire-module-media:thumbnails --widths`. Render `$media->widthSrcset(?size)` with a `sizes` (`->srcset()` /
+  `->sizes()` on `ImageEntry`/`ImageColumn`, `sizes=` on `<x-wire::file-thumb>`, default `wire-core.images.sizes`);
+  `srcset($size)` stays `1x`/`2x`. `wire-module-media.urls.temporary` signs disk URLs only for the current tenant's
+  file past the policy, else the route. The backfill is retry-safe (`--force` regenerates, `--queue` dispatches).
 - **Fortify owns the security, `wire-module-auth` owns the screens.** Anything Fortify has an answer for
   stays Fortify's. One-time codes are the only authentication this stack owns: four switches under
   `wire-module-auth.codes`, all off by default, each routed by the `auth-codes` group only while on.

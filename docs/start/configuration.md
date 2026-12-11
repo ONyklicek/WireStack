@@ -55,6 +55,7 @@ you, so the lines above are for an application setting one up by hand.
 | `WIRE_AUTH_CODE_VERIFY_EMAIL` | `false` | Confirming an address by code |
 | `WIRE_AUTH_CODE_RESET_PASSWORD` | `false` | A reset mail that carries a code, not a link |
 | `WIRE_USERS_PASSKEYS` | `auto` | The passkey card on the profile page |
+| `WIRE_IMAGE_SIZES` | `100vw` | The `sizes` an image with a width `srcset` gets when its surface names none |
 
 ## JavaScript Assets
 
@@ -396,6 +397,21 @@ tour may override the number with `->postpone(int $times)`.
 
 A tour's panel docks to the bottom of the screen below the `mobile.breakpoint`
 above. See [Tour → Remembering](../core/tours.md#remembering).
+
+### Responsive Images
+
+```php
+'images' => [
+    'sizes' => env('WIRE_IMAGE_SIZES', '100vw'),
+],
+```
+
+An image whose `srcset` lists widths (`… 640w, … 1280w`) is chosen by how wide
+it is drawn, which the browser reads from `sizes`. This is the value the image
+entry, the image column and `<x-wire::file-thumb>` give it when the surface
+named none; `->sizes()` or `sizes=` wins. A density srcset (`… 1x, … 2x`) never
+gets one — the screen chooses it. See
+[ImageColumn → Responsive Images](../table/columns/image.md#responsive-images).
 
 ## Forms
 
