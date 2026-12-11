@@ -68,6 +68,7 @@ parameters:
         - { identifier: trait.unused, path: packages/table/src/Concerns/CanGroupRecords.php }
         - { identifier: trait.unused, path: packages/table/src/Concerns/InteractsWithTableActions.php }
         - { identifier: trait.unused, path: packages/table/src/Concerns/InteractsWithTableModals.php }
+        - { identifier: trait.unused, path: packages/table/src/Concerns/InteractsWithScopedActionAnswers.php }
         - { identifier: trait.unused, path: packages/table/src/Concerns/CanSelectRecords.php }
         - { identifier: trait.unused, path: packages/table/src/Concerns/InteractsWithQueryBuilderFilters.php }
         - { identifier: trait.unused, path: packages/table/src/Concerns/InteractsWithColumnLayout.php }

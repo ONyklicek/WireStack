@@ -1343,7 +1343,8 @@ class TablePreview extends Component
 
     /**
      * `rowPartials()` beyond the cell: a selection tick on a table with totals
-     * answers with the footer alone. Ten lines a page out of forty, so "every
+     * answers with the footer alone, and a row action, a row's modal and a bulk
+     * action with the rows they acted on. Ten lines a page out of forty, so "every
      * line the filter matches" reaches past the page, with a summed amount whose
      * scope toggle grows a "selection" option at the first tick, and cards for
      * the narrow width so both footers are in the page.
@@ -1363,11 +1364,26 @@ class TablePreview extends Component
                 TextColumn::make('status')->label('Status'),
                 BooleanColumn::make('approved')->label('Approved'),
             ])
+            ->actions([
+                Action::make('bump')->label('Add 10')->icon('plus')
+                    ->action(fn (GridLine $record) => $record->increment('amount', 10)),
+                Action::make('rename')->label('Rename')->icon('outline:pencil')
+                    ->form(fn () => [TextInput::make('name')->label('Name')->required()])
+                    ->action(fn (GridLine $record, array $data) => $record->update(['name' => $data['name']])),
+                Action::make('remove')->label('Delete')->icon('outline:trash')->color('danger')
+                    ->action(fn (GridLine $record) => $record->delete()),
+            ])
             ->bulkActions([
                 BulkAction::make('approve')
                     ->label('Approve')
                     ->icon('outline:check')
                     ->action(fn ($records) => GridLine::query()->whereKey($records->modelKeys())->update(['approved' => true])),
+                BulkAction::make('pay')
+                    ->label('Mark paid')
+                    ->icon('outline:banknotes')
+                    ->requiresConfirmation()
+                    ->deselectRecordsAfterCompletion()
+                    ->action(fn ($records) => GridLine::query()->whereKey($records->modelKeys())->increment('amount', 1)),
             ])
             ->defaultSort('id', 'asc')
             ->paginated()

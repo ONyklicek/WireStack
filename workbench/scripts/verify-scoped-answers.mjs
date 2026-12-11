@@ -18,6 +18,12 @@ import { openPage, checker } from './lib/cdp.mjs';
  *   - the footer the answers left is the footer a full render of the same
  *     state draws.
  *
+ * And an action: a row's button, a row's modal and a bulk action — one with a
+ * confirmation that clears the selection — each answer with the rows they
+ * acted on, the totals and (for a modal) the modal, and a delete, which moves
+ * the page, with the data region as without the flag. The rows and the footer
+ * they leave are the ones a full render draws.
+ *
  * Usage:
  *   vendor/bin/testbench serve --host=127.0.0.1 --port=8085   # in background
  *   node workbench/scripts/verify-scoped-answers.mjs
@@ -49,6 +55,7 @@ const preload = `
           updates,
           hasHtml: components.some((c) => c?.effects?.html !== undefined),
           islands: components.reduce((n, c) => n + (c?.effects?.islandFragments ?? []).length, 0),
+          islandNames: components.flatMap((c) => (c?.effects?.islandFragments ?? []).map((f) => (f.match(/name=([^|]+)[|]/) ?? [])[1])),
           names: Object.keys(Object.assign({}, ...components.map((c) => c?.effects?.wirePartials ?? {}))),
           bytes: JSON.stringify(body).length,
         });
@@ -241,6 +248,105 @@ try {
   check('a search riding with a tick renders the page', search?.hasHtml === true, JSON.stringify(r));
   check('…which shows the one line', JSON.stringify(await eval_(`Array.from(document.querySelectorAll('tbody tr[data-row-key]')).map((t) => t.dataset.rowKey)`)) === '["5"]',
     JSON.stringify(await eval_(`Array.from(document.querySelectorAll('tbody tr[data-row-key]')).map((t) => t.dataset.rowKey)`)));
+
+  // ── Actions: the rows they acted on ─────────────────────────────────
+  // A clean slate: no search, nothing selected, the totals over every line.
+  before = await sent();
+  await eval_(`$wireTable().$set('tableState.search', '')`);
+  await settle(before);
+  before = await sent();
+  await eval_(`document.querySelector('[data-testid=table-deselect]').click()`);
+  await settle(before);
+  before = await sent();
+  await eval_(`$summary().querySelector('[data-testid=summary-scope-query]').click()`);
+  await settle(before);
+  await waitFor(`document.querySelectorAll('tbody tr[data-row-key]').length === 10`, { timeout: 15000 });
+
+  const amountOf = (key) => eval_(`Number(document.querySelector('tbody tr[data-row-key="${key}"]')?.children[3]?.textContent.trim())`);
+  const actionAnswer = (r, rows, islands = []) => r.length === 1 && ! r[0].hasHtml
+    && JSON.stringify(r[0].names.filter((n) => n.startsWith('row-')).sort()) === JSON.stringify(rows)
+    && r[0].names.includes('summary')
+    && JSON.stringify(r[0].islandNames) === JSON.stringify(islands);
+  const totalBefore = await eval_('$total()');
+
+  // A row action.
+  before = await sent();
+  await eval_('window.__lw.responses = []');
+  await eval_(`document.querySelector('tbody tr[data-row-key="2"] [data-testid=action-bump]').click()`);
+  await settle(before);
+  r = await answers();
+  check('a row action answers with its row and the totals', actionAnswer(r, ['row-2']), JSON.stringify(r));
+  check('…the row shows the new amount', (await amountOf('2')) === 30, String(await amountOf('2')));
+  check('…and the footer the new total', (await eval_('$total()')) === totalBefore + 10, String(await eval_('$total()')));
+  console.log(`  a row action answered in ${r[0]?.bytes} B`);
+
+  // A row's modal: opened as its own island, submitted as the row and the modal.
+  before = await sent();
+  await eval_(`document.querySelector('tbody tr[data-row-key="3"] [data-testid=action-rename]').click()`);
+  await settle(before);
+  await waitFor(`!! document.querySelector('[data-testid=modal-submit]') && document.querySelector('[data-testid=modal-submit]').offsetParent !== null`, { timeout: 15000 });
+  await eval_(`(() => { const i = Array.from(document.querySelectorAll('input')).find((el) => (el.getAttribute('wire:model') ?? '').endsWith('data.name')); i.value = 'Renamed three'; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+  before = await sent();
+  await eval_('window.__lw.responses = []');
+  await eval_(`document.querySelector('[data-testid=modal-submit]').click()`);
+  await settle(before);
+  r = await answers();
+  check('a modal submit answers with its row, the totals and the modal', actionAnswer(r, ['row-3'], ['action-modals']), JSON.stringify(r));
+  check('…the row shows the new name', await eval_(`document.querySelector('tbody tr[data-row-key="3"]').textContent.includes('Renamed three')`));
+  await waitFor(`! document.querySelector('[data-testid=modal-submit]') || document.querySelector('[data-testid=modal-submit]').offsetParent === null`, { timeout: 15000 });
+  check('…and the modal closed', true);
+  console.log(`  a modal submit answered in ${r[0]?.bytes} B`);
+
+  // A bulk action over two ticked rows.
+  before = await sent();
+  await eval_(`$tick('4'); $tick('5')`);
+  await settle(before);
+  before = await sent();
+  await eval_('window.__lw.responses = []');
+  await eval_(`document.querySelector('[data-testid=bulk-action-approve]').click()`);
+  await settle(before);
+  r = await answers();
+  check('a bulk action answers with the selected rows and the totals', actionAnswer(r, ['row-4', 'row-5']), JSON.stringify(r));
+  console.log(`  a bulk action answered in ${r[0]?.bytes} B`);
+
+  check('…which it cleared, as a bulk action does by default', ! (await eval_('$barShown()')));
+
+  // A confirmed bulk action, over the same two rows ticked again.
+  before = await sent();
+  await eval_(`$tick('4'); $tick('5')`);
+  await settle(before);
+  before = await sent();
+  await eval_(`document.querySelector('[data-testid=bulk-action-pay]').click()`);
+  await settle(before);
+  await waitFor(`!! document.querySelector('[data-testid=confirmation-confirm]') && document.querySelector('[data-testid=confirmation-confirm]').offsetParent !== null`, { timeout: 15000 });
+  before = await sent();
+  await eval_('window.__lw.responses = []');
+  await eval_(`document.querySelector('[data-testid=confirmation-confirm]').click()`);
+  await settle(before);
+  r = await answers();
+  check('a confirmed bulk action answers with the rows, the totals and the modal', actionAnswer(r, ['row-4', 'row-5'], ['action-modals']), JSON.stringify(r));
+  check('…the selection it cleared took the bulk bar away', ! (await eval_('$barShown()')));
+  check('…and the rows show the new amounts', (await amountOf('4')) === 41 && (await amountOf('5')) === 51, `${await amountOf('4')} ${await amountOf('5')}`);
+
+  // A delete moves the page: the region is the answer, as without the flag.
+  before = await sent();
+  await eval_('window.__lw.responses = []');
+  await eval_(`document.querySelector('tbody tr[data-row-key="6"] [data-testid=action-remove]').click()`);
+  await settle(before);
+  r = await answers();
+  check('a delete answers with the data region', r.length === 1 && (r[0].hasHtml || r[0].islands > 0) && ! r[0].names.length, JSON.stringify(r));
+  check('…the row left and the next one came up', JSON.stringify(await eval_(`Array.from(document.querySelectorAll('tbody tr[data-row-key]')).map((t) => t.dataset.rowKey)`)) === '["1","2","3","4","5","7","8","9","10","11"]',
+    JSON.stringify(await eval_(`Array.from(document.querySelectorAll('tbody tr[data-row-key]')).map((t) => t.dataset.rowKey)`)));
+
+  // Everything the actions left is what a full render draws.
+  const rowsAndFooter = `$norm(document.querySelector('tbody')) + $norm($summary())`;
+  const liveTable = await eval_(rowsAndFooter);
+  before = await sent();
+  await eval_('$wireTable().$refresh()');
+  await settle(before);
+  const fullTable = await eval_(rowsAndFooter);
+  check('the rows and the footer the actions left are what a full render draws', liveTable === fullTable, firstDifference(liveTable, fullTable));
+  await shot('02-after-actions');
 } catch (err) {
   check('driver ran to completion', false, err?.stack ?? String(err));
 } finally {

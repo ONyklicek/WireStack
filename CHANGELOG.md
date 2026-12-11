@@ -26,6 +26,15 @@ All notable changes to the Wire ecosystem will be documented in this file.
   data region a table without the flag still sends. What a save shows with the flag on is now set out case
   by case in the table docs (Row Partials, "What you trade").
 
+- **With `rowPartials()` on, a row action, a row's modal and a bulk action answer with the rows they acted
+  on.** Each answered with the whole table, to move a row or two. Now the answer is those rows, their cards,
+  their groups' subtotals and the totals — and the modal, when the action closed one: on a 500-row page of a
+  60,000-record table a row's modal submit went from 2.1 s and 21 MB to 251 ms and 52 kB. The
+  page is read before the action and after it, and anything else moving — a row created, deleted,
+  re-sorted or regrouped, a changed total or page, a filter, the search or a page property the action
+  set — keeps the full render, as does a header action, a halt and a table whose filters count their
+  options. What each case shows is in the table docs (Row Partials, "With actions").
+
 - **A paginated table with totals reads its row count and its totals in one query.** The paginator's
   `COUNT(*)` and the footer's `SUM`/`AVG`/… batch are passes over the same filtered rows, and ran as two
   statements on every render — three when "every matching row" was selected. They now run as one, and the

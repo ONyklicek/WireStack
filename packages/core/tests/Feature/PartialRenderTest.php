@@ -141,6 +141,12 @@ class PrtScopedHost extends Component
 
     public function writeBlind(): void {}
 
+    public function writeAndCoverAll(): void
+    {
+        $this->renderPartial('row-1', fn (): string => '<tr wire:partial="row-1"><td>1</td></tr>');
+        $this->coverUpdatesWithPartials();
+    }
+
     public function render(): string
     {
         $this->renders++;
@@ -251,3 +257,16 @@ class PrtSelfSkippingHost extends Component
         return '<div>x</div>';
     }
 }
+
+it('covers every update when the component names no path', function () {
+    $effects = prtRequest(PrtScopedHost::class, ['search' => 'x'], ['writeAndCoverAll']);
+
+    expect($effects)->not->toHaveKey('html')
+        ->and(array_keys($effects['wirePartials'] ?? []))->toBe(['row-1']);
+});
+
+it('renders the view when an update came with a partial and no path was named', function () {
+    $effects = prtRequest(PrtScopedHost::class, ['search' => 'x'], ['writeOne']);
+
+    expect($effects)->toHaveKey('html');
+});

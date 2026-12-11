@@ -140,6 +140,7 @@ trait WithTable
     use InteractsWithPartials;
     use InteractsWithQueryBuilderFilters;
     use InteractsWithRepeaters;
+    use InteractsWithScopedActionAnswers;
     use InteractsWithSelectCreation;
     use InteractsWithTableModals;
     use InteractsWithWizards;

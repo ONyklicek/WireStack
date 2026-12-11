@@ -41,6 +41,18 @@ trait InteractsWithTableModals
      */
     public function executeBulkAction(string $actionName, bool $confirmed = false)
     {
+        // With row partials, answered with the selected rows when nothing else moved.
+        return $this->runScopedAction(
+            fn () => $this->runBulkAction($actionName),
+            fn (array $page): array => $this->selectedKeysOn($page),
+        );
+    }
+
+    /**
+     * @return Response|null
+     */
+    private function runBulkAction(string $actionName)
+    {
         $action = $this->findBulkAction($actionName);
 
         if (! $action || ! $action->canExecute()) {
@@ -71,6 +83,38 @@ trait InteractsWithTableModals
      * @return Response|null
      */
     public function submitActionModal()
+    {
+        // With row partials, a row's or a selection's modal is answered with
+        // those rows and the modal when nothing else moved. A header action
+        // names no rows.
+        return $this->runScopedAction(
+            fn () => $this->runSubmitActionModal(),
+            fn (array $page): ?array => match (true) {
+                (bool) $this->getMountedActionState('isHeaderAction') => null,
+                (bool) $this->getMountedActionState('isBulk') => $this->selectedKeysOn($page),
+                default => [(string) $this->getMountedActionState('recordKey')],
+            },
+        );
+    }
+
+    /**
+     * The keys of a page's records that are selected.
+     *
+     * @param  array<array-key, mixed>  $page
+     * @return array<int, string>
+     */
+    private function selectedKeysOn(array $page): array
+    {
+        return array_values(array_filter(
+            array_map('strval', array_keys($page)),
+            fn (string $key): bool => $this->isRecordSelected($key),
+        ));
+    }
+
+    /**
+     * @return Response|null
+     */
+    private function runSubmitActionModal()
     {
         $isHeaderAction = (bool) $this->getMountedActionState('isHeaderAction');
         $isBulkAction = (bool) $this->getMountedActionState('isBulk');

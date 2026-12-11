@@ -683,6 +683,28 @@ zaškrtnutí **2,4 s a 21 MB** jako plný render a **136 ms a 13 kB** jako pati�
 | zaškrtnutí, které jede v jednom požadavku s hledáním, filtrem, řazením nebo změnou stránky | plný render, jako bez přepínače |
 | tabulka bez souhrnů | nic, co server kreslí, na výběru nezávisí; požadavek nenese žádné zaškrtnutí, na které by se odpovídalo |
 
+#### S akcemi
+
+Akce řádku, modal řádku i hromadná akce odpoví stejně: **řádky, na kterých
+pracovaly** — a jejich karty, mezisoučty jejich skupin a součty — místo celé
+tabulky, a modalem, pokud nějaký zavřely.
+
+Na téže 500řádkové stránce stojí odeslání modalu řádku **2,1 s a 21 MB** jako
+plný render a **251 ms a 52 kB** jako řádek, součty a modal.
+
+Stránka se přečte před akcí a znovu po ní a řádky jsou odpovědí jen tehdy, když
+se na stránce nic jiného nepohnulo:
+
+| po akci | s řádkovými partials |
+|---|---|
+| akce řádku, odeslaný modal řádku | ten řádek, jeho karta, mezisoučet jeho skupiny, součty — a zavřený modal |
+| hromadná akce, potvrzená i nepotvrzená | vybrané řádky na této stránce a co pohnou; řádky mimo stránku se projeví v součtech |
+| řádek vytvořený, smazaný, posunutý pod řazením nebo do jiné skupiny; změnil se celkový počet nebo stránka | plný render — nebo datová oblast, když na ni tlačítko mířilo — jako bez přepínače |
+| akce změnila filtr, hledání, řazení nebo vlastnost stránky | plný render |
+| akce hlavičky | plný render: nejmenuje žádné řádky |
+| tabulka, jejíž filtry počítají své volby | plný render: počty leží mimo všechny řádky |
+| jiný řádek, který změnil listener nebo observer | ukáže se při příštím plném renderu |
+
 #### Příklad
 
 ```php

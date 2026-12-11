@@ -83,8 +83,12 @@ final class PartialEquivalence
 
         if (isset($this->effects['html'])) {
             $this->page = $this->effects['html'];
-        } elseif (isset($this->effects['wirePartials'])) {
-            $this->page = self::apply($this->page, $this->effects['wirePartials']);
+        } else {
+            $this->page = self::applyIslands($this->page, $this->effects['islandFragments'] ?? []);
+
+            if (isset($this->effects['wirePartials'])) {
+                $this->page = self::apply($this->page, $this->effects['wirePartials']);
+            }
         }
 
         return $this;
@@ -119,6 +123,38 @@ final class PartialEquivalence
         Assert::assertSame(self::normalise($this->fullRender()), self::normalise($this->page));
 
         return $this;
+    }
+
+    /** @return list<string> The islands the last answer sent, by name. */
+    public function islandNames(): array
+    {
+        return array_values(array_map(
+            fn (string $fragment): string => preg_match('/FRAGMENT:[^\]]*name=([^|\]]+)/', $fragment, $m) ? $m[1] : '',
+            $this->effects['islandFragments'] ?? [],
+        ));
+    }
+
+    /**
+     * Put each island fragment's content between its markers in the page, the
+     * way Livewire's island morph does.
+     *
+     * @param  array<int, string>  $fragments
+     */
+    public static function applyIslands(string $page, array $fragments): string
+    {
+        foreach ($fragments as $fragment) {
+            Assert::assertMatchesRegularExpression('/^<!--\[if FRAGMENT:[^\]]*name=([^|\]]+)\|token=([^|\]]+)/', $fragment);
+            preg_match('/^<!--\[if FRAGMENT:[^\]]*name=([^|\]]+)\|token=([^|\]]+)[^\]]*\]><!\[endif\]-->(.*)<!--\[if ENDFRAGMENT:[^\]]*\]><!\[endif\]-->$/s', $fragment, $m);
+            [, $name, $token, $content] = $m;
+
+            $island = '/(<!--\[if FRAGMENT:[^\]]*name='.preg_quote($name, '/').'\|token='.preg_quote($token, '/').'[^\]]*\]><!\[endif\]-->)(.*?)(<!--\[if ENDFRAGMENT:[^\]]*name='.preg_quote($name, '/').'\|token='.preg_quote($token, '/').'[^\]]*\]><!\[endif\]-->)/s';
+
+            Assert::assertMatchesRegularExpression($island, $page, "the page holds the island {$name}");
+
+            $page = (string) preg_replace_callback($island, fn (array $parts): string => $parts[1].$content.$parts[3], $page, 1);
+        }
+
+        return $page;
     }
 
     /**

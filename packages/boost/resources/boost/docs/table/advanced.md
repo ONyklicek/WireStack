@@ -684,6 +684,28 @@ costs **2.4 s and 21 MB** as a full render, and **136 ms and 13 kB** as the foot
 | a tick that rides in one request with a search, a filter, a sort or a page change | the full render, as without the flag |
 | a table without summaries | nothing the server draws depends on the selection; the request carries no tick to answer |
 
+#### With actions
+
+A row action, a row's modal and a bulk action answer the same way: with **the
+rows they acted on** — and their cards, their groups' subtotals and the totals —
+instead of the table, and with the modal when they closed one.
+
+On the same 500-row page, submitting a row's modal costs **2.1 s and 21 MB** as a
+full render and **251 ms and 52 kB** as the row, the totals and the modal.
+
+The page is read before the action runs and again after it, and the rows are
+the answer only while nothing else on the page moved:
+
+| after an action | with row partials |
+|---|---|
+| a row action, a row's modal submitted | that row, its card, its group's subtotal, the totals — and the modal, closed |
+| a bulk action, confirmed or not | the selected rows on this page and what they move; the rows beyond the page show through the totals |
+| a row created, deleted, moved under the sort or into another group; the total or the page changed | the full render — or the data region, when the button aimed there — as without the flag |
+| the action changed a filter, the search, the sort or a property of the page | the full render |
+| a header action | the full render: it names no rows |
+| a table whose filters count their options | the full render: the counts sit outside every row |
+| another row a listener or an observer changed | shown on the next full render |
+
 #### Example
 
 ```php
