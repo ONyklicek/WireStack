@@ -93,8 +93,10 @@ function rssAggregates(Closure $run): array
     $statements = [];
     DB::listen(function ($query) use (&$statements) {
         if (str_contains(strtolower($query->sql), 'count(') || str_contains($query->sql, 'SUM(')) {
-            // MySQL and MariaDB quote with backticks, the rest with double quotes.
-            $statements[] = str_replace('`', '"', $query->sql);
+            // Read without identifier quotes: MySQL and MariaDB quote with
+            // backticks, the rest with double quotes, and Laravel 12 leaves the
+            // alias bare.
+            $statements[] = str_replace(['`', '"'], '', $query->sql);
         }
     });
 
@@ -109,7 +111,7 @@ it('reads the COUNT and the totals of a render in one statement', function () {
         ->assertSee('of')
         ->assertSee('12'));
 
-    $counts = array_filter($statements, fn (string $sql): bool => str_contains($sql, 'count(*) as "aggregate"'));
+    $counts = array_filter($statements, fn (string $sql): bool => str_contains($sql, 'count(*) as aggregate'));
     $folded = array_filter($statements, fn (string $sql): bool => str_contains($sql, 'COUNT(*) as wt_rows') && str_contains($sql, 'SUM('));
 
     expect($counts)->toBe([])
@@ -136,7 +138,7 @@ it('answers every matching row from the count the render read', function () {
         $component->instance()->getSelectedRecordsCount();
     });
 
-    expect(array_filter($statements, fn (string $sql): bool => str_contains($sql, 'count(*) as "aggregate"')))->toBe([])
+    expect(array_filter($statements, fn (string $sql): bool => str_contains($sql, 'count(*) as aggregate')))->toBe([])
         ->and($component->instance()->getSelectedRecordsCount())->toBe(12);
 });
 
@@ -174,14 +176,14 @@ it('counts a grouped query the way the paginator always has', function () {
     // GROUP BY makes COUNT(*) beside the totals the number of groups' rows, not
     // the number of rows: the paginator counts on its own, the totals run apart.
     expect(array_filter($statements, fn (string $sql): bool => str_contains($sql, 'wt_rows')))->toBe([])
-        ->and(array_filter($statements, fn (string $sql): bool => str_contains($sql, 'count(*) as "aggregate"')))->not->toBe([]);
+        ->and(array_filter($statements, fn (string $sql): bool => str_contains($sql, 'count(*) as aggregate')))->not->toBe([]);
 });
 
 it('reads no totals with the count of a table that shows none', function () {
     $statements = rssAggregates(fn () => Livewire::test(RssHost::class, ['summaries' => false]));
 
     expect(array_filter($statements, fn (string $sql): bool => str_contains($sql, 'wt_rows')))->toBe([])
-        ->and(array_filter($statements, fn (string $sql): bool => str_contains($sql, 'count(*) as "aggregate"')))->toHaveCount(1);
+        ->and(array_filter($statements, fn (string $sql): bool => str_contains($sql, 'count(*) as aggregate')))->toHaveCount(1);
 });
 
 it('leaves the totals out of a count nothing draws', function () {
@@ -196,7 +198,7 @@ it('leaves the totals out of a count nothing draws', function () {
     $statements = rssAggregates(fn () => $host->getTableRecords());
 
     expect($statements)->toHaveCount(1)
-        ->and($statements[0])->toContain('count(*) as "aggregate"');
+        ->and($statements[0])->toContain('count(*) as aggregate');
 });
 
 it('forgets what it read when the query changes', function () {
