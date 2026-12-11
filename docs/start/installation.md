@@ -347,6 +347,7 @@ Two generators and three maintenance commands come with them:
 | `wire-core:notifications-prune` | The same for stored notifications |
 | `wire-module-media:thumbnails` | (Re)generate conversions for library files ([Media](../modules/media.md)) |
 | `wire-module-media:usage` | Recompute where each file is used |
+| `wire-module-media:assign-tenant` | Give files and folders from before tenancy a tenant ([Media → Tenancy](../modules/media.md#tenancy)) |
 | `wire-boost:update` | Refresh the AI guidelines after an upgrade |
 | `wire-boost:mcp` | Run the MCP server ([Boost](../boost/mcp-tools.md)) |
 

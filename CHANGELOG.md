@@ -22,7 +22,22 @@ All notable changes to the Wire ecosystem will be documented in this file.
     `wire-core.tenancy.column`, typed after the tenant model's key) to `wire_media` and `wire_media_folders`, and
     makes a folder path unique per tenant. Publish it (`vendor:publish --tag=wire-module-media-migrations`) and
     migrate; files already in the library have no tenant
-    and stay hidden from every company until assigned one (`Media::acrossAllTenants()->whereNull('tenant_id')->update(…)`).
+    and stay hidden from every company until assigned one: run `php artisan wire-module-media:assign-tenant`
+    (`--dry-run` first to see the plan).
+  - **`wire-module-media:assign-tenant`** gives those rows a tenant. A file goes to the tenant of the records it is
+    attached to (`wire_mediables`, each owner's tenant column) when they all belong to one; `--tenant=<key>` takes
+    the rest, or every row in a library nothing is attached in. A file used by records of several tenants is never
+    assigned: it is listed with the tenants using it and what to do (a copy per tenant, or decide by hand). A folder
+    gets the tenant every file in its subtree has; an empty one follows its parent. Folders spanning tenants, under
+    another tenant's folder, or at a path the tenant already has (the per-tenant unique index) are reported, not
+    written. Idempotent, chunked, one transaction per chunk, leaves `updated_at` alone; refuses to run while tenancy
+    is off or the library is shared.
+  - **Outside a tenant zone** a scoped library said nothing and uploads failed with a 500 (`TenancyException` from
+    the attribution). The library screen, the picker and `MediaField` now show a translated notice — the library
+    belongs to a tenant, there is none on this page; open it in a tenant zone or set `WIRE_MEDIA_TENANCY=false` —
+    and an upload there (drop zone, picker, create page) is refused as a validation error under `file`
+    (`messages.no_tenant_upload`), the stored file deleted. New hook names `media-no-tenant`,
+    `media-field-no-tenant`; `MediaField::isMissingTenant()`. The file route is unchanged (404).
   - **Switch**: `wire-module-media.tenancy` (`WIRE_MEDIA_TENANCY`) — `auto` (default) scopes once the column is
     migrated, `true` always, `false` keeps one library shared by every tenant. Read only while tenancy is on: an
     application without tenancy reads no column, asks the schema nothing and behaves exactly as before.

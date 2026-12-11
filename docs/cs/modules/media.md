@@ -342,19 +342,58 @@ neptá schématu.
 `php artisan migrate`. Přidá do obou tabulek médií nullable `tenant_id` — pod jménem z
 `wire-core.tenancy.column` a typem klíče vašeho modelu tenanta — a cestu složky
 udělá unikátní v rámci firmy. Od té chvíle `auto` scopuje a soubory, které už
-v knihovně jsou a žádnou firmu nemají, jsou skryté před všemi firmami, dokud je
-nepřiřadíte — fail-safe, nikdy „vidí všichni“:
+v knihovně jsou a žádnou firmu nemají, jsou skryté před všemi firmami, dokud
+nějakou nedostanou — fail-safe, nikdy „vidí všichni“. Přidělí ji jeden příkaz:
 
-```php
-use NyonCode\WireModuleMedia\Models\Media;
-use NyonCode\WireModuleMedia\Models\MediaFolder;
-
-Media::acrossAllTenants()->whereNull('tenant_id')->update(['tenant_id' => $company->id]);
-MediaFolder::acrossAllTenants()->whereNull('tenant_id')->update(['tenant_id' => $company->id]);
+```bash
+php artisan wire-module-media:assign-tenant --dry-run        # plán jako tabulka; nic nezapíše
+php artisan wire-module-media:assign-tenant                  # jen podle použití
+php artisan wire-module-media:assign-tenant --tenant=acme    # a zbytek firmě acme (klíč nebo route key)
 ```
+
+- **Nejdřív rozhoduje použití.** Soubor připojený k záznamům — přes
+  `MediaField`, `HasMedia` nebo jako obrázek vložený do rich textu, tedy vazby,
+  které počítá [Kde je soubor použitý](#kde-je-soubor-pouzity) — jehož záznamy
+  patří všechny jedné firmě, dostane tuhle firmu, ať `--tenant` říká cokoli.
+  Firma záznamu je jeho sloupec tenanta, čtený přes scope `BelongsToTenant`
+  nebo přímo ze sloupce. Záznam modelu bez toho sloupce, záznam s prázdným
+  sloupcem a vazba na záznam, který už neexistuje, do toho nemluví.
+- **`--tenant` přidělí zbytek** — v knihovně, kde není nic připojené, všechny
+  řádky. Bez něj se tyhle řádky vypíšou a zůstanou, jak jsou.
+- **Soubor, který používají záznamy několika firem, se nepřidělí nikdy**, s
+  `--tenant` i bez něj: každá odpověď by ho skryla před záznamy té druhé firmy.
+  Každý se vypíše i s firmami, které ho používají. Dejte každé firmě vlastní
+  kopii — nahrajte soubor znovu v každé z nich a navažte na ni záznamy té
+  firmy — nebo rozhodněte sami:
+  `Media::acrossAllTenants()->whereKey($id)->update(['tenant_id' => …])`.
+- **Složka jde za svými soubory.** Firmu dostane, když ji mají všechny soubory
+  v ní a ve všech složkách pod ní, včetně toho, co přidělí tenhle běh. Složka se
+  soubory několika firem, nebo se souborem, který firmu ještě nemá, se vypíše a
+  zůstane. Prázdná složka jde za svým rodičem, v kořeni dostane `--tenant`.
+  Složka pod složkou jiné firmy a druhá složka na cestě, kterou firma už má —
+  unikátní index v rámci firmy — se vypíšou, místo aby na indexu spadly.
+
+Čtou se jen řádky bez firmy, takže druhý běh nezmění nic, co už udělal ten
+první. Čte po dávkách, každou dávku zapíše v jedné transakci, mimo scope, a
+`updated_at` — verzi v každé URL souboru — nechá být. Když je tenancy vypnutá
+nebo je knihovna sdílená, odmítne se spustit.
 
 Aplikace, jejíž knihovna má být sdílená, nastaví `WIRE_MEDIA_TENANCY=false`
 před migrací a nechá ji, jak byla.
+
+**Mimo zónu tenanta.** Knihovna oddělená po tenantech, otevřená tam, kde žádný
+tenant není aktuální — v admin zóně, když tenanti žijí ve vlastní zóně — nemá co
+ukázat ani kam uložit nový soubor. Obrazovka knihovny i picker to řeknou, místo
+aby vykreslily prázdnou knihovnu: knihovna patří tenantovi, na téhle stránce
+žádný není, a dvě cesty ven — otevřít ji v zóně tenanta, nebo nastavit
+`WIRE_MEDIA_TENANCY=false` pro jednu knihovnu sdílenou všemi tenanty.
+`MediaField` ukáže totéž upozornění místo svého tlačítka (`isMissingTenant()`).
+Nahrání tam — drop zóna, picker, stránka vytvoření — se odmítne stejně jako
+soubor nepovoleného typu, hláškou `wire-module-media::messages.no_tenant_upload`
+pod klíčem `file`, a soubor, který stránka vytvoření už uložila, se smaže; nikdy
+to není 500, kterou by vyhodilo přiřazení tenanta. Routa souborů se nemění: mimo
+firmu souboru odpoví 404. Upozornění nesou hook jména `media-no-tenant` a
+`media-field-no-tenant`.
 
 ## Náhledy
 
