@@ -497,7 +497,7 @@ nic nenastavila — a to je přesně ta aplikace, které výchozí hodnota škod
 
 | Místo | Dnes | Proč je to past |
 |---|---|---|
-| `wire-panels.routes.middleware` | `['web', 'auth']` | do panelu vejde **každý** přihlášený, i zákazník aplikace se samoobslužnou registrací. Žádná brána „smí do administrace". |
+| stráž skupiny `panel` (`GuardsRoutes::requiredMiddleware()`) | `['auth']` | do panelu vejde **každý** přihlášený, i zákazník aplikace se samoobslužnou registrací. Žádná brána „smí do administrace". |
 | `wire-module-audit.permission` | `null` | auditní log (kdo co změnil, staré i nové hodnoty) vidí každý, kdo je v panelu. |
 | `wire-module-settings.permission` | `null` | nastavení aplikace (mail, branding…) mění každý, kdo je v panelu. |
 | `MediaAccess::allows()` bez policy | `true` | bez `Gate::policy(Media::class, …)` smí každý v panelu nahrát, přejmenovat, nahradit i smazat cokoli. |
