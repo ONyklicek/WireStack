@@ -114,6 +114,11 @@ class RichTextXssNestedHost extends Component
             ]);
     }
 
+    public function save(): void
+    {
+        $this->form->save();
+    }
+
     public function render(): string
     {
         return '<div>{{ $this->form }}</div>';
@@ -256,4 +261,19 @@ it('leaves a stored builder item whose block is no longer declared as stored on 
     $blocks = Livewire::test(RichTextXssNestedHost::class, ['id' => $page->id])->get('data.blocks');
 
     expect(array_values($blocks)[0])->toBe(['type' => 'removed', 'data' => ['body' => '<p>gone</p>']]);
+});
+
+it('keeps a builder item, type and data, through a save', function () {
+    // validate() returns only keys with a rule; without one on `type` the item
+    // reached the save naming no block, and the save kept none of its data.
+    $page = RichTextXssPage::query()->create(['sections' => [], 'blocks' => [
+        ['type' => 'text', 'data' => ['body' => '<p>Kept <script>alert(1)</script></p>', 'notes' => []]],
+    ]]);
+
+    Livewire::test(RichTextXssNestedHost::class, ['id' => $page->id])->call('save');
+
+    $item = array_values(RichTextXssPage::query()->find($page->id)->blocks)[0];
+
+    expect($item['type'])->toBe('text')
+        ->and($item['data']['body'])->toBe('<p>Kept </p>');
 });
