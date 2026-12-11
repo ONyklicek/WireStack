@@ -38,6 +38,11 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ### Fixed
 
+- **Clicking into a numeric inline cell no longer edits it.** A `TextInputColumn::numeric()` / `decimal()` cell
+  is a few dozen pixels wide in a grid, and the browser's stepper covered most of it: the click that only meant
+  to focus the cell stepped the value (7 → 6, 1200 → 1199.99) and the blur saved it — one needless
+  `updateTableCell` and a changed record per numeric cell clicked. Number cells are drawn without the stepper
+  (`wt-input-number`), and a focused one lets go of the focus under the mouse wheel instead of stepping.
 - **An export no longer travels inside the Livewire answer with the table rendered again.** A file came back
   base64-encoded beside a full re-render — 35–52 MB and ~20 s for one export of a large table. The call now
   renders nothing, streams from the `exports` route, and past `wire-table.export.max_rows` is queued (the user
