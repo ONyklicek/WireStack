@@ -13,6 +13,15 @@ All notable changes to the Wire ecosystem will be documented in this file.
   question returns its default without drawing anything, and before each question Laravel Prompts is
   pointed back at this command's output and at a person, which an earlier `Artisan::call()` leaves pointing
   elsewhere. `new CommandSetupConsole($this, $this->input->isInteractive())`; `wire:install` uses it now.
+- **`wire-boost:install --path=` and `wire-boost:update --path=`, and the right directory in a package.**
+  Both commands wrote to `base_path()`, which under Testbench is the skeleton in
+  `vendor/orchestra/testbench-core/laravel`: a package's `CLAUDE.md`, skills and `.mcp.json` landed in
+  `vendor/`, out of every agent's sight and deleted by the next `composer update`. The root is now decided
+  in one place (`Install\ProjectRootResolver`): `--path` (relative to the working directory, refused when it
+  is not a directory), then the working directory when it holds a `testbench.yaml` (or `.dist`) and is not
+  the base path, then the base path — an application is unchanged. The command prints where it writes. In a
+  package the MCP entry starts the server with `php vendor/bin/testbench wire-boost:mcp`, and `.ai/guidelines`
+  and `.ai/skills` are read from the package.
 
 ### Deprecated
 
