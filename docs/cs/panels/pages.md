@@ -519,7 +519,9 @@ public static function pages(): array
 
 Jediný `form()` resource se vykreslí v obou modálech. **Co ukládají, je věc
 modelu**: modal drží stav v rámci akce, ne v `$data` stránky, takže založení je
-`Model::create($data)` a editace `$record->update($data)` s validovanými daty.
+`Model::query()->forceCreate($data)` a editace `$record->forceFill($data)->save()`
+s validovanými daty — allow-list tvoří pole formuláře jako na stránce formuláře,
+takže se `$fillable` / `$guarded` znovu neptá.
 **Uloží se jen to, co formulář zapisuje** — klíče jeho polí a repeaterů bez pole,
 které není sloupcem (`dehydrated(false)`), a bez pole, které uživatel nemohl
 upravit (skryté, disabled nebo read-only), přes `Form::writableData()`. Stav rámce

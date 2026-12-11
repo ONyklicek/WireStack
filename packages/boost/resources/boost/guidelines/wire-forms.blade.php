@@ -86,6 +86,9 @@ Every value a save reads came back from the browser, so the server decides what 
   was filled with — rows another user added since are kept — and a submitted row key the relation no longer has throws
   `StaleModelException` (`$e->relation`) instead of re-creating the row. With `optimisticLock()` a row edited elsewhere
   since is refused too. Fill the item keys (`id`) from the relation; never invent keys for new rows.
+- **The declared fields are the allow-list, not `$fillable`.** A form save, `BulkEditAction` and the `ManagePage`
+  modals write every declared, writable field whatever `$fillable` / `$guarded` say, and never a key the browser
+  added; what `mutateDataBeforeSave()` / `form.saving` add is written as given.
 - Writing form data yourself (an action modal, `Model::create($data)`) goes through
   `$form->writableData($data)` — declared, writable keys only — and **`writableData($data, creating: true)` for a new
   record**, so a locked field gets its default instead of being left out (and saved as `null`).

@@ -42,6 +42,14 @@ All notable changes to the Wire ecosystem will be documented in this file.
   (`Repeater::getRowValidationRules()`, `Validation\RepeaterRowRules`); a child hidden in a row is `nullable`
   there and its value is kept. A form without a Livewire component, and a `Builder`, keep the wildcard rules
   (`Repeater::getTemplateValidationRules()`).
+- **One write policy for form data: the declared fields are the allow-list.** A form save writes each
+  validated field with `setAttribute()` and never consults `$fillable` / `$guarded`, while `BulkEditAction`
+  and the panel `ManagePage` modals went through `fill()` / `create()` / `update()` — so the same declared
+  field was written on an edit page, silently dropped by a bulk edit when guarded, and on a model without
+  `$fillable` threw `MassAssignmentException` from both. All three now write exactly the declared fields
+  (bulk edit through the form's `Dehydrator`, `ManagePage` through `forceCreate()` / `forceFill()`); a key the
+  browser adds is still never written. A field declared in a bulk edit or a `ManagePage` form is now written
+  even where the model guards it.
 
 ## [2.11.13]
 

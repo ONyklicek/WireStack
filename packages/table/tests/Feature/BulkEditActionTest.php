@@ -154,20 +154,37 @@ it('refuses a value the field would refuse, however the data arrived', function 
         ->and(BeaTicket::query()->where('status', 'hacked')->exists())->toBeFalse();
 });
 
-it('writes nothing through a disabled field, and respects the model\'s guarded attributes', function () {
+it('writes nothing through a disabled field', function () {
     $action = BulkEditAction::make()->fields([TextInput::make('assignee')->disabled()]);
 
     expect($action->changesFrom(['__change_assignee' => true, 'assignee' => 'X']))->toBe([]);
+});
 
+it('writes a declared field whatever the model\'s mass-assignment guard says, as a form save does', function () {
+    // No $fillable: Laravel's default `$guarded = ['*']`. fill() discarded the
+    // change without a word and the notification still counted the record.
     $guarded = new class extends BeaTicket
     {
-        protected $guarded = ['assignee'];
+        protected $guarded = ['*'];
     };
 
-    BulkEditAction::make()->fields([TextInput::make('assignee')])
-        ->applyTo($guarded::query()->whereKey(1)->get(), ['__change_assignee' => true, 'assignee' => 'Nope']);
+    $result = BulkEditAction::make()->fields([TextInput::make('assignee')])
+        ->applyTo($guarded::query()->whereKey(1)->get(), ['__change_assignee' => true, 'assignee' => 'Jana']);
 
-    expect(BeaTicket::find(1)->assignee)->toBe('Eva');
+    expect($result)->toBe(['updated' => 1, 'skipped' => 0])
+        ->and(BeaTicket::find(1)->assignee)->toBe('Jana');
+});
+
+it('writes only the declared fields, never another key of the submitted data', function () {
+    BulkEditAction::make()->fields([TextInput::make('assignee')])
+        ->applyTo(BeaTicket::query()->whereKey(1)->get(), [
+            '__change_assignee' => true,
+            'assignee' => 'Jana',
+            '__change_title' => true,
+            'title' => 'Forged',
+        ]);
+
+    expect(BeaTicket::find(1)->only('title', 'assignee'))->toBe(['title' => 'Login fails', 'assignee' => 'Jana']);
 });
 
 it('checks every value of a multiple choice against the options', function () {

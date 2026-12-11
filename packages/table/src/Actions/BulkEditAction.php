@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use NyonCode\WireCore\Actions\BulkAction;
+use NyonCode\WireCore\Core\Hydration\Dehydrator;
 use NyonCode\WireCore\Core\Support\Trans;
 use NyonCode\WireForms\Components\Field;
 use NyonCode\WireForms\Components\Toggle;
@@ -184,6 +185,8 @@ class BulkEditAction extends BulkAction
 
         $this->validateChanges($changes);
 
+        $dehydrator = app(Dehydrator::class);
+
         foreach ($records as $record) {
             if (! $record instanceof Model || ! self::mayUpdate($record)) {
                 $skipped++;
@@ -191,9 +194,14 @@ class BulkEditAction extends BulkAction
                 continue;
             }
 
-            // fill(), not forceFill(): the model's own $fillable / $guarded have
-            // the last word on which attributes a request may write.
-            $record->fill($changes)->save();
+            // The declared fields are the allow-list, exactly as for a form save:
+            // changesFrom() has already dropped every key that is not one, so the
+            // model's $fillable / $guarded are not asked — through fill() they
+            // refused a declared field (or, on a model with no $fillable, threw)
+            // that the same field in a form writes. Through the form's own
+            // Dehydrator, so a value is cast back the way a form save casts it.
+            $dehydrator->dehydrate($changes, $record);
+            $record->save();
             $updated++;
         }
 

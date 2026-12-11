@@ -233,6 +233,17 @@ before Step 2, the form sorts its fields by what the user could do with them:
 So a forged request can no longer set a column the form only displays — not even
 one in the model's `$guarded`, since the save sets attributes one by one.
 
+**The form's fields are the allow-list, not `$fillable`.** What reaches the record
+is the validated data, and validation returns only keys a field declares: a key
+the browser adds to the state (`data.is_admin`) is never written, whatever the
+model leaves fillable. The model's `$fillable` / `$guarded` are therefore not
+consulted — a declared field is written even on a model with no `$fillable` at
+all. Mass-assignment protection guards a request array handed to `fill()`; a form
+never hands the request to the model. What your own server code adds —
+`mutateDataBeforeSave()`, a `form.saving` hook — is yours, and is written as
+given. A panel `ManagePage` modal and a `BulkEditAction` follow the same rule:
+the declared fields, and only those, whatever the guard says.
+
 **A value you set on the server needs `->dehydrated()`.** A disabled field that a
 sibling fills through `$set` (a computed total, a slug, a looked-up price) is
 exactly what this rule drops. Say the value is yours to write:

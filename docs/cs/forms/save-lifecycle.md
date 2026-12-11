@@ -237,6 +237,16 @@ Podvržený request tak už nenastaví sloupec, který formulář jen zobrazuje 
 takový, který je v `$guarded` modelu, protože uložení nastavuje atributy jeden po
 druhém.
 
+**Allow-list tvoří pole formuláře, ne `$fillable`.** K záznamu dojdou validovaná
+data a validace vrací jen klíče, které nějaké pole deklaruje: klíč, který do stavu
+přidá prohlížeč (`data.is_admin`), se nikdy nezapíše, ať model nechává fillable
+cokoli. `$fillable` / `$guarded` modelu se proto neptá — deklarované pole se
+zapíše i u modelu bez jakéhokoli `$fillable`. Ochrana proti mass assignmentu hlídá
+pole requestu předané do `fill()`; formulář request modelu nikdy nepředává. Co
+přidá váš vlastní serverový kód — `mutateDataBeforeSave()`, hook `form.saving` —
+je vaše a zapíše se tak, jak je. Modal panelové `ManagePage` a `BulkEditAction`
+se řídí stejným pravidlem: deklarovaná pole a jen ta, ať guard říká cokoli.
+
 **Hodnota nastavená na serveru potřebuje `->dehydrated()`.** Disabled pole, které
 sousední pole plní přes `$set` (spočtený součet, slug, dohledaná cena), je přesně
 to, co tohle pravidlo zahodí. Řekněte, že zapsat ji je vaše věc:
