@@ -52,6 +52,11 @@ All notable changes to the Wire ecosystem will be documented in this file.
   format, and a field's `dehydrateStateUsing()` runs. An item whose type names no declared
   block — unknown, missing or not a string — keeps no data, so naming a type nobody declared is not a way
   past the fields' transforms.
+- **A field inside a repeater row or a builder block is hydrated on load.** The form's own load pass treats
+  a repeater as a leaf, so a nested field that shapes a stored value before the form shows it — the rich-text
+  editors sanitising it — received it exactly as the database held it. Loading now walks repeater rows and
+  builder blocks the way saving does, at any depth. A stored item whose block is no longer declared is left
+  as stored on load.
 
 ## [2.11.13]
 

@@ -8,6 +8,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Component;
 use Livewire\Livewire;
+use NyonCode\WireForms\Components\Block;
+use NyonCode\WireForms\Components\Builder;
+use NyonCode\WireForms\Components\Repeater;
 use NyonCode\WireForms\Components\RichEditor;
 use NyonCode\WireForms\Components\TiptapEditor;
 use NyonCode\WireForms\Forms\Form;
@@ -69,6 +72,54 @@ class RichTextXssHost extends Component
     }
 }
 
+class RichTextXssPage extends Model
+{
+    protected $table = 'rich_text_xss_pages';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+
+    protected $casts = ['sections' => 'array', 'blocks' => 'array'];
+}
+
+class RichTextXssNestedHost extends Component
+{
+    use WithForms;
+
+    public ?RichTextXssPage $record = null;
+
+    /** @var array<string, mixed> */
+    public array $data = [];
+
+    public function mount(int $id): void
+    {
+        $this->record = RichTextXssPage::query()->find($id);
+        $this->form->model($this->record)->fill($this->record->attributesToArray());
+    }
+
+    public function form(Form $form): Form
+    {
+        return $form
+            ->statePath('data')
+            ->model($this->record)
+            ->schema([
+                Repeater::make('sections')->schema([RichEditor::make('body')]),
+                Builder::make('blocks')->blocks([
+                    Block::make('text')->schema([
+                        TiptapEditor::make('body'),
+                        Repeater::make('notes')->schema([RichEditor::make('note')]),
+                    ]),
+                ]),
+            ]);
+    }
+
+    public function render(): string
+    {
+        return '<div>{{ $this->form }}</div>';
+    }
+}
+
 beforeEach(function () {
     Schema::dropIfExists('rich_text_xss_articles');
     Schema::create('rich_text_xss_articles', function (Blueprint $table): void {
@@ -76,6 +127,13 @@ beforeEach(function () {
         $table->text('body')->nullable();
         $table->text('doc')->nullable();
         $table->text('legacy')->nullable();
+    });
+
+    Schema::dropIfExists('rich_text_xss_pages');
+    Schema::create('rich_text_xss_pages', function (Blueprint $table): void {
+        $table->id();
+        $table->json('sections')->nullable();
+        $table->json('blocks')->nullable();
     });
 });
 
@@ -156,4 +214,46 @@ it('hands a RichEditor no stored markup that would run in its contenteditable', 
     $state = Livewire::test(RichTextXssHost::class, ['id' => $article->id])->get('data.legacy');
 
     expect($state)->not->toContain('onerror')->toContain('Old');
+});
+
+it('hands an editor inside a repeater row no stored markup that would run', function () {
+    $page = RichTextXssPage::query()->create(['sections' => [
+        ['body' => '<p>Old <img src=x onerror=alert(1)></p>'],
+    ], 'blocks' => []]);
+
+    $sections = Livewire::test(RichTextXssNestedHost::class, ['id' => $page->id])->get('data.sections');
+
+    expect(json_encode($sections))->not->toContain('onerror')
+        ->and(array_values($sections)[0]['body'])->toContain('Old');
+});
+
+it('hands an editor inside a builder block, and a repeater in that block, no stored markup that would run', function () {
+    $page = RichTextXssPage::query()->create(['sections' => [], 'blocks' => [
+        ['type' => 'text', 'data' => [
+            'body' => '<p>Kept <a href="javascript:alert(1)">link</a><script>alert(2)</script></p>',
+            'notes' => [['note' => '<p onclick="alert(3)">Note</p>']],
+        ]],
+    ]]);
+
+    $blocks = Livewire::test(RichTextXssNestedHost::class, ['id' => $page->id])->get('data.blocks');
+    $item = array_values($blocks)[0];
+
+    expect(json_encode($blocks))
+        ->not->toContain('javascript:')
+        ->not->toContain('script')
+        ->not->toContain('onclick')
+        ->and($item['data']['body'])->toContain('Kept')
+        ->and(array_values($item['data']['notes'])[0]['note'])->toBe('<p>Note</p>');
+});
+
+it('leaves a stored builder item whose block is no longer declared as stored on load', function () {
+    // Nothing renders it, and deleting content on load is not hydration's call;
+    // the save path is the one that keeps none of it.
+    $page = RichTextXssPage::query()->create(['sections' => [], 'blocks' => [
+        ['type' => 'removed', 'data' => ['body' => '<p>gone</p>']],
+    ]]);
+
+    $blocks = Livewire::test(RichTextXssNestedHost::class, ['id' => $page->id])->get('data.blocks');
+
+    expect(array_values($blocks)[0])->toBe(['type' => 'removed', 'data' => ['body' => '<p>gone</p>']]);
 });
