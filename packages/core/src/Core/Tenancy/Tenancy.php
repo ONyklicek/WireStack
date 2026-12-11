@@ -8,6 +8,7 @@ use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Bus\PendingDispatch;
 use NyonCode\WireCore\Core\Tenancy\Contracts\TenantResolver;
+use NyonCode\WireCore\Core\Tenancy\Contracts\TogglesTenantScope;
 
 /**
  * Whether tenancy is on, and who the current tenant is.
@@ -37,6 +38,19 @@ final class Tenancy
     public function enabled(): bool
     {
         return (bool) config('wire-core.tenancy.enabled', false);
+    }
+
+    /**
+     * Whether this model's queries are constrained to the current tenant.
+     *
+     * Tenancy on, and the model not one that has switched its scope off
+     * ({@see TogglesTenantScope}). Asked in that order, so a model's own answer
+     * — which may cost a schema lookup — is never asked for in an application
+     * without tenancy.
+     */
+    public function scopes(Model $model): bool
+    {
+        return $this->enabled() && (! $model instanceof TogglesTenantScope || $model->isTenantScoped());
     }
 
     /** The column tenant-scoped models are constrained on. */

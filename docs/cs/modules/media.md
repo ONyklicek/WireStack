@@ -64,6 +64,8 @@ druhý je za varováním, které pojmenuje, co rozbije. Viz
     'queue' => false,               // true, nebo jméno fronty, tam kde skutečně běží worker
 ],
 
+'tenancy' => 'auto',                // čte se jen se zapnutou tenancy ve wire-core; viz Tenancy níže
+
 'navigation' => [
     'group' => 'content',
     'label' => null,                // null použije vlastní nadpis skupiny modulu
@@ -73,8 +75,8 @@ druhý je za varováním, které pojmenuje, co rozbije. Viz
 ```
 
 Každý blok má níž vlastní sekci: [Neveřejné soubory a kdo je smí
-vidět](#neverejne-soubory-a-kdo-je-smi-videt) pro routu a [Náhledy](#nahledy) pro
-velikosti a frontu. Tři klíče sekci nemají, protože k nim není víc než řádek
+vidět](#neverejne-soubory-a-kdo-je-smi-videt) pro routu, [Tenancy](#tenancy) pro
+`tenancy` a [Náhledy](#nahledy) pro velikosti a frontu. Tři klíče sekci nemají, protože k nim není víc než řádek
 výš:
 
 - **`accepts` a `max_size`** jsou vlastní pravidla knihovny pro upload. Prázdné
@@ -274,6 +276,78 @@ policy říká cokoli. `create` zůstává otevřený: přinést soubor, pro kte
 kterou nikdo nedefinoval, takže ptát se jí bezpodmínečně by při upgradu zamklo
 každou existující knihovnu před jejími vlastními soubory. Nenapsat policy je
 způsob, jak aplikace říká „tohle není řízené oprávněními“, a bere se to vážně.
+
+## Tenancy
+
+Se zapnutou [tenancy](../start/authorization.md#multi-tenancy) patří každý
+soubor a každá složka firmě, ve které vznikly. Ve vaší aplikaci se kvůli tomu nic
+nepíše: vlastní modely modulu používají `BelongsToTenant`, takže scope je ten
+z wire-core, stejný jako u vašich vlastních modelů vlastněných tenantem.
+
+**Co pokrývá.** Každá cesta do knihovny odpovídá jen za aktuálního tenanta,
+protože každá z nich je eloquentí dotaz nad těmito modely:
+
+- obrazovka knihovny, její hledání, strom složek a každá akce, která bere klíč
+  souboru — otevření, editace, přejmenování, přesun, smazání;
+- picker a to, co `MediaField` vykreslí a uloží;
+- deduplikace při uploadu: stejné bajty nahrané ve dvou firmách jsou dva řádky,
+  nikdy se nevrátí řádek té druhé firmy;
+- `HasMedia` — `attachMedia()` a `syncMedia()` přeskočí klíč, který aktuální
+  tenant nevidí, včetně klíče zapsaného do rich textu jako `data-media-id`, takže
+  záznam se nikdy neobjeví mezi použitími souboru jiné firmy;
+- nový soubor nebo složka se přiřadí aktuálnímu tenantovi. Se zapnutou tenancy
+  a bez vstoupeného tenanta jeho vytvoření vyhodí výjimku, místo aby uložilo
+  řádek, který by pak každý scopovaný dotaz skryl;
+- dvě firmy mohou mít každá svou složku *Faktury*.
+
+**Routa souborů leží mimo tenantovou zónu** — `/wire-media/{media}` není pod
+`/app/{tenant}` — takže nespoléhá jen na scope. Uvnitř tenanta (požadavek, na
+který odpoví váš resolver, nebo zóna, do které je routa umístěná) jde o obyčejné
+scopované vyhledání. Mimo něj najde soubor v jeho vlastní firmě a pošle ho —
+originál, stažení nebo pojmenovaný náhled — jen tomu, koho do té firmy pustí
+`HasTenants::canAccessTenant()`, a to uvnitř té firmy, takže i policy médií se
+ptá tam. Kdokoli jiný, soubor zatím nepřiřazený žádné firmě i firma, která už
+neexistuje, dostanou stejné **404**, tutéž odpověď, jakou dává tenantová zóna,
+takže routa neprozradí, které soubory existují. URL se nemění.
+
+**Fronta a konzole.** Náhled vyráběný ve frontě běží ve firmě, ve které proběhl
+upload — práce ve frontě si tenanta nese s sebou. Oba příkazy běží bez tenanta,
+kde je scopovaná knihovna prázdná, takže se zapnutou tenancy vstoupí postupně do
+každé firmy, nebo jen do vyjmenovaných:
+
+```bash
+php artisan wire-module-media:thumbnails                    # každá firma
+php artisan wire-module-media:thumbnails --tenant=acme      # klíč nebo route key, lze opakovat
+php artisan wire-module-media:usage --model="App\Models\Post" --tenant=acme
+```
+
+**Přepínač.** `tenancy` se čte jen se zapnutým `wire-core.tenancy.enabled`;
+aplikace bez tenancy se k němu vůbec nedostane, nečte žádný sloupec a na nic se
+neptá schématu.
+
+| `WIRE_MEDIA_TENANCY` | Se zapnutou tenancy |
+| --- | --- |
+| `auto` (výchozí) | Scopuje, jakmile je sloupec tenanta zmigrovaný; do té doby knihovna funguje jako dřív |
+| `true` | Scopuje vždy — chybějící sloupec je chyba, ne sdílená knihovna |
+| `false` | Jedna knihovna sdílená všemi firmami |
+
+**Upgrade aplikace, která už tenancy zapnutou má.** `php artisan migrate`
+přidá do obou tabulek médií nullable `tenant_id` — pod jménem z
+`wire-core.tenancy.column` a typem klíče vašeho modelu tenanta — a cestu složky
+udělá unikátní v rámci firmy. Od té chvíle `auto` scopuje a soubory, které už
+v knihovně jsou a žádnou firmu nemají, jsou skryté před všemi firmami, dokud je
+nepřiřadíte — fail-safe, nikdy „vidí všichni“:
+
+```php
+use NyonCode\WireModuleMedia\Models\Media;
+use NyonCode\WireModuleMedia\Models\MediaFolder;
+
+Media::acrossAllTenants()->whereNull('tenant_id')->update(['tenant_id' => $company->id]);
+MediaFolder::acrossAllTenants()->whereNull('tenant_id')->update(['tenant_id' => $company->id]);
+```
+
+Aplikace, jejíž knihovna má být sdílená, nastaví `WIRE_MEDIA_TENANCY=false`
+před migrací a nechá ji, jak byla.
 
 ## Náhledy
 

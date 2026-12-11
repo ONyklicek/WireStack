@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace NyonCode\WireCore\Core\Tenancy\Concerns;
 
 use Illuminate\Database\Eloquent\Builder;
+use NyonCode\WireCore\Core\Tenancy\Contracts\TogglesTenantScope;
 use NyonCode\WireCore\Core\Tenancy\Tenancy;
 use NyonCode\WireCore\Core\Tenancy\TenantScope;
 use NyonCode\WireCore\Exceptions\TenancyException;
@@ -29,6 +30,9 @@ use NyonCode\WireCore\Exceptions\TenancyException;
  *    tenant. Attempting one with no tenant resolved throws rather than storing
  *    a row that every scoped query will then hide from everybody.
  *
+ * A model a package ships can switch both off together while tenancy is on
+ * ({@see TogglesTenantScope}); the application's own models never need to.
+ *
  * An explicitly set tenant column is left alone — an application seeding across
  * tenants, or moving a record deliberately, is not something to override.
  */
@@ -43,7 +47,7 @@ trait BelongsToTenant
             // boot runs once per class per process, and the tenant does not.
             $tenancy = app(Tenancy::class);
 
-            if (! $tenancy->enabled()) {
+            if (! $tenancy->scopes($model)) {
                 return;
             }
 

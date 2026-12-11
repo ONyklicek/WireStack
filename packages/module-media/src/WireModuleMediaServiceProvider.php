@@ -22,6 +22,7 @@ use NyonCode\WireModuleMedia\Install\RouteMediaFiles;
 use NyonCode\WireModuleMedia\Livewire\MediaPicker;
 use NyonCode\WireModuleMedia\Routing\MediaRoutes;
 use NyonCode\WireModuleMedia\Support\GdThumbnailer;
+use NyonCode\WireModuleMedia\Support\MediaTenancy;
 
 /** A module that arrives as a package; see wire-module-users for the shape. */
 class WireModuleMediaServiceProvider extends PackageServiceProvider
@@ -44,6 +45,10 @@ class WireModuleMediaServiceProvider extends PackageServiceProvider
                 // rather use Imagick, Intervention or a resizing CDN replaces
                 // this in one line and nothing else here changes.
                 $this->app->bind(MakesThumbnails::class, GdThumbnailer::class);
+
+                // One per process, so whether the tenant column is migrated is
+                // asked of the schema once rather than on every query.
+                $this->app->singleton(MediaTenancy::class);
 
                 $this->app->resolving(PluginManager::class, function (PluginManager $manager): void {
                     if (! $manager->has('media')) {

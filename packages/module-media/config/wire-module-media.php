@@ -137,6 +137,25 @@ return [
         'queue' => env('WIRE_MEDIA_THUMBNAIL_QUEUE', false),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Tenancy
+    |--------------------------------------------------------------------------
+    |
+    | Read only while `wire-core.tenancy.enabled` is on; an application without
+    | tenancy never reaches it. On, every file and folder belongs to the tenant
+    | it was created in: the library, the picker, the form field, the file
+    | route and the console all answer for the current tenant only.
+    |
+    | `auto` scopes once the tenant column is migrated
+    | (`php artisan migrate` after upgrading), so an installation that has not
+    | run it yet keeps working as it did. `true` scopes regardless — a missing
+    | column is then an error rather than a shared library. `false` keeps one
+    | library shared by every tenant.
+    |
+    */
+    'tenancy' => env('WIRE_MEDIA_TENANCY', 'auto'),
+
     'navigation' => [
         'group' => 'content',
         'label' => null,

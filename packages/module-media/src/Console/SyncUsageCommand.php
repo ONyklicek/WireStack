@@ -7,6 +7,7 @@ namespace NyonCode\WireModuleMedia\Console;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Model;
 use NyonCode\WireModuleMedia\Concerns\SyncsMediaUsage;
+use NyonCode\WireModuleMedia\Console\Concerns\RunsInEachTenant;
 use NyonCode\WireModuleMedia\Support\ContentMedia;
 use NyonCode\WireModuleMedia\Support\MediaUsage;
 
@@ -26,9 +27,12 @@ use NyonCode\WireModuleMedia\Support\MediaUsage;
  */
 class SyncUsageCommand extends Command
 {
+    use RunsInEachTenant;
+
     protected $signature = 'wire-module-media:usage
         {--model= : The model class to scan, e.g. "App\\Models\\Post"}
-        {--dry-run : Report what would be linked without writing anything}';
+        {--dry-run : Report what would be linked without writing anything}
+        {--tenant=* : Under tenancy, only these tenants (key or route key); every one by default}';
 
     protected $description = 'Find where media files are used in content written before the id was kept';
 
@@ -61,6 +65,18 @@ class SyncUsageCommand extends Command
         }
 
         $dry = (bool) $this->option('dry-run');
+
+        // Inside each tenant in turn: the library a body is matched against is
+        // that tenant's, and so are the records being scanned.
+        return $this->inEachTenant(fn (): int => $this->scan($class, $attributes, $dry));
+    }
+
+    /**
+     * @param  class-string<Model>  $class
+     * @param  array<int, string>  $attributes
+     */
+    private function scan(string $class, array $attributes, bool $dry): int
+    {
         $lookup = ContentMedia::lookup();
 
         if ($lookup === []) {

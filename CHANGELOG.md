@@ -4,6 +4,32 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **The media library is tenant-owned under tenancy.** With `wire-core.tenancy` on, one company could list,
+  open, rename, move, delete, pick, attach and download another company's files — the library, the picker,
+  `MediaField`, `HasMedia`, the upload de-duplication (which handed back the other company's row for the same
+  bytes) and the `/wire-media/{id}` route all read `wire_media` unscoped, and two companies could not both have a
+  folder of the same name. `Media` and `MediaFolder` now use core's `BelongsToTenant`: every query answers for the
+  current tenant and a new file or folder is attributed to it. The file route stays where it was, outside the
+  tenant zone: it finds the file in its own company and streams it (original, download or thumbnail) only to a
+  member of that company (`HasTenants::canAccessTenant()`), and answers 404 to anybody else. `attachMedia()` and
+  `syncMedia()` skip a key the current tenant cannot see. A queued thumbnail runs in the upload's company, and
+  `wire-module-media:thumbnails` / `:usage` run once per company, or for those named with `--tenant=`.
+  - **Migration**: `update_wire_media_tables_add_tenant` adds a nullable, indexed tenant column (named by
+    `wire-core.tenancy.column`, typed after the tenant model's key) to `wire_media` and `wire_media_folders`, and
+    makes a folder path unique per tenant. Run `php artisan migrate`; files already in the library have no tenant
+    and stay hidden from every company until assigned one (`Media::acrossAllTenants()->whereNull('tenant_id')->update(…)`).
+  - **Switch**: `wire-module-media.tenancy` (`WIRE_MEDIA_TENANCY`) — `auto` (default) scopes once the column is
+    migrated, `true` always, `false` keeps one library shared by every tenant. Read only while tenancy is on: an
+    application without tenancy reads no column, asks the schema nothing and behaves exactly as before.
+- **A package's model can switch its tenant scope off** (`Core\Tenancy\Contracts\TogglesTenantScope`).
+  `BelongsToTenant` asks `Tenancy::scopes($model)`, which is tenancy on and the model not answering
+  `isTenantScoped() === false`; the read scope and the attribution on create follow it together.
+- **`Foundation\Support\AutoSwitch`** — the `true` / `false` / `'auto'` reading the users module had, moved to
+  wire-core so the media switch reads `1`, `on` and `yes` the same way. `WireModuleUsers\Support\AutoSwitch`
+  delegates to it.
+
 ## [2.11.13]
 
 ### Changed

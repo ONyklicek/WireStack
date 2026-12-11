@@ -99,7 +99,9 @@ $this->app->resolving(PluginManager::class, function (PluginManager $manager): v
 - **Two-factor and teams are `auto` switches that look for the thing itself** (Fortify, the permission
   package) and stay off when it is absent. Do not force one on with a flag the feature cannot honour.
 - **Media: place `Route::wire('media')`** (or rely on `route.automatic`) and keep `wire-module-media.refuses`
-  — HTML, SVG, XML, JS and PHP uploads would run on your origin. **Impersonation** refuses an account holding a
+  — HTML, SVG, XML, JS and PHP uploads would run on your origin. Under tenancy, media is scoped per tenant
+  (`wire-module-media.tenancy`, `auto`): run `migrate`, then assign the old rows a tenant
+  (`Media::acrossAllTenants()->whereNull('tenant_id')->update(…)`), or set it `false` for a shared library. **Impersonation** refuses an account holding a
   permission the impersonator lacks; add `canBeImpersonated($actor): bool` to the user model for your own rule.
 - **`wire:install` never runs composer.** It offers what it found and prints the `composer require` line for
   what it did not — that second list is the point, not an oversight.
