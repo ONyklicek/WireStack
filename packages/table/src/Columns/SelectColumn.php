@@ -230,7 +230,6 @@ class SelectColumn extends Column implements DehydratesState, InheritsRecordStat
             ->visible(fn (?Model $record = null): bool => $record instanceof Model
                 && $this->isEditable()
                 && $this->isAuthorized()
-                && $this->canInlineEdit()
                 && $this->canEdit($record))
             ->action(function (array $data, Model $record) use ($write): void {
                 // Set: the action exists only with a create callback.

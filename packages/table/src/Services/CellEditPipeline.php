@@ -65,22 +65,17 @@ final class CellEditPipeline
             return CellEditOutcome::rejected(__('wire-table::messages.no_permission_view'));
         }
 
-        // A second, narrower ability: permission() guards seeing the column at
-        // all, authorizeInline() guards *writing* it inline — an author may well
-        // show a price to everyone and let only a manager edit it. It was never
-        // consulted here, which made ->authorizeInline() a silent no-op: the cell
-        // looked protected and every edit went through.
-        if (! $column->canInlineEdit()) {
-            return CellEditOutcome::rejected(__('wire-table::messages.no_permission_view'));
-        }
-
+        // The narrower ability — authorizeInline(), who may *write* the column —
+        // is asked with the record, in guardRecord(): a policy's update() needs
+        // the row, and asked about none it refuses everybody.
         return null;
     }
 
     /**
      * Record-level refusals: the table's lock on an inactive record and its
-     * `update` authorization, for every editable column, and the column's own
-     * per-record disabled state.
+     * `update` authorization, for every editable column, the column's
+     * `authorizeInline()` ability and `visibleForRecord()`, both asked with the
+     * record, and the column's own per-record disabled state.
      *
      * The client-side disabled state is only cosmetic — a forged request
      * reaches the host all the same — so all of them are checked here, on the
@@ -94,6 +89,17 @@ final class CellEditPipeline
         }
 
         if ($table !== null && ! $table->allowsRecordAbility('update', $record)) {
+            return CellEditOutcome::rejected(__('wire-table::messages.no_permission_edit'));
+        }
+
+        // authorizeInline(): who may write this column, asked about this record.
+        if (! $column->canInlineEdit($record)) {
+            return CellEditOutcome::rejected(__('wire-table::messages.no_permission_edit'));
+        }
+
+        // A cell visibleForRecord() hides for this record is not drawn, so it is
+        // not offered either: a forged write to it is refused like any other.
+        if (! $column->isVisibleForRecord($record)) {
             return CellEditOutcome::rejected(__('wire-table::messages.no_permission_edit'));
         }
 
@@ -114,7 +120,9 @@ final class CellEditPipeline
      */
     public function guardsRecordBeforeWrite(Column $column, ?Table $table = null): bool
     {
-        return $table !== null && $table->authorizesRecordAbility('update');
+        return $column->getInlineEditAbility() !== null
+            || $column->hasRecordVisibility()
+            || ($table !== null && $table->authorizesRecordAbility('update'));
     }
 
     /**

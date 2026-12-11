@@ -381,7 +381,9 @@ browser sends:
   `BulkAction`, the table's rule for its record ability, and the inactive-row locks (`selectable(false)`, and
   the edit lock for an `update` action such as `BulkEditAction`) are asked of each selected record — "select
   all matching" included. Refused records are left out and counted; a run with none left is refused.
-- Inline writes: a plain `->editable()` column honours `rowInactive()` too; `ToggleColumn`/`CheckboxColumn`
+- Inline writes: `authorizeInline($ability)` is asked with the record (a policy's `update` works) for every
+  editable column, and a cell `visibleForRecord()` hides is not writable for that record. A plain
+  `->editable()` column honours `rowInactive()` too; `ToggleColumn`/`CheckboxColumn`
   store booleans only; a failed write is reported and the browser sees a generic "Save failed".
 
 **Queued exports, imports and actions run as the user who started them** (`QueuedInitiator`): signed in on

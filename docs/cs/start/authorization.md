@@ -133,14 +133,19 @@ ability a ostatní tři nechává být.
 
 ## Inline editace
 
-Editovatelné sloupce mohou pro inline editaci vyžadovat Gate ability.
+Editovatelné sloupce mohou pro inline editaci vyžadovat Gate ability. Ptá se
+s právě zapisovaným záznamem, takže metoda policy odpovídá po řádcích:
 
 ```php
 TextInputColumn::make('price')
-    ->authorizeInline('orders.update-price');
+    ->authorizeInline('update');   // OrderPolicy::update(User $user, Order $order)
 ```
 
-Pokud uživatel neprojde kontrolou ability, sloupec zůstane viditelný, ale inline editace je zamítnuta.
+Pokud uživatel kontrolou ability pro řádek neprojde, sloupec zůstane viditelný,
+editor na tom řádku se vykreslí jen pro čtení a server odmítne zápis, jeho živou
+validaci i tažení fill handle — u každého typu editovatelného sloupce (text input,
+select, toggle, checkbox, prostý sloupec s `->editable()`). Buňka skrytá pro
+záznam přes `visibleForRecord()` je odmítnuta stejně.
 
 ## Akce
 

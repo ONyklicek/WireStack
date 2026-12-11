@@ -133,14 +133,19 @@ governs that one ability and leaves the other three alone.
 
 ## Inline Editing
 
-Editable columns can require a Gate ability for inline editing.
+Editable columns can require a Gate ability for inline editing. It is asked with
+the record being written, so a policy method answers per row:
 
 ```php
 TextInputColumn::make('price')
-    ->authorizeInline('orders.update-price');
+    ->authorizeInline('update');   // OrderPolicy::update(User $user, Order $order)
 ```
 
-If the user does not pass the ability check, the column remains visible but the inline edit is denied.
+If the user does not pass the ability check for a row, the column stays visible,
+the editor on that row is drawn read-only, and the server refuses the write, its
+live validation and a fill-handle drag there — for every editable column type
+(text input, select, toggle, checkbox, a plain `->editable()` column). A cell
+hidden for a record by `visibleForRecord()` is refused the same way.
 
 ## Actions
 

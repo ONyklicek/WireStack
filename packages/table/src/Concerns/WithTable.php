@@ -2859,7 +2859,8 @@ trait WithTable
             return $failure->toArray();
         }
 
-        // A refusal that depends on the record — the table's update rule — is
+        // A refusal that depends on the record — the table's update rule, the
+        // column's inline ability, a cell hidden for that record — is
         // answered before the value is touched as well; the commit asks again
         // under the lock.
         if ($pipeline->guardsRecordBeforeWrite($column, $table)) {

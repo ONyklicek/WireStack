@@ -25,8 +25,8 @@ use NyonCode\WireTable\Exceptions\TableConfigurationException;
  *
  * The two gates are separate on purpose, and `CellEditPipeline` consults both:
  * {@see isEditable()} asks whether the column offers an editor at all, and
- * {@see canInlineEdit()} whether *this* user may use it. A column readable by
- * everyone and writable by an editor is the ordinary case.
+ * {@see canInlineEdit()} whether *this* user may use it on *this* record. A
+ * column readable by everyone and writable by an editor is the ordinary case.
  *
  * @phpstan-require-extends Column
  */
@@ -63,15 +63,20 @@ trait CanBeEdited
     }
 
     /**
-     * Check if the current user can inline-edit this column.
+     * Check if the current user can inline-edit this column — for the record
+     * being written, which the ability is asked with, so a policy's
+     * `update(User, Model)` answers per row. Without a record the ability is
+     * asked about nothing, which only a record-less gate can answer.
      */
-    public function canInlineEdit(): bool
+    public function canInlineEdit(?Model $record = null): bool
     {
         if (! $this->inlineEditAbility) {
             return true;
         }
 
-        return Gate::allows($this->inlineEditAbility);
+        return $record !== null
+            ? Gate::allows($this->inlineEditAbility, $record)
+            : Gate::allows($this->inlineEditAbility);
     }
 
     /**

@@ -26,6 +26,14 @@ All notable changes to the Wire ecosystem will be documented in this file.
   `delete`, `BulkEditAction` `update`), the selection lock, and the edit lock for an action that updates.
   The callback gets only the records allowed, the user is told how many were left out, and a run with none
   left is refused with a message. A queued bulk action carries only the allowed keys.
+- **`authorizeInline()` is asked with the record.** It asked the Gate about no record and before the record
+  was loaded, so `->authorizeInline('update')` against a model policy refused everybody but a `Gate::before`
+  super-admin, and a rule per row was impossible. It is now asked with the record being written, on the
+  write, its live validation and a fill, for every editable column (text input, select, toggle, checkbox, a
+  plain `->editable()` column), and the editors are drawn read-only on a row it refuses. A gate defined
+  without a record argument keeps working.
+- **A cell hidden for a record by `visibleForRecord()` can no longer be written for that record.** The cell
+  was not drawn, but a forged `updateTableCell()` still wrote it.
 
 ## [2.11.13]
 
