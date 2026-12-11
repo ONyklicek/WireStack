@@ -188,8 +188,13 @@ it('lists an order with two payments once when sorted by its latest payment', fu
         ->and($run['total'])->toBe(3)
         ->and((int) $run['sum'])->toBe(600);
 
-    // Sorted by the latest payment: none (null first in SQLite asc), 60, 200.
-    expect($run['numbers'])->toBe(['O-3', 'O-1', 'O-2']);
+    // Sorted by the latest payment: 60, 200, and none, which is NULL — first
+    // ascending on SQLite and MySQL, last on PostgreSQL. That is the engine's call.
+    $expected = DB::connection()->getDriverName() === 'pgsql'
+        ? ['O-1', 'O-2', 'O-3']
+        : ['O-3', 'O-1', 'O-2'];
+
+    expect($run['numbers'])->toBe($expected);
 });
 
 it('lists an order once when a hasOne sort finds several related rows', function () {
