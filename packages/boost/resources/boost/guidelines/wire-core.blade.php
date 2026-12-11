@@ -248,6 +248,15 @@ callbacks in dispatch order (priority, `for`, owner, `requestScoped`, `expectsAr
 `Closure@file:line` / `Class::method`) and `hookNames()` lists every hook with one. **Before adding a listener,
 run `describe-hooks`** to see who already changes that payload and at which priority.
 
+**A listener that throws fails the dispatch, unless the hook isolates its listeners.** The policy is the
+hook's, declared by the code that dispatches it (`PluginManager::isolate('name')` at boot) or by the application
+(`wire-core.hooks.isolate`); `errorPolicy($name)` answers `HookErrorPolicy::Propagate|Isolate`, and every shipped
+hook propagates. Isolated: reported as `HookListenerException` (hook, listener, owner, original as `previous`),
+that listener's result dropped, dispatch continues — off while `wire-core.hooks.strict` is on, and never for
+validation, authorization or `abort()` exceptions. **Never isolate a hook that scopes, saves or authorizes** —
+a tenancy listener stepped over leaves the query unscoped. Isolate presentation hooks (render positions).
+`wire-core.hooks.slow_listener_ms` logs listeners slower than the threshold; null measures nothing.
+
 **The rule that cost this repo a defect: the first parameter's type hint decides which dispatcher a callback
 belongs to.** Every built-in lifecycle point (`table.configuring|querying|queried`, `form.saving|saved`,
 `action.executing|executed`) runs **both** dispatchers back to back, so each callback must belong to exactly
