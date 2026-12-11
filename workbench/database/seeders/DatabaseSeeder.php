@@ -339,16 +339,6 @@ class DatabaseSeeder extends Seeder
     }
 
     /**
-     * A year of invoices behind the three above, so the overview dashboard has
-     * a shape: the monthly chart, the 30-day change and the sparklines all read
-     * the last twelve months, and three invoices in one month draw one bar.
-     *
-     * Deterministic rather than Faker — the drivers address rows by name, and a
-     * screenshot taken twice should show the same chart. Dates are relative to
-     * today, so the chart is full whenever the seed runs. Numbered from
-     * INV-2001, so the three hand-written invoices still head the list.
-     */
-    /**
      * The wide editable grid: 500 rows of twenty editable values each. Inserted
      * in chunks rather than created one by one — 500 model saves would add
      * seconds to every `workbench:build`. Deterministic, so a screenshot taken
@@ -394,6 +384,16 @@ class DatabaseSeeder extends Seeder
         }
     }
 
+    /**
+     * A year of invoices behind the three above, so the overview dashboard has
+     * a shape: the monthly chart, the 30-day change and the sparklines all read
+     * the last twelve months, and three invoices in one month draw one bar.
+     *
+     * Deterministic rather than Faker — the drivers address rows by name, and a
+     * screenshot taken twice should show the same chart. Dates are relative to
+     * today, so the chart is full whenever the seed runs. Numbered from
+     * INV-2001, so the three hand-written invoices still head the list.
+     */
     private function seedInvoiceHistory(): void
     {
         $customers = [
