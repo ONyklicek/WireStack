@@ -22,7 +22,22 @@ All notable changes to the Wire ecosystem will be documented in this file.
     `wire-core.tenancy.column`, typed after the tenant model's key) to `wire_media` and `wire_media_folders`, and
     makes a folder path unique per tenant. Publish it (`vendor:publish --tag=wire-module-media-migrations`) and
     migrate; files already in the library have no tenant
-    and stay hidden from every company until assigned one (`Media::acrossAllTenants()->whereNull('tenant_id')->update(…)`).
+    and stay hidden from every company until assigned one: run `php artisan wire-module-media:assign-tenant`
+    (`--dry-run` first to see the plan).
+  - **`wire-module-media:assign-tenant`** gives those rows a tenant. A file goes to the tenant of the records it is
+    attached to (`wire_mediables`, each owner's tenant column) when they all belong to one; `--tenant=<key>` takes
+    the rest, or every row in a library nothing is attached in. A file used by records of several tenants is never
+    assigned: it is listed with the tenants using it and what to do (a copy per tenant, or decide by hand). A folder
+    gets the tenant every file in its subtree has; an empty one follows its parent. Folders spanning tenants, under
+    another tenant's folder, or at a path the tenant already has (the per-tenant unique index) are reported, not
+    written. Idempotent, chunked, one transaction per chunk, leaves `updated_at` alone; refuses to run while tenancy
+    is off or the library is shared.
+  - **Outside a tenant zone** a scoped library said nothing and uploads failed with a 500 (`TenancyException` from
+    the attribution). The library screen, the picker and `MediaField` now show a translated notice — the library
+    belongs to a tenant, there is none on this page; open it in a tenant zone or set `WIRE_MEDIA_TENANCY=false` —
+    and an upload there (drop zone, picker, create page) is refused as a validation error
+    (`messages.no_tenant_upload`, under `file`, or the create page's field) before anything is stored. New hook names `media-no-tenant`,
+    `media-field-no-tenant`; `MediaField::isMissingTenant()`. The file route is unchanged (404).
   - **Switch**: `wire-module-media.tenancy` (`WIRE_MEDIA_TENANCY`) — `auto` (default) scopes once the column is
     migrated, `true` always, `false` keeps one library shared by every tenant. Read only while tenancy is on: an
     application without tenancy reads no column, asks the schema nothing and behaves exactly as before.
@@ -71,6 +86,15 @@ All notable changes to the Wire ecosystem will be documented in this file.
   delegates to it.
 ### Security
 
+- **The media library deleted, or registered, whatever path the create page's form state named.** The path the
+  create page hands to `StoreUpload::record()` comes from Livewire state, which the client writes. A refused type
+  (`UploadLimits::checkStored()`), a duplicate (the de-duplication) and a failed insert each deleted that path from
+  the media disk, so a forged value could delete another tenant's file, a file the library keeps, or anything else on
+  the disk; and a path that was not refused became a new row over a file the user never uploaded. This predates the
+  tenancy work and is in 2.11.13. The create page now accepts only a fresh upload and refuses a path with a
+  validation error under its field; `checkStored()` no longer deletes; `record()` deletes only when its caller says
+  it stored the file in the same request (`owned: true`, which the drop zone and the create page's fresh upload
+  pass), and leaves every other path alone. A `record()` call of your own keeps its file on refusal.
 - **wire-boost requires `laravel/mcp` `^1.2.1`.** The `^0.8` constraint allowed only releases with published
   security advisories (among them an SSRF through followed redirects), and Composer now refuses to install
   those, so wire-boost could not be resolved at all. 1.2.1 is the first release clear of every one of them.

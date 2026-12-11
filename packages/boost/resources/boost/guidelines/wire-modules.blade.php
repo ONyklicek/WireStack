@@ -49,7 +49,11 @@ palette find the area without being told.
   shared library), read only while `wire-core.tenancy.enabled`. The file route stays outside the zone and serves a
   file only to a `HasTenants` member of its tenant (else 404); `HasMedia` skips keys the tenant cannot see; the
   `thumbnails`/`usage` commands run per tenant (`--tenant=`). Never query media with `withoutGlobalScopes()` to
-  "fix" an empty library — enter the tenant (`Tenancy::runAs()`), or backfill rows that have no tenant.
+  "fix" an empty library — enter the tenant (`Tenancy::runAs()`), or give rows without one a tenant with
+  `wire-module-media:assign-tenant` (by the records using each file, then `--tenant=`; a file used across tenants
+  is reported, never assigned; `--dry-run` prints the plan). Outside every tenant zone a scoped library renders a
+  "belongs to a tenant" notice (`media-no-tenant`, `media-field-no-tenant`) and refuses uploads with a validation
+  error before storing anything — place it in a tenant zone or set `WIRE_MEDIA_TENANCY=false`.
 - **Media copies work on any disk, S3 included**: originals are read through the disk's stream, resized in a temp file
   and written back with `image/webp` and the original's visibility (`thumbnails.visibility` overrides). Never call
   `Storage::path()` on a media disk. Width srcsets are opt-in: `thumbnails.responsive.widths` (`WIRE_MEDIA_WIDTHS`) /

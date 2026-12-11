@@ -6,9 +6,7 @@ namespace NyonCode\WireModuleMedia\Console;
 
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Schema;
 use NyonCode\WireCore\Core\Tenancy\Tenancy;
-use NyonCode\WireCore\Core\Tenancy\TenantScope;
 use NyonCode\WireModuleMedia\Concerns\SyncsMediaUsage;
 use NyonCode\WireModuleMedia\Console\Concerns\RunsInEachTenant;
 use NyonCode\WireModuleMedia\Support\ContentMedia;
@@ -175,13 +173,12 @@ class SyncUsageCommand extends Command
      */
     private function filtersByTenantColumn(Model $instance): ?bool
     {
-        $tenancy = app(Tenancy::class);
+        $tenancy = app(MediaTenancy::class);
 
-        if (! app(MediaTenancy::class)->scoped()
-            || ($instance::hasGlobalScope(TenantScope::class) && $tenancy->scopes($instance))) {
+        if (! $tenancy->scoped() || $tenancy->readsThroughScope($instance)) {
             return false;
         }
 
-        return Schema::hasColumn($instance->getTable(), $tenancy->column()) ? true : null;
+        return $tenancy->hasTenantColumn($instance) ? true : null;
     }
 }

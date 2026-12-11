@@ -84,7 +84,11 @@ final class UploadLimits
 
     /**
      * Refuse a file already stored — the create page's, which its field wrote
-     * before the library saw it — and remove it, so nothing is left to serve.
+     * before the library saw it.
+     *
+     * It does not delete the file. The path may have come from the client, and
+     * only the caller knows whether it wrote it — {@see StoreUpload::record()}
+     * removes it when it did.
      *
      * @throws ValidationException
      */
@@ -94,7 +98,6 @@ final class UploadLimits
         $type = $exists ? $storage->mimeType($path) : null;
 
         if (self::isRefused([pathinfo($path, PATHINFO_EXTENSION), is_string($type) ? $type : null])) {
-            $storage->delete($path);
 
             throw ValidationException::withMessages([$attribute => __('wire-module-media::messages.refused_type')]);
         }

@@ -342,6 +342,7 @@ K tomu patří dva generátory a tři údržbové příkazy:
 | `wire-core:notifications-prune` | Totéž pro uložené notifikace |
 | `wire-module-media:thumbnails` | (Znovu)vygeneruje konverze souborů v knihovně ([Média](../modules/media.md)) |
 | `wire-module-media:usage` | Přepočítá, kde se který soubor používá |
+| `wire-module-media:assign-tenant` | Přidělí tenanta souborům a složkám z doby před tenancy ([Média → Tenancy](../modules/media.md#tenancy)) |
 | `wire-boost:update` | Obnoví AI guidelines po upgradu |
 | `wire-boost:mcp` | Spustí MCP server ([Boost](../boost/mcp-tools.md)) |
 

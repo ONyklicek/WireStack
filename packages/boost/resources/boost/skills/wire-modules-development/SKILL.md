@@ -101,7 +101,7 @@ $this->app->resolving(PluginManager::class, function (PluginManager $manager): v
 - **Media: place `Route::wire('media')`** (or rely on `route.automatic`) and keep `wire-module-media.refuses`
   — HTML, SVG, XML, JS and PHP uploads would run on your origin. Under tenancy, media is scoped per tenant
   (`wire-module-media.tenancy`, `auto`): publish `wire-module-media-migrations` and migrate, then assign the old rows a tenant
-  (`Media::acrossAllTenants()->whereNull('tenant_id')->update(…)`), or set it `false` for a shared library. Responsive
+  (`php artisan wire-module-media:assign-tenant`: by usage, then `--tenant=`; `--dry-run` prints the plan), or set it `false` for a shared library. Responsive
   widths are opt-in (`thumbnails.responsive.widths`, then migrate and `wire-module-media:thumbnails --widths`): use
   `$media->widthSrcset()` with a `sizes`, and never `Storage::path()` on a media disk — copies are made through
   streams on S3 too. **Impersonation** refuses an account holding a
