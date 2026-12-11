@@ -173,3 +173,17 @@ it('names an anonymous closure by where it was written', function () {
 
     expect(CallableName::of($closure))->toBe('Closure@'.__FILE__.':'.$line);
 });
+
+it('names a mis-hinted callback the same way in the debug line', function () {
+    config()->set('app.debug', true);
+    Log::spy();
+
+    $manager = new PluginManager;
+    $manager->hook('form.saving', [new HcListener, 'narrow']);
+    $manager->runHook('form.saving', ['data' => []]);
+
+    Log::shouldHaveReceived('debug')->once()->withArgs(
+        fn (string $message): bool => str_contains($message, "Hook 'form.saving' callback HcListener::narrow skipped in runHook()")
+            && str_contains($message, 'Use runTypedHook()'),
+    );
+});
