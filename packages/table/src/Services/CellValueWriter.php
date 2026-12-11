@@ -36,6 +36,34 @@ final class CellValueWriter
         return $record;
     }
 
+    /**
+     * The related row a write of `$column` lands on, when it lands on one: a
+     * relation column (`customer.name`) with no callback of its own writes the
+     * customer, not `$record`. Null for every other column, and for a record
+     * whose relation is empty — then nothing is written.
+     *
+     * The host's lock and version check have to cover this row too; see
+     * {@see CellEditPipeline::commit()}.
+     */
+    public function relatedRow(Column $column, Model $record): ?Model
+    {
+        if ($this->hasOwnWriter($column) || $column->isPivot() || $column->getRelationshipAttribute() === null) {
+            return null;
+        }
+
+        $relation = $column->getRelation();
+        $related = $relation !== null ? data_get($record, $relation) : null;
+
+        return $related instanceof Model ? $related : null;
+    }
+
+    /** A column whose author writes the value themselves. */
+    private function hasOwnWriter(Column $column): bool
+    {
+        return (method_exists($column, 'getSaveCallback') && $column->getSaveCallback() !== null)
+            || $column->getEditableCallback() !== null;
+    }
+
     private function persist(Column $column, Model $record, string $columnName, mixed $value): void
     {
         // The author's own save callback answers for everything.
@@ -63,12 +91,11 @@ final class CellValueWriter
             return;
         }
 
-        if ($relation = $column->getRelation()) {
-            $attribute = $column->getRelationshipAttribute();
-            $related = data_get($record, $relation);
+        if ($column->getRelation()) {
+            $related = $this->relatedRow($column, $record);
 
-            if ($related instanceof Model && $attribute !== null) {
-                $related->{$attribute} = $value;
+            if ($related !== null) {
+                $related->{(string) $column->getRelationshipAttribute()} = $value;
                 $related->save();
             }
 

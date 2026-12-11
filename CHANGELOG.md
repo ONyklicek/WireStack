@@ -4,6 +4,76 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A relationship repeater no longer brings back rows someone else deleted, nor drops rows someone else
+  added.** The save matched the submitted rows against the relation as it was at save time: a submitted key
+  that no longer existed was created again under a new id, and every row the submission did not list was
+  deleted — including rows another user added after the form opened. A form filled from its record now
+  remembers each repeater's row keys (`_relationshipBaseline` in the form state). A submitted key the
+  relation no longer has aborts the save with `StaleModelException` (new `relation` property; a forged or
+  foreign key is refused the same way instead of being turned into a new row), and only rows the form was
+  filled with are removed — for a `BelongsToMany` too. With `optimisticLock()` each row's version is kept as
+  well, and a row edited elsewhere since is refused rather than overwritten. The rows are read once, under
+  `lockForUpdate()`, instead of once per row. After a save the form holds the keys of the rows it created,
+  so saving again on an edit page no longer re-creates them. A form filled before `->model()` keeps the old
+  behaviour (the submitted list is the whole relation).
+- **A locked form saves twice from the same page.** `optimisticLock()` captured its baseline once, at fill,
+  and never moved it: a panel edit page stays on its record after saving, so the second save compared with
+  the version from before the first and reported the user's own save as a conflict. The lock column is read
+  back after every successful save.
+- **An optimistic-lock conflict is a form error, not a server error.** `StaleModelException` was never
+  caught, so a conflict ended in Livewire's error modal behind the conflict notification. A component using
+  `WithForms` now turns it into a validation error on the form's state path (`data` on a panel page) and
+  keeps what the user typed; a host that catches the exception itself is unaffected. New
+  `Form::getStatePath()`.
+- **An inline relation cell no longer overwrites a related row edited elsewhere.** A cell such as
+  `customer.name` on an orders table writes the customer, but only the order's version was checked and the
+  customer row was neither locked nor versioned, so a rename made on the customer's page or from another
+  order's row was overwritten silently. The cell now carries the related row's version beside the record's
+  (`{record}~{relation}={related}`, new `Support\CellVersion`), and the commit locks the related row
+  `FOR UPDATE` and refuses a stale edit as a conflict. `CellValueWriter::relatedRow()` names the row a column
+  writes.
+- **A field in a repeater row is validated against its own row.** A repeater's child rules were taken once
+  from the field template and mounted at `items.*.child`, so a closure reading a sibling —
+  `options(fn ($get) …)` on a `Select`, `required(fn ($get) …)`, `visible(fn ($get) …)` — ran against no row:
+  a valid option failed, or one row was checked against another's list, and a field hidden in a row was still
+  required there. Each row now gets its own rules at its own path, built on the row's copy of the field
+  (`Repeater::getRowValidationRules()`, `Validation\RepeaterRowRules`). A form without a Livewire component,
+  and a `Builder`, keep the wildcard rules (`Repeater::getTemplateValidationRules()`). Rows under a key that is
+  not a plain path segment (`a.b`, `*`) are refused with an error on the repeater.
+- **A repeater row no longer writes what the user could not edit in it.** The save dropped a hidden or
+  disabled field of the form, but took every child of every row from the browser — a child hidden in its row,
+  a nested repeater hidden in its row, a disabled child of a relationship row. Each row is now cleaned by the
+  same rule, decided by that row's siblings (`StateDehydrator::withoutUnwritableRows()`): a hidden child, and one
+  marked `dehydrated(false)`, is not written (in a JSON repeater it is left out of the row; in a `Builder` row,
+  out of its `data`, decided on the row's block — `Builder::getBlockRowSchema()` — which also keeps only the
+  keys that block declares, and no data at all for a row whose type names no block), and a disabled or read-only child of a relationship row
+  keeps the child record's column, or gets its `->default()` on a new row. Whether a relationship row is new
+  is read by one helper everywhere (`RelationshipBaseline::rowKey()`): an int or non-blank string is a key,
+  `null` / `''` a new row, and any other value (`false`, an array, `' '`) is refused.
+- **One write policy for form data: the declared fields are the allow-list.** A form save writes each
+  validated field with `setAttribute()` and never consults `$fillable` / `$guarded`, while `BulkEditAction`
+  and the panel `ManagePage` modals went through `fill()` / `create()` / `update()` — so the same declared
+  field was written on an edit page, silently dropped by a bulk edit when guarded, and on a model without
+  `$fillable` threw `MassAssignmentException` from `ManagePage`. `ManagePage` now writes exactly the form's
+  writable fields (`forceCreate()` / `forceFill()` over `writableData()`), as a form page does. `BulkEditAction`
+  writes a listed field only where a form save would (`StateDehydrator::writesBrowserValue()`): a hidden,
+  disabled, read-only or `dehydrated(false)` field is no longer written through a forged switch, and a field's
+  own `visible()` is kept next to its switch (`HasVisibility::andVisible()`) instead of being replaced — and
+  decided on the modal's copy of the field, so `visible(fn ($get) …)` reads the modal's values. It still
+  honours the model's guard, but loudly: a record that refuses a changed attribute is skipped and counted
+  instead of being reported as updated. A field declared in a `ManagePage` form is now written even where the
+  model guards it.
+### Security
+
+- **wire-boost requires `laravel/mcp` `^1.2.1`.** The `^0.8` constraint allowed only releases with published
+  security advisories (among them an SSRF through followed redirects), and Composer now refuses to install
+  those, so wire-boost could not be resolved at all. 1.2.1 is the first release clear of every one of them.
+  The MCP server, its tools and its resources are unchanged: clients that still open with `initialize` keep
+  working, and clients on the 2026-07-28 protocol revision are served too. The monorepo's development
+  `laravel/boost` moves to `^2.9`, the first line that accepts `laravel/mcp` 1.x.
+
 ## [2.11.13]
 
 ### Changed

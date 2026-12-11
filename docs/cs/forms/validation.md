@@ -311,13 +311,47 @@ popisku nemůže ověřit hodnotu, kterou nikdy nevypsal, a odmítne ji.
 a [MorphToSelect](fields/morph-to-select.md#co-se-prijme) se drží své vlastní
 konfigurace stejně.
 
-<a id="rules-inside-nested-repeaters"></a>
-### Pravidla uvnitř vnořených repeaterů
+<a id="rules-inside-repeater-rows"></a>
+### Pravidla uvnitř řádků repeateru
+
+Pravidla potomků repeateru se sestavují **pro každý řádek zvlášť, v tom řádku**.
+Closure potomka, která čte sourozence — `options(fn ($get) => …$get('category')…)`,
+`required(fn ($get) => …)`, `visible(fn ($get) => …)` — se vyhodnotí na vlastní
+kopii pole v řádku, kde `$get('category')` je kategorie toho řádku, a výsledek se
+připojí na konkrétní cestu řádku (`items.0.product`, `items.1.product`). Pravidla
+vzatá jednou ze šablony pole a připojená na `items.*.product` dřív ty closures
+vyhodnotila vůči žádnému řádku, takže platný produkt neprošel, nebo se řádek
+kontroloval proti seznamu možností jiného řádku.
+
+```php
+Repeater::make('items')->schema([
+    Select::make('category')->options(['fruit' => 'Ovoce', 'veg' => 'Zelenina']),
+    Select::make('product')->options(fn ($get): array => match ($get('category')) { // kategorie tohoto řádku
+        'fruit' => ['apple' => 'Jablko'],
+        'veg' => ['carrot' => 'Mrkev'],
+        default => [],
+    }),
+    TextInput::make('origin')->required()->visible(fn ($get): bool => $get('category') === 'veg'),
+]),
+```
+
+I viditelnost se rozhoduje pro každý řádek: potomek skrytý v řádku — pole nebo
+vnořený repeater — tam nemá žádná pravidla a uložení z prohlížeče nic nepřevezme,
+přesně jako u skrytého pole formuláře. Každý klíč, pod kterým řádky přijdou,
+dostane pravidla svého řádku, takže request si změnou klíčů řádků slabší pravidla
+nevybere. Klíč musí být prostý segment cesty — index, který zapisuje sám
+repeater, nebo písmena, číslice, `-` a `_` (UUID, kterým řádky naplnila
+aplikace); řádky pod jiným klíčem (`a.b`, `*`) se odmítnou s chybou na repeateru,
+protože takový klíč by v pravidle označoval jinou cestu než v datech. Řádky se
+čtou z Livewire komponenty; formulář bez ní (`Form::make()` naplněný a validovaný
+na serveru) nemá řádky odkud číst a použije pravidla šablony na wildcard cestě.
+`Builder` si wildcard pravidla také ponechává — jeho řádky se liší blokem — za
+stejnou kontrolou klíčů.
 
 Repeater uvnitř řádku repeateru se validuje ve své vlastní hloubce. Jeho vlastní
 pravidla (`minItems()`, `required()`) jsou klíčovaná jeho jménem uvnitř řádku a
-pravidla jeho potomků o úroveň níž — `contacts.*.phones.*.number`, ne
-`contacts.*.number`. Seznamové pole uvnitř řádku (vícenásobný select, checkbox
+pravidla jeho potomků o úroveň níž — `contacts.0.phones.1.number`, ne
+`contacts.0.number`. Seznamové pole uvnitř řádku (vícenásobný select, checkbox
 list) má pod sebou připojená i pravidla pro jednotlivé položky. Vnořené řádky se
 stejně tak dehydratují, takže `FileUpload` ve vnořeném řádku se uloží jako ten
 na nejvyšší úrovni.

@@ -216,6 +216,15 @@ buňce vrátí data obklopující komponenty.
   konflikty vyvolat i (nápadnější) toast přes `Table::notifyEditConflicts()` — ten už vyžaduje
   zapojený notifikační systém (toast container); inline hláška funguje i bez něj. Z čeho se verze
   skládá, popisuje [oddíl níže](#presne-verze-s-haslockversion).
+- **Relační buňka zamyká řádek, který zapisuje.** `TextInputColumn::make('customer.name')` v
+  tabulce objednávek ukládá zákazníka, ne objednávku, takže samotná verze objednávky nevidí
+  přejmenování provedené na stránce zákazníka nebo z řádku jiné objednávky. Taková buňka nese obě
+  verze (`{objednávka}~customer={zákazník}` — pro prohlížeč neprůhledné); uložení zamkne řádek
+  zákazníka `FOR UPDATE` a edit odmítne jako konflikt, když se posunula kterákoli z nich. Polovinu
+  objednávky porovnávají ostatní buňky řádku, takže verze mezi nimi přechází jako dřív. Relační
+  buňka, která po uložení sousední buňky převzala její prostou verzi, nemá verzi zákazníka s čím
+  porovnat a projde, dokud ji další render neobnoví. Sloupec s vlastním `saveUsing()` /
+  `editableUsing()` rozhoduje, co zapisuje, a verzuje se jen řádkem.
 - **Buňka je během vlastního zápisu zamčená — a nic jiného.** Od uložení do odpovědi serveru je
   text input `readonly` a nese `aria-busy`; select, toggle a checkbox změnu provedenou mezitím
   vrátí. Zamčená, nikdy `disabled`: zakázaný prvek ztratí focus, takže po Enteru šel další stisk

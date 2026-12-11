@@ -83,6 +83,7 @@ than only interpolating it into the message:
 } catch (StaleModelException $e) {
     $e->model;       // the record that moved
     $e->lockColumn;  // the column that detected it
+    $e->relation;    // the repeater relation whose row moved, or null
 }
 ```
 

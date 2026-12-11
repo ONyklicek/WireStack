@@ -219,6 +219,15 @@ component instead.
   `Table::notifyEditConflicts()` — this one needs the notification system wired up (a toast
   container); the inline message works without it. What the version is made of is
   [below](#exact-versions-with-haslockversion).
+- **A relation cell locks the row it writes.** `TextInputColumn::make('customer.name')` on an
+  orders table saves the customer, not the order, so the order's version alone cannot see a rename
+  made on the customer's own page or from another order's row. Such a cell carries both versions
+  (`{order}~customer={customer}` — opaque to the browser); the save locks the customer row
+  `FOR UPDATE` and refuses the edit as a conflict when either moved. The order's half is the one
+  the other cells of the row compare, so the version still passes between them as before. A
+  relation cell that took a sibling's plain version after that sibling saved has no customer
+  version to compare and is let through until the next render refreshes it. A column with its own
+  `saveUsing()` / `editableUsing()` decides what it writes, and is versioned by the row alone.
 - **The cell is locked while its own write is out — and nothing else is.** From the commit until
   the server answers, a text input is `readonly` and carries `aria-busy`; a select, toggle or
   checkbox puts back a change made meanwhile. Locked, never `disabled`: a disabled control drops

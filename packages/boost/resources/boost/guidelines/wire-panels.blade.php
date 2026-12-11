@@ -20,7 +20,8 @@ The application owner layer: one entity, declared once, with the surfaces it exp
   and a nested page's `$parent` are `#[Locked]` — never make a record key writable from the browser. A nested
   resource finds its parent through the parent's view/edit page (`recordForKey()`, `#[ServerOnly]`: its scope) and
   asks the parent's `view` policy. `ManagePage` saves through `writableData()`: hidden, disabled and read-only
-  fields are not written (create gives them their `default()`).
+  fields are not written (create gives them their `default()`), and the rest are written with `forceCreate()` /
+  `forceFill()` — the form's fields are the allow-list, `$fillable` / `$guarded` are not asked again.
 - **One `form()` serves create and edit** — a create form and an edit form that drift apart is the failure the shape prevents. Persistence stays the form's (`Form` owns validate → mutate → hooks → persist → notify); the page binds the model and calls `save()`. Non-Eloquent writes go through `Form::using()` in the resource's own `form()`, and the pages are unchanged.
 - **The page owns host wiring, the resource does not.** Create/Edit declare `public ?array $data` and apply `statePath('data')` before handing the form to the resource — the same division that lets `table()` know nothing about the component rendering it. A resource needing another path sets one in `form()`, which runs after and wins.
 - **Every new concrete `WithTable`/`WithForms` host needs a `phpstan.neon` excludePaths entry** (runtime magic: `$this->form` comes from `WithForms::__get`). `ViewPage` and `Page` are on it too — they compose `WithActions` through `HostsPageActions`, and analysed as classes they drag the action engine in.

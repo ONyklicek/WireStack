@@ -233,6 +233,18 @@ before Step 2, the form sorts its fields by what the user could do with them:
 So a forged request can no longer set a column the form only displays — not even
 one in the model's `$guarded`, since the save sets attributes one by one.
 
+**The form's fields are the allow-list, not `$fillable`.** What reaches the record
+is the validated data, and validation returns only keys a field declares: a key
+the browser adds to the state (`data.is_admin`) is never written, whatever the
+model leaves fillable. The model's `$fillable` / `$guarded` are therefore not
+consulted — a declared field is written even on a model with no `$fillable` at
+all. Mass-assignment protection guards a request array handed to `fill()`; a form
+never hands the request to the model. What your own server code adds —
+`mutateDataBeforeSave()`, a `form.saving` hook — is yours, and is written as
+given. A panel `ManagePage` modal follows the same rule. A `BulkEditAction`
+writes the same fields a form would, and in addition asks the model: a record
+that guards a changed attribute is skipped and counted.
+
 **A value you set on the server needs `->dehydrated()`.** A disabled field that a
 sibling fills through `$set` (a computed total, a slug, a looked-up price) is
 exactly what this rule drops. Say the value is yours to write:
@@ -372,7 +384,9 @@ When enabled, the lock column's value is captured as the form is filled from the
 - Opt-in and backwards compatible — without `optimisticLock()` nothing changes.
 - Runs only in **update** mode (an existing model).
 - Set `->model($record)` **before** `->fill()` so the baseline can be captured; if no baseline is present the check fails open (does not block the save).
-- Catch `StaleModelException` if you want to handle the conflict yourself (e.g. reload and re-present the form):
+- **A successful save becomes the new baseline.** The column is read back from the database after the write, so a page that stays on the record — a panel edit page does — compares its next save with what this one wrote, not with the version it was opened with. Before, the second save reported the user's own first save as a conflict.
+- **In a Livewire component using `WithForms`, a conflict is a form error, not a server error.** The save has rolled back and sent the notification; the component's `exceptionWithForms()` hook then puts `wire-forms::messages.stale` on the form's state path (`data` on a panel page; the form's name, else `form`, for a form without one) and stops the exception there. The page keeps what the user typed, so it can be copied before reloading. Assert it in a test with `->assertHasErrors(['data'])`.
+- Catch `StaleModelException` if you want to handle the conflict yourself (e.g. reload and re-present the form) — a host that catches it never reaches the hook:
 
 ```php
 use NyonCode\WireForms\Forms\Runtime\StaleModelException;
@@ -384,6 +398,15 @@ try {
 }
 ```
 
+The lock is off unless a form asks for it — on a panel edit page too — so two people
+saving one record otherwise write last-wins. Turn it on in the resource's `form()` for
+any record people edit at the same time (an invoice, an order, a price list). Without
+an exact version column the default `updated_at` is compared to the second, so two
+saves inside the same second are not told apart; where that matters, give the model
+[`HasLockVersion`](../table/columns/editing.md#exact-versions-with-haslockversion) and
+lock on its column — `->optimisticLock('lock_version')`. A relationship repeater's
+rows are compared by the full `RecordVersion` stamp, which already includes it.
+
 ---
 
 ## Step 6: Save Relationships
@@ -391,6 +414,55 @@ try {
 After the model is persisted, `RelationshipSaveHandler` cascades any Repeater field data to the model's relations. This step only runs when the persist result is an Eloquent `Model` instance — which includes a `Model` returned from a custom `using()` callback (see [Custom Persistence](#custom-persistence)).
 
 User code does not interact with this step directly; it is handled automatically for Repeater fields with `->relationship()` configured.
+
+### When Someone Else Changed The Rows
+
+Two people can have the same record's rows open. Between the moment this form was
+filled and the moment it saves, the other person may have deleted a row, added
+one, or edited one. The submitted list cannot say which of its gaps are this
+user's doing, so the form remembers what it was filled with: when it is filled
+from a persisted record (`->model($record)` before `->fill()`), each relationship
+repeater's row keys travel in the form state under `_relationshipBaseline`, beside
+the lock column. On save, inside the save's transaction, the relation's current
+rows are read once under `lockForUpdate()` and the submitted list is compared
+with both:
+
+- **A submitted row whose key the relation no longer has is refused.** It was
+  deleted after the form opened — or the key was never one of this record's —
+  and creating it again would silently undo the delete. The save is aborted with
+  `StaleModelException` (its `relation` names the repeater's relation, its
+  `lockColumn` the row's key column). A new row has no key and is created as
+  before; `cloneable()` strips the key from a copy for exactly this reason. A key
+  is an int or a non-blank string; no key is `null` or `''`; a row carrying
+  anything else (`false`, an array, `' '`) is refused at validation, so no step of
+  the save can read it as new while another reads it as existing.
+- **Only rows the form was filled with can be removed.** A row someone else added
+  since is not in the baseline, so it is kept. A `BelongsToMany` repeater detaches
+  the same way: `sync()` without detaching, then `detach()` of what this user
+  dropped.
+- **With `optimisticLock()`, an edited row is refused too.** The baseline then also
+  holds each row's version (`updated_at`, or `HasLockVersion`'s exact version
+  beside it — the same stamp an inline table cell compares), and a row that is
+  written or removed by this save must still carry it. Without the lock, a row
+  edited elsewhere is overwritten by this form's values, as it always was.
+
+After a successful save the form holds the keys of the rows it created and takes
+the baseline again, so an edit page that stays open can save a second time
+without creating its new rows twice. A form filled before its model was set has
+no baseline; then the submitted list is taken as the whole relation and every
+unlisted row is removed, which is the behaviour from before.
+
+```php
+$form
+    ->model($order)              // before fill(): the baseline needs the record
+    ->optimisticLock()           // the order and each of its lines
+    ->schema([
+        Repeater::make('lines')->relationship('lines')->schema([
+            TextInput::make('label')->required(),
+        ]),
+    ])
+    ->fill(['lines' => $order->lines->map->only('id', 'label')->all()]);
+```
 
 ---
 

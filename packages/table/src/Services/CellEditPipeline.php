@@ -16,6 +16,7 @@ use NyonCode\WireCore\Foundation\Enums\Hook;
 use NyonCode\WireCore\Foundation\Support\RecordVersion;
 use NyonCode\WireTable\Columns\Column;
 use NyonCode\WireTable\Support\CellEditOutcome;
+use NyonCode\WireTable\Support\CellVersion;
 use NyonCode\WireTable\Table;
 
 /**
@@ -41,6 +42,7 @@ final class CellEditPipeline
         private readonly CellValueWriter $writer,
         private readonly RecordVersion $version,
         private readonly ValidationPipeline $validator,
+        private readonly CellVersion $cellVersion,
     ) {}
 
     /**
@@ -225,18 +227,26 @@ final class CellEditPipeline
             return CellEditOutcome::rejected(__('wire-table::messages.column_not_editable'));
         }
 
-        if ($this->version->conflicts($record, $clientVersion)) {
-            $currentValue = $record->{$columnName};
+        [$recordVersion, $relatedVersion] = $this->cellVersion->split($column, $clientVersion);
 
-            if ($column instanceof HydratesState) {
-                $currentValue = $column->hydrateState($currentValue, $record);
+        if ($this->version->conflicts($record, $recordVersion)) {
+            return $this->conflicted($column, $record, $record->{$columnName});
+        }
+
+        // A relation column writes the related row, not $record: that row is
+        // locked and checked too, or a rename made elsewhere — on its own page,
+        // from another row — leaves $record's version where it was and is
+        // overwritten without a word.
+        $related = $this->writer->relatedRow($column, $record);
+
+        if ($related !== null) {
+            if (! $this->lockRelated($related)) {
+                return CellEditOutcome::rejected(__('wire-table::messages.record_not_found'));
             }
 
-            return CellEditOutcome::conflicted(
-                __('wire-table::messages.record_conflict'),
-                $currentValue,
-                $this->version->stamp($record),
-            );
+            if ($this->version->conflicts($related, $relatedVersion)) {
+                return $this->conflicted($column, $record, $related->getAttribute((string) $column->getRelationshipAttribute()));
+            }
         }
 
         $value = $this->dehydrate($column, $state, $record);
@@ -282,10 +292,42 @@ final class CellEditPipeline
 
         return CellEditOutcome::saved(
             $record,
-            $this->version->stamp($record),
+            $this->cellVersion->stamp($column, $record),
             $value,
             $oldValue,
         );
+    }
+
+    /** A refused stale write, with the stored value and version to reconcile with. */
+    private function conflicted(Column $column, Model $record, mixed $currentValue): CellEditOutcome
+    {
+        if ($column instanceof HydratesState) {
+            $currentValue = $column->hydrateState($currentValue, $record);
+        }
+
+        return CellEditOutcome::conflicted(
+            __('wire-table::messages.record_conflict'),
+            $currentValue,
+            $this->cellVersion->stamp($column, $record),
+        );
+    }
+
+    /**
+     * Lock the related row for the rest of the transaction and read it again
+     * under the lock, in place — the instance the writer saves. False when the
+     * row is gone.
+     */
+    private function lockRelated(Model $related): bool
+    {
+        $locked = $related->newQueryWithoutScopes()->whereKey($related->getKey())->lockForUpdate()->first();
+
+        if (! $locked instanceof Model) {
+            return false;
+        }
+
+        $related->setRawAttributes($locked->getAttributes(), sync: true);
+
+        return true;
     }
 
     /**
