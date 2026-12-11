@@ -93,7 +93,8 @@ function rssAggregates(Closure $run): array
     $statements = [];
     DB::listen(function ($query) use (&$statements) {
         if (str_contains(strtolower($query->sql), 'count(') || str_contains($query->sql, 'SUM(')) {
-            $statements[] = $query->sql;
+            // MySQL and MariaDB quote with backticks, the rest with double quotes.
+            $statements[] = str_replace('`', '"', $query->sql);
         }
     });
 
