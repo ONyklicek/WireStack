@@ -22,6 +22,14 @@ All notable changes to the Wire ecosystem will be documented in this file.
   `RenderHook::add()` takes `owner:` and returns the registration too.
 - **`describe-hooks` in Wire Boost.** The same listing for an agent: every hook something listens to, or one
   hook's listeners, in the order they run.
+### Security
+
+- **wire-boost requires `laravel/mcp` `^1.2.1`.** The `^0.8` constraint allowed only releases with published
+  security advisories (among them an SSRF through followed redirects), and Composer now refuses to install
+  those, so wire-boost could not be resolved at all. 1.2.1 is the first release clear of every one of them.
+  The MCP server, its tools and its resources are unchanged: clients that still open with `initialize` keep
+  working, and clients on the 2026-07-28 protocol revision are served too. The monorepo's development
+  `laravel/boost` moves to `^2.9`, the first line that accepts `laravel/mcp` 1.x.
 
 ## [2.11.13]
 
