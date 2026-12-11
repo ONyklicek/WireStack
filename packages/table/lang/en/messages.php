@@ -136,6 +136,7 @@ return [
     'import_result' => 'Imported :imported row(s), :failed failed.',
 
     'bulk_too_many' => 'Selection of :count records is over the :max limit for one action. Narrow the filter or raise bulkMaxRecords().',
+    'bulk_queue_too_many' => ':count records are selected; a queued action carries at most :max. Narrow the selection, or run it in parts.',
 
     // Selection
     'select_all' => 'Select all',

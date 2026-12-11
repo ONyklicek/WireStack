@@ -5,17 +5,25 @@ declare(strict_types=1);
 namespace NyonCode\WireCore\Actions\Jobs;
 
 use Illuminate\Bus\Queueable as BusQueueable;
+use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Collection;
+use Illuminate\Support\LazyCollection;
 use NyonCode\WireCore\Actions\Concerns\HasLifecycle;
+use NyonCode\WireCore\Actions\Support\ActionCallbackInvoker;
 use NyonCode\WireCore\Core\Actions\ActionContext;
 use NyonCode\WireCore\Core\Actions\ActionPipeline;
 use NyonCode\WireCore\Core\Actions\ActionResult;
+use NyonCode\WireCore\Core\Support\Trans;
 use NyonCode\WireCore\Exceptions\QueuedActionException;
+use NyonCode\WireCore\Foundation\Support\QueuedHostState;
 use NyonCode\WireCore\Foundation\Support\QueuedInitiator;
+use Throwable;
 
 /**
  * Runs one action on a worker.
@@ -37,14 +45,40 @@ use NyonCode\WireCore\Foundation\Support\QueuedInitiator;
  *
  * What a queued action reports with is a notification. By the time it finishes
  * the request that started it is gone, which is exactly what the database
- * notification driver is for.
+ * notification driver is for — and what it is sent to when the configured
+ * drivers would hand it to a page the worker does not have.
+ *
+ * **Every kind of action, at the scale it is queued for.** The job carries the
+ * action's kind (row, bulk, header), because one name may mean a row action and
+ * a bulk action at once. A bulk set is read on the worker a chunk of keys at a
+ * time and reaches the callback as a `LazyCollection`, unless the callback's
+ * `$records` is typed for a collection it must then be given whole. Before
+ * anything runs, the host is asked again whether the action may run — as the
+ * user who started it, against the record as it is now. The host is rebuilt
+ * with the public properties it was mounted with ({@see $hostState}), so a
+ * table whose query depends on them reads the same rows.
+ *
+ * It is tried once: a bulk action that failed at record 400 is not safe to start
+ * again from record 1. `failed()` tells the user who started it.
+ *
+ * **Encrypted in the queue.** It carries the modal's form data and the host's
+ * allowlisted properties ({@see QueuedHostState}), which stay unreadable in
+ * the queue backend and in `failed_jobs`. Encrypted with the application key:
+ * a job queued before the key is rotated is read with `APP_PREVIOUS_KEYS`, and
+ * without that it cannot be decrypted and fails.
  */
-class RunActionJob implements ShouldQueue
+class RunActionJob implements ShouldBeEncrypted, ShouldQueue
 {
     use BusQueueable;
     use Dispatchable;
     use InteractsWithQueue;
     use SerializesModels;
+
+    /** Tried once: an action that died halfway is not safe to start again. */
+    public int $tries = 1;
+
+    /** Seconds the worker lets it run — `wire-core.actions.queue.timeout`. */
+    public int $timeout = 900;
 
     /**
      * @param  class-string  $host  The component that declares the action.
@@ -53,6 +87,10 @@ class RunActionJob implements ShouldQueue
      * @param  array<string, mixed>  $formData  Whatever the modal submitted.
      * @param  string|null  $completionMessage  Sent when the action finishes, if set.
      * @param  QueuedInitiator  $initiator  Who started it — signed in for the job's duration.
+     * @param  string  $actionType  'row', 'bulk' or 'header' — which of the host's actions the name is.
+     * @param  array<string, mixed>  $hostState  The host's own public properties, serialized for the queue.
+     * @param  int|null  $chunkSize  Keys read per query on the worker; `wire-core.actions.queue.chunk` when null.
+     * @param  string|null  $failureMessage  Sent to the initiator when the job fails.
      */
     public function __construct(
         public readonly string $host,
@@ -61,7 +99,13 @@ class RunActionJob implements ShouldQueue
         public readonly array $formData = [],
         public readonly ?string $completionMessage = null,
         public readonly QueuedInitiator $initiator = new QueuedInitiator,
-    ) {}
+        public readonly string $actionType = 'row',
+        public readonly array $hostState = [],
+        public readonly ?int $chunkSize = null,
+        public readonly ?string $failureMessage = null,
+    ) {
+        $this->timeout = max(1, (int) config('wire-core.actions.queue.timeout', 900));
+    }
 
     /**
      * Run the action as the user who started it.
@@ -79,30 +123,57 @@ class RunActionJob implements ShouldQueue
         );
     }
 
+    /**
+     * Tell the user who started it that it failed.
+     *
+     * Called by the worker once the job has failed for good, outside
+     * {@see handle()} — so the initiator is looked up rather than signed in.
+     * The exception itself is the queue's: it is in `failed_jobs` and the log.
+     */
+    public function failed(?Throwable $exception = null): void
+    {
+        $this->notify('error', $this->carried('failureMessage', null) ?? Trans::get('wire-core::messages.action_failed_queued', [
+            'action' => $this->actionName,
+        ]), QueuedInitiator::carriedBy($this)->user());
+    }
+
     private function run(): void
     {
         $host = $this->resolveHost();
         $action = $this->resolveAction($host);
+        $kind = $this->kind();
+        $isRow = $kind === 'row';
+        $record = $isRow ? ($this->resolveRecords($host, $action, false)->first()) : null;
 
-        $context = new ActionContext(
-            records: collect($this->resolveRecords($host)),
-            formData: $this->formData,
-            actionName: $this->actionName,
-        );
+        // Asked again, now: a permission revoked or a record voided between the
+        // click and the worker is noticed here rather than acted through.
+        if (! $this->mayRun($host, $action, $kind, $record)) {
+            $this->notify('warning', Trans::get('wire-core::messages.action_queued_refused', [
+                'action' => $this->actionName,
+                'count' => (string) max(1, count($this->recordKeys)),
+            ]));
 
-        // A single record is still handed over as `record`, so a callback typed
-        // for the synchronous path sees what it expects.
-        if (count($this->recordKeys) === 1) {
-            $context->record = $context->records?->first();
-            $context->records = null;
+            return;
+        }
+
+        $context = new ActionContext(actionName: $this->actionName, formData: $this->formData);
+
+        // A row action is handed its record, the way a synchronous callback
+        // receives it; a bulk action always its records, even when there is one.
+        if ($isRow) {
+            $context->record = $record;
+        } else {
+            $context->records = $this->resolveRecords($host, $action, true);
         }
 
         $context->set('queued', true);
         $context->set('component', $host);
 
-        $transaction = method_exists($action, 'resolveTransactionConnection')
-            ? $action->resolveTransactionConnection($context->record ?? $context->records?->first())
-            : null;
+        $transaction = null;
+
+        if (method_exists($action, 'resolveTransactionConnection')) {
+            $transaction = $action->resolveTransactionConnection($record);
+        }
 
         if ($transaction !== null) {
             $context->set('transaction', $transaction);
@@ -116,6 +187,38 @@ class RunActionJob implements ShouldQueue
         $this->reportCompletion($result);
     }
 
+    /**
+     * The kind of action. A job that says `row` — every job queued before kinds
+     * travelled says so — is read by what it carries, the way those were: one
+     * key is a row, several a set, none a header action.
+     */
+    private function kind(): string
+    {
+        $type = $this->carried('actionType', 'row');
+
+        if (in_array($type, ['bulk', 'header'], true)) {
+            return $type;
+        }
+
+        return match (count($this->recordKeys)) {
+            0 => 'header',
+            1 => 'row',
+            default => 'bulk',
+        };
+    }
+
+    /**
+     * A property a job queued by an older release may not have: it is
+     * unserialized without its constructor, so a property added since was
+     * never set and reading it throws.
+     */
+    private function carried(string $property, mixed $default): mixed
+    {
+        $reflection = new \ReflectionProperty($this, $property);
+
+        return $reflection->isInitialized($this) ? $reflection->getValue($this) : $default;
+    }
+
     private function resolveHost(): object
     {
         if (! class_exists($this->host)) {
@@ -123,10 +226,20 @@ class RunActionJob implements ShouldQueue
         }
 
         try {
-            return app($this->host);
-        } catch (\Throwable) {
+            $host = app($this->host);
+        } catch (Throwable) {
             throw QueuedActionException::unresolvableHost($this->host);
         }
+
+        // Put back what the host was mounted with: a table whose query reads
+        // `$this->order` would otherwise act on another order's rows.
+        $state = $this->carried('hostState', []);
+
+        if ($state !== []) {
+            app(QueuedHostState::class)->restore($host, $state);
+        }
+
+        return $host;
     }
 
     private function resolveAction(object $host): object
@@ -138,7 +251,9 @@ class RunActionJob implements ShouldQueue
             throw QueuedActionException::unresolvableHost($this->host);
         }
 
-        $action = $host->resolveActionByName($this->actionName);
+        // The name is looked up among the actions of the kind that was queued;
+        // a job from before kinds travelled was always a row action's.
+        $action = $host->resolveActionByName($this->actionName, $this->carried('actionType', 'row'));
 
         if ($action === null) {
             throw QueuedActionException::actionGone($this->actionName, $this->host);
@@ -147,16 +262,41 @@ class RunActionJob implements ShouldQueue
         return $action;
     }
 
-    /**
-     * @return array<int, Model>
-     */
-    private function resolveRecords(object $host): array
+    private function mayRun(object $host, object $action, string $kind, ?Model $record): bool
     {
-        if ($this->recordKeys === [] || ! method_exists($host, 'resolveRecordsByKey')) {
-            return [];
+        if (method_exists($host, 'authorizeQueuedAction')) {
+            return $host->authorizeQueuedAction($action, $kind, $record);
         }
 
-        return $host->resolveRecordsByKey($this->recordKeys);
+        return true;
+    }
+
+    /**
+     * The records, read fresh — lazily, a chunk of keys at a time, when the
+     * host can and the callback takes them that way.
+     *
+     * @return Collection<int, Model>|LazyCollection<int, Model>
+     */
+    private function resolveRecords(object $host, object $action, bool $lazy): Collection|LazyCollection
+    {
+        if ($this->recordKeys === []) {
+            return collect();
+        }
+
+        if ($lazy && method_exists($host, 'lazyRecordsByKey')) {
+            $records = $host->lazyRecordsByKey($this->recordKeys, $this->carried('chunkSize', null) ?? (int) config('wire-core.actions.queue.chunk', 500));
+            $callback = method_exists($action, 'getActionCallback') ? $action->getActionCallback() : null;
+
+            return $callback === null || app(ActionCallbackInvoker::class)->acceptsLazy($callback, 'records')
+                ? $records
+                : new EloquentCollection($records->all());
+        }
+
+        if (! method_exists($host, 'resolveRecordsByKey')) {
+            return collect();
+        }
+
+        return new EloquentCollection($host->resolveRecordsByKey($this->recordKeys));
     }
 
     private function runCallback(object $action, ActionContext $context): mixed
@@ -201,12 +341,6 @@ class RunActionJob implements ShouldQueue
 
     /**
      * Say it finished.
-     *
-     * Reaches the Notifications module by class name rather than by import: both
-     * live at L2, which may not see each other (ADR 0025), and this is the same
-     * soft seam {@see HasLifecycle::resolveNotificationManagerClass()}
-     * already uses. It also degrades the way that one does — a build without the
-     * module simply reports nothing.
      */
     private function reportCompletion(ActionResult $result): void
     {
@@ -214,7 +348,20 @@ class RunActionJob implements ShouldQueue
             return;
         }
 
+        $this->notify($result->isSuccess() ? 'success' : 'error', $this->completionMessage);
+    }
+
+    /**
+     * Reaches the Notifications module by class name rather than by import: both
+     * live at L2, which may not see each other (ADR 0025), and this is the same
+     * soft seam {@see HasLifecycle::resolveNotificationManagerClass()}
+     * already uses. It also degrades the way that one does — a build without the
+     * module simply reports nothing.
+     */
+    private function notify(string $type, string $message, ?Model $recipient = null): void
+    {
         $manager = 'NyonCode\\WireCore\\Notifications\\NotificationManager';
+        $notification = 'NyonCode\\WireCore\\Notifications\\Notification';
 
         // Unreachable here — Notifications ships with wire-core — and present
         // for the same reason HasLifecycle's resolver is: the seam has to
@@ -225,6 +372,6 @@ class RunActionJob implements ShouldQueue
         }
         // @codeCoverageIgnoreEnd
 
-        $manager::{$result->isSuccess() ? 'success' : 'error'}($this->completionMessage);
+        $manager::sendFromQueue($notification::make($type, $message), $recipient);
     }
 }

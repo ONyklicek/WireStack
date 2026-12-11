@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Collection;
+use Illuminate\Support\LazyCollection;
 use NyonCode\WireCore\Foundation\Attributes\ServerOnly;
 use NyonCode\WireTable\Data\CollectionRow;
 use NyonCode\WireTable\Data\OrderedChunks;
@@ -576,6 +577,51 @@ trait CanSelectRecords
                 $callback($record);
             }
         });
+    }
+
+    /**
+     * The selection frozen into its keys, in the table's order.
+     *
+     * One query for one column, however large the set: what a queued bulk action
+     * carries to its worker and what a streamed one walks. Taken when the action
+     * runs — the moment the user confirmed — so a row that joins an "all
+     * matching" filter afterwards is not acted on.
+     *
+     * @return list<int|string>
+     */
+    #[ServerOnly]
+    public function freezeSelectedRecordKeys(): array
+    {
+        if ($this->getSelectedRecordsCount() === 0) {
+            return [];
+        }
+
+        $table = $this->getTable();
+        $key = $table->getPrimaryKey();
+
+        if ($table->hasCustomDataSource()) {
+            return $this->selectedSourceRows()->map(fn ($record) => $record->getAttribute($key))->values()->all();
+        }
+
+        return app(OrderedChunks::class)->keys($this->selectedRecordsQuery(), $key);
+    }
+
+    /**
+     * The selected records for a frozen list of keys, read a chunk at a time.
+     *
+     * @param  array<int, int|string>  $keys
+     * @return LazyCollection<int, Model>
+     */
+    #[ServerOnly]
+    public function lazySelectedRecords(array $keys, int $chunk = 500): LazyCollection
+    {
+        $table = $this->getTable();
+
+        if ($table->hasCustomDataSource()) {
+            return LazyCollection::make(fn () => yield from $this->selectedSourceRows());
+        }
+
+        return app(OrderedChunks::class)->lazyByKeys($this->selectedRecordsQuery(), $keys, $chunk, $table->getPrimaryKey());
     }
 
     /**

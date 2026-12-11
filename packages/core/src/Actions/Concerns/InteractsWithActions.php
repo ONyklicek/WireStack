@@ -36,6 +36,7 @@ use NyonCode\WireCore\Foundation\Contracts\ClassifiesComponentActions;
 use NyonCode\WireCore\Foundation\Contracts\HasFieldActions;
 use NyonCode\WireCore\Foundation\Enums\Hook;
 use NyonCode\WireCore\Foundation\Schema\Section;
+use NyonCode\WireCore\Foundation\Support\QueuedHostState;
 use NyonCode\WireCore\Foundation\Support\QueuedInitiator;
 use NyonCode\WireCore\Infolists\Components\Entry;
 use NyonCode\WireCore\Infolists\Components\RepeatableEntry;
@@ -367,10 +368,16 @@ trait InteractsWithActions
      * "started" notification is immediate and transient; the one that matters
      * arrives when the job finishes, which is what the database driver is for.
      *
+     * The kind travels with the name, because a row action and a bulk action
+     * may share one; and the host's own public properties travel with it, so a
+     * table whose query depends on what `mount()` was given reads the same rows
+     * on the worker ({@see QueuedHostState}).
+     *
      * @param  array<int, mixed>  $recordIds
      * @param  array<string, mixed>  $data
+     * @param  string  $actionType  'row', 'bulk' or 'header'
      */
-    protected function dispatchQueuedAction(object $action, array $recordIds, array $data): void
+    protected function dispatchQueuedAction(object $action, array $recordIds, array $data, string $actionType = 'row'): void
     {
         // Refused here, in the request, rather than on the worker after the
         // user has been told the action is on its way.
@@ -388,6 +395,9 @@ trait InteractsWithActions
             formData: $data,
             completionMessage: $this->queuedActionCompletionMessage($action),
             initiator: QueuedInitiator::current(),
+            actionType: $actionType,
+            hostState: app(QueuedHostState::class)->capture($this),
+            failureMessage: $this->queuedActionFailureMessage($action),
         );
 
         $connection = method_exists($action, 'getQueueConnection') ? $action->getQueueConnection() : null;
@@ -406,6 +416,16 @@ trait InteractsWithActions
         return Trans::get('wire-core::messages.action_queued_done', [
             'action' => $action->getLabel() ?? $action->getName(),
         ]);
+    }
+
+    /** What the user who queued it is told when the job fails for good. */
+    protected function queuedActionFailureMessage(object $action): string
+    {
+        $configured = $action->getFailureNotificationMessage();
+
+        return $configured !== null && $configured !== ''
+            ? $configured
+            : Trans::get('wire-core::messages.action_failed_queued', ['action' => $action->getLabel() ?? $action->getName()]);
     }
 
     protected function actionCallbackBindings(): array
@@ -454,6 +474,12 @@ trait InteractsWithActions
      */
     protected function resolveActionRecordIds(array $payload): array
     {
+        // A set frozen into its keys (a queued or streamed bulk action) says
+        // them itself; reading them off the records would load every one.
+        if (isset($payload['recordKeys']) && is_array($payload['recordKeys'])) {
+            return array_values($payload['recordKeys']);
+        }
+
         if (isset($payload['record']) && is_object($payload['record']) && method_exists($payload['record'], 'getKey')) {
             return [$payload['record']->getKey()];
         }
@@ -657,7 +683,7 @@ trait InteractsWithActions
         // the wrapped before/after callbacks, the halt plumbing — is browser
         // work a job has no use for.
         if (method_exists($action, 'isQueued') && $action->isQueued()) {
-            $this->dispatchQueuedAction($action, $recordIds, $data);
+            $this->dispatchQueuedAction($action, $recordIds, $data, $actionType);
 
             return null;
         }
@@ -669,10 +695,10 @@ trait InteractsWithActions
         $context->set('haltKey', $haltKey);
         $context->set('component', $this);
 
-        $transaction = $action->resolveTransactionConnection($this->firstActionRecord($payload));
-
-        if ($transaction !== null) {
-            $context->set('transaction', $transaction);
+        // Only asked when the action wants one: the first record of a lazily
+        // read set is a query of its own.
+        if ($action->runsInTransaction()) {
+            $context->set('transaction', $action->resolveTransactionConnection($this->firstActionRecord($payload)));
         }
 
         // Wrap before callbacks as adapter closures.

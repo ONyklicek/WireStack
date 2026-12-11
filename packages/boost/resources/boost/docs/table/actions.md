@@ -147,6 +147,16 @@ BulkAction::make('archive')
 `selectedRecordsQuery()` hands you the same selection as a query builder, for a
 mass update or an export that streams.
 
+**With the cap lifted, nothing is loaded for a callback that does not ask.** A
+bulk action under `bulkMaxRecords(null)` whose callback and hooks do not name
+`$records` — the `eachSelectedRecord()` shape above — is handed the selection as
+a `LazyCollection` over its keys, listed once when it runs, instead of every
+model loaded first for nobody. A callback that names `$records` still gets the
+collection. A **queued** bulk action is not held to this cap: it carries keys —
+at most `wire-core.actions.queue.max_keys`, 10 000 by default — and its worker
+reads them in chunks — see
+[Running On A Queue](../core/actions/lifecycle.md#running-on-a-queue).
+
 ### Taking A Delete Back — `undoable()`
 
 `->undoable(int $seconds = 10)` on a row or bulk action turns its success notice

@@ -136,6 +136,7 @@ return [
     'import_result' => 'Naimportováno :imported řádků, :failed selhalo.',
 
     'bulk_too_many' => 'Výběr :count záznamů překračuje limit :max pro jednu akci. Zužte filtr nebo zvyšte bulkMaxRecords().',
+    'bulk_queue_too_many' => 'Vybráno je :count záznamů; akce ve frontě jich unese nejvýš :max. Zužte výběr, nebo ji spusťte po částech.',
 
     // Selection
     'select_all' => 'Vybrat vše',

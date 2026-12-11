@@ -45,6 +45,8 @@ return [
     'action_queued' => ':action běží na pozadí.',
     'action_queued_done' => ':action doběhla.',
     'action_failed' => 'Akce :action selhala. Nic dalšího se neprovedlo, chyba byla nahlášena.',
+    'action_failed_queued' => 'Akce :action na pozadí selhala; nic dalšího se neprovedlo. Chyba byla nahlášena.',
+    'action_queued_refused' => 'Akce :action se neprovedla: než se dostala na řadu, přestala být povolená pro :count záznam(ů).',
 
     // Tři stavy Foundation\Enums\Theme. `System` je taky volba — je to to, kam
     // se musí dát vrátit, aby notebook, který si večer sám ztmaví, dál platil.

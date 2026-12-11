@@ -12,8 +12,35 @@ All notable changes to the Wire ecosystem will be documented in this file.
   pipeline's default stages). Off by default: a transaction cannot take back a captured payment or a sent mail,
   and a long bulk set held in one transaction holds its row locks for as long as it runs.
 - **`ActionFailed` event**, carrying the exception, when an action's callback or a hook around it throws.
+- **`wire-core.actions.queue.timeout` / `.chunk` / `.max_keys`** (900 s / 500 / 10 000): how long a queued
+  action may run on the worker, how many keys it reads per query, and how many keys a queued bulk selection may
+  carry — a larger one is refused with the count and the limit before its keys are listed, so neither the
+  request nor the queue payload grows with the selection (10 000 keys stay well under SQS's 256 kB).
 
 ### Fixed
+
+- **Queued bulk and header actions run.** The worker looked the name up among the row actions only, so a
+  `->queue()` bulk or header action told the user it was running and then failed on the worker as "no longer
+  declared". The job now carries the action's kind (`RunActionJob::$actionType`;
+  `resolveActionByName($name, $kind)`). Around it:
+  - a queued bulk selection travels as keys listed in one query (`freezeSelectedRecordKeys()`), frozen when the
+    user confirmed, without loading a model in the request and without the in-request `bulkMaxRecords()` cap;
+    a row that joins an "all matching" filter afterwards is not acted on;
+  - the worker reads the keys back a chunk at a time through the table's query (`lazyRecordsByKey()`), handing
+    the callback a `LazyCollection` unless its `$records` is typed for a collection; a bulk action of one
+    record gets `$records`, not `$record`;
+  - the action is asked again on the worker, as the initiator — a row action against the record as it is now
+    (row lock, `disabled()`, `visible()`, `authorize()`), a bulk or header action against its own rules — and a
+    refused run is reported instead of acted through;
+  - the host is rebuilt with an allowlist of its public properties — those named like a `mount()` parameter
+    and those marked `#[QueuedState]` (`QueuedHostState`: scalars, enums, models as identifiers) — so a table
+    whose query depends on `mount()` acts on the same rows, and nothing else (a token, a draft form) reaches
+    the queue; `RunActionJob` is `ShouldBeEncrypted` (rotate `APP_KEY` with `APP_PREVIOUS_KEYS`);
+  - the job is tried once, has a `$timeout`, and `failed()` tells the user who started it;
+  - notices sent from the worker are stored for the bell (`NotificationManager::sendFromQueue()`) when the
+    notifications table exists and the configured driver would hand them to a page nobody is rendering.
+- **`bulkMaxRecords(null)` no longer loads the selection for a callback that walks it itself.** A bulk action
+  whose callback and hooks do not name `$records` is handed a `LazyCollection` over the selection's keys.
 
 - **An action that throws no longer reaches the user as an error page.** Nothing caught it: a bulk callback
   that died at record 2 of 3 gave Livewire's error modal, never fired `ActionExecuted`, and never showed the
