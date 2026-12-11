@@ -4,6 +4,25 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **A typed hook listener that returns the wrong thing is reported.** A listener of a typed hook passes its
+  payload on by returning it, or leaves it alone by returning nothing; anything else — the query an arrow
+  function just narrowed, an array — used to be dropped without a trace. It now throws a
+  `HookContractException` naming the listener (`Closure@file:line` or `Class::method`), the hook and the type
+  it returned while `wire-core.hooks.strict` is on, and logs a warning with the same description otherwise.
+  The payload passes on unchanged either way. The switch defaults to `null`, which follows `app.debug`;
+  `WIRE_HOOKS_STRICT=false` keeps a debug environment logging. Returning nothing stays allowed.
+- **Hooks can be listed, owned and removed.** `PluginManager::hook()` returns a `HookRegistration` (it
+  returned nothing before) whose `remove()` takes the callback out again, and takes an optional `owner:` that
+  defaults to the plugin whose `register()` or `boot()` is running. `forgetHooksOf($owner)` removes every
+  callback of one owner, which is how a plugin switched off inside an Octane or queue worker stops being
+  called. `listeners($hook)` describes a hook's callbacks in dispatch order — priority, scope, owner, request
+  scope, dispatcher and the callback's name — and `hookNames()` lists every hook with one.
+  `RenderHook::add()` takes `owner:` and returns the registration too.
+- **`describe-hooks` in Wire Boost.** The same listing for an agent: every hook something listens to, or one
+  hook's listeners, in the order they run.
+
 ## [2.11.13]
 
 ### Changed
