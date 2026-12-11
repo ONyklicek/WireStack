@@ -4,6 +4,38 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **`WireCore\Foundation\Setup\CommandSetupConsole` — the setup console over an Artisan command, in
+  `wire-core`.** `SetupConsole` lived in core, but its only implementation was `wire-suite`'s
+  `CommandConsole`, so a package or application that runs setup steps from its own command without
+  requiring `wire-suite` had to write its own adapter — and miss what this one knows: unattended, every
+  question returns its default without drawing anything, and before each question Laravel Prompts is
+  pointed back at this command's output and at a person, which an earlier `Artisan::call()` leaves pointing
+  elsewhere. `new CommandSetupConsole($this, $this->input->isInteractive())`; `wire:install` uses it now.
+- **`wire-boost:install --path=` and `wire-boost:update --path=`, and the right directory in a package.**
+  Both commands wrote to `base_path()`, which under Testbench is the skeleton in
+  `vendor/orchestra/testbench-core/laravel`: a package's `CLAUDE.md`, skills and `.mcp.json` landed in
+  `vendor/`, out of every agent's sight and deleted by the next `composer update`. The root is now decided
+  in one place (`Install\ProjectRootResolver`): `--path` (relative to the working directory, refused when it
+  is not a directory), then the working directory when it holds a `testbench.yaml` (or `.dist`) and is not
+  the base path, then the base path — an application is unchanged. The command prints where it writes. In a
+  package the MCP entry starts the server with `php vendor/bin/testbench wire-boost:mcp`, and `.ai/guidelines`
+  and `.ai/skills` are read from the package.
+
+### Deprecated
+
+- **`NyonCode\Wire\Install\CommandConsole`** (wire-suite) forwards to `CommandSetupConsole` and keeps its
+  constructor; it goes in 3.0.
+### Security
+
+- **wire-boost requires `laravel/mcp` `^1.2.1`.** The `^0.8` constraint allowed only releases with published
+  security advisories (among them an SSRF through followed redirects), and Composer now refuses to install
+  those, so wire-boost could not be resolved at all. 1.2.1 is the first release clear of every one of them.
+  The MCP server, its tools and its resources are unchanged: clients that still open with `initialize` keep
+  working, and clients on the 2026-07-28 protocol revision are served too. The monorepo's development
+  `laravel/boost` moves to `^2.9`, the first line that accepts `laravel/mcp` 1.x.
+
 ## [2.11.13]
 
 ### Changed

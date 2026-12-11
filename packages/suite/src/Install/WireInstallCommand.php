@@ -6,6 +6,7 @@ namespace NyonCode\Wire\Install;
 
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Artisan;
+use NyonCode\WireCore\Foundation\Setup\CommandSetupConsole;
 use NyonCode\WireCore\Foundation\Setup\Contracts\SetupStep;
 use NyonCode\WireCore\Foundation\Setup\RedundantMigrations;
 use NyonCode\WireCore\Foundation\Setup\SetupOutcome;
@@ -284,7 +285,7 @@ class WireInstallCommand extends Command
 
         $this->stage($dry ? 'What this application would still need' : 'Setting up this application');
 
-        $console = new CommandConsole($this, $this->input->isInteractive());
+        $console = new CommandSetupConsole($this, $this->input->isInteractive());
         $failed = [];
 
         foreach ($steps as $step) {

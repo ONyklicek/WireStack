@@ -24,11 +24,17 @@ class SkillInstaller
      */
     public function __construct(private array $sources, private WirePackages $packages) {}
 
-    public static function default(): self
+    /**
+     * The shipped skills plus the project's own in `.ai/skills` under `$root` —
+     * where {@see ProjectRootResolver} points when no root is given.
+     */
+    public static function default(?ProjectRoot $root = null): self
     {
+        $root ??= app(ProjectRootResolver::class)->resolve();
+
         return new self([
             dirname(__DIR__, 2).'/resources/boost/skills',
-            base_path('.ai/skills'),
+            $root->path('.ai/skills'),
         ], app(WirePackages::class));
     }
 

@@ -16,22 +16,24 @@ use NyonCode\WireBoost\Install\Agents\Agent;
 class McpInstaller
 {
     /**
+     * The server is started the way the root runs commands: `php artisan` in
+     * an application, `php vendor/bin/testbench` in a package.
+     *
+     * @param  ProjectRoot|string  $root  The project root, or its path.
      * @return string the configuration file path that was written
      *
      * @throws McpConfigException When the existing file cannot be merged into, or the result cannot be written.
      */
-    public function install(Agent&SupportsMcp $agent, string $basePath): string
+    public function install(Agent&SupportsMcp $agent, ProjectRoot|string $root): string
     {
-        $path = $agent->mcpConfigPath($basePath);
+        $root = $root instanceof ProjectRoot ? $root : new ProjectRoot($root);
+        $path = $agent->mcpConfigPath($root->path);
         $key = $agent->mcpServersKey();
 
         $config = $this->read($path);
         $servers = is_array($config[$key] ?? null) ? $config[$key] : [];
 
-        $servers['wire-boost'] = [
-            'command' => 'php',
-            'args' => ['artisan', 'wire-boost:mcp'],
-        ];
+        $servers['wire-boost'] = $root->mcpLauncher();
 
         $config[$key] = $servers;
 
