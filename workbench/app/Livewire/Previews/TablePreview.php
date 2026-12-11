@@ -574,11 +574,6 @@ class TablePreview extends Component
     }
 
     /**
-     * The invoice list the filter pages photograph with the panel open. Each
-     * variant carries the one filter its page prints, so the panel in the shot
-     * holds exactly that filter.
-     */
-    /**
      * Numeric inline cells: an integer, a fixed-decimal step and a plain text
      * cell beside them. Focusing one and leaving it unchanged must write
      * nothing (verify-editable-numeric.mjs).
@@ -600,6 +595,11 @@ class TablePreview extends Component
             ->perPage(5);
     }
 
+    /**
+     * The invoice list the filter pages photograph with the panel open. Each
+     * variant carries the one filter its page prints, so the panel in the shot
+     * holds exactly that filter.
+     */
     private function invoiceFilterTable(Table $table): Table
     {
         return $table
