@@ -49,8 +49,10 @@ running **each package's own installer**, never a copy of it.
   `config()->set()` as well as in the file.
 - **Ask only through `SetupConsole`, never a Prompts function in a step.** `Artisan::call()` leaves
   Laravel Prompts' static output and interactivity as the called command set them — a buffer, or
-  "nobody is here" after `--no-interaction` — and `CommandConsole` is what restores both before each
-  question. **A file changed on disk is not the class this process loaded**: after
+  "nobody is here" after `--no-interaction` — and `CommandSetupConsole` is what restores both before each
+  question. A command of your own that runs steps builds the same one, from wire-core:
+  `new CommandSetupConsole($this, $this->input->isInteractive())` (`WireCore\Foundation\Setup`; the suite's
+  `CommandConsole` is a deprecated alias of it). **A file changed on disk is not the class this process loaded**: after
   `permission-extended:install` patches the user model, `Roles::available()` still says no until a new
   process; work that needs the patched class runs in one (`CreateFirstAdministrator` makes the super-admin via
   `wire:assign-role --super-admin` under `Process`).

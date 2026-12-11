@@ -4,6 +4,21 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **`WireCore\Foundation\Setup\CommandSetupConsole` — the setup console over an Artisan command, in
+  `wire-core`.** `SetupConsole` lived in core, but its only implementation was `wire-suite`'s
+  `CommandConsole`, so a package or application that runs setup steps from its own command without
+  requiring `wire-suite` had to write its own adapter — and miss what this one knows: unattended, every
+  question returns its default without drawing anything, and before each question Laravel Prompts is
+  pointed back at this command's output and at a person, which an earlier `Artisan::call()` leaves pointing
+  elsewhere. `new CommandSetupConsole($this, $this->input->isInteractive())`; `wire:install` uses it now.
+
+### Deprecated
+
+- **`NyonCode\Wire\Install\CommandConsole`** (wire-suite) forwards to `CommandSetupConsole` and keeps its
+  constructor; it goes in 3.0.
+
 ## [2.11.13]
 
 ### Changed
