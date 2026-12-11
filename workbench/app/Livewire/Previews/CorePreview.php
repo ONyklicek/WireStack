@@ -130,7 +130,7 @@ class CorePreview extends Component
             ViewAction::make()
                 ->label('Inspect')
                 ->outlined(),
-            DeleteAction::make()
+            DeleteAction::make()->action(fn ($record) => $record->delete())
                 ->label('Archive')
                 ->color('danger'),
         ];

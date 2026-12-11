@@ -28,7 +28,7 @@ use NyonCode\WireCore\Actions\DeleteAction;
         ->icon('pencil')
         ->url(fn (User $record) => route('users.edit', $record)),
 
-    DeleteAction::make(),
+    DeleteAction::make()->action(fn ($record) => $record->delete()),
 ])
 ```
 
@@ -84,7 +84,7 @@ use NyonCode\WireCore\Actions\DeleteBulkAction;
         ->color('gray')
         ->action(fn ($records) => $this->exportUsers($records)),
 
-    DeleteBulkAction::make(), // [tl! focus]
+    DeleteBulkAction::make()->action(fn ($records) => $records->each->delete()), // [tl! focus]
 ])
 ```
 
@@ -471,7 +471,7 @@ use NyonCode\WireCore\Actions\ActionGroup;
             ->url(fn (User $record) => route('users.edit', $record)),
         Action::make('duplicate')->label('Duplicate')->icon('outline:document-duplicate')
             ->action(fn (User $record) => $record->replicate()->save()),
-        DeleteAction::make(),
+        DeleteAction::make()->action(fn ($record) => $record->delete()),
     ]),
 ])
 ```
@@ -510,7 +510,7 @@ class ListInvoices extends Component
             ])
             ->actions([
                 Action::make('edit')->icon('pencil')->url(fn (Invoice $record) => route('invoices.edit', $record)),
-                DeleteAction::make(),
+                DeleteAction::make()->action(fn ($record) => $record->delete()),
             ])
             ->striped()
             ->stickyActions(); // [tl! focus]

@@ -21,9 +21,9 @@ Build a data table inside a Livewire component using the `WithTable` trait and a
                 ->filters([
                     SelectFilter::make('status')->options(Status::class),
                 ])
-                ->actions([EditAction::make(), DeleteAction::make()])
+                ->actions([EditAction::make(), DeleteAction::make()->action(fn ($record) => $record->delete())])
                 ->headerActions([HeaderAction::make('create')])
-                ->bulkActions([DeleteBulkAction::make()]);
+                ->bulkActions([DeleteBulkAction::make()->action(fn ($records) => $records->each->delete())]);
         }
     }
 

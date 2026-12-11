@@ -13,6 +13,7 @@ class DeleteAction extends Action
     {
         parent::__construct($name);
         $this->recordAbility('delete');
+        $this->refuseUntilGivenAnAction();
         $this->label(Trans::get('wire-core::actions.delete_label'))->icon('trash')->color('danger')
             ->requiresConfirmation()
             ->modalHeading(Trans::get('wire-core::actions.delete_heading'))

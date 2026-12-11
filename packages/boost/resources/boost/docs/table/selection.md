@@ -11,7 +11,7 @@ gives you the checkboxes, the select-all controls and the bulk bar:
 
 ```php
 ->selectable()
-->bulkActions([DeleteBulkAction::make()])
+->bulkActions([DeleteBulkAction::make()->action(fn ($records) => $records->each->delete())])
 ```
 
 Add `->gestures()` and it behaves like a list in a desktop file manager as well:
@@ -119,7 +119,7 @@ In the table below, row 2 was clicked and `Shift`+`↓` pressed four times: rows
     BulkAction::make('activate')->label('Activate')->icon('check')->color('success'),
     BulkAction::make('archive')->label('Archive')->icon('outline:archive-box')->color('warning'),
     BulkAction::make('export')->label('Export selected')->icon('outline:arrow-down-tray')->color('gray'),
-    DeleteBulkAction::make(),
+    DeleteBulkAction::make()->action(fn ($records) => $records->each->delete()),
 ])
 ->defaultSort('name')
 ->paginated(false)

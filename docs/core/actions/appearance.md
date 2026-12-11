@@ -137,7 +137,7 @@ $table
         Action::make('view')->icon('outline:eye'),
         Action::make('edit')->icon('pencil')->color('primary'),
         Action::make('approve')->icon('check')->color('success')->solid(), // stays a filled button
-        DeleteAction::make(),                                              // legible red at rest
+        DeleteAction::make()->action(fn ($record) => $record->delete()),                                              // legible red at rest
     ])
     ->actionsStyle('quiet');
 ```

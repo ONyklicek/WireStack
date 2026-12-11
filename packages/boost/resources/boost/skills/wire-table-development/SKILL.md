@@ -37,8 +37,8 @@ public function table(Table $table): Table
             SelectFilter::make('status')->options(InvoiceStatus::class)->indicator('Status'),
             DateFilter::make('issued_at')->month(),
         ])
-        ->actions([EditAction::make(), DeleteAction::make()])
-        ->bulkActions([DeleteBulkAction::make()])
+        ->actions([EditAction::make(), DeleteAction::make()->action(fn ($record) => $record->delete())])
+        ->bulkActions([DeleteBulkAction::make()->action(fn ($records) => $records->each->delete())])
         ->defaultSort('issued_at', 'desc');
 }
 ```

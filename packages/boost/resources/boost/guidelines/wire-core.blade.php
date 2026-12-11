@@ -13,6 +13,8 @@ Row, header and bulk actions are objects with a fluent API and lifecycle hooks:
         ->requiresConfirmation()
         ->action(fn ($record) => $record->approve());
 
+- The destructive presets (`DeleteAction`, `DeleteBulkAction`, `ForceDelete*`, `Restore*`) carry no behaviour:
+  always give them `->action(...)`. Without one they refuse with an error notification.
 - Presets: `DeleteAction`, `EditAction`, `ViewAction`, `RestoreAction`, `ForceDeleteAction`, plus bulk presets (`DeleteBulkAction`, `RestoreBulkAction`, `ForceDeleteBulkAction`). They confirm and label themselves; the host supplies `->action()`.
 - A chain repeated on a second surface becomes a preset class: `php artisan make:wire-action Archive [--bulk]` writes `app/Wire/Actions/ArchiveAction.php` (or `ArchiveBulkAction`) — defaults set in the constructor, `make(string $name = 'archive')`. Not `app/Actions` (business actions live there). Stubs: `wire-core::stubs`.
 - `->url()` takes a **static string or a per-record Closure**, and the two are not interchangeable on a

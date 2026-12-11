@@ -32,6 +32,11 @@ All notable changes to the Wire ecosystem will be documented in this file.
   write, its live validation and a fill, for every editable column (text input, select, toggle, checkbox, a
   plain `->editable()` column), and the editors are drawn read-only on a row it refuses. A gate defined
   without a record argument keeps working.
+- **A delete, force-delete or restore preset with no callback no longer looks like it worked.** `DeleteAction`,
+  `DeleteBulkAction`, `ForceDeleteAction`, `ForceDeleteBulkAction`, `RestoreAction` and `RestoreBulkAction`
+  ship a label, an icon and a confirmation, and leave the behaviour to `->action()`. Given none, the user
+  confirmed, the modal closed, and nothing changed. They now refuse with an error notification naming the
+  missing callback. Every example in the docs now passes one.
 - **A cell hidden for a record by `visibleForRecord()` can no longer be written for that record.** The cell
   was not drawn, but a forged `updateTableCell()` still wrote it.
 
