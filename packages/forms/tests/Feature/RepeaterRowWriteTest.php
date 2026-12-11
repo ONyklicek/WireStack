@@ -33,7 +33,7 @@ class RrwPlan extends Model
 
     protected $guarded = [];
 
-    protected $casts = ['items' => 'array', 'orders' => 'array'];
+    protected $casts = ['items' => 'array', 'orders' => 'array', 'content' => 'array'];
 
     public function stops(): HasMany
     {
@@ -113,6 +113,7 @@ beforeEach(function () {
         $t->id();
         $t->json('items')->nullable();
         $t->json('orders')->nullable();
+        $t->json('content')->nullable();
         $t->timestamps();
     });
 
@@ -330,4 +331,55 @@ it('validates a field inside a layout of a row at the row\'s path', function () 
         ->set('data.items', [['label' => '']])
         ->call('submit')
         ->assertHasErrors(['data.items.0.label' => 'required']);
+});
+
+class RrwBuilderSaveHost extends Component
+{
+    use WithForms;
+
+    /** @var array<string, mixed> */
+    public array $data = ['content' => []];
+
+    public function form(Form $form): Form
+    {
+        return $form
+            ->model(RrwPlan::findOrFail(1))
+            ->statePath('data')
+            ->schema([
+                // A block whose credit is shown for quotes only, and whose
+                // draft is never stored.
+                Builder::make('content')->blocks([
+                    Block::make('text')->schema([
+                        Select::make('style')->options(['plain' => 'Plain', 'quote' => 'Quote']),
+                        TextInput::make('credit')->visible(fn ($get): bool => $get('style') === 'quote'),
+                        TextInput::make('draft')->dehydrated(false),
+                    ]),
+                ]),
+            ]);
+    }
+
+    public function save(): void
+    {
+        $this->form->save();
+    }
+
+    public function render(): string
+    {
+        return '<div></div>';
+    }
+}
+
+it('does not write a Builder block child its row hides or does not store', function () {
+    Livewire::test(RrwBuilderSaveHost::class)
+        ->set('data.content', [
+            ['type' => 'text', 'data' => ['style' => 'plain', 'credit' => 'forged', 'draft' => 'x']],
+            ['type' => 'text', 'data' => ['style' => 'quote', 'credit' => 'Eva', 'draft' => 'y']],
+        ])
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect(array_column(RrwPlan::query()->find(1)->content, 'data'))->toBe([
+        ['style' => 'plain'],
+        ['style' => 'quote', 'credit' => 'Eva'],
+    ]);
 });

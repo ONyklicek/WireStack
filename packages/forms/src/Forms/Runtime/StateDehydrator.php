@@ -242,12 +242,6 @@ final class StateDehydrator
                 continue;
             }
 
-            // A Builder row's fields are its block's, not one schema's: its
-            // rows are left as they came, as before.
-            if ($repeater instanceof Builder) {
-                continue;
-            }
-
             $related = $repeater->getRelationship() !== null;
             $keyName = $repeater->getItemKeyName();
 
@@ -264,28 +258,59 @@ final class StateDehydrator
                     continue;
                 }
 
-                $rowSchema = $repeater->getRowSchema($key);
                 $rawRow = is_array($raw[$name][$key] ?? null) ? $raw[$name][$key] : [];
-                $unwritable = $this->unwritableComponents($rowSchema);
-                $locked = $related ? $unwritable['locked'] : [];
-                $unstored = array_filter(
-                    $this->payloadComponents($rowSchema),
-                    static fn (Field|Repeater $component): bool => ! $component->isDehydrated(),
-                );
 
-                foreach ([...$unwritable['hidden'], ...$locked, ...$unstored] as $component) {
-                    unset($row[$component->getName()]);
+                // A Builder row's fields are its block's, bound under the row's
+                // `data`: the same rule, on the schema of the block the row is.
+                // Its type is read from the raw row too — validation has no
+                // rule that keeps it.
+                if ($repeater instanceof Builder) {
+                    if (is_array($row['data'] ?? null)) {
+                        $rowSchema = $repeater->getBlockRowSchema($key, $repeater->getItemType($row) ?? $repeater->getItemType($rawRow));
+                        $rawData = is_array($rawRow['data'] ?? null) ? $rawRow['data'] : [];
+                        $row['data'] = $this->writableRow($row['data'], $rowSchema, false, $defaultsFor, $rawData, $keyName);
+                    }
+
+                    $data[$name][$key] = $row;
+
+                    continue;
                 }
 
-                if ($locked !== [] && RelationshipBaseline::rowKey($rawRow[$keyName] ?? null) === null) {
-                    $row = $defaultsFor($locked) + $row;
-                }
-
-                $data[$name][$key] = $this->withoutUnwritableRows($row, $rowSchema, $defaultsFor, $rawRow);
+                $data[$name][$key] = $this->writableRow($row, $repeater->getRowSchema($key), $related, $defaultsFor, $rawRow, $keyName);
             }
         }
 
         return $data;
+    }
+
+    /**
+     * One row minus what the user could not edit in it, on the row's own copy
+     * of the schema — then its nested repeaters' rows, the same way.
+     *
+     * @param  array<string, mixed>  $row
+     * @param  array<int, mixed>  $rowSchema
+     * @param  Closure(array<int, Field|Repeater>): array<string, mixed>  $defaultsFor
+     * @param  array<string, mixed>  $rawRow
+     * @return array<string, mixed>
+     */
+    private function writableRow(array $row, array $rowSchema, bool $related, Closure $defaultsFor, array $rawRow, string $keyName): array
+    {
+        $unwritable = $this->unwritableComponents($rowSchema);
+        $locked = $related ? $unwritable['locked'] : [];
+        $unstored = array_filter(
+            $this->payloadComponents($rowSchema),
+            static fn (Field|Repeater $component): bool => ! $component->isDehydrated(),
+        );
+
+        foreach ([...$unwritable['hidden'], ...$locked, ...$unstored] as $component) {
+            unset($row[$component->getName()]);
+        }
+
+        if ($locked !== [] && RelationshipBaseline::rowKey($rawRow[$keyName] ?? null) === null) {
+            $row = $defaultsFor($locked) + $row;
+        }
+
+        return $this->withoutUnwritableRows($row, $rowSchema, $defaultsFor, $rawRow);
     }
 
     /**

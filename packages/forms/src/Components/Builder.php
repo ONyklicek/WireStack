@@ -109,13 +109,26 @@ class Builder extends Repeater
      */
     public function getItemSchema(int $index, ?string $blockName = null): array
     {
+        return $this->getBlockRowSchema($index, $blockName);
+    }
+
+    /**
+     * The block schema of the row stored under `$key` — an index, or whatever
+     * key the submitted rows carry — bound to that row's `data`, the way
+     * {@see Repeater::getRowSchema()} binds one schema to a row. Empty for a
+     * type no block declares.
+     *
+     * @return array<int, Component|LayoutComponent>
+     */
+    public function getBlockRowSchema(int|string $key, ?string $blockName): array
+    {
         $block = $blockName !== null ? $this->getBlock($blockName) : null;
 
         if ($block === null) {
             return [];
         }
 
-        return $this->cloneSchemaForItem($block->getSchema(), $this->getItemStatePath($index));
+        return $this->cloneSchemaForItem($block->getSchema(), "{$this->getStatePath()}.{$key}.data");
     }
 
     /**

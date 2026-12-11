@@ -46,7 +46,8 @@ All notable changes to the Wire ecosystem will be documented in this file.
   disabled field of the form, but took every child of every row from the browser — a child hidden in its row,
   a nested repeater hidden in its row, a disabled child of a relationship row. Each row is now cleaned by the
   same rule, decided by that row's siblings (`StateDehydrator::withoutUnwritableRows()`): a hidden child, and one
-  marked `dehydrated(false)`, is not written (in a JSON repeater it is left out of the row), and a disabled or read-only child of a relationship row
+  marked `dehydrated(false)`, is not written (in a JSON repeater it is left out of the row; in a `Builder` row,
+  out of its `data`, decided on the row's block — `Builder::getBlockRowSchema()`), and a disabled or read-only child of a relationship row
   keeps the child record's column, or gets its `->default()` on a new row. Whether a relationship row is new
   is read by one helper everywhere (`RelationshipBaseline::rowKey()`): an int or non-blank string is a key,
   `null` / `''` a new row, and any other value (`false`, an array, `' '`) is refused.
@@ -58,7 +59,8 @@ All notable changes to the Wire ecosystem will be documented in this file.
   writable fields (`forceCreate()` / `forceFill()` over `writableData()`), as a form page does. `BulkEditAction`
   writes a listed field only where a form save would (`StateDehydrator::writesBrowserValue()`): a hidden,
   disabled, read-only or `dehydrated(false)` field is no longer written through a forged switch, and a field's
-  own `visible()` is kept next to its switch (`HasVisibility::andVisible()`) instead of being replaced. It still
+  own `visible()` is kept next to its switch (`HasVisibility::andVisible()`) instead of being replaced — and
+  decided on the modal's copy of the field, so `visible(fn ($get) …)` reads the modal's values. It still
   honours the model's guard, but loudly: a record that refuses a changed attribute is skipped and counted
   instead of being reported as updated. A field declared in a `ManagePage` form is now written even where the
   model guards it.

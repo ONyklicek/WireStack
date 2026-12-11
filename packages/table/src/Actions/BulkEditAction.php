@@ -46,6 +46,9 @@ class BulkEditAction extends BulkAction
     /** @var list<Field> The switches and fields the modal draws, in order. */
     protected array $formSchema = [];
 
+    /** @var list<Field> The modal's copy of each editable field, in the same order. */
+    protected array $drawnFields = [];
+
     public function __construct(string $name = 'bulkEdit')
     {
         parent::__construct($name);
@@ -71,6 +74,7 @@ class BulkEditAction extends BulkAction
     {
         $this->editableFields = array_values($fields);
         $schema = [];
+        $this->drawnFields = [];
 
         foreach ($this->editableFields as $field) {
             $switch = self::switchFor($field->getName());
@@ -79,9 +83,9 @@ class BulkEditAction extends BulkAction
                 ->label(Trans::get('wire-table::messages.bulk_edit_change', ['field' => (string) $field->getLabel()]))
                 ->live();
             // A copy is drawn, shown once its switch is on *and* when its own
-            // visibility says so; the field as declared is kept to decide what
-            // is written, which the switch has already answered from the data.
-            $schema[] = (clone $field)->andVisible(static fn ($get): bool => (bool) $get($switch));
+            // visibility says so. Bound to the modal's state, it also decides
+            // what is written ({@see changesFrom()}).
+            $schema[] = $this->drawnFields[] = (clone $field)->andVisible(static fn ($get): bool => (bool) $get($switch));
         }
 
         $this->formSchema = $schema;
@@ -107,6 +111,10 @@ class BulkEditAction extends BulkAction
      * the rule a form save applies ({@see StateDehydrator::writesBrowserValue()})
      * — and nothing that was not listed.
      *
+     * Asked of the modal's own copy of the field once the modal has bound it,
+     * so a `visible(fn ($get) …)` reads the values the user is looking at; the
+     * field as declared answers only a call made without a modal.
+     *
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
@@ -116,12 +124,14 @@ class BulkEditAction extends BulkAction
 
         $dehydrator = new StateDehydrator;
 
-        foreach ($this->editableFields as $field) {
+        foreach ($this->editableFields as $index => $field) {
             $name = $field->getName();
+            $drawn = $this->drawnFields[$index];
+            $decides = $drawn->getLivewire() !== null ? $drawn : $field;
 
             // A field the form would not write is not written through a bulk
             // edit either, whatever the request switched on.
-            if (! $dehydrator->writesBrowserValue($field)) {
+            if (! $dehydrator->writesBrowserValue($decides)) {
                 continue;
             }
 

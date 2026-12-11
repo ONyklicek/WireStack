@@ -235,3 +235,40 @@ it('checks every value of a multiple choice against the options', function () {
     expect(fn () => $action->applyTo(BeaTicket::all(), ['__change_assignee' => true, 'assignee' => ['Eva', 'Mallory']]))
         ->toThrow(ValidationException::class);
 });
+
+class BeaDependentVisibilityComponent extends BeaComponent
+{
+    public function table(Table $table): Table
+    {
+        return parent::table($table)->bulkActions([
+            BulkEditAction::make()->fields([
+                Select::make('status')->options(['open' => 'Open', 'closed' => 'Closed'])->live(),
+                // Who closed it: asked only when the edit closes the tickets.
+                TextInput::make('assignee')->visible(fn ($get): bool => $get('status') === 'closed'),
+                // A title is not renamed on tickets that stay open.
+                TextInput::make('title')->hidden(fn ($get): bool => $get('status') === 'open'),
+            ]),
+        ]);
+    }
+}
+
+it('decides a field\'s visibility from what the modal holds', function (string $status, array $expected) {
+    Livewire::test(BeaDependentVisibilityComponent::class)
+        ->call('toggleRecordSelection', '1')
+        ->call('openBulkActionModal', 'bulkEdit')
+        ->set('tableState.modal.actions.0.data.__change_status', true)
+        ->set('tableState.modal.actions.0.data.status', $status)
+        ->set('tableState.modal.actions.0.data.__change_assignee', true)
+        ->set('tableState.modal.actions.0.data.assignee', 'Jana')
+        ->set('tableState.modal.actions.0.data.__change_title', true)
+        ->set('tableState.modal.actions.0.data.title', 'Renamed')
+        ->call('submitActionModal')
+        ->assertHasNoErrors();
+
+    expect(BeaTicket::find(1)->only('title', 'status', 'assignee'))->toBe($expected);
+})->with([
+    // Shown by the modal's own status: written.
+    'shown' => ['closed', ['title' => 'Renamed', 'status' => 'closed', 'assignee' => 'Jana']],
+    // Hidden by it: not written, whatever the request switched on.
+    'hidden' => ['open', ['title' => 'Login fails', 'status' => 'open', 'assignee' => 'Eva']],
+]);
