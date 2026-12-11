@@ -206,3 +206,14 @@ it('reports a record a fill names that does not exist', function () {
     expect($result['results']['name']['99']['message'])->toBe(__('wire-table::messages.record_not_found'))
         ->and(IeaLine::find(1)->name)->toBe('Filled');
 });
+
+it('reports a missing record before a guarded fill writes the others', function () {
+    $result = Livewire::test(IeaHost::class)->instance()->fillTableCells([[
+        'column' => 'salary',
+        'value' => '999',
+        'records' => ['99' => null, '1' => null],
+    ]]);
+
+    expect($result['results']['salary']['99']['message'])->toBe(__('wire-table::messages.record_not_found'))
+        ->and(IeaLine::find(1)->salary)->toBe('999');
+});
