@@ -275,6 +275,9 @@ trait WithTable
         // back out here (InactiveRow::selectable(false)).
         $this->refuseLockedSelectionWrite();
 
+        // A tick moves the totals and nothing else the server draws.
+        $this->answerSelectionWithSummaries($path);
+
         // What the write invalidates is a decision about the path; doing the
         // resetting is this host's job. See StateInvalidation for the rules,
         // including why a re-sort leaves the selection alone and a filter does

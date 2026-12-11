@@ -657,6 +657,24 @@ It compares a hash of the record's own attributes, so it shares
 change that never touches the parent row — a child-table rollup, a computed
 column — is invisible to it. Say so with a `pollChangeDetection()` closure.
 
+#### With selection
+
+On a table with [summaries](#summary-footer-aggregates), ticking a row is a
+round trip: the footer's scope toggle grows a "selection" option, and the
+selection's totals move. Without the flag the server answers that tick with the
+whole table; with it, the answer is **the footer alone** — both footers, the
+table's and the cards' on a `stackedOnMobile()` table. The checkbox, the row's
+tint and the bulk bar are the browser's and never needed the server.
+
+On a 500-row page of a 60,000-record table with five summed columns, a tick
+costs **2.4 s and 21 MB** as a full render, and **136 ms and 13 kB** as the footer.
+
+| a selection change | with row partials |
+|---|---|
+| a row ticked or unticked, the page selected, everything matching, back to the page, deselect | the footers |
+| a tick that rides in one request with a search, a filter, a sort or a page change | the full render, as without the flag |
+| a table without summaries | nothing the server draws depends on the selection; the request carries no tick to answer |
+
 #### Example
 
 ```php

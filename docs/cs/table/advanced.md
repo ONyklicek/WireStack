@@ -657,6 +657,24 @@ Porovnává se hash vlastních atributů záznamu, takže to sdílí slepé mís
 rodičovského řádku nedotkne — souhrn z podřízené tabulky, počítaný sloupec — je
 pro ni neviditelná. Řekněte si o ni closure v `pollChangeDetection()`.
 
+#### S výběrem
+
+Na tabulce se [souhrny](#souhrnna-paticka-agregaty) je zaškrtnutí řádku cesta
+na server: přepínač rozsahu v patičce dostane volbu „výběr“ a součty výběru se
+pohnou. Bez přepínače server na takové zaškrtnutí odpoví celou tabulkou; s ním
+je odpovědí **jen patička** — obě patičky, tabulky i karet na tabulce se
+`stackedOnMobile()`. Checkbox, podbarvení řádku a lišta hromadných akcí patří
+prohlížeči a server nikdy nepotřebovaly.
+
+Na 500řádkové stránce tabulky o 60 000 záznamech s pěti sčítanými sloupci stojí
+zaškrtnutí **2,4 s a 21 MB** jako plný render a **136 ms a 13 kB** jako patička.
+
+| změna výběru | s řádkovými partials |
+|---|---|
+| zaškrtnutí nebo odškrtnutí řádku, výběr stránky, všeho, co odpovídá filtru, zpět na stránku, zrušení výběru | patičky |
+| zaškrtnutí, které jede v jednom požadavku s hledáním, filtrem, řazením nebo změnou stránky | plný render, jako bez přepínače |
+| tabulka bez souhrnů | nic, co server kreslí, na výběru nezávisí; požadavek nenese žádné zaškrtnutí, na které by se odpovídalo |
+
 #### Příklad
 
 ```php

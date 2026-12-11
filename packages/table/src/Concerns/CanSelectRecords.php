@@ -13,6 +13,8 @@ use NyonCode\WireTable\Data\CollectionRow;
 use NyonCode\WireTable\Data\OrderedChunks;
 use NyonCode\WireTable\Services\AggregateSubqueries;
 use NyonCode\WireTable\Support\InactiveRow;
+use NyonCode\WireTable\Support\RowRenderPlan;
+use NyonCode\WireTable\Support\TablePartials;
 use NyonCode\WireTable\Table;
 
 /**
@@ -484,6 +486,53 @@ trait CanSelectRecords
     private function isSelectionRecordsPath(string $path): bool
     {
         return $path === 'selection.records' || str_starts_with($path, 'selection.records.');
+    }
+
+    /**
+     * Answer a selection write with the table's totals alone.
+     *
+     * The browser commits a selection only where the server has something to
+     * draw from it — the footer's scope toggle and its selection totals
+     * ({@see RowRenderPlan::$selectionSyncLive}). Everything else a tick moves —
+     * the checkbox, the row tint, the bulk bar and its count — is the selection
+     * controller's, drawn in the browser from the entangled state. Yet the commit
+     * was a property update, and a property update renders the whole component:
+     * every row, to move one footer. On a 500-row page that was 1.7 s on the
+     * server, 21 MB and a 2.8 s freeze in the browser, per tick.
+     *
+     * So the footers are queued as partials, and the write is declared covered
+     * for the selection's own paths and no other. A request that also wrote
+     * anything else — a search, a filter, a page size — renders in full; so does
+     * one carrying a call that queued nothing (a bulk action clicked before the
+     * commit went out).
+     *
+     * Behind {@see Table::rowPartials()}, which is what puts the anchors on the
+     * page. A table without totals never commits a tick at all, and the
+     * select-all-matching escalation it does commit is left to the full render.
+     */
+    protected function answerSelectionWithSummaries(string $path): void
+    {
+        if ($path !== 'selection' && ! str_starts_with($path, 'selection.')) {
+            return;
+        }
+
+        $table = $this->getTable();
+
+        if (! $table->usesRowPartials() || ! method_exists($this, 'renderPartial')) {
+            return;
+        }
+
+        $partials = TablePartials::for($table, $this, $this->tableRenderPlan())->summaries();
+
+        if ($partials === []) {
+            return;
+        }
+
+        foreach ($partials as $name => $html) {
+            $this->renderPartial($name, $html);
+        }
+
+        $this->coverUpdatesWithPartials('tableState.selection');
     }
 
     /**

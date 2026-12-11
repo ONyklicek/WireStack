@@ -6,6 +6,15 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ### Changed
 
+- **With `rowPartials()` on, ticking a row on a table with totals answers with the footer.** On a table with
+  summaries the browser sends each selection change to the server, because the footer's scope toggle grows a
+  "selection" option and the selection's totals move. The server answered with the whole table: on a
+  500-row page of a 60,000-record table with five summed columns that was 2.4 s and 21 MB per tick, and the
+  page froze for up to 3.7 s while the browser morphed it. The answer is now the footer alone — both footers
+  on a `stackedOnMobile()` table — in 136 ms and 13 kB. A tick, a page select, "every matching row", back to
+  the page and deselect all answer this way; a tick that rides in one request with a search, a filter, a
+  sort or a page change still renders the table.
+
 - **With `rowPartials()` on, the server answers a cell save with the row, whatever the cell aimed at.** An
   editable cell sits inside the table's data region and aims its writes there, and Livewire renders the
   region a call is aimed at whatever the call decided — so the row-only answer depended on the cell's own
@@ -19,6 +28,10 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ### Fixed
 
+- **A request that a partial covered and another call did not now renders.** When one request carried a
+  call answered with partials and a second call that wrote state of its own, the skip the first call asked
+  for stood, and the response held neither the page nor the second call's changes. The skip is taken back
+  as soon as a call it does not cover runs.
 - **Several cell saves in one request each come back with their own value.** With `rowPartials()` on, a
   request carrying more than one save — five rows committed back to back are sent together — answered
   every row after the first with the value it had before its own write: the page read for the first row was
