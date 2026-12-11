@@ -56,6 +56,10 @@ Row, header and bulk actions are objects with a fluent API and lifecycle hooks:
   Deep nesting works (capped at `Modals\ModalStack::MAX_DEPTH` as a runaway guard); only the top takes focus/Escape.
   `->requiresConfirmation()` asks before running (native `wire:confirm`, translated default message);
   `->confirm('Really reset?')` sets a custom message.
+  An exception from the callback or a hook is caught by the host: `report()`ed, the `failureNotification()`
+  (or a generic one) sent, `ActionFailed` + `ActionExecuted(success: false)` fired — never an error page.
+  Validation/authorization/`abort()` exceptions pass through. Partial writes stay unless the action says
+  `->transaction()` (opt-in: it cannot undo mail or payments, and holds locks for the whole bulk set).
   `->undoable(int $seconds = 10)` asks the host to offer an Undo: a table restores what the action left
   soft-deleted (`offerActionUndo()` / `undoTableAction()` with a one-use cache token); elsewhere it is a no-op.
 - Color, icon and visibility come from the shared `HasColor`, `HasIcons`, `HasVisibility` concerns.

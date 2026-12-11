@@ -4,6 +4,25 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **`->transaction()` on every action.** The before hooks, the callback and the after hooks run in one database
+  transaction, on the connection given, else the acted-on record's, else the default one — the synchronous
+  path and a queued action on its worker alike (`Core\Actions\Stages\TransactionStage`, outermost of the
+  pipeline's default stages). Off by default: a transaction cannot take back a captured payment or a sent mail,
+  and a long bulk set held in one transaction holds its row locks for as long as it runs.
+- **`ActionFailed` event**, carrying the exception, when an action's callback or a hook around it throws.
+
+### Fixed
+
+- **An action that throws no longer reaches the user as an error page.** Nothing caught it: a bulk callback
+  that died at record 2 of 3 gave Livewire's error modal, never fired `ActionExecuted`, and never showed the
+  configured `failureNotification()`. The host now reports the exception to the application's handler, sends
+  the failure notification (or a generic one naming the action), refreshes the table, and fires `ActionFailed`
+  and then `ActionExecuted` with `success: false`. A `ValidationException`, an `AuthorizationException`, an
+  `abort()` and an `HttpResponseException` still go through untouched; a host overrides
+  `shouldRethrowActionException()` to let every exception through.
+
 ## [2.11.13]
 
 ### Changed

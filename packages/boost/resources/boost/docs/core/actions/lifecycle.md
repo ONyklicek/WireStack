@@ -270,6 +270,45 @@ Three of these have a rule worth stating outright, because each was a trap:
   `$confirmed`, or it will raise the same halt again — which is why the default
   skips them.
 
+## When A Callback Throws
+
+An exception from the callback — or from a `before()` or `after()` hook around it
+— is the action failing, not the request. The host catches it, and:
+
+1. hands it to the application's exception handler (`report()`), so it is logged
+   — and asserted with `Exceptions::fake()` in a test — like any other;
+2. sends the action's `failureNotification()`, or a generic "… failed" naming
+   the action when none is configured;
+3. fires `ActionFailed` (with the exception) and then `ActionExecuted` with
+   `success: false`, so a listener pairing it with `ActionExecuting` is closed;
+4. refreshes the table, because the callback may have written part of what it
+   meant to.
+
+The user gets a toast instead of an error page. Four kinds of exception are the
+user's to see and go through untouched: a `ValidationException` (field errors),
+an `AuthorizationException`, an `abort()` and an `HttpResponseException`. A host
+that wants every exception to reach the handler unchanged overrides
+`shouldRethrowActionException()` to return `true`.
+
+**Nothing is rolled back unless you ask.** A bulk callback that throws at record
+400 has written records 1–399. `->transaction()` runs the before hooks, the
+callback and the after hooks in one database transaction, so the whole set
+commits or none of it does:
+
+```php
+BulkAction::make('post')
+    ->transaction()                         // [tl! focus]
+    ->failureNotification('Posting failed; nothing was posted.')
+    ->action(fn (Collection $records) => $records->each->post());
+```
+
+It is opt-in because a transaction cannot take back what left the database — a
+payment captured, a mail sent, a file written — and a long bulk set held in one
+transaction holds its row locks for as long as it runs. The transaction opens on
+the connection given as `->transaction(connection: 'ledger')`, else on the
+acted-on record's, else on the default one. A queued action honours it on the
+worker the same way.
+
 ## Running On A Queue
 
 Most actions should stay synchronous — a user who clicks Delete expects the row

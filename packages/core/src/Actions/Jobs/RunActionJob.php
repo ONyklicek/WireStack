@@ -100,6 +100,14 @@ class RunActionJob implements ShouldQueue
         $context->set('queued', true);
         $context->set('component', $host);
 
+        $transaction = method_exists($action, 'resolveTransactionConnection')
+            ? $action->resolveTransactionConnection($context->record ?? $context->records?->first())
+            : null;
+
+        if ($transaction !== null) {
+            $context->set('transaction', $transaction);
+        }
+
         $result = app(ActionPipeline::class)->execute(
             $context,
             fn (ActionContext $ctx): mixed => $this->runCallback($action, $ctx),

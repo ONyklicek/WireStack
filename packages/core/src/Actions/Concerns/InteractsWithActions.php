@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace NyonCode\WireCore\Actions\Concerns;
 
 use Closure;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Validation\ValidationException;
 use NyonCode\WireCore\Actions\Action;
 use NyonCode\WireCore\Actions\ActionHalt;
 use NyonCode\WireCore\Actions\BaseAction;
@@ -21,6 +24,7 @@ use NyonCode\WireCore\Core\Actions\ActionPipeline;
 use NyonCode\WireCore\Core\Actions\ActionResult;
 use NyonCode\WireCore\Core\Events\ActionExecuted;
 use NyonCode\WireCore\Core\Events\ActionExecuting;
+use NyonCode\WireCore\Core\Events\ActionFailed;
 use NyonCode\WireCore\Core\Plugin\HookDispatch;
 use NyonCode\WireCore\Core\Plugin\Hooks\ActionExecutedPayload;
 use NyonCode\WireCore\Core\Plugin\Hooks\ActionExecutingPayload;
@@ -40,6 +44,8 @@ use NyonCode\WireCore\Modals\ModalStack;
 use NyonCode\WireCore\Notifications\Notification;
 use NyonCode\WireCore\Notifications\NotificationManager;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Throwable;
 
 /**
  * Canonical, form-agnostic action runtime shared by every action host
@@ -663,6 +669,12 @@ trait InteractsWithActions
         $context->set('haltKey', $haltKey);
         $context->set('component', $this);
 
+        $transaction = $action->resolveTransactionConnection($this->firstActionRecord($payload));
+
+        if ($transaction !== null) {
+            $context->set('transaction', $transaction);
+        }
+
         // Wrap before callbacks as adapter closures.
         //
         // The confirmed pass skips them by default because a halt is normally
@@ -746,8 +758,25 @@ trait InteractsWithActions
         };
 
         // Execute through Core ActionPipeline
+        //
+        // A throw anywhere inside — a before hook, the callback, an after hook —
+        // is the action failing, not the request: it is reported, announced and
+        // told to the user instead of reaching them as an error page. What the
+        // user can act on (a validation error, an abort, a denied gate) is
+        // theirs to see and goes through untouched.
         $pipeline = app(ActionPipeline::class);
-        $pipelineResult = $pipeline->execute($context, $mainAction);
+
+        try {
+            $pipelineResult = $pipeline->execute($context, $mainAction);
+        } catch (Throwable $exception) {
+            if ($this->shouldRethrowActionException($exception)) {
+                throw $exception;
+            }
+
+            $this->failAction($action, $payload, $recordIds, $sourceId, $exception);
+
+            return null;
+        }
 
         // Check for pending halt
         $pendingHalt = $context->get('pendingHalt');
@@ -837,6 +866,76 @@ trait InteractsWithActions
         event(new ActionExecuted($sourceId, $action->getName(), $recordIds, $pipelineResult->isSuccess()));
 
         return $pipelineResult->download;
+    }
+
+    /**
+     * Report a failed action, tell the user, and announce it.
+     *
+     * The exception goes to the application's handler first, so it is logged
+     * (and faked in a test) exactly like any other. The user sees the action's
+     * configured failure notification, or a generic one naming the action —
+     * never nothing: the callback may have written part of what it meant to.
+     * `ActionFailed` carries the exception; `ActionExecuted` follows with
+     * `success: false` so a listener pairing it with `ActionExecuting` closes.
+     *
+     * @param  array<string, mixed>  $payload
+     * @param  array<int, mixed>  $recordIds
+     */
+    protected function failAction(mixed $action, array $payload, array $recordIds, string $sourceId, Throwable $exception): void
+    {
+        report($exception);
+
+        $message = $action->getFailureNotificationMessage($payload['record'] ?? $payload['records'] ?? null);
+
+        $this->sendActionNotification(Notification::error(
+            $message !== null && $message !== ''
+                ? $message
+                : Trans::get('wire-core::messages.action_failed', ['action' => $action->getLabel() ?? $action->getName()]),
+        ));
+
+        // Whatever the callback wrote before it threw is on the page's next
+        // render, not the cached one.
+        $this->afterActionExecuted();
+
+        event(new ActionFailed($sourceId, $action->getName(), $recordIds, $exception));
+        event(new ActionExecuted($sourceId, $action->getName(), $recordIds, false));
+    }
+
+    /**
+     * Whether an exception thrown by an action is the user's to see rather than
+     * the action's failure: field errors, an `abort()`, a denied gate, a
+     * response the callback threw on purpose. A host that wants every exception
+     * to reach the handler untouched overrides this to return true.
+     */
+    protected function shouldRethrowActionException(Throwable $exception): bool
+    {
+        return $exception instanceof ValidationException
+            || $exception instanceof AuthorizationException
+            || $exception instanceof HttpExceptionInterface
+            || $exception instanceof HttpResponseException;
+    }
+
+    /**
+     * The record an action acts on, or the first of its set — what decides the
+     * connection a transactional action opens its transaction on.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    protected function firstActionRecord(array $payload): mixed
+    {
+        if (isset($payload['record'])) {
+            return $payload['record'];
+        }
+
+        $records = $payload['records'] ?? null;
+
+        if (is_iterable($records)) {
+            foreach ($records as $record) {
+                return $record;
+            }
+        }
+
+        return null;
     }
 
     /**

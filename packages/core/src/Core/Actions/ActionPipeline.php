@@ -10,6 +10,7 @@ use NyonCode\WireCore\Core\Actions\Stages\AfterCallbacksStage;
 use NyonCode\WireCore\Core\Actions\Stages\BeforeCallbacksStage;
 use NyonCode\WireCore\Core\Actions\Stages\NotificationStage;
 use NyonCode\WireCore\Core\Actions\Stages\RedirectStage;
+use NyonCode\WireCore\Core\Actions\Stages\TransactionStage;
 
 /**
  * Pipeline for action execution through stages.
@@ -76,7 +77,8 @@ final class ActionPipeline
      * Resolve the stages to use, applying defaults if none provided.
      *
      * The action itself runs at the pipeline's terminal (see {@see execute()}),
-     * so the default stages only wrap it: before-callbacks guard/halt ahead of
+     * so the default stages only wrap it: the transaction (when the action
+     * asked for one) around everything, before-callbacks guard/halt ahead of
      * it, and after-callbacks / notification / redirect post-process the result.
      *
      * @return array<callable|ActionStage>
@@ -88,6 +90,7 @@ final class ActionPipeline
         }
 
         return [
+            new TransactionStage,
             new BeforeCallbacksStage,
             new AfterCallbacksStage,
             new NotificationStage,

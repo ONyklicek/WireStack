@@ -265,6 +265,7 @@ Sdílené napříč Action, BulkAction, HeaderAction:
 ->after(Closure $fn)
 ->successNotification(string $message)
 ->failureNotification(string $message)
+->transaction(bool $condition = true, ?string $connection = null)   // before + callback + after v jedné DB transakci — výchozí vypnuto
 ->keyboardShortcut(string $keys)
 ->extraAttributes(array $attrs)
 ```

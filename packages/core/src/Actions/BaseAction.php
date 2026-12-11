@@ -8,6 +8,7 @@ use AllowDynamicProperties;
 use Closure;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Traits\Macroable;
+use NyonCode\WireCore\Actions\Concerns\CanBeTransactional;
 use NyonCode\WireCore\Actions\Concerns\HasDynamicProperties;
 use NyonCode\WireCore\Actions\Concerns\HasIcons;
 use NyonCode\WireCore\Actions\Concerns\HasKeyboardShortcut;
@@ -36,6 +37,7 @@ use ReflectionMethod;
 #[AllowDynamicProperties]
 abstract class BaseAction implements ActionContract, Htmlable
 {
+    use CanBeTransactional;
     use HasColor;
     use HasDynamicProperties;
     use HasIcons;

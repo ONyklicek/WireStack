@@ -44,6 +44,7 @@ return [
     // Queued actions ({@see Actions\Concerns\Queueable}).
     'action_queued' => ':action is running in the background.',
     'action_queued_done' => ':action finished.',
+    'action_failed' => ':action failed. Nothing more was done; the error has been reported.',
 
     // The three states of Foundation\Enums\Theme. `System` is a choice too —
     // it is what a laptop that dims itself in the evening needs somebody to be

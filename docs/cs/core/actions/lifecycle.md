@@ -267,6 +267,45 @@ byla past:
   `$confirmed`, jinak vyvolá tentýž halt znovu — a proto je výchozí chování
   přeskočit je.
 
+## Když callback vyhodí výjimku
+
+Výjimka z callbacku — nebo z hooku `before()` či `after()` kolem něj — znamená,
+že selhala akce, ne požadavek. Hostitel ji zachytí a:
+
+1. předá ji obsluze výjimek aplikace (`report()`), takže se zaloguje — a v testu
+   ověří přes `Exceptions::fake()` — jako každá jiná;
+2. pošle `failureNotification()` akce, nebo obecné „… selhala“ s názvem akce,
+   když žádná nastavená není;
+3. vyvolá `ActionFailed` (s výjimkou) a po ní `ActionExecuted` se
+   `success: false`, takže posluchač, který si ji páruje s `ActionExecuting`,
+   se uzavře;
+4. obnoví tabulku, protože callback mohl zapsat část toho, co chtěl.
+
+Uživatel dostane toast místo chybové stránky. Čtyři druhy výjimek patří
+uživateli a projdou beze změny: `ValidationException` (chyby polí),
+`AuthorizationException`, `abort()` a `HttpResponseException`. Hostitel, který
+chce, aby každá výjimka došla k obsluze nezměněná, přepíše
+`shouldRethrowActionException()` tak, aby vracela `true`.
+
+**Nic se nevrací, dokud o to nepožádáte.** Hromadný callback, který spadne na
+400. záznamu, už zapsal záznamy 1–399. `->transaction()` spustí before hooky,
+callback i after hooky v jedné databázové transakci, takže se potvrdí celá sada,
+nebo nic:
+
+```php
+BulkAction::make('post')
+    ->transaction()                         // [tl! focus]
+    ->failureNotification('Zaúčtování selhalo, nic se nezaúčtovalo.')
+    ->action(fn (Collection $records) => $records->each->post());
+```
+
+Je to volitelné, protože transakce nevrátí, co už opustilo databázi — strženou
+platbu, odeslaný e-mail, zapsaný soubor — a dlouhá hromadná sada v jedné
+transakci drží zámky řádků po celou dobu běhu. Transakce se otevře na spojení
+zadaném jako `->transaction(connection: 'ledger')`, jinak na spojení záznamu,
+nad kterým akce běží, jinak na výchozím. Akce ve frontě ji na workeru dodrží
+stejně.
+
 ## Běh na frontě
 
 Většina akcí má zůstat synchronní — kdo klikne na Smazat, čeká, že řádek bude po
