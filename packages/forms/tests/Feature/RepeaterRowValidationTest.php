@@ -95,7 +95,7 @@ it('requires a field only in the rows its condition holds for', function () {
         ->assertHasNoErrors(['data.items.1.ripeness']);
 });
 
-it('does not require a field hidden in its row, and keeps its value', function () {
+it('does not require a field hidden in its row, and validates it where it is shown', function () {
     $page = Livewire::test(RrvHost::class)
         ->set('data.items', [
             // origin is shown (and required) only for vegetables.

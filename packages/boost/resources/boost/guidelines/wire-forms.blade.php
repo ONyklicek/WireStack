@@ -126,8 +126,10 @@ Every value a save reads came back from the browser, so the server decides what 
   `reorderable()`/`cloneable()` and a Builder adds only declared block types.
 - A `Repeater` validates **each row in its own context**: child rules are built on the row's copy of the field and
   mounted at the row's path (`items.0.product`), so `options(fn ($get) …)`, `required(fn ($get) …)` and
-  `visible(fn ($get) …)` see that row's siblings; a child hidden in a row is `nullable` there (its value is kept).
-  Only a form without a Livewire component, and a `Builder`, use the template's wildcard rules (`items.*.product`).
+  `visible(fn ($get) …)` see that row's siblings. A child hidden in a row has no rules and is **not written**; in a
+  relationship row a disabled/read-only child is not written either (new row: its `default()`). Row keys must be
+  ints or `[A-Za-z0-9_-]+` — anything else is refused on the repeater path. Only a form without a Livewire
+  component, and a `Builder`, use the template's wildcard rules (`items.*.product`).
 - A nested `Repeater` validates at its own depth (`contacts.0.phones.1.number`) and dehydrates its rows, uploads included.
 
 ### Browser-testing hooks

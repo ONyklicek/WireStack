@@ -335,12 +335,18 @@ Repeater::make('items')->schema([
 ]),
 ```
 
-I viditelnost se rozhoduje pro každý řádek: potomek skrytý v řádku tam není
-povinný, ale zůstane ve validovaných datech jako `nullable`, takže cokoli pro něj
-řádek drží, se uloží jako dřív. Řádky se čtou z Livewire komponenty; formulář bez
-ní (`Form::make()` naplněný a validovaný na serveru) nemá řádky odkud číst a
-použije pravidla šablony na wildcard cestě. `Builder` si wildcard pravidla také
-ponechává — jeho řádky se liší blokem.
+I viditelnost se rozhoduje pro každý řádek: potomek skrytý v řádku — pole nebo
+vnořený repeater — tam nemá žádná pravidla a uložení z prohlížeče nic nepřevezme,
+přesně jako u skrytého pole formuláře. Každý klíč, pod kterým řádky přijdou,
+dostane pravidla svého řádku, takže request si změnou klíčů řádků slabší pravidla
+nevybere. Klíč musí být prostý segment cesty — index, který zapisuje sám
+repeater, nebo písmena, číslice, `-` a `_` (UUID, kterým řádky naplnila
+aplikace); řádky pod jiným klíčem (`a.b`, `*`) se odmítnou s chybou na repeateru,
+protože takový klíč by v pravidle označoval jinou cestu než v datech. Řádky se
+čtou z Livewire komponenty; formulář bez ní (`Form::make()` naplněný a validovaný
+na serveru) nemá řádky odkud číst a použije pravidla šablony na wildcard cestě.
+`Builder` si wildcard pravidla také ponechává — jeho řádky se liší blokem — za
+stejnou kontrolou klíčů.
 
 Repeater uvnitř řádku repeateru se validuje ve své vlastní hloubce. Jeho vlastní
 pravidla (`minItems()`, `required()`) jsou klíčovaná jeho jménem uvnitř řádku a

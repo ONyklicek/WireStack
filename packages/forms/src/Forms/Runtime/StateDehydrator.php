@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace NyonCode\WireForms\Forms\Runtime;
 
+use Closure;
 use Illuminate\Database\Eloquent\Model;
 use NyonCode\WireCore\Foundation\Components\LayoutComponent;
 use NyonCode\WireCore\Foundation\Contracts\DehydratesState;
+use NyonCode\WireForms\Components\Builder;
 use NyonCode\WireForms\Components\Field;
 use NyonCode\WireForms\Components\Repeater;
 use NyonCode\WireForms\Contracts\SavesAfterRecord;
 use NyonCode\WireForms\Contracts\SavesAfterRecordConditionally;
 use NyonCode\WireForms\Support\StateAccess;
+use NyonCode\WireForms\Validation\RepeaterRowRules;
 
 /**
  * A form's state on its way out: every field's own dehydration, then its
@@ -187,6 +190,87 @@ final class StateDehydrator
                 $unwritable['locked'][] = $component;
             }
         }
+    }
+
+    /**
+     * The rows of every repeater in `$data`, minus what the user could not edit
+     * in that row — the rule {@see unwritableComponents()} states for the form,
+     * applied to each row on the row's own copy of the schema, so a child's
+     * `visible(fn ($get) …)` is decided by that row's siblings. However deep:
+     * a nested repeater's rows are walked the same way, and one hidden in its
+     * row is dropped whole.
+     *
+     * A hidden child is dropped: its value is nobody's; so is one that says it is
+     * not stored (`dehydrated(false)`). A disabled or read-only
+     * one is dropped from a **relationship** row, whose child record keeps its
+     * column — a new child gets the field's own default, through
+     * `$defaultsFor`. In a JSON repeater a locked child keeps the row's value:
+     * the rows are re-indexed on every move, so the stored row it came from
+     * cannot be told apart from another one.
+     *
+     * Whether a relationship row is new is read from `$raw`, the unvalidated
+     * state at the same depth: validation drops the row's key, which no field
+     * declares, and puts it back only later.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  array<int, mixed>  $schema
+     * @param  Closure(array<int, Field|Repeater>): array<string, mixed>  $defaultsFor
+     * @param  array<string, mixed>  $raw
+     * @return array<string, mixed>
+     */
+    public function withoutUnwritableRows(array $data, array $schema, Closure $defaultsFor, array $raw = []): array
+    {
+        foreach ($this->payloadRepeaters($schema) as $repeater) {
+            $name = $repeater->getName();
+
+            if (! isset($data[$name]) || ! is_array($data[$name])) {
+                continue;
+            }
+
+            // A Builder row's fields are its block's, not one schema's: its
+            // rows are left as they came, as before.
+            if ($repeater instanceof Builder) {
+                continue;
+            }
+
+            $related = $repeater->getRelationship() !== null;
+            $keyName = $repeater->getItemKeyName();
+
+            foreach ($data[$name] as $key => $row) {
+                if (! is_array($row)) {
+                    continue;
+                }
+
+                // Validation refuses such a key; a save that was not validated
+                // still never writes a row it cannot address.
+                if (! RepeaterRowRules::isRowKey($key)) {
+                    unset($data[$name][$key]);
+
+                    continue;
+                }
+
+                $rowSchema = $repeater->getRowSchema($key);
+                $rawRow = is_array($raw[$name][$key] ?? null) ? $raw[$name][$key] : [];
+                $unwritable = $this->unwritableComponents($rowSchema);
+                $locked = $related ? $unwritable['locked'] : [];
+                $unstored = array_filter(
+                    $this->payloadComponents($rowSchema),
+                    static fn (Field|Repeater $component): bool => ! $component->isDehydrated(),
+                );
+
+                foreach ([...$unwritable['hidden'], ...$locked, ...$unstored] as $component) {
+                    unset($row[$component->getName()]);
+                }
+
+                if ($locked !== [] && blank($rawRow[$keyName] ?? null)) {
+                    $row = $defaultsFor($locked) + $row;
+                }
+
+                $data[$name][$key] = $this->withoutUnwritableRows($row, $rowSchema, $defaultsFor, $rawRow);
+            }
+        }
+
+        return $data;
     }
 
     /**

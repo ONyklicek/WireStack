@@ -8,6 +8,7 @@ use NyonCode\WireCore\Foundation\Components\Component;
 use NyonCode\WireCore\Foundation\Components\LayoutComponent;
 use NyonCode\WireForms\Contracts\HasValidation;
 use NyonCode\WireForms\Exceptions\FormConfigurationException;
+use NyonCode\WireForms\Validation\RepeaterRowRules;
 
 /**
  * Block builder for heterogeneous content: a list of items where each item picks
@@ -126,7 +127,7 @@ class Builder extends Repeater
      */
     public function getRowValidationRules(bool $shown = true): array
     {
-        return $this->getTemplateValidationRules($shown);
+        return app(RepeaterRowRules::class)->template($this, $shown);
     }
 
     /**

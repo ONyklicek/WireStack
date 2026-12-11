@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace NyonCode\WireForms\Validation;
 
+use Closure;
+use NyonCode\WireCore\Core\Support\Trans;
 use NyonCode\WireCore\Foundation\Components\LayoutComponent;
 use NyonCode\WireForms\Components\Repeater;
 use NyonCode\WireForms\Contracts\HasValidation;
 use NyonCode\WireForms\Contracts\ProvidesItemValidationRules;
+use NyonCode\WireForms\Forms\Runtime\StateDehydrator;
 use NyonCode\WireForms\Support\StateAccess;
 
 /**
@@ -22,9 +25,10 @@ use NyonCode\WireForms\Support\StateAccess;
  * option list. So each row the repeater holds now gets its own rules, at its own
  * concrete path.
  *
- * Visibility is decided per row too. A child hidden in a row is not required
- * there — the rule a form applies to a hidden field — but stays in the validated
- * data as `nullable`, so what the row carries for it is still saved, as it was.
+ * Visibility is decided per row too. A child hidden in a row — a field or a
+ * nested repeater — gets no rules there, as a hidden field gets none, and the
+ * save does not take its value from the browser either
+ * ({@see StateDehydrator::withoutUnwritableRows()}).
  *
  * Every key the rows arrive under is validated this way — an index, or any
  * string the browser chose: the shape of the data never selects weaker rules.
@@ -49,11 +53,52 @@ final class RepeaterRowRules
 
         // Every key the browser sent gets its own row's rules, an index or not:
         // the shape of the submitted data must never choose a weaker rule set.
+        // A key that is not one plain path segment ("a.b", "*") would name a
+        // different path in a rule than in the data, so the rows are refused
+        // outright rather than validated at an address they do not live at.
         foreach (array_keys(is_array($items) ? $items : []) as $key) {
+            if (! self::isRowKey($key)) {
+                return [$repeater->getStatePath() => [self::refuse(...)]];
+            }
+
             $rules = array_merge($rules, $this->collect($repeater->getRowSchema($key), $shown));
         }
 
         return $rules;
+    }
+
+    /**
+     * The template's rules at the wildcard path, for rows whose schema is not
+     * one per repeater (a Builder's, chosen by each row's block) — still behind
+     * the same key check, since a wildcard expands over the keys it is given.
+     *
+     * @return array<string, array<int, mixed>>
+     */
+    public function template(Repeater $repeater, bool $shown = true): array
+    {
+        $items = $repeater->getLivewire() !== null ? data_get($repeater->getLivewire(), $repeater->getStatePath()) : null;
+
+        foreach (array_keys(is_array($items) ? $items : []) as $key) {
+            if (! self::isRowKey($key)) {
+                return [$repeater->getStatePath() => [self::refuse(...)]];
+            }
+        }
+
+        return $repeater->getTemplateValidationRules($shown);
+    }
+
+    /**
+     * A key the repeater could have made: an index (what it writes), or a single
+     * plain segment — a key of rows an application filled itself, a UUID.
+     */
+    public static function isRowKey(int|string $key): bool
+    {
+        return is_int($key) || preg_match('/^[A-Za-z0-9_-]+$/', $key) === 1;
+    }
+
+    private static function refuse(string $attribute, mixed $value, Closure $fail): void
+    {
+        $fail(Trans::get('wire-forms::messages.invalid_rows'));
     }
 
     /**
@@ -67,16 +112,22 @@ final class RepeaterRowRules
         foreach ($components as $component) {
             $visible = $shown && StateAccess::isShown($component);
 
+            // Hidden in this row: nothing to check, and nothing the save takes
+            // from it either — the save drops it as it drops a hidden field.
+            if (! $visible) {
+                continue;
+            }
+
             // A repeater in a row is not a layout here: its children live in
             // its own rows, one level further down.
             if ($component instanceof Repeater) {
-                $container = $visible ? $component->getContainerValidationRules() : [];
+                $container = $component->getContainerValidationRules();
 
                 if ($container !== []) {
                     $rules[$component->getStatePath()] = $container;
                 }
 
-                $rules = array_merge($rules, $component->getRowValidationRules($visible));
+                $rules = array_merge($rules, $component->getRowValidationRules());
 
                 continue;
             }
@@ -91,14 +142,13 @@ final class RepeaterRowRules
                 continue;
             }
 
-            // `nullable` for a child with no rules — and for one hidden in this
-            // row: without an entry, validate() leaves the value out of the data
-            // it returns and the relationship save never sees it.
+            // `nullable` for a child with no rules: without an entry, validate()
+            // leaves the value out of the data it returns and the save never sees it.
             $key = $component->getStatePath();
-            $fieldRules = $visible ? $component->getValidationRules() : [];
+            $fieldRules = $component->getValidationRules();
             $rules[$key] = $fieldRules !== [] ? $fieldRules : ['nullable'];
 
-            $itemRules = $visible && $component instanceof ProvidesItemValidationRules ? $component->itemValidationRules() : [];
+            $itemRules = $component instanceof ProvidesItemValidationRules ? $component->itemValidationRules() : [];
 
             if ($itemRules !== []) {
                 $rules["{$key}.*"] = $itemRules;

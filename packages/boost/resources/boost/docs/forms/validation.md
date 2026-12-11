@@ -333,12 +333,18 @@ Repeater::make('items')->schema([
 ]),
 ```
 
-Visibility is decided per row as well: a child hidden in a row is not required
-there, but stays in the validated data as `nullable`, so whatever the row holds
-for it is saved as before. The rows are read from the Livewire component; a form
-without one (`Form::make()` filled and validated on the server) has no rows to
-read, and falls back to the template rules at the wildcard path. A `Builder`
-keeps the wildcard rules too — its rows differ by block.
+Visibility is decided per row as well: a child hidden in a row — a field, or a
+nested repeater — has no rules there, and the save takes nothing from the browser
+for it, exactly as for a hidden field of the form. Every key the rows arrive under
+gets its row's rules, so a request cannot pick weaker rules by changing how the
+rows are keyed. A key must be a plain path segment — an index, which is what the
+repeater writes, or letters, digits, `-` and `_` (a UUID an application filled the
+rows with); rows under any other key (`a.b`, `*`) are refused with an error on the
+repeater, since such a key would name one path in a rule and another in the data.
+The rows are read from the Livewire component; a form without one
+(`Form::make()` filled and validated on the server) has no rows to read, and
+falls back to the template rules at the wildcard path. A `Builder` keeps the
+wildcard rules too — its rows differ by block — behind the same key check.
 
 A repeater inside a repeater row is validated at its own depth. Its own rules
 (`minItems()`, `required()`) are keyed at its name inside the row, and its

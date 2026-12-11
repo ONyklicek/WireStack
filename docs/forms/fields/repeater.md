@@ -51,6 +51,16 @@ see [Save Lifecycle](../save-lifecycle.md#fields-the-user-could-not-edit).
 are mounted at the row's own path (`contacts.0.email`); see
 [Validation](../validation.md#rules-inside-repeater-rows).
 
+**A row writes only what the user could edit in it.** The rule
+[Fields The User Could Not Edit](../save-lifecycle.md#fields-the-user-could-not-edit)
+states for the form applies to each row, decided by that row's siblings: a child
+hidden in the row — a nested repeater too — is not written, whatever the request
+sent for it, and neither is one marked `dehydrated(false)`. In a relationship row a disabled or read-only child is not written
+either: the child record keeps its column, and a new one gets the field's
+`->default()`. In a JSON repeater a disabled child keeps the value the row
+carries — the rows are re-indexed on every move, so there is no stored row to
+take it from instead.
+
 **A repeater inside a row is a repeater, not a layout.** Its rules are keyed at
 its own depth (`contacts.0.phones.1.number`), and its rows are dehydrated
 recursively, so an upload in a nested row is stored like one at the top level.

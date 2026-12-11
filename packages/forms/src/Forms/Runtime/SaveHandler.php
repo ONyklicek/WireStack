@@ -75,6 +75,12 @@ final class SaveHandler
         // hidden field's value is nobody's, a disabled or read-only one keeps
         // the record's (or, for a new record, its own default).
         $data = $this->withoutUnwritableState($data);
+        $data = $this->dehydrator->withoutUnwritableRows(
+            $data,
+            $this->config->schema,
+            fn (array $components): array => $this->runtime->getDefaultStateFor($components),
+            $this->runtime->getStateManager()->getState(),
+        );
 
         // 1c. A morph select's two columns are validated under their own keys,
         // so they come back in the validated data — for a field the user could

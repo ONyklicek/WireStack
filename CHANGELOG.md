@@ -39,9 +39,15 @@ All notable changes to the Wire ecosystem will be documented in this file.
   `options(fn ($get) …)` on a `Select`, `required(fn ($get) …)`, `visible(fn ($get) …)` — ran against no row:
   a valid option failed, or one row was checked against another's list, and a field hidden in a row was still
   required there. Each row now gets its own rules at its own path, built on the row's copy of the field
-  (`Repeater::getRowValidationRules()`, `Validation\RepeaterRowRules`); a child hidden in a row is `nullable`
-  there and its value is kept. A form without a Livewire component, and a `Builder`, keep the wildcard rules
-  (`Repeater::getTemplateValidationRules()`).
+  (`Repeater::getRowValidationRules()`, `Validation\RepeaterRowRules`). A form without a Livewire component,
+  and a `Builder`, keep the wildcard rules (`Repeater::getTemplateValidationRules()`). Rows under a key that is
+  not a plain path segment (`a.b`, `*`) are refused with an error on the repeater.
+- **A repeater row no longer writes what the user could not edit in it.** The save dropped a hidden or
+  disabled field of the form, but took every child of every row from the browser — a child hidden in its row,
+  a nested repeater hidden in its row, a disabled child of a relationship row. Each row is now cleaned by the
+  same rule, decided by that row's siblings (`StateDehydrator::withoutUnwritableRows()`): a hidden child, and one
+  marked `dehydrated(false)`, is not written (in a JSON repeater it is left out of the row), and a disabled or read-only child of a relationship row
+  keeps the child record's column, or gets its `->default()` on a new row.
 - **One write policy for form data: the declared fields are the allow-list.** A form save writes each
   validated field with `setAttribute()` and never consults `$fillable` / `$guarded`, while `BulkEditAction`
   and the panel `ManagePage` modals went through `fill()` / `create()` / `update()` — so the same declared
