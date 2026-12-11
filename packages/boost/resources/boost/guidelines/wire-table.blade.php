@@ -367,6 +367,12 @@ browser sends:
   form fields and visibility flags.
 - `exportTable($format)` answers only a format the table's `ExportAction` offers the current user (403;
   400 for no format at all). Put `authorize()` / `permission()` on the `ExportAction`, not on a Blade button.
+  A table with no `ExportAction` refuses `exportTable()` (403) unless `Table::exportable(bool|Closure)` opts
+  in. The call renders nothing; with the `exports` route group placed (automatic while
+  `wire-table.export.route.automatic`) it redirects to a one-use, user-bound streamed download link. Past
+  `wire-table.export.max_rows` (10 000, null = off) it queues the export, or refuses with the count when
+  the host's `mount()` takes parameters. `RunExportJob`: `$tries = 1`, timeout, `failed()`, encrypted,
+  re-checks `allowsTableExport()` on the worker.
 - Search, sort and column filters ignore a column the user is not authorized to view; a sort the header does
   not offer falls back to `defaultSort()`, and the direction is normalised to `asc`/`desc`. The search term
   is cut to `wire-core.search.max_terms` words (16; `SearchConfig::maxTerms()` per table).

@@ -577,7 +577,8 @@ See [Sortable Installation](../sortable/installation.md).
 ## Routes And Panels
 
 Every package's routes are a group — `panel` (the resource pages), `zones`,
-`tenant-entry`, and what the installed modules bring (`tenants`, `auth-codes`) —
+`tenant-entry`, `exports` (the table's streamed export download), and what the
+installed modules bring (`tenants`, `auth-codes`, `media`) —
 and no provider registers any. The application places each one: with
 `Route::wire('panel')` in `routes/web.php`, inside a group of its own, or with an
 entry in `wire-core.routes`, which the framework's one route file registers.

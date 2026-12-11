@@ -262,6 +262,8 @@ class Table implements Htmlable, Polls
     // null lifts the cap for a table whose actions are known to stream.
     protected ?int $bulkMaxRecords = 1000;
 
+    protected bool|Closure $exportable = false;
+
     public static function make(): static
     {
         return new static;
@@ -1305,6 +1307,26 @@ class Table implements Htmlable, Polls
     public function getBulkMaxRecords(): ?int
     {
         return $this->bulkMaxRecords;
+    }
+
+    /**
+     * Let the browser export this table without an `ExportAction`.
+     *
+     * `exportTable()` is a method the browser calls. A table that declares an
+     * `ExportAction` is guarded by it; one that declares none refuses the call
+     * (403) unless it says so here — for hand-wired export buttons. Every
+     * format is then allowed, so put the condition in the closure.
+     */
+    public function exportable(bool|Closure $condition = true): static
+    {
+        $this->exportable = $condition;
+
+        return $this;
+    }
+
+    public function isExportable(): bool
+    {
+        return (bool) $this->evaluate($this->exportable);
     }
 
     /**

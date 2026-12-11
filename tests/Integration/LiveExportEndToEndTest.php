@@ -7,12 +7,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Component;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use NyonCode\WireTable\Columns\TextColumn;
 use NyonCode\WireTable\Concerns\WithTable;
 use NyonCode\WireTable\Filters\SelectFilter;
 use NyonCode\WireTable\Table;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /*
  * Whole-system test: exporting from a live component honours the component's
@@ -52,6 +52,7 @@ class LexTableComponent extends Component
     {
         return $table
             ->model(LexUser::class)
+            ->exportable()
             ->paginated(false)
             ->columns([
                 TextColumn::make('name')->searchable(),
@@ -92,28 +93,30 @@ afterEach(function () {
     Schema::dropIfExists('lex_companies');
 });
 
-function lexCapture(StreamedResponse $response): string
+/**
+ * The way a browser gets the file: `exportTable()` answers with a one-use link,
+ * and the route behind it rebuilds the table under the state it was asked in.
+ */
+function lexDownload(Testable $component): string
 {
-    ob_start();
-    $response->sendContent();
+    $url = $component->call('exportTable', 'csv')->effects['redirect'] ?? null;
 
-    return ob_get_clean() ?: '';
+    expect($url)->toBeString();
+
+    return test()->get($url)->assertOk()->streamedContent();
 }
 
 it('exports the whole table when no filter is active', function () {
-    $response = Livewire::test(LexTableComponent::class)->instance()->exportTable('csv');
-    $csv = lexCapture($response);
+    $csv = lexDownload(Livewire::test(LexTableComponent::class));
 
     expect($csv)->toContain('Ann')->toContain('Bob')->toContain('Cara');
 });
 
 it('exports only the rows matching the active filter', function () {
-    $response = Livewire::test(LexTableComponent::class)
-        ->set('tableState.filters.company_id', ['value' => 1])
-        ->instance()
-        ->exportTable('csv');
+    $component = Livewire::test(LexTableComponent::class)
+        ->set('tableState.filters.company_id', ['value' => 1]);
 
-    $csv = lexCapture($response);
+    $csv = lexDownload($component);
 
     expect($csv)->toContain('Ann')      // company 1
         ->toContain('Cara')             // company 1
@@ -121,12 +124,10 @@ it('exports only the rows matching the active filter', function () {
 });
 
 it('exports only the rows matching the active search', function () {
-    $response = Livewire::test(LexTableComponent::class)
-        ->set('tableState.search', 'Ann')
-        ->instance()
-        ->exportTable('csv');
+    $component = Livewire::test(LexTableComponent::class)
+        ->set('tableState.search', 'Ann');
 
-    $csv = lexCapture($response);
+    $csv = lexDownload($component);
 
     expect($csv)->toContain('Ann')
         ->not->toContain('Bob')

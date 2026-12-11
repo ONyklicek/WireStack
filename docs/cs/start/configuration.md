@@ -578,7 +578,8 @@ Viz [Instalace Sortable](../sortable/installation.md).
 ## Routy a panely
 
 Routy každého balíčku jsou skupina — `panel` (stránky resource), `zones`,
-`tenant-entry` a to, co přinesou nainstalované moduly (`tenants`, `auth-codes`) —
+`tenant-entry`, `exports` (streamované stažení exportu tabulky) a to, co
+přinesou nainstalované moduly (`tenants`, `auth-codes`, `media`) —
 a žádný provider žádnou neregistruje. Každou umisťuje aplikace:
 voláním `Route::wire('panel')` v `routes/web.php` uvnitř vlastní skupiny, nebo
 záznamem ve `wire-core.routes`, který zaregistruje jediný route soubor frameworku.

@@ -17,8 +17,36 @@ All notable changes to the Wire ecosystem will be documented in this file.
   carry — a larger one is refused with the count and the limit before its keys are listed, so neither the
   request nor the queue payload grows with the selection (10 000 keys stay well under SQS's 256 kB).
 
+- **`Table::exportable(bool|Closure)`**: lets a table without an `ExportAction` answer `exportTable()` — for
+  export buttons of your own.
+- **The `exports` route group** (`ExportRoutes`): a one-use, user-bound link a browser downloads an export from,
+  streamed. Placed automatically while `wire-table.export.route.automatic` is on (prefix `wire-exports`);
+  `Route::wire('exports')` places it yourself.
+- **`wire-table.export.max_rows`** (10 000, `WIRE_TABLE_EXPORT_MAX_ROWS`; `null` lifts it): the most rows one
+  download writes.
+
+### Changed
+
+- **A table without an `ExportAction` refuses `exportTable()` (403).** Every table answered
+  `$wire.exportTable('csv')` from the browser console, whether it offered an export or not, at any size. A
+  table with hand-wired export buttons adds `->exportable()` — with its condition in the closure — or declares
+  an `ExportAction`.
+- **`exportTable()` returns `?StreamedResponse`.** With the `exports` route placed it redirects to the
+  streamed download and returns `null`; without it the file comes back inside the Livewire answer as before.
+- **`RunActionJob` and `RunExportJob` are encrypted in the queue** (`ShouldBeEncrypted`). After rotating
+  `APP_KEY`, keep the old key in `APP_PREVIOUS_KEYS` until the queue has drained.
+
 ### Fixed
 
+- **An export no longer travels inside the Livewire answer with the table rendered again.** A file came back
+  base64-encoded beside a full re-render — 35–52 MB and ~20 s for one export of a large table. The call now
+  renders nothing, streams from the `exports` route, and past `wire-table.export.max_rows` is queued (the user
+  is told) or, from a host a worker cannot rebuild, refused with the count and the limit — a 100 000-row
+  download used to be cut off mid-row after a `200` once PHP's time limit hit.
+- **A queued export is tried once, bounded, and says when it fails.** `RunExportJob` had no `$tries`, timeout or
+  `failed()`, so a failing export retried silently and the user waited for a file that never came. It now asks
+  again on the worker whether the user may export, and its notices are stored for the bell when the configured
+  driver would hand them to no page.
 - **Queued bulk and header actions run.** The worker looked the name up among the row actions only, so a
   `->queue()` bulk or header action told the user it was running and then failed on the worker as "no longer
   declared". The job now carries the action's kind (`RunActionJob::$actionType`;

@@ -219,6 +219,10 @@ return [
     // Queued exports ({@see Export\Jobs\RunExportJob}).
     'export_queued' => 'The export is being prepared in the background.',
     'export_ready' => 'Your export is ready: :file',
+    'export_failed' => 'The export failed; the error has been reported.',
+    'export_refused' => 'The export was not written: you may no longer export this table.',
+    'export_too_large' => ':count rows are more than one download writes (:max). Narrow the filter to export them.',
+    'export_queued_large' => ':count rows are more than one download writes (:max), so the export is being prepared in the background. You will be told when it is ready.',
     'unsaved_edits' => 'Some changes have not been saved yet. Leave anyway?',
 
     // BulkEditAction

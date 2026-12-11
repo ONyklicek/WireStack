@@ -219,6 +219,10 @@ return [
     // Frontované exporty ({@see Export\Jobs\RunExportJob}).
     'export_queued' => 'Export se připravuje na pozadí.',
     'export_ready' => 'Export je hotový: :file',
+    'export_failed' => 'Export selhal, chyba byla nahlášena.',
+    'export_refused' => 'Export se nezapsal: tuto tabulku už exportovat nesmíte.',
+    'export_too_large' => ':count řádků je víc, než zapíše jedno stažení (:max). Pro export zužte filtr.',
+    'export_queued_large' => ':count řádků je víc, než zapíše jedno stažení (:max), takže se export připravuje na pozadí. Až bude hotový, dozvíte se to.',
     'unsaved_edits' => 'Některé změny ještě nejsou uložené. Opravdu odejít?',
 
     // BulkEditAction

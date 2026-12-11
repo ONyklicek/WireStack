@@ -124,9 +124,8 @@ Action::make('refund')
 For simple permission strings:
 
 ```php
-Action::make('export')
-    ->permission('orders.export')
-    ->action(fn () => $this->exportTable());
+ExportAction::makeExport()
+    ->permission('orders.export');
 ```
 
 The same rules decide twice: once when the button is drawn, and again when a

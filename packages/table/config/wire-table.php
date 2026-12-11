@@ -147,6 +147,24 @@ return [
     */
     'export' => [
         'pdf_max_rows' => env('WIRE_TABLE_PDF_MAX_ROWS', 5000),
+
+        // The most rows one download writes. Past it the export is queued —
+        // the file lands on a disk and a notification says where — or, for a
+        // host a worker cannot rebuild, refused with the count and the limit.
+        // An export of 100 000 rows took 60 s in a request; past PHP's time
+        // limit the file was cut off mid-row after a 200. null = no limit.
+        'max_rows' => env('WIRE_TABLE_EXPORT_MAX_ROWS', 10000),
+
+        // The route a browser downloads the file from, streamed, instead of
+        // the file travelling base64-encoded inside the Livewire response.
+        // Placed like every route group: `Route::wire('exports')`, or an
+        // `exports` entry of wire-core.routes.groups. While `automatic` is on,
+        // an application that places it nowhere gets it under `prefix`.
+        'route' => [
+            'automatic' => env('WIRE_TABLE_EXPORT_ROUTE', true),
+            'prefix' => 'wire-exports',
+            'middleware' => ['web'],
+        ],
     ],
 
     'notification_driver' => null, // null = the driver wire-core.notifications.default names
