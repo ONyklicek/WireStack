@@ -4,6 +4,112 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **`->transaction()` on every action.** The before hooks, the callback and the after hooks run in one database
+  transaction, on the connection given, else the acted-on record's, else the default one — the synchronous
+  path and a queued action on its worker alike (`Core\Actions\Stages\TransactionStage`, outermost of the
+  pipeline's default stages). Off by default: a transaction cannot take back a captured payment or a sent mail,
+  and a long bulk set held in one transaction holds its row locks for as long as it runs.
+- **`ActionFailed` event**, carrying the exception, when an action's callback or a hook around it throws.
+- **`wire-core.actions.queue.timeout` / `.chunk` / `.max_keys`** (900 s / 500 / 10 000): how long a queued
+  action may run on the worker, how many keys it reads per query, and how many keys a queued bulk selection may
+  carry — a larger one is refused with the count and the limit before its keys are listed, so neither the
+  request nor the queue payload grows with the selection (10 000 keys stay well under SQS's 256 kB).
+
+- **`Table::exportable(bool|Closure)`**: lets a table without an `ExportAction` answer `exportTable()` — for
+  export buttons of your own.
+- **The `exports` route group** (`ExportRoutes`): a one-use, user-bound link a browser downloads an export from,
+  streamed. Placed automatically while `wire-table.export.route.automatic` is on (prefix `wire-exports`);
+  `Route::wire('exports')` places it yourself.
+- **`wire-table.export.max_rows`** (10 000, `WIRE_TABLE_EXPORT_MAX_ROWS`; `null` lifts it): the most rows one
+  download writes.
+
+### Changed
+
+- **A table without an `ExportAction` refuses `exportTable()` (403).** Every table answered
+  `$wire.exportTable('csv')` from the browser console, whether it offered an export or not, at any size. A
+  table with hand-wired export buttons adds `->exportable()` — with its condition in the closure — or declares
+  an `ExportAction`.
+- **`exportTable()` returns `?StreamedResponse`.** With the `exports` route placed it redirects to the
+  streamed download and returns `null`; without it the file comes back inside the Livewire answer as before.
+- **`RunActionJob` and `RunExportJob` are encrypted in the queue** (`ShouldBeEncrypted`). After rotating
+  `APP_KEY`, keep the old key in `APP_PREVIOUS_KEYS` until the queue has drained.
+
+### Fixed
+
+- **Sorting by a `hasOne` that is one of many no longer lists a row twice.** A relation sort LEFT JOINed the
+  related table on the foreign key alone, so an order whose `latestPayment()` (`latestOfMany()`) had two
+  payments — or any `hasOne` with several rows behind it — came back once per related row, and the
+  paginator's total, the footer's sums and an "all matching" selection counted it that many times. A relation
+  sort now reads one value per row with a correlated subquery built from the relation (its `where()`s, the
+  related model's global scopes, the one-of-many choice).
+- **A relation sort no longer joins into the count and the totals.** The sort's join rode into every
+  `COUNT` and aggregate over the same query; for a `belongsTo` that was correct but slower. With the sort a
+  subquery, `COUNT` and the footer's aggregates run on the base table alone.
+- **`defaultSort()` is kept when it names no sortable column.** It was dropped without a word unless it named a
+  declared, `sortable()` column, so `defaultSort('created_at', 'desc')` on a list that shows no date column
+  listed the rows in the database's order. The developer's default now orders by a declared column that is not
+  sortable and by an attribute (or relation path) the table shows no column for; a name that is no attribute
+  fails in SQL instead of being ignored. The user's sort is still held to the header.
+- **A date filter can use an index.** `DateFilter` compared through `whereDate` / `whereYear` + `whereMonth`,
+  which wrap the column in a function, so every filtered listing read the whole table. A day is now
+  `column >= day AND column < next day` (a month: its first day to the next month's) — the same rows on a date,
+  a datetime and an ISO-string column, the timezone handling unchanged, a value that is not a calendar day still
+  left to `whereDate`.
+- **Clicking into a numeric inline cell no longer edits it.** A `TextInputColumn::numeric()` / `decimal()` cell
+  is a few dozen pixels wide in a grid, and the browser's stepper covered most of it: the click that only meant
+  to focus the cell stepped the value (7 → 6, 1200 → 1199.99) and the blur saved it — one needless
+  `updateTableCell` and a changed record per numeric cell clicked. Number cells are drawn without the stepper
+  (`wt-input-number`), and a focused one lets go of the focus under the mouse wheel instead of stepping.
+- **An export no longer travels inside the Livewire answer with the table rendered again.** A file came back
+  base64-encoded beside a full re-render — 35–52 MB and ~20 s for one export of a large table. The call now
+  renders nothing, streams from the `exports` route, and past `wire-table.export.max_rows` is queued (the user
+  is told) or, from a host a worker cannot rebuild, refused with the count and the limit — a 100 000-row
+  download used to be cut off mid-row after a `200` once PHP's time limit hit.
+- **A queued export is tried once, bounded, and says when it fails.** `RunExportJob` had no `$tries`, timeout or
+  `failed()`, so a failing export retried silently and the user waited for a file that never came. It now asks
+  again on the worker whether the user may export, and its notices are stored for the bell when the configured
+  driver would hand them to no page.
+- **Queued bulk and header actions run.** The worker looked the name up among the row actions only, so a
+  `->queue()` bulk or header action told the user it was running and then failed on the worker as "no longer
+  declared". The job now carries the action's kind (`RunActionJob::$actionType`;
+  `resolveActionByName($name, $kind)`). Around it:
+  - a queued bulk selection travels as keys listed in one query (`freezeSelectedRecordKeys()`), frozen when the
+    user confirmed, without loading a model in the request and without the in-request `bulkMaxRecords()` cap;
+    a row that joins an "all matching" filter afterwards is not acted on;
+  - the worker reads the keys back a chunk at a time through the table's query (`lazyRecordsByKey()`), handing
+    the callback a `LazyCollection` unless its `$records` is typed for a collection; a bulk action of one
+    record gets `$records`, not `$record`;
+  - the action is asked again on the worker, as the initiator — a row action against the record as it is now
+    (row lock, `disabled()`, `visible()`, `authorize()`), a bulk or header action against its own rules — and a
+    refused run is reported instead of acted through;
+  - the host is rebuilt with an allowlist of its public properties — those named like a `mount()` parameter
+    and those marked `#[QueuedState]` (`QueuedHostState`: scalars, enums, models as identifiers) — so a table
+    whose query depends on `mount()` acts on the same rows, and nothing else (a token, a draft form) reaches
+    the queue; `RunActionJob` is `ShouldBeEncrypted` (rotate `APP_KEY` with `APP_PREVIOUS_KEYS`);
+  - the job is tried once, has a `$timeout`, and `failed()` tells the user who started it;
+  - notices sent from the worker are stored for the bell (`NotificationManager::sendFromQueue()`) when the
+    notifications table exists and the configured driver would hand them to a page nobody is rendering.
+- **`bulkMaxRecords(null)` no longer loads the selection for a callback that walks it itself.** A bulk action
+  whose callback and hooks do not name `$records` is handed a `LazyCollection` over the selection's keys.
+
+- **An action that throws no longer reaches the user as an error page.** Nothing caught it: a bulk callback
+  that died at record 2 of 3 gave Livewire's error modal, never fired `ActionExecuted`, and never showed the
+  configured `failureNotification()`. The host now reports the exception to the application's handler, sends
+  the failure notification (or a generic one naming the action), refreshes the table, and fires `ActionFailed`
+  and then `ActionExecuted` with `success: false`. A `ValidationException`, an `AuthorizationException`, an
+  `abort()` and an `HttpResponseException` still go through untouched; a host overrides
+  `shouldRethrowActionException()` to let every exception through.
+### Security
+
+- **wire-boost requires `laravel/mcp` `^1.2.1`.** The `^0.8` constraint allowed only releases with published
+  security advisories (among them an SSRF through followed redirects), and Composer now refuses to install
+  those, so wire-boost could not be resolved at all. 1.2.1 is the first release clear of every one of them.
+  The MCP server, its tools and its resources are unchanged: clients that still open with `initialize` keep
+  working, and clients on the 2026-07-28 protocol revision are served too. The monorepo's development
+  `laravel/boost` moves to `^2.9`, the first line that accepts `laravel/mcp` 1.x.
+
 ## [2.11.13]
 
 ### Changed

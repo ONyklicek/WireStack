@@ -415,3 +415,26 @@ it('refuses to queue an action on a host the worker cannot look it up on', funct
 
     Queue::assertNothingPushed();
 });
+
+// ─── The pieces a queued action is dispatched with ──────────────────────────
+
+function coreActionsCall(object $host, string $method, mixed ...$args): mixed
+{
+    return (new ReflectionMethod($host, $method))->invoke($host, ...$args);
+}
+
+it('tells a failed queued action\'s user its own failure message, or the default one', function () {
+    $host = new CoreActionsHost;
+
+    expect(coreActionsCall($host, 'queuedActionFailureMessage', Action::make('post')->failureNotification('Posting failed.')))->toBe('Posting failed.')
+        ->and(coreActionsCall($host, 'queuedActionFailureMessage', Action::make('post')))->toBeString()->not->toBe('');
+});
+
+it('takes a frozen set\'s keys as they are, and finds the first record of a payload', function () {
+    $host = new CoreActionsHost;
+    $record = new CoreActionRecord;
+
+    expect(coreActionsCall($host, 'resolveActionRecordIds', ['recordKeys' => [3, 1, 2]]))->toBe([3, 1, 2])
+        ->and(coreActionsCall($host, 'firstActionRecord', ['record' => $record]))->toBe($record)
+        ->and(coreActionsCall($host, 'firstActionRecord', []))->toBeNull();
+});

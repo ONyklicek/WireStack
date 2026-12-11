@@ -912,6 +912,10 @@ class TextInputColumn extends Column implements DehydratesState, HydratesState, 
         // The look every input shares; one short class with the stylesheet on.
         $classes = [TableClasses::get('wt-input')];
 
+        if ($this->inputType === 'number') {
+            $classes[] = TableClasses::get('wt-input-number');
+        }
+
         if ($hasPrefix) {
             $classes[] = 'pl-7';
         }

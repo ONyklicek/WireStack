@@ -511,3 +511,16 @@ it('locks the selection of a row off the page when the source has no native row 
         ->set('tableState.selection.records', ['4', '1'])
         ->assertSet('tableState.selection.records', ['1']);
 });
+
+it('freezes a custom source selection into its keys and walks it lazily', function () {
+    $component = Livewire::test(CollectionSourceTable::class)
+        ->call('toggleRecordSelection', '2')
+        ->call('toggleRecordSelection', '4');
+
+    $host = $component->instance();
+    $keys = $host->freezeSelectedRecordKeys();
+
+    expect($keys)->toHaveCount(2)
+        ->and($host->lazySelectedRecords($keys)->map(fn ($record) => $record->name)->sort()->values()->all())
+        ->toBe(['Edsger Dijkstra', 'Grace Hopper']);
+});

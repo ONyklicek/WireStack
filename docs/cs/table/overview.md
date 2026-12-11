@@ -467,6 +467,13 @@ jiného — sloupec, který vidět nesmí, sloupec bez ovládání řazení, jm�
 ustoupí `defaultSort()` tabulky. Směr se normalizuje dřív, než ho uvidí planner
 nebo callback `sortUsing()`: cokoli kromě `desc` je `asc`.
 
+Samotné `defaultSort()` je pořadí vývojáře a žádnou z těchto kontrol neprochází.
+Smí jmenovat sloupec, který tabulka deklaruje bez `sortable()`, nebo atribut, pro
+který žádný sloupec neukazuje — `defaultSort('created_at', 'desc')` na seznamu
+bez sloupce s datem, `position`, tečkovou cestu přes relaci — a řádky se podle
+něj seřadí. Jméno, které vůbec není atributem, selže v SQL, kde je překlep vidět,
+místo aby řádky zůstaly v pořadí, které zvolila databáze.
+
 ### Stránkování
 
 ```php

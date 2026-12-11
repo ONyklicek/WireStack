@@ -88,6 +88,11 @@ class QaHost extends Component
                 // No ->action(): the job must treat "nothing to run" as success,
                 // not as a missing action.
                 Action::make('noop')->label('Noop'),
+                Action::make('renameThenFail')->queue()->transaction()->action(function ($record) {
+                    $record->update(['name' => 'renamed']);
+
+                    throw new RuntimeException('Ledger unavailable');
+                }),
             ]);
     }
 
@@ -274,4 +279,11 @@ it('runs an action that has no callback of its own', function () {
     (new RunActionJob(QaHost::class, 'noop', [1]))->handle();
 
     expect(QaHost::$ran)->toBe([]);
+});
+
+it('runs a transactional action in a transaction on the worker too', function () {
+    expect(fn () => (new RunActionJob(QaHost::class, 'renameThenFail', [1]))->handle())
+        ->toThrow(RuntimeException::class, 'Ledger unavailable');
+
+    expect(QaRow::find(1)->name)->toBe('A');
 });

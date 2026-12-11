@@ -181,6 +181,10 @@ class TablePreview extends Component
 
     public function table(Table $table): Table
     {
+        if ($this->variant === 'editable-numeric') {
+            return $this->numericCellsTable($table);
+        }
+
         if (in_array($this->variant, self::DOCS_VARIANTS, true)) {
             return $this->docsSectionTable($table);
         }
@@ -567,6 +571,28 @@ class TablePreview extends Component
                 ->paginated()
                 ->perPage(3),
         };
+    }
+
+    /**
+     * Numeric inline cells: an integer, a fixed-decimal step and a plain text
+     * cell beside them. Focusing one and leaving it unchanged must write
+     * nothing (verify-editable-numeric.mjs).
+     */
+    private function numericCellsTable(Table $table): Table
+    {
+        return $table
+            ->model(InvoiceItem::class)
+            ->columns([
+                TextInputColumn::make('product')->label('Product'),
+                TextInputColumn::make('quantity')->label('Qty')->numeric(),
+                TextInputColumn::make('unit_price')->label('Unit price')->decimal(2),
+            ])
+            ->selectable()
+            ->gestures()
+            ->rowPartials()
+            ->searchable(false)
+            ->paginated()
+            ->perPage(5);
     }
 
     /**

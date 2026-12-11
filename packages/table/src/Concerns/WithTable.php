@@ -55,6 +55,7 @@ use NyonCode\WireTable\Exceptions\CustomDataSourceException;
 use NyonCode\WireTable\Exceptions\ExportException;
 use NyonCode\WireTable\Exceptions\ImportException;
 use NyonCode\WireTable\Export\ExportAction;
+use NyonCode\WireTable\Export\ExportDownloads;
 use NyonCode\WireTable\Export\ExportFormat;
 use NyonCode\WireTable\Export\Jobs\RunExportJob;
 use NyonCode\WireTable\Export\TableExport;
@@ -3197,15 +3198,52 @@ trait WithTable
     // ==========================================
 
     /**
-     * Export the current table data.
+     * Export the current table data — the browser's endpoint.
      *
-     * Uses the current filtered/sorted query and visible columns.
+     * Uses the current filtered/sorted query and visible columns. The answer is
+     * a file, never the table again, so nothing is rendered for a direct call.
+     * Past `wire-table.export.max_rows` the export is queued (or, for a host a
+     * worker cannot rebuild, refused) with a message. With the `exports` route
+     * placed the browser is sent to a one-use link the file streams from;
+     * without it the file comes back inside this answer.
      */
-    public function exportTable(string $format = 'csv'): StreamedResponse
+    public function exportTable(string $format = 'csv'): ?StreamedResponse
     {
         // A browser endpoint: the format is whatever the request says, so an
         // unknown one is a bad request rather than a ValueError, and a known one
-        // still has to be one the table's ExportAction offers to this user.
+        // still has to be one this user may export in.
+        $resolved = ExportFormat::tryFrom($format);
+
+        abort_if($resolved === null, 400);
+        abort_unless($this->allowsTableExport($resolved), 403);
+
+        // Not while an action's modal is open: ExportAction submits through it,
+        // and the modal closing is what that render draws.
+        if ($this->actionFrameCount() === 0) {
+            $this->skipTableRender();
+        }
+
+        if ($this->exportExceedsDownloadLimit($resolved)) {
+            return null;
+        }
+
+        $downloads = app(ExportDownloads::class);
+
+        if ($downloads->routed()) {
+            $this->redirect($downloads->issue($this, $resolved, $this->tableState->all()), navigate: false);
+
+            return null;
+        }
+
+        return $this->streamTableExport($resolved->value);
+    }
+
+    /**
+     * The download itself, checked again — what the streamed route answers with.
+     */
+    #[ServerOnly]
+    public function streamTableExport(string $format): StreamedResponse
+    {
         $resolved = ExportFormat::tryFrom($format);
 
         abort_if($resolved === null, 400);
@@ -3217,16 +3255,59 @@ trait WithTable
     }
 
     /**
-     * Whether the table's {@see ExportAction} lets the current user export in
-     * this format: shown, authorized, enabled, and offering it. A table that
-     * declares no ExportAction leaves exports to the host that wires them.
+     * Whether the user may export this table in this format.
+     *
+     * A table that declares an {@see ExportAction} answers through it: shown,
+     * authorized, enabled, and offering the format. One that declares none
+     * refuses, unless it opted in with {@see Table::exportable()} — a public
+     * endpoint every table answered was an export of anything a user could
+     * browse, at any size, from the browser console.
      */
-    protected function allowsTableExport(ExportFormat $format): bool
+    #[ServerOnly]
+    public function allowsTableExport(ExportFormat $format): bool
     {
         $action = $this->firstTableHeaderAction(ExportAction::class);
 
-        return $action === null
-            || ($action->canExecute() && ! $action->isDisabled() && in_array($format, $action->getFormats(), true));
+        if ($action === null) {
+            return $this->getTable()->isExportable();
+        }
+
+        return $action->canExecute() && ! $action->isDisabled() && in_array($format, $action->getFormats(), true);
+    }
+
+    /**
+     * Stop a download larger than one request should write, and say what
+     * happens instead: queued when a worker can rebuild this host, refused with
+     * the count and the limit when it cannot.
+     */
+    protected function exportExceedsDownloadLimit(ExportFormat $format): bool
+    {
+        $max = config('wire-table.export.max_rows', 10000);
+
+        if ($max === null) {
+            return false;
+        }
+
+        $max = max(1, (int) $max);
+        $count = $this->getMatchingRecordsCount();
+
+        if ($count <= $max) {
+            return false;
+        }
+
+        $replace = ['count' => (string) $count, 'max' => (string) $max];
+
+        if (! QueuedTableHost::canBeRebuilt(static::class)) {
+            $this->sendNotification(Notification::error(Trans::get('wire-table::messages.export_too_large', $replace)));
+
+            return true;
+        }
+
+        $this->dispatchTableExport($format, null, 'exports');
+
+        $this->sendNotification(Notification::info(Trans::get('wire-table::messages.export_queued_large', $replace)));
+
+        return true;
     }
 
     /**
@@ -3323,14 +3404,21 @@ trait WithTable
             throw ExportException::hostCannotBeRebuilt(static::class);
         }
 
-        // The state travels with it: without that the worker mounts fresh and a
-        // user who filtered to twenty rows would receive all ten thousand. The
-        // user travels too, for every scope and gate that asks auth().
-        RunExportJob::dispatch(static::class, $format, $disk, $directory, $this->tableState->all(), QueuedInitiator::current());
+        $this->dispatchTableExport($resolved, $disk, $directory);
 
         $this->sendNotification(Notification::info(
             Trans::get('wire-table::messages.export_queued')
         ));
+    }
+
+    /**
+     * The state travels with it: without that the worker mounts fresh and a
+     * user who filtered to twenty rows would receive all ten thousand. The user
+     * travels too, for every scope and gate that asks auth().
+     */
+    protected function dispatchTableExport(ExportFormat $format, ?string $disk, string $directory): void
+    {
+        RunExportJob::dispatch(static::class, $format->value, $disk, $directory, $this->tableState->all(), QueuedInitiator::current());
     }
 
     /**

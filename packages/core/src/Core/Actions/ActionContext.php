@@ -6,6 +6,7 @@ namespace NyonCode\WireCore\Core\Actions;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
+use Illuminate\Support\LazyCollection;
 
 /**
  * Context object for action execution.
@@ -16,15 +17,15 @@ final class ActionContext
 {
     /**
      * @param  Model|null  $record  Single record for the action
-     * @param  Collection|null  $records  Collection of records for bulk actions
-     * @param  Collection<int, Model>|null  $records
+     * @param  Collection<int, Model>|LazyCollection<int, Model>|null  $records  Records for a bulk action —
+     *                                                                           lazy when the set is read in chunks
      * @param  array<string, mixed>  $formData  Form data submitted with the action
      * @param  array<string, mixed>  $arguments  Additional arguments accumulated during pipeline
      * @param  string|null  $actionName  Name of the action being executed
      */
     public function __construct(
         public ?Model $record = null,
-        public ?Collection $records = null,
+        public Collection|LazyCollection|null $records = null,
         public array $formData = [],
         public array $arguments = [],
         public ?string $actionName = null,
@@ -53,6 +54,10 @@ final class ActionContext
      */
     public function getRecords(): Collection
     {
+        if ($this->records instanceof LazyCollection) {
+            return $this->records->collect();
+        }
+
         return $this->records ?? new Collection;
     }
 

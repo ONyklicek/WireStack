@@ -53,6 +53,8 @@ class QeHost extends Component
         return $table
             ->model(QeRow::class)
             ->paginated(false)
+            // No ExportAction: a table that offers none must say it exports.
+            ->exportable()
             ->columns([
                 TextColumn::make('name')->searchable(),
                 TextColumn::make('secret')->visible(false),

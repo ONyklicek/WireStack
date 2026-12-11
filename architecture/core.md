@@ -106,6 +106,9 @@ If the task changes shared rendering, container wiring, or registration behavior
 | `icons.paths` | `[]` | SVG folders to auto-register; string key = name prefix |
 | `icons.warn_missing` | `false` | log a warning when an unknown icon is rendered |
 | `colors.palette` | `[]` | custom color extensions |
+| `actions.queue.timeout` | `env('WIRE_ACTIONS_QUEUE_TIMEOUT', 900)` | seconds a queued action may run (`RunActionJob::$timeout`) |
+| `actions.queue.chunk` | `env('WIRE_ACTIONS_QUEUE_CHUNK', 500)` | keys read per query when a queued bulk action reads its records |
+| `actions.queue.max_keys` | `env('WIRE_ACTIONS_QUEUE_MAX_KEYS', 10000)` | most keys a queued bulk selection carries; larger is refused before listing |
 | `plugins` | `[]` | plugin class list booted at startup |
 | `modals.default_width` | `'md'` | default modal width |
 | `modals.slide_over_width` | `'md'` | default slide-over width |

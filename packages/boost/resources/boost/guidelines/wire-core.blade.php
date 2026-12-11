@@ -56,6 +56,14 @@ Row, header and bulk actions are objects with a fluent API and lifecycle hooks:
   Deep nesting works (capped at `Modals\ModalStack::MAX_DEPTH` as a runaway guard); only the top takes focus/Escape.
   `->requiresConfirmation()` asks before running (native `wire:confirm`, translated default message);
   `->confirm('Really reset?')` sets a custom message.
+  An exception from the callback or a hook is caught by the host: `report()`ed, the `failureNotification()`
+  (or a generic one) sent, `ActionFailed` + `ActionExecuted(success: false)` fired — never an error page.
+  Validation/authorization/`abort()` exceptions pass through. Partial writes stay unless the action says
+  `->transaction()` (opt-in: it cannot undo mail or payments, and holds locks for the whole bulk set).
+  `->queue()` works for row, bulk and header actions: the job carries kind + name + keys + an allowlist of the host's
+  public properties (`mount()` parameter names + `#[QueuedState]`; `QueuedHostState`), encrypted (`ShouldBeEncrypted`), re-checks visible/disabled/authorize (and the row
+  lock) on the worker as the initiator, is tried once (`$tries = 1`, `$timeout` = `wire-core.actions.queue.timeout`),
+  and its notices go to the database when the configured driver would hand them to a page (`NotificationManager::sendFromQueue()`).
   `->undoable(int $seconds = 10)` asks the host to offer an Undo: a table restores what the action left
   soft-deleted (`offerActionUndo()` / `undoTableAction()` with a one-use cache token); elsewhere it is a no-op.
 - Color, icon and visibility come from the shared `HasColor`, `HasIcons`, `HasVisibility` concerns.

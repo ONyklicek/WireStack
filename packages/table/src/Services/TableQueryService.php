@@ -226,7 +226,7 @@ final class TableQueryService
             ...$this->buildPlannerFilters($filters, $filterValues, $subRowRelation !== null),
             ...$this->buildPlannerColumnFilters($columns, $columnFilterValues),
         ];
-        $plannerSorts = $this->buildPlannerSorts($sortColumn, $sortDirection, $columns, $customSortCallback !== null);
+        $plannerSorts = $this->buildPlannerSorts($sortColumn, $sortDirection, $columns, $customSortCallback !== null, $table->getDefaultSort());
 
         // Custom-search columns are excluded from the planner, but their callbacks
         // are OR-combined into the same search group as the default columns (see
@@ -522,7 +522,7 @@ final class TableQueryService
                 sqlExpression: $sort->sqlExpression,
                 isRelation: $sort->relationPath !== null,
             ),
-            $this->buildPlannerSorts($sortColumn, $sortDirection, $columns, false),
+            $this->buildPlannerSorts($sortColumn, $sortDirection, $columns, false, $table->getDefaultSort()),
         );
 
         return $this->lastPlan = new QueryPlan(
@@ -931,6 +931,15 @@ final class TableQueryService
     /**
      * Convert sort state → SortDefinition[] for the planner.
      *
+     * The user's sort reaches here already held to the header
+     * ({@see honourColumnAccess()}): a declared, sortable column. The table's
+     * own `defaultSort()` answers to no such check, so it is honoured as
+     * written — a column the table declares but does not offer to sort by, or
+     * an attribute it shows no column for (`created_at`, `position`, a dotted
+     * relation path). A name that is no attribute fails in SQL, where a typo
+     * belongs, instead of listing the rows in whatever order the database
+     * chose.
+     *
      * @param  array<int, Column>  $columns
      * @return array<int, SortDefinition>
      */
@@ -939,12 +948,21 @@ final class TableQueryService
         string $sortDirection,
         array $columns,
         bool $hasCustomCallback,
+        ?string $defaultSort = null,
     ): array {
         if ($sortColumn === null || $hasCustomCallback) {
             return [];
         }
 
         $columnObj = $this->findColumn($columns, $sortColumn);
+
+        if ($sortColumn === $defaultSort && ($columnObj === null || ! $columnObj->isSortable())) {
+            return [SortDefinition::make(
+                column: $columnObj?->getSortColumn() ?? $sortColumn,
+                direction: $sortDirection,
+            )];
+        }
+
         if ($columnObj === null || ! $columnObj->isSortable()) {
             return [];
         }

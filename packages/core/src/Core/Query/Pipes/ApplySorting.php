@@ -38,7 +38,7 @@ final class ApplySorting implements QueryPipe
 
         if ($sort->sqlExpression !== null) {
             $nullsSuffix = $sort->nullsPosition !== null ? " NULLS {$sort->nullsPosition}" : '';
-            $builder->orderByRaw("{$sort->sqlExpression} {$sort->direction}{$nullsSuffix}");
+            $builder->orderByRaw("{$sort->sqlExpression} {$sort->direction}{$nullsSuffix}", $sort->bindings);
 
             return;
         }

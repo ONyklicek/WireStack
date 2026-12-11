@@ -124,9 +124,8 @@ Action::make('refund')
 Pro jednoduché permission řetězce:
 
 ```php
-Action::make('export')
-    ->permission('orders.export')
-    ->action(fn () => $this->exportTable());
+ExportAction::makeExport()
+    ->permission('orders.export');
 ```
 
 Tatáž pravidla rozhodují dvakrát: jednou při vykreslení tlačítka a znovu, když se

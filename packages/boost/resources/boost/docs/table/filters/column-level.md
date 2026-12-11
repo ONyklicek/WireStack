@@ -42,7 +42,7 @@ TextColumn::make('status')->filter(
 );
 ```
 
-Filters whose SQL the planner cannot express as one clause — date (`whereDate`), boolean (`= false OR IS NULL`), and the operators that keep `NULL` rows (*does not contain*, *is none of*) — transparently fall back to the shared `Filter::apply()`, exactly as they do in the panel.
+Filters whose SQL the planner cannot express as one clause — date (a day range on the column), boolean (`= false OR IS NULL`), and the operators that keep `NULL` rows (*does not contain*, *is none of*) — transparently fall back to the shared `Filter::apply()`, exactly as they do in the panel.
 
 Header filters always apply live. `Table::deferFilters()` holds back the
 [filter panel](index.md#the-filter-panel) only.

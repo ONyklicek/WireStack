@@ -12,9 +12,12 @@ use NyonCode\LaravelPackageToolkit\PackageServiceProvider;
 use NyonCode\WireCore\Actions\Action;
 use NyonCode\WireCore\Foundation\Assets\Bundle;
 use NyonCode\WireCore\Foundation\Icons\IconManager;
+use NyonCode\WireCore\Foundation\Routing\RouteGroups;
+use NyonCode\WireCore\Foundation\Setup\RoutesFile;
 use NyonCode\WireTable\Columns\Console\MakeColumnCommand;
 use NyonCode\WireTable\Filters\Console\MakeFilterCommand;
 use NyonCode\WireTable\Livewire\TableStateSynthesizer;
+use NyonCode\WireTable\Routing\ExportRoutes;
 use NyonCode\WireTable\Support\ClientViewport;
 use NyonCode\WireTable\Support\Icons\TableIconSet;
 use NyonCode\WireTable\Support\RecordAction;
@@ -35,6 +38,14 @@ class WireTableServiceProvider extends PackageServiceProvider
         $packager
             ->name('WireTable')
             ->hasShortName('wire-table')
+            ->registeredPackage(function (): void {
+                // The streamed export download, as a group the application
+                // places — never registered from here. Until it does, placed
+                // through the framework's own route file, before any provider
+                // boots, because wire-core's boot is what reads it.
+                RouteGroups::instance()->register(ExportRoutes::class);
+                $this->app->booting(static fn () => ExportRoutes::placeByDefault(RoutesFile::forApplication()));
+            })
             ->bootedPackage(function ($packager) {
                 // The manager, not `app(HandleComponents::class)`: Livewire 4 moved
                 // the synthesizer registry out of that mechanism into

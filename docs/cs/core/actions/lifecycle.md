@@ -267,6 +267,45 @@ byla past:
   `$confirmed`, jinak vyvolá tentýž halt znovu — a proto je výchozí chování
   přeskočit je.
 
+## Když callback vyhodí výjimku
+
+Výjimka z callbacku — nebo z hooku `before()` či `after()` kolem něj — znamená,
+že selhala akce, ne požadavek. Hostitel ji zachytí a:
+
+1. předá ji obsluze výjimek aplikace (`report()`), takže se zaloguje — a v testu
+   ověří přes `Exceptions::fake()` — jako každá jiná;
+2. pošle `failureNotification()` akce, nebo obecné „… selhala“ s názvem akce,
+   když žádná nastavená není;
+3. vyvolá `ActionFailed` (s výjimkou) a po ní `ActionExecuted` se
+   `success: false`, takže posluchač, který si ji páruje s `ActionExecuting`,
+   se uzavře;
+4. obnoví tabulku, protože callback mohl zapsat část toho, co chtěl.
+
+Uživatel dostane toast místo chybové stránky. Čtyři druhy výjimek patří
+uživateli a projdou beze změny: `ValidationException` (chyby polí),
+`AuthorizationException`, `abort()` a `HttpResponseException`. Hostitel, který
+chce, aby každá výjimka došla k obsluze nezměněná, přepíše
+`shouldRethrowActionException()` tak, aby vracela `true`.
+
+**Nic se nevrací, dokud o to nepožádáte.** Hromadný callback, který spadne na
+400. záznamu, už zapsal záznamy 1–399. `->transaction()` spustí before hooky,
+callback i after hooky v jedné databázové transakci, takže se potvrdí celá sada,
+nebo nic:
+
+```php
+BulkAction::make('post')
+    ->transaction()                         // [tl! focus]
+    ->failureNotification('Zaúčtování selhalo, nic se nezaúčtovalo.')
+    ->action(fn (Collection $records) => $records->each->post());
+```
+
+Je to volitelné, protože transakce nevrátí, co už opustilo databázi — strženou
+platbu, odeslaný e-mail, zapsaný soubor — a dlouhá hromadná sada v jedné
+transakci drží zámky řádků po celou dobu běhu. Transakce se otevře na spojení
+zadaném jako `->transaction(connection: 'ledger')`, jinak na spojení záznamu,
+nad kterým akce běží, jinak na výchozím. Akce ve frontě ji na workeru dodrží
+stejně.
+
 ## Běh na frontě
 
 Většina akcí má zůstat synchronní — kdo klikne na Smazat, čeká, že řádek bude po
@@ -338,6 +377,59 @@ worker hostitele sestaví znovu a ptá se `resolveActionByName()`, které má
 hostitel tabulky. Akce s `->queue()` na hostiteli bez ní je odmítnuta už v
 requestu (`QueuedActionException::hostCannotQueue()`), dřív než se uživatel
 dozví, že je práce na cestě.
+
+### Hromadné a hlavičkové akce, v jakékoli velikosti
+
+Do fronty jde každý druh: řádková, hromadná i hlavičková akce. Job veze druh
+spolu se jménem, protože řádková a hromadná akce mohou mít jméno společné
+(`delete`).
+
+**Hromadný výběr cestuje jako klíče, zmrazené ve chvíli, kdy ho uživatel
+potvrdil.** Požadavek vypíše klíče výběru jedním dotazem na jeden sloupec —
+nenačte se žádný model, takže `bulkMaxRecords()`, který omezuje, kolik smí
+načíst jeden *požadavek*, se neuplatní. Řádek, který po kliknutí přibude do
+filtru „vše odpovídající“, se nezpracuje. Payload má vlastní limit,
+`wire-core.actions.queue.max_keys` (10 000 klíčů, s rezervou pod limitem
+zprávy fronty, např. 256 kB u SQS): větší výběr se odmítne dřív, než se klíče
+vypíšou, a uživatel se dozví počet i limit. Na workeru se klíče čtou zpět po
+dávkách (`wire-core.actions.queue.chunk`, 500) přes dotaz tabulky, takže řádek,
+který uživatel už nesmí vidět, se přeskočí. Callback je dostane jako
+`LazyCollection`; ten, jehož `$records` je typovaný jako `Collection` nebo
+`array`, dostane celou sadu posbíranou předem, protože o to si řekl.
+
+**Před během se ptá znovu.** Na workeru, za uživatele, který akci zařadil,
+hostitel akci zkontroluje ještě jednou: řádkovou proti záznamu, jak je teď —
+jeho zámek řádku, `disabled()`, `visible()`, `authorize()` — a hromadnou či
+hlavičkovou proti jejím vlastním pravidlům. Odebrané oprávnění nebo mezitím
+stornovaný záznam běh odmítne a uživatel se to dozví.
+
+**Hostitel se postaví znovu s tím, s čím byl připojen.** Tabulka, jejíž dotaz
+čte `$this->order` — nastavené v `mount()` z routy — by jinak pracovala s řádky
+jiné objednávky. Cestuje jen povolený výčet: veřejné vlastnosti pojmenované jako
+parametr `mount()` komponenty a ty označené `#[QueuedState]` (modely jako
+identifikátory, načtené znovu). Nic jiného požadavek neopustí — token nebo
+rozepsaný formulář ve veřejné vlastnosti do fronty nejde — a job je šifrovaný
+klíčem aplikace (`ShouldBeEncrypted`), takže data formuláře nejsou čitelná ve
+frontě ani ve `failed_jobs`. Po rotaci `APP_KEY` uveďte starý klíč
+v `APP_PREVIOUS_KEYS`, dokud se fronta nevyprázdní, jinak joby zařazené předtím
+nepůjde rozšifrovat.
+
+```php
+#[QueuedState]                 // čte ho table(), nastavuje se mimo mount()
+public int $warehouseId;
+```
+
+**Zkouší se jednou a má mez.** Hromadná akce, která selhala na 400. záznamu,
+není bezpečné spustit znovu od 1., takže job má `$tries = 1`, `$timeout`
+z `wire-core.actions.queue.timeout` (900 s — držte ho pod `retry_after`
+spojení) a `failed()`, které pošle `failureNotification()` akce uživateli,
+který ji spustil.
+
+**Jeho oznámení jdou tam, kde je někdo přečte.** Výchozí driver `session`
+předá oznámení stránce, která se právě vykresluje, a worker žádnou nevykresluje.
+Oznámení poslané z workeru se proto uloží pro zvonek, když tabulka notifikací
+existuje a nastavené drivery by ho neuložily; konfigurace, která uvádí
+`database`, nebo explicitně nastavený driver se použijí, jak jsou.
 
 ## Plugin hooky: action.executing / action.executed
 

@@ -6,9 +6,13 @@ namespace NyonCode\WireCore\Notifications;
 
 use Illuminate\Container\Container;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Schema;
 use NyonCode\WireCore\Notifications\Contracts\NotificationDriver;
+use NyonCode\WireCore\Notifications\Contracts\ResolvesNotifiable;
 use NyonCode\WireCore\Notifications\Drivers\CurrentComponentDriver;
+use NyonCode\WireCore\Notifications\Drivers\DatabaseDriver;
 use NyonCode\WireCore\Notifications\Drivers\SessionDriver;
+use NyonCode\WireCore\Notifications\Support\ConfiguredDrivers;
 
 /**
  * Central manager for notification drivers.
@@ -76,6 +80,40 @@ final class NotificationManager
         mixed $livewireComponent = null,
     ): void {
         self::send($notification->to($notifiable), $driver, $livewireComponent);
+    }
+
+    /**
+     * Send a notification from a queue worker, where somebody will read it.
+     *
+     * The ordinary drivers deliver to the page being rendered — a session flash,
+     * a Livewire event — and a worker renders no page: with the default
+     * `session` driver a queued action's "finished" or "failed" went nowhere.
+     * So when the configured drivers do not store notifications but the
+     * notifications table exists, it is written there, for the bell, instead.
+     * A driver set explicitly ({@see setDefaultDriver()}), or a configuration
+     * that already lists `database`, is used as it is.
+     */
+    public static function sendFromQueue(Notification $notification, ?Model $recipient = null): void
+    {
+        if ($recipient !== null) {
+            $notification = $notification->to($recipient);
+        }
+
+        if (self::$defaultDriver !== null || ConfiguredDrivers::includes('database') || ! self::storesNotifications()) {
+            self::send($notification);
+
+            return;
+        }
+
+        $container = Container::getInstance();
+
+        (new DatabaseDriver($container->make(ResolvesNotifiable::class)))->send($notification);
+    }
+
+    /** Whether the table the database driver writes to is there to write to. */
+    private static function storesNotifications(): bool
+    {
+        return Schema::hasTable((new DatabaseNotification)->getTable());
     }
 
     /**

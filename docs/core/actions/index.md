@@ -265,6 +265,7 @@ Shared across Action, BulkAction, HeaderAction:
 ->after(Closure $fn)
 ->successNotification(string $message)
 ->failureNotification(string $message)
+->transaction(bool $condition = true, ?string $connection = null)   // before + callback + after in one DB transaction — default off
 ->keyboardShortcut(string $keys)
 ->extraAttributes(array $attrs)
 ```

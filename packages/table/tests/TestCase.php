@@ -37,6 +37,11 @@ abstract class TestCase extends BaseTestCase
         $app['config']->set('app.key', 'base64:'.base64_encode(random_bytes(32)));
         $app['config']->set('database.default', 'testing');
         $app['config']->set('database.connections.testing', static::testing_database_connection());
+
+        // The streamed export route is placed by the test that is about it
+        // (`Route::wire('exports')`); everywhere else a download comes back
+        // inside the Livewire answer, which is what those tests read.
+        $app['config']->set('wire-table.export.route.automatic', false);
     }
 
     /**

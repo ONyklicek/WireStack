@@ -119,15 +119,21 @@ relations named by the column's dot path are already inferred.
 
 ## Sorting & Filtering a Singular Relation
 
-A singular relation — `belongsTo`, `hasOne`, or `hasOneThrough` — is resolved with
-a `LEFT JOIN`, so both sorting and filtering happen in SQL against the joined
-table: no `whereHas` subquery, no in-memory filtering. Nested singular chains join
-segment by segment (`company.country.name` → two chained joins), and a
-`hasOneThrough` expands to two joins itself (base → intermediate → far).
+A singular relation — `belongsTo`, `hasOne` (including `latestOfMany()` /
+`ofMany()`), or `hasOneThrough` — can be sorted and filtered in SQL. Each does it
+the way that cannot change which rows the table lists:
+
+- **A sort reads one value per row** with a correlated subquery built from the
+  relation itself, so the relation's own `where()`s, the related model's global
+  scopes and the one-of-many choice are what it orders by. Nested chains nest
+  (`company.country.name` → a subquery inside a subquery).
+- **A filter is an existence check** — `whereHas()`, the same constraint
+  Eloquent would write.
 
 ```php
 // Sorting: mark the relation column sortable.
 TextColumn::make('company.name')->sortable();
+TextColumn::make('latestPayment.amount')->sortable();   // hasOne ->latestOfMany() [tl! focus]
 
 // Filtering: SelectFilter supports the dot path directly in its name.
 SelectFilter::make('company.name')
@@ -140,25 +146,34 @@ SelectFilter::make('company')
     ->options(['Acme' => 'Acme', 'Globex' => 'Globex']);
 ```
 
-Both compile to the same join:
+Both together compile to:
 
 ```sql
 select "users".*
 from "users"
-left join "companies" as "users_company" on "users"."company_id" = "users_company"."id"
-where "users_company"."name" = ?          -- filter
-order by "users_company"."name" asc       -- sort
+where exists (select * from "companies"
+              where "users"."company_id" = "companies"."id" and "companies"."name" = ?)  -- filter
+order by (select "companies"."name" from "companies"
+          where "users"."company_id" = "companies"."id" limit 1) asc                      -- sort
 ```
 
-Only singular relations (`belongsTo`, `hasOne`, `hasOneThrough`) are joined this
-way. To-many relations — `hasMany`, `belongsToMany`, `hasManyThrough`, `morphMany`
-— and morph targets are eager-loaded for display and are **not** sortable/filterable
-through the join (a join would multiply parent rows). A filter on one of them is applied as an
-existence check (`whereHas()`, `whereHasMorph()` for a `MorphTo`) instead.
+The sort joins nothing, and that is the point of it. A join rode into every
+`COUNT` and aggregate run over the same query — the paginator's total, the
+footer's sums — and on a `hasOne` that is in truth one of many (`latestOfMany()`,
+or several rows on the foreign key) it listed the parent once per related row,
+counted it that many times and summed it that many times. The subquery reads
+exactly one value, and `COUNT` drops it with the rest of the `ORDER BY`.
+
+To-many relations — `hasMany`, `belongsToMany`, `hasManyThrough`, `morphMany`
+— and morph targets are eager-loaded for display and are **not** sortable (one
+row has many values). A filter on one of them is applied as an existence check
+(`whereHas()`, `whereHasMorph()` for a `MorphTo`).
 
 ### Scopes & relation constraints (incl. soft deletes)
 
-The joined side matches what Eloquent's own relation query returns. A relation
+A sort and a filter go through the relation itself, so they see what Eloquent's
+relation query sees. **Searching** a relation column is the one place a singular
+relation is still joined, and the joined side matches the same thing. A relation
 that carries any constraint — the model's **global scopes** (`SoftDeletes`,
 tenancy, a published/active flag, anything from `addGlobalScope()`) **or**
 constraints declared on the relation method itself
@@ -187,7 +202,7 @@ with no scopes or constraints keeps a plain direct-table join.
 
 1. `RelationPath::parse('author.country.name')` produces `[RelationSegment('author'), RelationSegment('country'), ColumnSegment('name')]`
 2. `QueryPlanner` builds a `RelationGraph` determining optimal access strategy
-3. Singular `belongsTo` / `hasOne` / `hasOneThrough` relations → LEFT JOIN (enables sorting **and filtering**; `hasOneThrough` uses two joins via its intermediate table)
+3. Singular `belongsTo` / `hasOne` / `hasOneThrough` relations → sorted by a correlated subquery, filtered by `whereHas()`, searched through a LEFT JOIN (`hasOneThrough` joins via its intermediate table)
 4. HasMany/belongsToMany/hasManyThrough/morphMany → eager load (display only)
 5. Aggregates → `withCount()` / `withSum()` subqueries
 6. Pivot → intermediate table JOIN

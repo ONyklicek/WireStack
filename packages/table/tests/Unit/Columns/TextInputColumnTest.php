@@ -8,6 +8,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Support\Facades\Gate;
 use NyonCode\WireCore\Foundation\View\Palette;
 use NyonCode\WireTable\Columns\TextInputColumn;
+use NyonCode\WireTable\Support\TableClasses;
 use Workbench\App\Models\User;
 
 function ticRecord(array $attributes = []): Model
@@ -509,4 +510,13 @@ it('keeps an editable cell to its value and four directives', function () {
     // `x-ignore`: the cell starts on the first event (core editable/deferred.js).
     expect($directives[1])->toBe(['x-ignore', 'x-data', ':data-error-lines'])
         ->and(strlen($html))->toBeLessThan(950);
+});
+
+it('draws a number cell without the browser stepper, which a click into the cell would hit', function () {
+    $stepperless = TableClasses::get('wt-input-number');
+
+    expect($stepperless)->toContain('[appearance:textfield]')
+        ->and(TextInputColumn::make('qty')->numeric()->buildInputClasses(false, false))->toContain($stepperless)
+        ->and(TextInputColumn::make('price')->decimal(2)->buildInputClasses(false, false))->toContain($stepperless)
+        ->and(TextInputColumn::make('note')->buildInputClasses(false, false))->not->toContain($stepperless);
 });
