@@ -5,6 +5,7 @@ declare(strict_types=1);
 use NyonCode\WireBoost\Mcp\Tools\ApplicationInfo;
 use NyonCode\WireBoost\Mcp\Tools\DescribeComponentApi;
 use NyonCode\WireBoost\Mcp\Tools\DescribeForm;
+use NyonCode\WireBoost\Mcp\Tools\DescribeHooks;
 use NyonCode\WireBoost\Mcp\Tools\DescribeInfolist;
 use NyonCode\WireBoost\Mcp\Tools\DescribeModule;
 use NyonCode\WireBoost\Mcp\Tools\DescribeResource;
@@ -292,3 +293,33 @@ final class WtOperationsModule extends Module implements HasDependencies
         return ['wt-billing'];
     }
 }
+
+it('lists every hook something listens to, with whose listener it is', function () {
+    $manager = new PluginManager;
+    app()->instance(PluginManager::class, $manager);
+    $manager->hook('form.saving', fn (array $payload): array => $payload, priority: -100, for: 'invoices', owner: 'wt-billing');
+    $manager->hook('table.composing', fn (object $payload) => null);
+
+    WireBoostServer::tool(DescribeHooks::class)
+        ->assertOk()
+        ->assertSee('form.saving')
+        ->assertSee('wt-billing')
+        ->assertSee('invoices')
+        ->assertSee('"priority":-100')
+        ->assertSee('Closure@')
+        // the names a listener could be registered on, for an application with none
+        ->assertSee('widget.configuring');
+});
+
+it('describes the listeners of one hook in the order a dispatch runs them', function () {
+    $manager = new PluginManager;
+    app()->instance(PluginManager::class, $manager);
+    $manager->hook('orders.exporting', fn (object $payload) => null, priority: 100, owner: 'wt-audit');
+    $manager->hook('orders.exporting', fn (object $payload) => null, priority: -100, owner: 'wt-tenancy');
+
+    $response = WireBoostServer::tool(DescribeHooks::class, ['hook' => 'orders.exporting'])->assertOk();
+
+    $response->assertSee('"owner":"wt-tenancy"')
+        ->assertSee('"owner":"wt-audit"')
+        ->assertDontSee('widget.configuring');
+});
