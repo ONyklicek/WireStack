@@ -191,8 +191,12 @@ trait InteractsWithTableModals
             return [null, null];
         }
 
+        // A bulk frame's context is the records its action may run on, never
+        // the raw selection: everything the frame hands a callback — a footer
+        // action's `$records`, the modal's form defaults and content — sees only
+        // those ({@see BulkActionRecords}).
         $context = match (true) {
-            $isBulk => $this->getSelectedRecords(),
+            $isBulk => $action instanceof BulkAction ? $this->allowedSelectedRecords($action)[0] : $this->getSelectedRecords(),
             $isHeader => null,
             default => $recordKey !== null ? $this->getRecord($recordKey) : null,
         };
@@ -329,7 +333,7 @@ trait InteractsWithTableModals
      */
     protected function authorizedBulkRecords(BulkAction $action): ?Collection
     {
-        [$records, $skipped] = app(BulkActionRecords::class)->partition($this->getTable(), $action, $this->getSelectedRecords());
+        [$records, $skipped] = $this->allowedSelectedRecords($action);
 
         if ($skipped === 0) {
             return $records;
@@ -346,6 +350,17 @@ trait InteractsWithTableModals
         ));
 
         return $records;
+    }
+
+    /**
+     * The selected records the action may run on, and how many were left out —
+     * the one place every bulk path takes the selection from.
+     *
+     * @return array{0: Collection<int, mixed>, 1: int}
+     */
+    protected function allowedSelectedRecords(BulkAction $action): array
+    {
+        return app(BulkActionRecords::class)->partition($this->getTable(), $action, $this->getSelectedRecords());
     }
 
     /**

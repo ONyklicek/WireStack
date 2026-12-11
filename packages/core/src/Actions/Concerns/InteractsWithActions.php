@@ -926,6 +926,13 @@ trait InteractsWithActions
             return;
         }
 
+        // A bulk frame's context is the records the host lets its action run on
+        // (a table leaves the refused ones out when it resolves the frame). With
+        // none left there is nothing the button may act on.
+        if ($isBulk && (! is_countable($context) || count($context) === 0)) {
+            return;
+        }
+
         if ($footer->shouldSubmitForm()) {
             // Surfaces validation errors (throws ValidationException) before the callback.
             $this->validateMountedActionForm();

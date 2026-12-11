@@ -14,6 +14,7 @@ use Livewire\Livewire;
 use NyonCode\WireCore\Actions\BulkAction;
 use NyonCode\WireCore\Actions\DeleteBulkAction;
 use NyonCode\WireCore\Actions\Jobs\RunActionJob;
+use NyonCode\WireCore\Actions\ModalFooterAction;
 use NyonCode\WireCore\Notifications\Contracts\NotificationDriver;
 use NyonCode\WireCore\Notifications\Notification;
 use NyonCode\WireCore\Notifications\NotificationManager;
@@ -87,6 +88,20 @@ class BraHost extends Component
                     ->authorizeUsing(fn ($user, ?BraTicket $ticket) => $ticket === null || $ticket->title !== 'Theirs')
                     ->action($record('own')),
                 BulkAction::make('tag')->action($record('tag')),
+                BulkAction::make('review')
+                    ->authorize('delete')
+                    ->form([TextInput::make('note')])
+                    ->fillFormUsing(fn (Collection $records) => ['note' => $records->pluck('id')->sort()->implode(',')])
+                    ->modalFooterActions([ModalFooterAction::make('peek')->action($record('peek'))])
+                    ->action($record('review')),
+                BulkAction::make('confirm')
+                    ->authorize('delete')
+                    ->before(function (bool $confirmed, BulkAction $action): void {
+                        if (! $confirmed) {
+                            $action->halt()->heading('Sure?');
+                        }
+                    })
+                    ->action($record('confirm')),
                 BulkAction::make('later')->authorize('delete')->queue()->action($record('later')),
                 DeleteBulkAction::make()->action(fn (Collection $records) => $records->each->delete()),
                 BulkEditAction::make()->fields([TextInput::make('title')]),
@@ -253,4 +268,57 @@ it('queues a bulk action with the keys of the records it allows, and nothing els
 
     Queue::assertPushed(RunActionJob::class, fn (RunActionJob $job): bool => $job->actionName === 'later'
         && array_map('intval', $job->recordKeys) === [1]);
+});
+
+// ─── Every path that hands a selection to a callback ─────────────
+
+it('seeds a bulk modal and runs its footer action with the allowed records only', function () {
+    $test = Livewire::test(BraHost::class)
+        ->call('toggleRecordSelection', '1')
+        ->call('toggleRecordSelection', '2')
+        ->call('openBulkActionModal', 'review');
+
+    expect($test->instance()->tableState->get('modal.actions.0.data.note'))->toBe('1');
+
+    $test->call('callModalFooterAction', 'peek');
+
+    expect(BraHost::$ran)->toBe(['peek' => [1]]);
+
+    $test->call('submitActionModal');
+
+    expect(BraHost::$ran['review'])->toBe([1]);
+});
+
+it('opens no bulk modal whose every record is refused', function () {
+    [$sent] = braNotifications();
+
+    $test = Livewire::test(BraHost::class)
+        ->call('toggleRecordSelection', '2')
+        ->call('openBulkActionModal', 'review');
+
+    expect($test->instance()->tableState->get('modal.actions', []))->toBe([])
+        ->and($sent->getArrayCopy())->toBe(['error:'.__('wire-table::messages.bulk_no_records_allowed')]);
+});
+
+it('runs no footer action on a bulk frame whose records were all refused since it opened', function () {
+    $test = Livewire::test(BraHost::class)
+        ->call('toggleRecordSelection', '1')
+        ->call('openBulkActionModal', 'review');
+
+    BraTicket::whereKey(1)->update(['status' => 'posted']);
+
+    $test->call('callModalFooterAction', 'peek');
+
+    expect(BraHost::$ran)->toBe([]);
+});
+
+it('hands the confirmed pass of a halted bulk action the allowed records only', function () {
+    Livewire::test(BraHost::class)
+        ->call('toggleRecordSelection', '1')
+        ->call('toggleRecordSelection', '2')
+        ->call('executeBulkAction', 'confirm')
+        ->assertSet('tableState.modal.halt.show', true)
+        ->call('submitHaltModal');
+
+    expect(BraHost::$ran)->toBe(['confirm' => [1]]);
 });
