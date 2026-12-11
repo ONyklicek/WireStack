@@ -34,6 +34,7 @@ All notable changes to the Wire ecosystem will be documented in this file.
 - **Slow hook listeners are logged.** Set `wire-core.hooks.slow_listener_ms` (`WIRE_HOOKS_SLOW_LISTENER_MS`)
   and every listener slower than that logs a warning with the hook, the listener, its owner and the time it
   took. Left `null`, nothing is measured.
+  hook's listeners, in the order they run.
 ### Security
 
 - **wire-boost requires `laravel/mcp` `^1.2.1`.** The `^0.8` constraint allowed only releases with published
