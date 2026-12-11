@@ -415,6 +415,59 @@ it('takes only an upload from the create page, never a path the client wrote', f
     'as a list' => [['media/globex.png']],
 ]);
 
+/** A create page holding one fresh upload, and that upload as the page holds it. */
+function mtFreshUpload(string $name): array
+{
+    $page = Livewire::test(CreateMedia::class)->set('data.path', UploadedFile::fake()->createWithContent($name, $name.'-bytes'));
+    $temp = $page->instance()->data['path'];
+
+    return [$page, is_array($temp) ? reset($temp) : $temp];
+}
+
+it('refuses anything but one fresh upload on the create page, wherever a path hides in the state', function (Closure $state) {
+    config()->set('wire-module-media.route.enabled', false);
+    $files = Storage::disk('public')->allFiles();
+
+    [$page, $upload] = mtFreshUpload('a.png');
+    [, $second] = mtFreshUpload('b.png');
+
+    // The field takes one file, and the state is the client's to write: a
+    // fresh upload beside a forged path — first, last or keyed — and two
+    // uploads are refused before the field stores anything, so no row points
+    // at another company's file. Written straight onto the component, because
+    // the testing client cannot send such a state; a browser can.
+    $page->instance()->data['path'] = $state($upload, $second);
+
+    expect(fn () => $page->instance()->save())->toThrow(ValidationException::class)
+        ->and(Media::acrossAllTenants()->count())->toBe(2)
+        ->and(Media::acrossAllTenants()->where('path', 'media/globex.png')->count())->toBe(1)
+        ->and(Storage::disk('public')->allFiles())->toBe($files);
+})->with([
+    'an upload, then another company-s file' => [fn ($upload) => [$upload, 'media/globex.png']],
+    'another company-s file, then an upload' => [fn ($upload) => ['media/globex.png', $upload]],
+    'keyed, the path last' => [fn ($upload) => ['x' => $upload, 'y' => 'media/globex.png']],
+    'two uploads' => [fn ($upload, $second) => [$upload, $second]],
+    'a forged path alone' => [fn () => 'media/globex.png'],
+]);
+
+it('takes one fresh upload from the create page, beside an empty slot', function () {
+    config()->set('wire-module-media.route.enabled', false);
+
+    [$page, $upload] = mtFreshUpload('mine.png');
+    $page->instance()->data['path'] = [$upload, null];
+
+    $page->instance()->save();
+
+    expect(Media::query()->count())->toBe(2)
+        ->and(Media::query()->latest('id')->value('checksum'))->toBe(hash('sha256', 'mine.png-bytes'));
+});
+
+it('leaves an empty create page to its field-s own required rule', function () {
+    Livewire::test(CreateMedia::class)
+        ->call('save')
+        ->assertHasErrors(['data.path' => 'required']);
+});
+
 it('leaves a path it did not store where it is, whatever it refuses', function () {
     Storage::disk('public')->put('media/theirs.html', '<html></html>');
 

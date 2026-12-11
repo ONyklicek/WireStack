@@ -54,8 +54,8 @@ All notable changes to the Wire ecosystem will be documented in this file.
   (`UploadLimits::checkStored()`), a duplicate (the de-duplication) and a failed insert each deleted that path from
   the media disk, so a forged value could delete another tenant's file, a file the library keeps, or anything else on
   the disk; and a path that was not refused became a new row over a file the user never uploaded. This predates the
-  tenancy work and is in 2.11.13. The create page now accepts only a fresh upload and refuses a path with a
-  validation error under its field; `checkStored()` no longer deletes; `record()` deletes only when its caller says
+  tenancy work and is in 2.11.13. The create page now accepts exactly one fresh upload and refuses anything else in
+  its state — a path, a path beside an upload, two uploads — with a validation error under its field; `checkStored()` no longer deletes; `record()` deletes only when its caller says
   it stored the file in the same request (`owned: true`, which the drop zone and the create page's fresh upload
   pass), and leaves every other path alone. A `record()` call of your own keeps its file on refusal.
 - **wire-boost requires `laravel/mcp` `^1.2.1`.** The `^0.8` constraint allowed only releases with published
