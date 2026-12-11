@@ -146,6 +146,71 @@ const shotAtRest = async (name) => {
   return data;
 };
 
+/*
+ * "Paints the same", measured rather than compared byte for byte. On macOS the
+ * two screenshots are identical. On a Linux runner (software raster, no GPU) a
+ * row on a layer of its own rasterises the inputs in it a shade differently:
+ * their borders, their shadow and the edges of their glyphs move by a few
+ * levels, in every row — about one pixel in a hundred, none of it visible.
+ *
+ * So the shots are told apart pixel by pixel, and count as the same only when
+ * every difference has that shape: it sits on an edge the reference shot
+ * already draws (a pixel whose neighbours are not all its own colour), it does
+ * not run on in a line for longer than an input is tall, and it stays a small
+ * share of the frame. What the check is there to catch fails each of those: a
+ * fill or a colour that changed differs inside a flat area, a row border that
+ * went missing is a difference as long as the row is wide, a row that moved
+ * differs over much of the frame.
+ */
+const PAINT_TOLERANCE = { share: 0.03, run: 48, flat: 0 };
+
+const paintDiff = async (a, b) => JSON.parse(await eval_(`(async () => {
+  const load = async (data) => {
+    const bitmap = await createImageBitmap(await (await fetch('data:image/png;base64,' + data)).blob());
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const context = canvas.getContext('2d');
+    context.drawImage(bitmap, 0, 0);
+    return context.getImageData(0, 0, bitmap.width, bitmap.height);
+  };
+  const [one, two] = await Promise.all([load(${JSON.stringify(a)}), load(${JSON.stringify(b)})]);
+  if (one.width !== two.width || one.height !== two.height) return JSON.stringify({ sizes: false });
+  const { width, height } = one;
+  const at = (image, x, y) => { const o = (y * width + x) * 4; return image.data[o] << 16 | image.data[o + 1] << 8 | image.data[o + 2]; };
+  const edge = (x, y) => {
+    const own = at(one, x, y);
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx, ny = y + dy;
+        if (nx >= 0 && ny >= 0 && nx < width && ny < height && at(one, nx, ny) !== own) return true;
+      }
+    }
+    return false;
+  };
+  const differs = new Uint8Array(width * height);
+  let pixels = 0, flat = 0;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (at(one, x, y) === at(two, x, y)) continue;
+      differs[y * width + x] = 1;
+      pixels++;
+      if (! edge(x, y)) flat++;
+    }
+  }
+  let run = 0;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0, n = 0; x < width; x++) { n = differs[y * width + x] ? n + 1 : 0; run = Math.max(run, n); }
+  }
+  for (let x = 0; x < width; x++) {
+    for (let y = 0, n = 0; y < height; y++) { n = differs[y * width + x] ? n + 1 : 0; run = Math.max(run, n); }
+  }
+  return JSON.stringify({ sizes: true, pixels, share: pixels / (width * height), flat, run });
+})()`));
+
+const paintsTheSame = (diff) => diff.sizes
+  && diff.share <= PAINT_TOLERANCE.share
+  && diff.run <= PAINT_TOLERANCE.run
+  && diff.flat <= PAINT_TOLERANCE.flat;
+
 const views = [
   ['desktop', 1400, 1000, false],
   ['phone', 390, 844, true],
@@ -364,7 +429,10 @@ try {
     for (const theme of ['light', 'dark']) {
       await eval_(`document.documentElement.classList.toggle('dark', ${theme === 'dark'}); true`);
       const data = await shotAtRest(`on-${view}-${theme}`);
-      check(`at rest it paints the same, ${view} ${theme}`, data === restShots[`off-${view}-${theme}`], `${shotDir}/off-${view}-${theme}.png vs on-${view}-${theme}.png`);
+      const diff = data === restShots[`off-${view}-${theme}`]
+        ? { sizes: true, pixels: 0, share: 0, flat: 0, run: 0 }
+        : await paintDiff(restShots[`off-${view}-${theme}`], data);
+      check(`at rest it paints the same, ${view} ${theme}`, paintsTheSame(diff), `${JSON.stringify(diff)} — ${shotDir}/off-${view}-${theme}.png vs on-${view}-${theme}.png`);
     }
   }
   await eval_(`document.documentElement.classList.remove('dark'); true`);
