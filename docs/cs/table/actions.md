@@ -439,7 +439,9 @@ postupně každého vybraného záznamu a odmítnuté vynechá:
 
 - vlastní `authorize()`, `permission()` a `authorizeUsing()` akce, se záznamem —
   takže `->authorize('delete')` se ptá policy `delete` pro každý záznam, místo
-  aby odmítla všechny, jako když se ptala na žádný;
+  aby odmítla všechny, jako když se ptala na žádný. Callback `authorizeUsing()`,
+  který bere jen uživatele, `fn (User $user)`, se ptá i předtím, než je nějaký
+  záznam, takže tlačítko uživateli, kterého odmítne, dál skryje;
 - pravidlo tabulky pro ability, kterou akce uplatňuje — `delete` u
   `DeleteBulkAction`, `update` u `BulkEditAction` — když se ho tabulka ptá
   ([Autorizace](../start/authorization.md#policies-tabulky));

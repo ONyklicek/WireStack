@@ -440,7 +440,10 @@ selected record is asked in turn and the ones refused are left out:
 
 - the action's own `authorize()`, `permission()` and `authorizeUsing()`, with the
   record — so `->authorize('delete')` asks the policy's `delete` for each record
-  instead of refusing everybody, as it did when it was asked about none;
+  instead of refusing everybody, as it did when it was asked about none. An
+  `authorizeUsing()` callback that takes only the user, `fn (User $user)`, is
+  asked before any record as well, so it still hides the button from a user it
+  refuses;
 - the table's rule for the ability the action exercises — `delete` for
   `DeleteBulkAction`, `update` for `BulkEditAction` — when the table asks one
   ([Authorization](../start/authorization.md#table-policies));

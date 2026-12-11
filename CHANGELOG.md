@@ -25,7 +25,9 @@ All notable changes to the Wire ecosystem will be documented in this file.
   `authorizeUsing()` with the record, the table's rule for the ability it exercises (`DeleteBulkAction`
   `delete`, `BulkEditAction` `update`), the selection lock, and the edit lock for an action that updates.
   The callback gets only the records allowed, the user is told how many were left out, and a run with none
-  left is refused with a message. A queued bulk action carries only the allowed keys.
+  left is refused with a message. A queued bulk action carries only the allowed keys. An `authorizeUsing()`
+  callback that requires the record is not handed `null` to draw the button (`fn ($user, Order $record)`
+  threw); one that takes only the user is still asked first and still hides it.
 - **`authorizeInline()` is asked with the record.** It asked the Gate about no record and before the record
   was loaded, so `->authorizeInline('update')` against a model policy refused everybody but a `Gate::before`
   super-admin, and a rule per row was impossible. It is now asked with the record being written, on the

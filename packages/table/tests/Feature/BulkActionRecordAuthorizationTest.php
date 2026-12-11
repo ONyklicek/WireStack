@@ -87,6 +87,12 @@ class BraHost extends Component
                 BulkAction::make('own')
                     ->authorizeUsing(fn ($user, ?BraTicket $ticket) => $ticket === null || $ticket->title !== 'Theirs')
                     ->action($record('own')),
+                BulkAction::make('typed')
+                    ->authorizeUsing(fn ($user, BraTicket $ticket) => $ticket->title !== 'Theirs')
+                    ->action($record('typed')),
+                BulkAction::make('staff')
+                    ->authorizeUsing(fn ($user) => $user->getKey() === 1)
+                    ->action($record('staff')),
                 BulkAction::make('tag')->action($record('tag')),
                 BulkAction::make('review')
                     ->authorize('delete')
@@ -179,6 +185,30 @@ it('asks an authorizeUsing() callback with each record', function () {
         ->call('executeBulkAction', 'own');
 
     expect(BraHost::$ran)->toBe(['own' => [1]]);
+});
+
+it('draws a bulk action whose authorizeUsing() callback takes the record, and asks it per record', function () {
+    $test = Livewire::test(BraHost::class);
+    $typed = collect($test->instance()->getTable()->getBulkActions())->first(fn ($a) => $a->getName() === 'typed');
+
+    expect($typed->canExecute())->toBeTrue();
+
+    $test->call('toggleRecordSelection', '1')
+        ->call('toggleRecordSelection', '2')
+        ->call('executeBulkAction', 'typed');
+
+    expect(BraHost::$ran)->toBe(['typed' => [1]]);
+});
+
+it('still asks a user-only authorizeUsing() callback before any record', function () {
+    $staff = fn () => collect(Livewire::test(BraHost::class)->instance()->getTable()->getBulkActions())
+        ->first(fn ($a) => $a->getName() === 'staff');
+
+    expect($staff()->canExecute())->toBeTrue();
+
+    $this->actingAs(new BraUser(['id' => 2]));
+
+    expect($staff()->canExecute())->toBeFalse();
 });
 
 it('refuses a run whose every record is refused, and says so', function () {
