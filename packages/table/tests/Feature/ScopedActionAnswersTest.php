@@ -49,14 +49,17 @@ class SaaHost extends Component
 
     public bool $grouped = false;
 
+    public bool $subRows = false;
+
     public string $note = '';
 
-    public function mount(bool $partials = true, bool $summaries = true, bool $stacked = false, bool $grouped = false): void
+    public function mount(bool $partials = true, bool $summaries = true, bool $stacked = false, bool $grouped = false, bool $subRows = false): void
     {
         $this->partials = $partials;
         $this->summaries = $summaries;
         $this->stacked = $stacked;
         $this->grouped = $grouped;
+        $this->subRows = $subRows;
     }
 
     public function table(Table $table): Table
@@ -100,12 +103,27 @@ class SaaHost extends Component
             $table->groupBy('kind');
         }
 
+        // Only a row worth 1000 or more opens: the page draws the expander
+        // column while any of its rows does.
+        if ($this->subRows) {
+            $table->subRowView('saa-sub')->subRowsVisible(fn (SaaRow $record) => $record->amount >= 1000);
+        }
+
         return $this->stacked ? $table->stackedOnMobile() : $table;
     }
 
     public function render()
     {
         return view('saa-host', ['table' => $this->getTableProperty(), 'note' => $this->note]);
+    }
+}
+
+/** A host drawing the table through a view of its own, without the modal island. */
+class SaaBareHost extends SaaHost
+{
+    public function getTableView(): string
+    {
+        return 'saa-bare';
     }
 }
 
@@ -116,6 +134,8 @@ beforeEach(function () {
     $views = sys_get_temp_dir().'/saa-views';
     @mkdir($views);
     file_put_contents($views.'/saa-host.blade.php', '<div><p data-note>{{ $note }}</p>{!! $table !!}</div>');
+    file_put_contents($views.'/saa-sub.blade.php', '<div>sub</div>');
+    file_put_contents($views.'/saa-bare.blade.php', '<div data-bare></div>');
     app('view')->addLocation($views);
 
     Schema::create('saa_rows', function (Blueprint $t) {
@@ -394,4 +414,38 @@ it('sends no modal island the page never rendered', function () {
 
     expect((fn () => $this->hasRenderedIsland('no-such-island'))->call($host))->toBeFalse()
         ->and((fn () => $this->hasRenderedIsland('action-modals'))->call($host))->toBeTrue();
+});
+
+it('renders when the action decided whether the page draws an expander column', function () {
+    // No row on the page opens until row 2 is worth 9999: the column, its
+    // header and its footer cell arrive with it.
+    $page = PartialEquivalence::mount(SaaHost::class, ['subRows' => true])
+        ->send(calls: [saaRowCall('executeTableAction', ['2', 'jump'])]);
+
+    expect($page->answeredWithPartials())->toBeFalse()
+        ->and($page->islandNames())->toBe(['data-region'])
+        ->and(SaaRow::find(2)->amount)->toBe(9999);
+});
+
+it('renders a modal submit on a page that never drew the modal island', function () {
+    $page = PartialEquivalence::mount(SaaBareHost::class)
+        ->send(calls: [['openActionModal', ['4', 'rename']]]);
+
+    $page->send(['tableState.modal.actions.0.data.name' => 'Renamed'], [['submitActionModal']]);
+
+    expect($page->answeredWithPartials())->toBeFalse()
+        ->and($page->effects)->toHaveKey('html')
+        ->and(SaaRow::find(4)->name)->toBe('Renamed');
+});
+
+it('renders a bulk action over rows off this page on a table without totals', function () {
+    // Nothing on page one moved, and there is no footer to send.
+    $page = PartialEquivalence::mount(SaaHost::class, ['summaries' => false])
+        ->send(['tableState.selection.records' => ['8', '9']], [['executeBulkAction', ['bumpAll']]]);
+
+    expect($page->answeredWithPartials())->toBeFalse()
+        ->and($page->effects)->toHaveKey('html')
+        ->and(SaaRow::find(8)->amount)->toBe(81);
+
+    $page->assertMatchesFullRender();
 });
