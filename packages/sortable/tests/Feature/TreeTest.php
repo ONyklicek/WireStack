@@ -10,6 +10,8 @@ use Livewire\Livewire;
 use NyonCode\WireSortable\Concerns\WithTree;
 use NyonCode\WireSortable\Contracts\MovesTreeNodes;
 use NyonCode\WireSortable\Exceptions\TreeConfigurationException;
+use NyonCode\WireSortable\Exceptions\TreeMoveException;
+use NyonCode\WireSortable\Tree\Actions\MoveTreeNode;
 use NyonCode\WireSortable\Tree\Stores\AdjacencyList;
 use NyonCode\WireSortable\Tree\Support\TreeStructure;
 use NyonCode\WireSortable\Tree\Tree;
@@ -447,3 +449,40 @@ describe('TreeStructure', function () {
             ->and(TreeStep::Up->target($tree, 99))->toBeNull();
     });
 });
+
+it('allows every move when the host does not guard', function () {
+    $host = new class extends Component
+    {
+        use WithTree;
+
+        public function tree(Tree $tree): Tree
+        {
+            return $tree->model(TrNode::class)->orderColumn('position');
+        }
+
+        public function render(): string
+        {
+            return '<div></div>';
+        }
+    };
+
+    $host->moveTreeNode(trId('Home'), trId('Locked'), 0, '');
+
+    expect(trChildren('Locked'))->toBe(['Home:1']);
+});
+
+it('refuses, when called directly, a node or a parent outside the tree', function (string $node, ?string $parent) {
+    trSeed(['Footer' => null], 'footer');
+
+    $tree = Tree::make()->model(TrNode::class)->query(fn ($query) => $query->where('menu', 'main'))->orderColumn('position');
+
+    app(MoveTreeNode::class)->execute(
+        $tree,
+        TrNode::query()->find(trId($node)),
+        $parent === null ? null : TrNode::query()->find(trId($parent)),
+        0,
+    );
+})->with([
+    'node outside' => ['Footer', null],
+    'parent outside' => ['Home', 'Footer'],
+])->throws(TreeMoveException::class, 'is not a node of this tree');
