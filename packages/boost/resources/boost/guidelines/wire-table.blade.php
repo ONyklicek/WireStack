@@ -375,7 +375,7 @@ browser sends:
   the host's `mount()` takes parameters. `RunExportJob`: `$tries = 1`, timeout, `failed()`, encrypted,
   re-checks `allowsTableExport()` on the worker.
 - Search, sort and column filters ignore a column the user is not authorized to view; a sort the header does
-  not offer falls back to `defaultSort()`, and the direction is normalised to `asc`/`desc`. The search term
+  not offer falls back to `defaultSort()` (which itself may name any attribute or relation path, sortable or not), and the direction is normalised to `asc`/`desc`. The search term
   is cut to `wire-core.search.max_terms` words (16; `SearchConfig::maxTerms()` per table).
 - Changing the filters in any way (clear, remove, cell filter, saved view) drops an "all matching" selection
   back to an explicit one.

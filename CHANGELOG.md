@@ -38,6 +38,11 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ### Fixed
 
+- **`defaultSort()` is kept when it names no sortable column.** It was dropped without a word unless it named a
+  declared, `sortable()` column, so `defaultSort('created_at', 'desc')` on a list that shows no date column
+  listed the rows in the database's order. The developer's default now orders by a declared column that is not
+  sortable and by an attribute (or relation path) the table shows no column for; a name that is no attribute
+  fails in SQL instead of being ignored. The user's sort is still held to the header.
 - **A date filter can use an index.** `DateFilter` compared through `whereDate` / `whereYear` + `whereMonth`,
   which wrap the column in a function, so every filtered listing read the whole table. A day is now
   `column >= day AND column < next day` (a month: its first day to the next month's) — the same rows on a date,
