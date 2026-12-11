@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace NyonCode\WireModuleMedia\Actions;
 
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
@@ -76,7 +77,8 @@ final readonly class StoreUpload
             return null;
         }
 
-        return $this->record($disk, $path, $upload->getClientOriginalName(), $folder, $duplicate);
+        // Stored by this call, so this call may take it back off the disk.
+        return $this->record($disk, $path, $upload->getClientOriginalName(), $folder, $duplicate, owned: true);
     }
 
     /**
@@ -87,10 +89,15 @@ final readonly class StoreUpload
      * here, so its rows are hashed, measured, de-duplicated and thumbnailed
      * exactly like the drop zone's.
      *
+     * **Only a file the caller stored itself is ever deleted** — a refused type,
+     * a duplicate, a row that failed — and the caller says so with `$owned`.
+     * The create page hands in a path from its form state, which the client
+     * writes, so without that a forged path would delete whatever it named.
+     *
      * @throws ValidationException when the file is not one the library takes,
      *                             or there is no tenant for it to belong to
      */
-    public function record(string $disk, string $path, string $name, ?MediaFolder $folder = null, ?bool &$duplicate = null): Media
+    public function record(string $disk, string $path, string $name, ?MediaFolder $folder = null, ?bool &$duplicate = null, bool $owned = false): Media
     {
         $duplicate = false;
         $storage = Storage::disk($disk);
@@ -100,7 +107,13 @@ final readonly class StoreUpload
         // anything ({@see CreateMedia::save()}).
         $this->refuseWithoutTenant();
 
-        UploadLimits::checkStored($storage, $path);
+        try {
+            UploadLimits::checkStored($storage, $path);
+        } catch (ValidationException $refused) {
+            $this->discard($storage, $path, $owned);
+
+            throw $refused;
+        }
 
         $checksum = StoredFileFacts::checksum($storage->path($path));
 
@@ -111,7 +124,7 @@ final readonly class StoreUpload
                 // The copy just written is redundant the moment the row it would
                 // have belonged to turns out to exist. Left behind, every repeat
                 // upload would add a file nothing points at.
-                $storage->delete($path);
+                $this->discard($storage, $path, $owned);
 
                 $duplicate = true;
 
@@ -141,7 +154,7 @@ final readonly class StoreUpload
         } catch (Throwable $e) {
             // The bytes are on the disk and no row will ever point at them: on a
             // public disk, a file anybody with the URL can still fetch.
-            $storage->delete($path);
+            $this->discard($storage, $path, $owned);
 
             throw $e;
         }
@@ -153,6 +166,23 @@ final readonly class StoreUpload
         Thumbnails::make($media);
 
         return $media;
+    }
+
+    /**
+     * Take a file this request stored back off the disk — and nothing else.
+     *
+     * `$owned` is the caller saying it wrote the path itself, in this request:
+     * the drop zone's own store call, or the create page's field holding a
+     * fresh upload. Any other path arrived as data — the create page's state is
+     * the client's to write — and deleting it would delete whatever it named:
+     * another tenant's file, a file the library already keeps, a path that
+     * climbs out of the media directory. Such a path is refused and left alone.
+     */
+    private function discard(Filesystem $storage, string $path, bool $owned): void
+    {
+        if ($owned) {
+            $storage->delete($path);
+        }
     }
 
     /**

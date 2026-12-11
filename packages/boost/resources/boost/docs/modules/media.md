@@ -94,7 +94,9 @@ because there is nothing more to them than the line above:
   arrived with, the type the browser claimed **and** the type its bytes turn out
   to be, so a page renamed `photo.png` is still refused. A refused upload fails
   with `wire-module-media::messages.refused_type`, and a file a form field had
-  already stored is deleted rather than left on the disk. Empty the list only for
+  already stored in that request is deleted rather than left on the disk. A path
+  is never deleted because a form's state named it: the create page takes only a
+  fresh upload, and refuses a path the client wrote. Empty the list only for
   a library that serves its files from another origin, or only through the
   download route.
 - **`table` and `folders_table`** name where rows live, for an application that

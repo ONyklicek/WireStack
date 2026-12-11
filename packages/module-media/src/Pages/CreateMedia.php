@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace NyonCode\WireModuleMedia\Pages;
 
+use Illuminate\Validation\ValidationException;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use NyonCode\WireForms\Forms\Form;
 use NyonCode\WireModuleMedia\Actions\StoreUpload;
 use NyonCode\WireModuleMedia\Models\Media;
@@ -27,6 +29,9 @@ class CreateMedia extends CreatePage
 {
     protected static ?string $resource = MediaResource::class;
 
+    /** Set by {@see save()} for the length of one request; never client state. */
+    protected bool $freshUpload = false;
+
     /**
      * Refuse the save before the form runs it, when the file would have no tenant.
      *
@@ -39,12 +44,40 @@ class CreateMedia extends CreatePage
     {
         (new StoreUpload)->refuseWithoutTenant('data.path');
 
+        $this->freshUpload = $this->holdsFreshUpload();
+
         return parent::save();
+    }
+
+    /**
+     * Whether the file the save will hand on is one its field stores now.
+     *
+     * Read before the form dehydrates the field: a fresh upload is a temporary
+     * file here, and the path it becomes is this request's own, which the
+     * library may take back off the disk when it refuses or de-duplicates it.
+     *
+     * Anything else in the state is a path the client wrote, and this page only
+     * ever uploads: a path would register a file already on the disk — another
+     * tenant's, or one the library keeps — as a new row. It is refused. Nothing
+     * at all is left to the field's own `required`.
+     *
+     * @throws ValidationException
+     */
+    protected function holdsFreshUpload(): bool
+    {
+        $state = $this->data['path'] ?? null;
+        $first = is_array($state) ? reset($state) : $state;
+
+        if ($first !== null && $first !== false && $first !== '' && ! $first instanceof TemporaryUploadedFile) {
+            throw ValidationException::withMessages(['data.path' => __('validation.uploaded', ['attribute' => __('wire-module-media::messages.file')])]);
+        }
+
+        return $first instanceof TemporaryUploadedFile;
     }
 
     public function form(Form $form): Form
     {
-        return parent::form($form)->using(static function (array $data): Media {
+        return parent::form($form)->using(function (array $data): Media {
             $disk = (string) config('wire-module-media.disk', 'public');
 
             // A file field dehydrates to a list even when it takes one file.
@@ -55,7 +88,7 @@ class CreateMedia extends CreatePage
             // de-duplicated and thumbnailed. This page used to write its own
             // shorter row, so a file uploaded here never got a thumbnail
             // whatever `thumbnails` said.
-            return (new StoreUpload)->record($disk, $path, (string) ($data['name'] ?? ''));
+            return (new StoreUpload)->record($disk, $path, (string) ($data['name'] ?? ''), owned: $this->freshUpload);
         });
     }
 }

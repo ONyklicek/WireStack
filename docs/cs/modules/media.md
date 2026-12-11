@@ -93,7 +93,9 @@ výš:
   který tvrdil prohlížeč, **i** s typem, kterým se ukážou jeho bajty, takže
   stránka přejmenovaná na `photo.png` se odmítne také. Odmítnutý upload selže se
   zprávou `wire-module-media::messages.refused_type` a soubor, který pole
-  formuláře už uložilo, se smaže, místo aby zůstal na disku. Seznam vyprázdněte
+  formuláře v tom požadavku už uložilo, se smaže, místo aby zůstal na disku.
+  Cesta se nikdy nesmaže jen proto, že ji uvedl stav formuláře: stránka
+  vytvoření bere jen čerstvě nahraný soubor a cestu napsanou klientem odmítne. Seznam vyprázdněte
   jen u knihovny, která soubory podává z jiného originu nebo jen přes routu ke
   stažení.
 - **`table` a `folders_table`** pojmenovávají, kde leží řádky — pro aplikaci,

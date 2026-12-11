@@ -49,6 +49,15 @@ All notable changes to the Wire ecosystem will be documented in this file.
   delegates to it.
 ### Security
 
+- **The media library deleted, or registered, whatever path the create page's form state named.** The path the
+  create page hands to `StoreUpload::record()` comes from Livewire state, which the client writes. A refused type
+  (`UploadLimits::checkStored()`), a duplicate (the de-duplication) and a failed insert each deleted that path from
+  the media disk, so a forged value could delete another tenant's file, a file the library keeps, or anything else on
+  the disk; and a path that was not refused became a new row over a file the user never uploaded. This predates the
+  tenancy work and is in 2.11.13. The create page now accepts only a fresh upload and refuses a path with a
+  validation error under its field; `checkStored()` no longer deletes; `record()` deletes only when its caller says
+  it stored the file in the same request (`owned: true`, which the drop zone and the create page's fresh upload
+  pass), and leaves every other path alone. A `record()` call of your own keeps its file on refusal.
 - **wire-boost requires `laravel/mcp` `^1.2.1`.** The `^0.8` constraint allowed only releases with published
   security advisories (among them an SSRF through followed redirects), and Composer now refuses to install
   those, so wire-boost could not be resolved at all. 1.2.1 is the first release clear of every one of them.

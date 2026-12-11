@@ -391,6 +391,45 @@ it('deletes nothing a forged path names when the create page refuses outside eve
     'a path out of the directory' => ['media/../outside.txt'],
 ]);
 
+it('takes only an upload from the create page, never a path the client wrote', function (string|array $path) {
+    config()->set('wire-module-media.route.enabled', false);
+    Storage::disk('public')->put('outside.txt', 'not the library-s');
+    Storage::disk('public')->put('media/theirs.html', '<html></html>');
+
+    // Inside a company, where the save would otherwise run: another company's
+    // file, one the library already keeps (a duplicate of itself), a refused
+    // type and a path out of the directory — each one used to be registered as
+    // a row, or deleted by the refusal or the de-duplication that followed.
+    Livewire::test(CreateMedia::class)
+        ->set('data.path', $path)
+        ->call('save')
+        ->assertHasErrors('data.path');
+
+    expect(Storage::disk('public')->allFiles())->toEqualCanonicalizing(['media/acme.png', 'media/globex.png', 'media/theirs.html', 'outside.txt'])
+        ->and(Media::acrossAllTenants()->count())->toBe(2);
+})->with([
+    'another company-s file' => ['media/globex.png'],
+    'a file the library keeps' => ['media/acme.png'],
+    'a refused type' => ['media/theirs.html'],
+    'a path out of the directory' => ['media/../outside.txt'],
+    'as a list' => [['media/globex.png']],
+]);
+
+it('leaves a path it did not store where it is, whatever it refuses', function () {
+    Storage::disk('public')->put('media/theirs.html', '<html></html>');
+
+    // Called with a path, as a caller of record() of its own would: a refused
+    // type and a duplicate are refused or handed back, and the file stays.
+    expect(fn () => (new StoreUpload)->record('public', 'media/theirs.html', 'theirs.html'))->toThrow(ValidationException::class);
+
+    $existing = (new StoreUpload)->record('public', 'media/acme.png', 'again.png', null, $duplicate);
+
+    expect($duplicate)->toBeTrue()
+        ->and($existing->id)->toBe($this->acmeFile->id)
+        ->and(Storage::disk('public')->exists('media/theirs.html'))->toBeTrue()
+        ->and(Storage::disk('public')->exists('media/acme.png'))->toBeTrue();
+});
+
 it('refuses a stored path outside every company without touching it', function () {
     app(CurrentTenant::class)->leave();
 
