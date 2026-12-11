@@ -56,23 +56,32 @@ class CreateMedia extends CreatePage
      * file here, and the path it becomes is this request's own, which the
      * library may take back off the disk when it refuses or de-duplicates it.
      *
-     * Anything else in the state is a path the client wrote, and this page only
-     * ever uploads: a path would register a file already on the disk — another
-     * tenant's, or one the library keeps — as a new row. It is refused. Nothing
-     * at all is left to the field's own `required`.
+     * The whole state is read, not its first item: the field takes one file,
+     * and the state is the client's to write. Anything but a single fresh
+     * upload — a path, a path beside an upload, two uploads — is refused, so no
+     * path the client wrote can become a row over a file already on the disk:
+     * another tenant's, or one the library keeps. An empty state is left to
+     * the field's own `required`.
      *
      * @throws ValidationException
      */
     protected function holdsFreshUpload(): bool
     {
         $state = $this->data['path'] ?? null;
-        $first = is_array($state) ? reset($state) : $state;
+        $items = array_values(array_filter(
+            is_array($state) ? $state : [$state],
+            static fn (mixed $item): bool => $item !== null && $item !== '',
+        ));
 
-        if ($first !== null && $first !== false && $first !== '' && ! $first instanceof TemporaryUploadedFile) {
+        if ($items === []) {
+            return false;
+        }
+
+        if (count($items) > 1 || ! $items[0] instanceof TemporaryUploadedFile) {
             throw ValidationException::withMessages(['data.path' => __('validation.uploaded', ['attribute' => __('wire-module-media::messages.file')])]);
         }
 
-        return $first instanceof TemporaryUploadedFile;
+        return true;
     }
 
     public function form(Form $form): Form
