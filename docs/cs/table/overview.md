@@ -88,12 +88,12 @@ class UserTable extends Component
                     ->icon('pencil')
                     ->color('primary')
                     ->url(fn (User $record) => route('users.edit', $record)),
-                DeleteAction::make(),
+                DeleteAction::make()->action(fn ($record) => $record->delete()),
             ])
             ->bulkActions([
                 BulkAction::make('activate')->label('Activate')->icon('check')->color('success'),
                 BulkAction::make('export')->label('Export selected')->icon('outline:arrow-down-tray')->color('gray'),
-                DeleteBulkAction::make(),
+                DeleteBulkAction::make()->action(fn ($records) => $records->each->delete()),
             ])
             ->headerActions([
                 HeaderAction::make('invite')
@@ -294,7 +294,7 @@ sloupce udrží zebrování, hover i výběr, zatímco všechno ostatní za ním
 plocha je součástí řádku, ne panel přilepený vedle něj.
 
 ```php
-->actions([Action::make('edit'), DeleteAction::make()])
+->actions([Action::make('edit'), DeleteAction::make()->action(fn ($record) => $record->delete())])
 ->stickyActions()                            // připnuto vpravo, podle actionsPosition()
 
 ->actionsPosition('start')
@@ -467,6 +467,13 @@ jiného — sloupec, který vidět nesmí, sloupec bez ovládání řazení, jm�
 ustoupí `defaultSort()` tabulky. Směr se normalizuje dřív, než ho uvidí planner
 nebo callback `sortUsing()`: cokoli kromě `desc` je `asc`.
 
+Samotné `defaultSort()` je pořadí vývojáře a žádnou z těchto kontrol neprochází.
+Smí jmenovat sloupec, který tabulka deklaruje bez `sortable()`, nebo atribut, pro
+který žádný sloupec neukazuje — `defaultSort('created_at', 'desc')` na seznamu
+bez sloupce s datem, `position`, tečkovou cestu přes relaci — a řádky se podle
+něj seřadí. Jméno, které vůbec není atributem, selže v SQL, kde je překlep vidět,
+místo aby řádky zůstaly v pořadí, které zvolila databáze.
+
 ### Stránkování
 
 ```php
@@ -543,7 +550,7 @@ Tabulka z [Rychlého startu](#rychly-start) se třemi zaškrtnutými záznamy �
 ->bulkActions([
     BulkAction::make('activate')->label('Activate')->icon('check')->color('success'),
     BulkAction::make('export')->label('Export selected')->icon('outline:arrow-down-tray')->color('gray'),
-    DeleteBulkAction::make(),
+    DeleteBulkAction::make()->action(fn ($records) => $records->each->delete()),
 ])
 ```
 

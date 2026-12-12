@@ -379,6 +379,29 @@ return [
         'label' => 'name',
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Queued actions
+    |--------------------------------------------------------------------------
+    |
+    | How an action sent to a worker with ->queue() runs there. It is tried
+    | once — a bulk action that died halfway is not safe to start again — and
+    | stopped after `timeout` seconds, which must stay below the queue
+    | connection's `retry_after`. Its records are read `chunk` keys at a time,
+    | and a bulk selection travels as at most `max_keys` keys.
+    */
+    'actions' => [
+        'queue' => [
+            'timeout' => (int) env('WIRE_ACTIONS_QUEUE_TIMEOUT', 900),
+            'chunk' => (int) env('WIRE_ACTIONS_QUEUE_CHUNK', 500),
+            // The most keys a queued bulk action carries in its payload. The
+            // selection is frozen into its keys when the user confirms; past
+            // this the action refuses and says so, rather than building a list
+            // a request cannot hold or a queue will not take (SQS: 256 kB).
+            'max_keys' => (int) env('WIRE_ACTIONS_QUEUE_MAX_KEYS', 10000),
+        ],
+    ],
+
     'plugins' => [
         // App\Wire\Plugins\ExamplePlugin::class,
     ],

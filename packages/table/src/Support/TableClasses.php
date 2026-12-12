@@ -24,6 +24,11 @@ final class TableClasses
         'wt-td-compact' => 'px-4 py-2 dark:text-white',
         // 16px on a phone: iOS Safari zooms into any focused input under it.
         'wt-input' => 'block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-base sm:text-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors',
+        // A number cell without the browser's stepper. In a grid cell the input is
+        // a few pixels wide, so its spin buttons covered the middle of it and the
+        // click that only meant to focus the cell stepped the value — and the
+        // blur saved it.
+        'wt-input-number' => '[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none',
         'wt-input-suffix' => 'absolute inset-y-0 right-0 flex items-center pr-2 text-gray-500 dark:text-gray-400 text-sm pointer-events-none',
         'wt-cell-message' => 'mt-1 w-0 min-w-full whitespace-normal break-words text-xs',
     ];

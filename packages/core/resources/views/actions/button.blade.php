@@ -25,9 +25,13 @@
     //
     // Record-less surfaces (a header action, a bulk action, an empty state) render
     // exactly the same set every time and are left alone.
-    $recordKeyForMorph = isset($record) && $record instanceof Model
+    //
+    // A compiled skeleton hands the key in as a slot ($morphKey), because the
+    // markup it compiles is shared by every row of the same shape — a key
+    // computed here would be the first row's, on every row.
+    $recordKeyForMorph = $morphKey ?? (isset($record) && $record instanceof Model
         ? 'act-'.$record->getKey().'-'.$action->getName()
-        : null;
+        : null);
 @endphp
 
 @if($action->isHidden($record ?? null))

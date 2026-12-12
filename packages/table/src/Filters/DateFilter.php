@@ -376,13 +376,19 @@ class DateFilter extends Filter
     /**
      * Compare a column with a calendar day.
      *
-     * By DATE() as a rule — "on 3 March" matches 3 March at 14:00. The
-     * exception is a day read in another timezone than the one the application
-     * stores in ({@see timezone()}) on a column that holds a moment: DATE() of a
-     * UTC timestamp is the UTC day, so a row written at 23:30 in Prague would
-     * fall on the wrong side of midnight. There the day is the half-open range
-     * [its first moment, the next day's first moment) in the stored time —
-     * which an index on the column can also serve.
+     * As the half-open range [the day, the next day) of the column itself —
+     * "on 3 March" matches 3 March at 14:00 and at 23:59:59, and not 4 March at
+     * 00:00. That finds the rows DATE(column) finds, and unlike DATE() an index
+     * on the column can serve it: wrapped in a function, every filtered listing
+     * read the whole table.
+     *
+     * The bounds are bare dates, which a DATE and a DATETIME column, and an ISO
+     * string in SQLite, all compare correctly against. A day read in another
+     * timezone than the one the application stores in ({@see timezone()}) on a
+     * column that holds a moment is bounded by moments instead: the day's first
+     * moment there and the next day's, in the stored time — a row written at
+     * 23:30 in Prague is stored on the previous UTC day. A value that is not a
+     * calendar day is left to DATE(), as it always was.
      *
      * @param  Builder<Model>  $query
      * @param  '='|'>='|'>'|'<'|'<='  $operator
@@ -399,6 +405,17 @@ class DateFilter extends Filter
 
         [$start, $next] = $bounds;
 
+        $this->whereBetweenBounds($query, $column, $operator, $start, $next);
+    }
+
+    /**
+     * One comparison against a half-open period [$start, $next).
+     *
+     * @param  Builder<Model>  $query
+     * @param  '='|'>='|'>'|'<'|'<='  $operator
+     */
+    private function whereBetweenBounds(Builder $query, string $column, string $operator, string $start, string $next): void
+    {
         match ($operator) {
             '>=' => $query->where($column, '>=', $start),
             '>' => $query->where($column, '>=', $next),
@@ -409,9 +426,9 @@ class DateFilter extends Filter
     }
 
     /**
-     * A day's first moment and the next day's, in the stored time — or null
-     * when DATE() is the right comparison: the filter reads days in the
-     * application's own timezone, or the column holds a date and not a moment.
+     * The day and the next one — as dates, or, for a day read in another
+     * timezone on a column that holds moments, as the two first moments in the
+     * stored time. Null for a value that is not a calendar day.
      *
      * @param  Builder<Model>  $query
      * @return array{0: string, 1: string}|null
@@ -419,15 +436,16 @@ class DateFilter extends Filter
     protected function dayBounds(Builder $query, string $column, string $day): ?array
     {
         $stored = (string) config('app.timezone');
+        $shifted = $this->timezone !== null && $this->timezone !== $stored && self::holdsMoments($query, $column);
 
-        if ($this->timezone === null || $this->timezone === $stored || ! self::holdsMoments($query, $column)) {
-            return null;
-        }
-
-        $start = CarbonImmutable::createFromFormat('!Y-m-d', $day, $this->timezone);
+        $start = CarbonImmutable::createFromFormat('!Y-m-d', $day, $shifted ? $this->timezone : $stored);
 
         if (! $start instanceof CarbonImmutable || $start->format('Y-m-d') !== $day) {
             return null;
+        }
+
+        if (! $shifted) {
+            return [$day, $start->addDay()->format('Y-m-d')];
         }
 
         return [
@@ -494,8 +512,10 @@ class DateFilter extends Filter
     }
 
     /**
-     * Apply a "YYYY-MM" month value as whereYear + whereMonth.
-     * Malformed values are ignored rather than producing a broken constraint.
+     * Apply a "YYYY-MM" month value as the half-open range [its first day, the
+     * next month's first day) of the column — the rows whereYear + whereMonth
+     * found, through an index. Malformed values are ignored rather than
+     * producing a broken constraint.
      *
      * @param  Builder<Model>  $query
      * @return Builder<Model>
@@ -506,8 +526,15 @@ class DateFilter extends Filter
             return $query;
         }
 
-        $query->whereYear($column, (int) $matches[1]);
-        $query->whereMonth($column, (int) $matches[2]);
+        $month = (int) $matches[2];
+
+        if ($month < 1 || $month > 12) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        $start = CarbonImmutable::parse(sprintf('%04d-%02d-01', (int) $matches[1], $month));
+
+        $this->whereBetweenBounds($query, $column, '=', $start->format('Y-m-d'), $start->addMonth()->format('Y-m-d'));
 
         return $query;
     }

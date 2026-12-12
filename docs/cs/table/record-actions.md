@@ -199,7 +199,7 @@ nespustí navázanou akci nad záznamem. Hromadné akce zůstávají nedotčené
 
 ```php
 ->selectable()
-->bulkActions([DeleteBulkAction::make()])
+->bulkActions([DeleteBulkAction::make()->action(fn ($records) => $records->each->delete())])
 ->recordActions([
     Action::make('open')->onDoubleClick()->action(/* … */),
 ])

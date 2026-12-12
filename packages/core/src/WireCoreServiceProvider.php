@@ -77,6 +77,7 @@ use NyonCode\WireCore\Foundation\Routing\UnguardedUrls;
 use NyonCode\WireCore\Foundation\Routing\UnroutedPageUrls;
 use NyonCode\WireCore\Foundation\Routing\WireRoutes;
 use NyonCode\WireCore\Foundation\Setup\EnvFile;
+use NyonCode\WireCore\Foundation\Support\IslandRenderSkip;
 use NyonCode\WireCore\Foundation\Support\IslandViewScope;
 use NyonCode\WireCore\Foundation\Support\PartialRenderHook;
 use NyonCode\WireCore\Foundation\Support\RecordVersion;
@@ -286,6 +287,11 @@ class WireCoreServiceProvider extends PackageServiceProvider
         // Under Testbench that means the first test of a process silently has no
         // hook and later ones do — which is exactly how it presented.
         ComponentHookRegistry::register(PartialRenderHook::class);
+
+        // A skipped render skips the island the call was aimed at, too. Its
+        // provide() hooks dehydrate ahead of Livewire's island flush, which only
+        // the register phase guarantees.
+        ComponentHookRegistry::register(IslandRenderSkip::class);
 
         // A modal mounted by a call that targeted another island (a row action
         // without a modal of its own opening one) still answers with the modal.

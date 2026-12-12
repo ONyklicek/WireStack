@@ -19,7 +19,22 @@ final readonly class SortDefinition
         public string $direction = 'asc',
         public ?RelationPath $relationPath = null,
         public ?string $sqlExpression = null,
+        public bool $isSelectAlias = false,
     ) {}
+
+    /**
+     * Sort by a name the query selects rather than a column of a table — a
+     * `withCount()` / `withSum()` alias such as `posts_count`.
+     *
+     * Such a name exists only in the select list, so it must reach ORDER BY
+     * bare: qualified with the base table (`users.posts_count`) it names a
+     * column that does not exist. Every supported engine resolves a select
+     * alias in ORDER BY.
+     */
+    public static function selectAlias(string $alias, string $direction = 'asc'): self
+    {
+        return new self(column: $alias, direction: $direction, isSelectAlias: true);
+    }
 
     public static function make(
         string $column,

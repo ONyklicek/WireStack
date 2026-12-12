@@ -21,9 +21,9 @@ Build a data table inside a Livewire component using the `WithTable` trait and a
                 ->filters([
                     SelectFilter::make('status')->options(Status::class),
                 ])
-                ->actions([EditAction::make(), DeleteAction::make()])
+                ->actions([EditAction::make(), DeleteAction::make()->action(fn ($record) => $record->delete())])
                 ->headerActions([HeaderAction::make('create')])
-                ->bulkActions([DeleteBulkAction::make()]);
+                ->bulkActions([DeleteBulkAction::make()->action(fn ($records) => $records->each->delete())]);
         }
     }
 
@@ -92,8 +92,10 @@ Column visibility has three meanings, and only one of them is authorization:
 Dot-notation relation columns (`TextColumn::make('company.name')`) resolve by mechanism, not one JOIN for
 everything. **Display** always eager-loads the relation (`with()`) — every relation type, including nested chains
 like `company.country.name` — so a shown relation value never triggers an N+1 and never depends on a join.
-**Sorting** by a singular relation (`belongsTo`/`hasOne`/`hasOneThrough`) uses a real `LEFT JOIN`; the joined
-side is a scoped subquery that honours the related model's global scopes and any `->where()` on the relation.
+**Sorting** by a singular relation (`belongsTo`/`hasOne` incl. `latestOfMany()`/`hasOneThrough`) orders by a
+correlated subquery built from the relation (one value per row: no duplicate rows, nothing joined into
+`COUNT`/aggregates); it honours the related model's global scopes and any `->where()` on the relation.
+**Searching** a relation column still LEFT JOINs it (a scoped subquery when the relation has constraints).
 **Filtering** by a relation column uses Eloquent's native `whereHas()` (an `EXISTS` subquery), so it works for
 any relation type — including `hasMany`/`belongsToMany` — and honours the relation's keys, scopes, and
 constraints automatically.
@@ -161,8 +163,9 @@ funnel per column (config `wire-table.defaults.column_filter_layout`, default `r
 name, resolved per query in `->timezone()`), `Table::cellFilterMenu()` ("Only / Exclude this value", value
 read from the record), and `QueryBuilderFilter::make()->constraints([...filters])` for AND/OR conditions
 (state `{combinator, rules}`, one level of groups, at most `QueryBuilderState::MAX_RULES` (50) conditions, not in the URL).
-Text operators escape `%`/`_` through `LikePattern`; a `DateFilter` with `->timezone()` other than `app.timezone`
-compares a timestamp column by that day's moments, not `DATE()`.
+Text operators escape `%`/`_` through `LikePattern`. A `DateFilter` compares a day as `col >= day AND col < next day`
+(a month likewise; index-friendly, same rows as `DATE()`); with `->timezone()` other than `app.timezone` a
+timestamp column is bounded by that day's moments.
 
 ### Search syntax
 
@@ -367,12 +370,29 @@ browser sends:
   form fields and visibility flags.
 - `exportTable($format)` answers only a format the table's `ExportAction` offers the current user (403;
   400 for no format at all). Put `authorize()` / `permission()` on the `ExportAction`, not on a Blade button.
+  A table with no `ExportAction` refuses `exportTable()` (403) unless `Table::exportable(bool|Closure)` opts
+  in. The call renders nothing; with the `exports` route group placed (automatic while
+  `wire-table.export.route.automatic`) it redirects to a one-use, user-bound streamed download link. Past
+  `wire-table.export.max_rows` (10 000, null = off) it queues the export, or refuses with the count when
+  the host's `mount()` takes parameters. `RunExportJob`: `$tries = 1`, timeout, `failed()`, encrypted,
+  re-checks `allowsTableExport()` on the worker.
 - Search, sort and column filters ignore a column the user is not authorized to view; a sort the header does
-  not offer falls back to `defaultSort()`, and the direction is normalised to `asc`/`desc`. The search term
+  not offer falls back to `defaultSort()` (which itself may name any attribute or relation path, sortable or not), and the direction is normalised to `asc`/`desc`. The search term
   is cut to `wire-core.search.max_terms` words (16; `SearchConfig::maxTerms()` per table).
 - Changing the filters in any way (clear, remove, cell filter, saved view) drops an "all matching" selection
   back to an explicit one.
-- Inline writes: a plain `->editable()` column honours `rowInactive()` too; `ToggleColumn`/`CheckboxColumn`
+- `Table::authorize()` (the model's policy) and `authorizeCreate|Update|Delete|View()` are enforced and fail
+  closed: an inline write or fill asks `update` (the editor is drawn read-only), an action asks the ability it
+  exercises — `DeleteAction` `delete`, `EditAction` `update`, `ViewAction` `view`, an action of your own via
+  `->recordAbility('delete')`, a header action via `->recordAbility('create')`. It never filters rows; scope
+  the query for that.
+- Bulk actions are authorized per record: `->authorize('delete')` / `permission()` / `authorizeUsing()` on a
+  `BulkAction`, the table's rule for its record ability, and the inactive-row locks (`selectable(false)`, and
+  the edit lock for an `update` action such as `BulkEditAction`) are asked of each selected record — "select
+  all matching" included. Refused records are left out and counted; a run with none left is refused.
+- Inline writes: `authorizeInline($ability)` is asked with the record (a policy's `update` works) for every
+  editable column, and a cell `visibleForRecord()` hides is not writable for that record. A plain
+  `->editable()` column honours `rowInactive()` too; `ToggleColumn`/`CheckboxColumn`
   store booleans only; a failed write is reported and the browser sees a generic "Save failed".
 
 **Queued exports, imports and actions run as the user who started them** (`QueuedInitiator`): signed in on
@@ -391,7 +411,7 @@ summary totals into one query.
 - Sub-rows: expandable child records via `->subRows('relation')` + `->subRowColumns([...])`, with per-parent subtotals, `->subRowsLimit()` ("show more"), and an interactive filter bar (`->subRowsFilterable()`, filters the **children**). Expansion is one baseline, not a per-row list: `->subRowsDefaultExpanded()` sets where rows start, the master chevron in the expander column header (or `toggleAllRowExpansion()`) moves it, and it survives pagination + is stored per user with `rememberColumns()`. `flattenSubRows()`/`toggleFlattenMode()` were removed in 2.0 — they never flattened anything, they were a second name for this baseline. `subRows()` is table-wide, so **every** row gets a chevron unless `->subRowsVisible(fn ($record) => ...)` says which records can have children at all — rejected records lose the chevron, the panel and their share of the eager load, but keep an empty expander cell so the columns stay aligned (the result is memoized per record, so the callback may query — prefer a `withCount` attribute). It is not "has none right now" — that case is `->subRowsHideWhenEmpty()`, which is **not** the same closure written by hand: it makes the table's own query carry a constrained presence count (its own alias, so a rollup count column keeps `{relation}_count`), so the per-row check is an attribute read rather than a `COUNT` per row. That count honours `subRowQuery()` and `Filter::subRows()` but deliberately **not** the interactive `subRowsFilterable()` bar, whose values change per parent. Both conditions compose, cheap one first. With either condition, a page where no record gets sub-rows drops the whole expander column (header, filter cell, row cells, footer/subtotal spacers, colspans — one answer, `ShellRenderPlan::$hasExpanderColumn` from `Table::showsExpanderColumnFor()`); custom views that draw a cell for that column must read the same flag, never `hasSubRows()`. `->subRowsExpandable(false)` means always open: every panel with something to show is expanded, no chevrons, toggle calls are ignored. `->subRowActions([...])` run against the **child**, found through its parent (table query → that parent's `subRowQuery()`); the parent's `rowInactive()` lock and a parent rejected by `subRowsVisible()`/`subRowsHideWhenEmpty()` refuse them, and a name shared with a row action runs the surface that was clicked. `subRowQuery()` may mutate the builder without returning it. `DeleteAction::make()` is only a confirming preset — give it `->action(fn ($record) => $record->delete())`.
 - **`Actions\BulkEditAction::make()->fields([...])`** sets fields on every selected record: each field behind a "Change …" toggle, only switched-on fields written, saved per record through Eloquent, a policy `update` refusal skipped and counted.
 - **The bulk bar sits above the rows on a phone too.** `Table::bulkBarAtBottomOnMobile()` (or `wire-table.defaults.bulk_bar_at_bottom_on_mobile`) pins it to the bottom edge below `sm` instead; it then floats over the rows and over an app's own bottom navigation, which the app clears with the `--wire-table-bulk-bar-offset` CSS variable.
-- **A large selection is a query, not a `Collection`.** Besides the keyed selection, the user can "select all matching the filter" (`selectAllMatchingRecords()` / the bulk-bar escalation), stored as a mode whose list holds the *exclusions* — a filter/search change drops it back to explicit keys. A bulk-action callback still receives a `Collection`, but `Table::bulkMaxRecords()` (default 1000) caps what one action loads and the action **refuses out loud** past it. For an action that must handle any size, walk it: `->eachSelectedRecord(fn (Model $r) => ..., chunk: 500)` or `selectedRecordsQuery()` — never expand it into keys.
+- **A large selection is a query, not a `Collection`.** Besides the keyed selection, the user can "select all matching the filter" (`selectAllMatchingRecords()` / the bulk-bar escalation), stored as a mode whose list holds the *exclusions* — a filter/search change drops it back to explicit keys. A bulk-action callback still receives a `Collection`, but `Table::bulkMaxRecords()` (default 1000) caps what one action loads and the action **refuses out loud** past it. For an action that must handle any size, walk it: `->eachSelectedRecord(fn (Model $r) => ..., chunk: 500)` or `selectedRecordsQuery()` — never expand it into keys yourself. Under `bulkMaxRecords(null)` a callback that does not name `$records` gets a lazy set over keys frozen at run time, nothing preloaded. A `->queue()` bulk action is not held to `bulkMaxRecords()` but to `wire-core.actions.queue.max_keys` (10 000, refused before listing): it carries the keys (`freezeSelectedRecordKeys()`, one query, no models), and the worker reads them in chunks as a `LazyCollection` (a `Collection`-typed `$records` gets it gathered).
 - Grouping with subtotals, and exports (`withSummaries`).
 - **A queued export is a different delivery, not the same one moved.** A download is a `StreamedResponse` and a job has none to return, so every exporter writes through `Exporter::writeTo(string $path, …)` and `export()` is that method inside a response wrapper — `php://output` is a path like any other, which is what keeps a download and a stored file the same rows, columns and summaries (a custom exporter must implement `writeTo()`). `$this->queueTableExport(format, disk, directory)` dispatches `RunExportJob`, which carries a **component class and the table state**, never a query: a query is closures and a builder that do not survive serialization, so the host is rebuilt and re-asked — and without the state travelling with it the worker mounts fresh, so a user who filtered to twenty rows would receive all ten thousand. The file lands via `TableExport::store()` (temp file → `Storage::disk()->put()`, so S3 works) and the user is told where by notification, because a large export finishes with no request left to flash into.
 - **A queued import needed nothing new in the import pipeline** — `TableImport::import(string $path)` was already path-in, result-out. `$this->queueTableImport($path, $disk)` takes a **disk path, not the temp upload's real path**: store the upload first (`$file->store('imports')`) and pass what that returns, because the worker may be another machine and `CsvImporter` opens with `fopen()`, which does not speak S3 — the job pulls the file down to a temp path itself and deletes it after. Counts arrive as a notification (**warning**, not success, when rows were rejected), since a queued run has no return value. A **missing file throws** `ImportException::fileNotFound()` rather than importing nothing: the CSV reader treats an unreadable path as "no rows", which is right when the user is watching and a lie on a queue, where "imported 0 row(s), 0 failed" is indistinguishable from an empty file.
@@ -466,7 +486,14 @@ already gives you:
   `wirePartials` effect; the client morphs it into the `wire:partial="row-{key}"` anchor. A table
   without the flag emits no anchor and pays nothing.
   **What you trade:** a row re-rendered on its own keeps its position, so an edit that would move
-  the record under the current sort leaves it where it is until the next full render.
+  the record under the current sort leaves it where it is until the next full render. A write that
+  takes the record OFF the page (out of the filter, past the page's end under the sort) renders the
+  data region as without the flag; a refused value renders nothing; several saves in one request
+  each answer with their own row; a row some listener changed shows on the next full render.
+  **The server decides, not the cell:** every editable cell aims its write at the `data-region`
+  island, and `queueRowPartial()` declines that island (`IslandRenderSkip`) once the row is queued.
+  Do not strip the island off a cell's call to get the row-only answer — a cell without it falls
+  back to a whole-component render when the row cannot answer.
 A write answers with **everything it moved**, not just the row: the record's card where the table
   is `stackedOnMobile()` (the same record rendered again for the width that hides the table), and
   the totals where it has any (`wire:partial="summary"`, computed over the whole filtered set, so

@@ -159,9 +159,12 @@ final class RowRenderPlan
                 'isSelectable' => $isSelectable,
                 // The anchor a write re-renders this row into — a whole attribute
                 // or nothing, so a table that does not use partials emits not one
-                // byte for the feature. The key slot rides inside it.
+                // byte for the feature. The key slot rides inside it, and so does
+                // the position the row is drawn at, which a cell's write sends
+                // back so its row is redrawn where it stands
+                // (WithTable::queueRowPartial()).
                 'partialAnchor' => $table->usesRowPartials()
-                    ? ' wire:partial="row-'.Skeleton::slot('key').'"'
+                    ? ' wire:partial="row-'.Skeleton::slot('key').'" data-row-index="'.Skeleton::slot('rowIndex').'"'
                     : '',
                 // Only a table that declares the state carries the slot, so an
                 // ordinary row pays neither the attribute nor the strtr pair.
