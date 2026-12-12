@@ -109,6 +109,10 @@ class BraHost extends Component
                     })
                     ->action($record('confirm')),
                 BulkAction::make('later')->authorize('delete')->queue()->action($record('later')),
+                BulkAction::make('stream')->authorize('delete')->action(function (): void {
+                    static::$ran['stream'] = true;
+                }),
+                BulkAction::make('drift')->queue()->action($record('drift')),
                 DeleteBulkAction::make()->action(fn (Collection $records) => $records->each->delete()),
                 BulkEditAction::make()->fields([TextInput::make('title')]),
             ]);
@@ -310,6 +314,67 @@ it('queues a bulk action with the keys of the records it allows, and nothing els
 
     Queue::assertPushed(RunActionJob::class, fn (RunActionJob $job): bool => $job->actionName === 'later'
         && array_map('intval', $job->recordKeys) === [1]);
+});
+
+it('queues a bulk action with every key when no selected record is refused', function () {
+    Queue::fake();
+    [$sent] = braNotifications();
+
+    Livewire::test(BraHost::class)
+        ->call('toggleRecordSelection', '1')
+        ->call('executeBulkAction', 'later');
+
+    Queue::assertPushed(RunActionJob::class, fn (RunActionJob $job): bool => $job->actionName === 'later'
+        && array_map('intval', $job->recordKeys) === [1]);
+    expect(collect($sent->getArrayCopy())->filter(fn (string $note) => str_starts_with($note, 'warning:') || str_starts_with($note, 'error:'))->all())->toBe([]);
+});
+
+it('queues nothing when every selected record is refused, and says so', function () {
+    Queue::fake();
+    [$sent] = braNotifications();
+
+    Livewire::test(BraHost::class)
+        ->call('toggleRecordSelection', '2')
+        ->call('toggleRecordSelection', '3')
+        ->call('executeBulkAction', 'later');
+
+    Queue::assertNothingPushed();
+    expect($sent->getArrayCopy())->toBe(['error:'.__('wire-table::messages.bulk_no_records_allowed')]);
+});
+
+it('queues the frozen keys of a plain action on a plain table without reading a record', function () {
+    Queue::fake();
+
+    Livewire::test(BraHost::class)
+        ->call('toggleRecordSelection', '2')
+        ->call('toggleRecordSelection', '3')
+        ->call('executeBulkAction', 'drift');
+
+    Queue::assertPushed(RunActionJob::class, fn (RunActionJob $job): bool => $job->actionName === 'drift'
+        && array_map('intval', $job->recordKeys) === [2, 3]);
+});
+
+it('streams a bulk run over the allowed records and counts the ones left out', function () {
+    [$sent] = braNotifications();
+
+    Livewire::test(BraHost::class)
+        ->call('toggleRecordSelection', '1')
+        ->call('toggleRecordSelection', '2')
+        ->call('executeBulkAction', 'stream');
+
+    expect(BraHost::$ran)->toBe(['stream' => true])
+        ->and($sent->getArrayCopy())->toContain('warning:'.trans_choice('wire-table::messages.bulk_records_skipped', 1, ['count' => 1]));
+});
+
+it('streams nothing when every selected record is refused', function () {
+    [$sent] = braNotifications();
+
+    Livewire::test(BraHost::class)
+        ->call('toggleRecordSelection', '2')
+        ->call('executeBulkAction', 'stream');
+
+    expect(BraHost::$ran)->toBe([])
+        ->and($sent->getArrayCopy())->toBe(['error:'.__('wire-table::messages.bulk_no_records_allowed')]);
 });
 
 // ─── Every path that hands a selection to a callback ─────────────
