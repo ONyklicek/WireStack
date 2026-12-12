@@ -4,21 +4,21 @@ declare(strict_types=1);
 
 namespace NyonCode\WireForms\Components;
 
-use NyonCode\WireForms\Exceptions\FormConfigurationException;
-use NyonCode\WireForms\Support\FieldBounds;
+use NyonCode\WireForms\Concerns\HasCharacterLimits;
+use NyonCode\WireForms\Contracts\ProvidesConstraintValidationRules;
 
 /**
  * Rich text editor field with configurable toolbar buttons.
  */
-class RichEditor extends Field
+class RichEditor extends Field implements ProvidesConstraintValidationRules
 {
+    use HasCharacterLimits;
+
     /** @var array<int, string>|null */
     protected ?array $toolbarButtons = null;
 
     /** @var array<int, string> */
     protected array $disabledToolbarButtons = [];
-
-    protected ?int $maxLength = null;
 
     /**
      * Set the toolbar button layout.
@@ -52,21 +52,6 @@ class RichEditor extends Field
         return $this;
     }
 
-    /** Allow at most this many characters. */
-    /**
-     * Cap the character count (adds the `max` validation rule).
-     *
-     * @throws FormConfigurationException When negative.
-     */
-    public function maxLength(?int $length): static
-    {
-        FieldBounds::assertNotNegative(static::class, 'maxLength', $length);
-
-        $this->maxLength = $length;
-
-        return $this;
-    }
-
     /**
      * @return array<int, string>
      */
@@ -83,9 +68,10 @@ class RichEditor extends Field
         return array_diff($buttons, $this->disabledToolbarButtons);
     }
 
-    public function getMaxLength(): ?int
+    /** The limit counts the text a reader sees, as the editor's counter does, not the stored markup. */
+    protected function countsRichText(): bool
     {
-        return $this->maxLength;
+        return true;
     }
 
     protected function viewName(): string

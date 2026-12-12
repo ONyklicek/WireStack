@@ -75,6 +75,11 @@ RichEditor::make('summary')
     ->maxLength(500)
 ```
 
+The limit is a server-side rule (`minLength()` sets a floor the same way). It
+counts the text a reader sees — tags stripped, entities decoded — not the stored
+HTML, so size the column for the markup. See
+[Field Limits Are Rules](../validation.md#field-limits-are-rules).
+
 ## Localization
 
 Toolbar tooltips and the link prompt come from the shared editor vocabulary
@@ -98,7 +103,8 @@ php artisan vendor:publish --tag=wire-forms::translations
 | `toolbarButtons(array)` | array | Replace the toolbar with this set of buttons |
 | `disableToolbarButtons(array)` | array | Remove specific buttons from the toolbar |
 | `disableAllToolbarButtons()` | — | Show no toolbar (plain rich text) |
-| `maxLength(int\|null)` | int | Character limit |
+| `maxLength(int\|Closure\|null)` | int | Most characters of visible text, enforced on the server |
+| `minLength(int\|Closure\|null)` | int | Fewest characters of visible text, enforced on the server |
 | `disabled(bool\|Closure)` | bool | Disable the editor |
 | `readOnly(bool\|Closure)` | bool | Read-only mode |
 | `required()` | — | Mark as required |

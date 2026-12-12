@@ -10,6 +10,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Enum;
 use Illuminate\Validation\Rules\In;
 use NyonCode\WireCore\Foundation\Support\StateMatcher;
+use NyonCode\WireForms\Contracts\ProvidesConstraintValidationRules;
 use NyonCode\WireForms\Contracts\ProvidesImplicitValidationRules;
 use NyonCode\WireForms\Exceptions\FormConfigurationException;
 use ReflectionFunction;
@@ -178,6 +179,13 @@ trait HasFormValidation
 
         if ($this instanceof ProvidesImplicitValidationRules && ! $this->hasOptionConstraint($rules)) {
             foreach ($this->implicitValidationRules() as $rule) {
+                $rules[] = $rule;
+            }
+        }
+
+        // After the declared and implicit rules, so a bound already among them wins.
+        if ($this instanceof ProvidesConstraintValidationRules) {
+            foreach ($this->constraintValidationRules($rules) as $rule) {
                 $rules[] = $rule;
             }
         }

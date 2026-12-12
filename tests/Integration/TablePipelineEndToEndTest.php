@@ -94,9 +94,9 @@ beforeEach(function () {
 
     EteCompany::insert([['id' => 1, 'name' => 'Acme'], ['id' => 2, 'name' => 'Evil']]);
     EteUser::insert([
-        ['name' => 'Ann', 'age' => 30, 'salary' => 100, 'department' => 'Sales', 'company_id' => 1],
-        ['name' => 'Bob', 'age' => 40, 'salary' => 200, 'department' => 'Sales', 'company_id' => 2],
-        ['name' => 'Cara', 'age' => 50, 'salary' => 300, 'department' => 'Ops', 'company_id' => 1],
+        ['name' => 'Ann Lee', 'age' => 30, 'salary' => 100, 'department' => 'Sales', 'company_id' => 1],
+        ['name' => 'Bob Kay', 'age' => 40, 'salary' => 200, 'department' => 'Sales', 'company_id' => 2],
+        ['name' => 'Cara Moss', 'age' => 50, 'salary' => 300, 'department' => 'Ops', 'company_id' => 1],
     ]);
 });
 
@@ -107,9 +107,9 @@ afterEach(function () {
 
 it('renders the whole table with columns, relation, grouping, summary and a row action', function () {
     Livewire::test(EteTableComponent::class)
-        ->assertSee('Ann')
-        ->assertSee('Bob')
-        ->assertSee('Cara')
+        ->assertSee('Ann Lee')
+        ->assertSee('Bob Kay')
+        ->assertSee('Cara Moss')
         ->assertSee('Acme')            // relation column rendered
         ->assertSee('Sales')           // group header
         ->assertSee('Ops')
@@ -120,25 +120,25 @@ it('renders the whole table with columns, relation, grouping, summary and a row 
 it('applies a live search through the rendered table', function () {
     Livewire::test(EteTableComponent::class)
         ->set('tableState.search', 'Ann')
-        ->assertSee('Ann')
-        ->assertDontSee('Bob')
-        ->assertDontSee('Cara');
+        ->assertSee('Ann Lee')
+        ->assertDontSee('Bob Kay')
+        ->assertDontSee('Cara Moss');
 });
 
 it('applies a select filter through the rendered table', function () {
     Livewire::test(EteTableComponent::class)
         ->set('tableState.filters.company_id', ['value' => 1])
-        ->assertSee('Ann')     // company 1
-        ->assertSee('Cara')    // company 1
-        ->assertDontSee('Bob'); // company 2
+        ->assertSee('Ann Lee')     // company 1
+        ->assertSee('Cara Moss')    // company 1
+        ->assertDontSee('Bob Kay'); // company 2
 });
 
 it('applies a number-range filter through the rendered table', function () {
     Livewire::test(EteTableComponent::class)
         ->set('tableState.filters.age', ['min' => 45, 'max' => ''])
-        ->assertSee('Cara')     // age 50
-        ->assertDontSee('Ann')  // age 30
-        ->assertDontSee('Bob'); // age 40
+        ->assertSee('Cara Moss')     // age 50
+        ->assertDontSee('Ann Lee')  // age 30
+        ->assertDontSee('Bob Kay'); // age 40
 });
 
 it('sorts the rendered rows and combines a filter with a sort', function () {
@@ -146,13 +146,13 @@ it('sorts the rendered rows and combines a filter with a sort', function () {
     Livewire::test(EteTableComponent::class)
         ->set('tableState.sort.column', 'name')
         ->set('tableState.sort.direction', 'desc')
-        ->assertSeeInOrder(['Cara', 'Bob', 'Ann']);
+        ->assertSeeInOrder(['Cara Moss', 'Bob Kay', 'Ann Lee']);
 
     // Filter + sort together: only company 1, name desc → Cara before Ann, no Bob.
     Livewire::test(EteTableComponent::class)
         ->set('tableState.filters.company_id', ['value' => 1])
         ->set('tableState.sort.column', 'name')
         ->set('tableState.sort.direction', 'desc')
-        ->assertSeeInOrder(['Cara', 'Ann'])
-        ->assertDontSee('Bob');
+        ->assertSeeInOrder(['Cara Moss', 'Ann Lee'])
+        ->assertDontSee('Bob Kay');
 });
