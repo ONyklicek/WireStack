@@ -23,7 +23,7 @@ use NyonCode\WireCore\Foundation\Contracts\SanitizesHtml;
  * ```
  *
  * An attribute can be allowed with any value (`'title'`) or only with values
- * that pass an {@see AttributeRule} (`'data-document-id' => AttributeRule::pattern('/^[0-9A-Z]{26}$/')`).
+ * that pass an {@see AttributeRule} (`'data-document-id' => AttributeRule::pattern('/^[0-9a-hjkmnp-tv-z]{26}$/i')`).
  * Allowing is additive: when two declarations name the same attribute, a value
  * either of them accepts is kept, and an attribute allowed without a rule
  * accepts any value. A custom node rendered as a `<span data-type="…">` does

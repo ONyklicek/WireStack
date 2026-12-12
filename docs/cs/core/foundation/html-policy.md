@@ -143,7 +143,7 @@ use NyonCode\WireCore\Foundation\Html\AttributeRule;
 HtmlPolicy::richContent()
     ->allowElement('a', [
         'data-type' => ['nexus-link'],                         // jedna z těchto [tl! focus:start]
-        'data-document-id' => '/^[0-9A-Z]{26}$/',              // regex
+        'data-document-id' => '/^[0-9a-hjkmnp-tv-z]{26}$/i',              // regex
         'data-preview' => AttributeRule::url(),                // schémata odkazů [tl! focus:end]
     ])
     ->allowElements([
@@ -194,8 +194,8 @@ use NyonCode\WireCore\Foundation\Html\RichContentExtensions;
 // AppServiceProvider::boot()
 app(RichContentExtensions::class)->allowNode(
     'nexusLink',
-    attributes: ['documentId' => AttributeRule::pattern('/^[0-9A-Z]{26}$/')->required()],
-    renderedAs: ['a' => ['data-type' => ['nexus-link'], 'data-document-id' => '/^[0-9A-Z]{26}$/']],
+    attributes: ['documentId' => AttributeRule::pattern('/^[0-9a-hjkmnp-tv-z]{26}$/i')->required()],
+    renderedAs: ['a' => ['data-type' => ['nexus-link'], 'data-document-id' => '/^[0-9a-hjkmnp-tv-z]{26}$/i']],
 );
 ```
 

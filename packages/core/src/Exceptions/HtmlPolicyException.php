@@ -24,7 +24,7 @@ final class HtmlPolicyException extends InvalidArgumentException implements Wire
     {
         return new self(
             "[{$pattern}] is not a valid regular expression. An attribute pattern is a full PCRE "
-            ."regex with delimiters, e.g. '/^[0-9A-Z]{26}$/'. For a URL use AttributeRule::url()."
+            ."regex with delimiters, e.g. '/^[0-9a-hjkmnp-tv-z]{26}$/i'. For a URL use AttributeRule::url()."
         );
     }
 

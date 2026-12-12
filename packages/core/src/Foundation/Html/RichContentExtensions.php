@@ -18,9 +18,9 @@ use Closure;
  * // AppServiceProvider::boot()
  * app(RichContentExtensions::class)->allowNode(
  *     'nexusLink',
- *     attributes: ['documentId' => AttributeRule::pattern('/^[0-9A-Z]{26}$/')->required()],
+ *     attributes: ['documentId' => AttributeRule::pattern('/^[0-9a-hjkmnp-tv-z]{26}$/i')->required()],
  *     content: true,
- *     renderedAs: ['a' => ['data-type' => ['nexus-link'], 'data-document-id' => '/^[0-9A-Z]{26}$/']],
+ *     renderedAs: ['a' => ['data-type' => ['nexus-link'], 'data-document-id' => '/^[0-9a-hjkmnp-tv-z]{26}$/i']],
  * );
  * ```
  *

@@ -454,7 +454,7 @@ atribut:
 ```php
 use NyonCode\WireCore\Foundation\Html\AttributeRule;
 
-AttributeRule::pattern('/^[0-9A-Z]{26}$/')   // regex, kterému hodnota musí odpovídat
+AttributeRule::pattern('/^[0-9a-hjkmnp-tv-z]{26}$/i')   // regex, kterému hodnota musí odpovídat
 AttributeRule::oneOf(['inline', 'card'])     // jedna z těchto hodnot
 AttributeRule::url()                          // odkaz: http, https, mailto, tel, relativní
 AttributeRule::mediaUrl()                     // zdroj: http, https, relativní
@@ -482,7 +482,7 @@ class AppServiceProvider extends ServiceProvider
 {
     public function boot(RichContentExtensions $richContent): void
     {
-        $ulid = '/^[0-9A-Z]{26}$/';
+        $ulid = '/^[0-9a-hjkmnp-tv-z]{26}$/i';
 
         $richContent->allowNode( // [tl! focus:start]
             'nexusLink',

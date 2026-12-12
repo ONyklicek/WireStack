@@ -15,7 +15,7 @@ use NyonCode\WireCore\Exceptions\HtmlPolicyException;
  * the stored JSON and the HTML it renders to are held to the same thing:
  *
  * ```php
- * AttributeRule::pattern('/^[0-9A-Z]{26}$/')   // a regex the value must match
+ * AttributeRule::pattern('/^[0-9a-hjkmnp-tv-z]{26}$/i')   // a regex the value must match
  * AttributeRule::oneOf(['note', 'warning'])    // one of these values
  * AttributeRule::url()                         // a link: the policy's link schemes
  * AttributeRule::mediaUrl()                    // a source: the policy's media schemes

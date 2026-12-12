@@ -396,7 +396,7 @@ class TiptapEditor extends Field implements DehydratesState, HydratesState
      * Adjust this field's document schema: the callback receives the schema
      * derived from the editor's extensions and the application's
      * {@see RichContentExtensions}, and returns the one to use —
-     * `fn (TiptapSchema $schema) => $schema->allowNode('nexusLink', ['documentId' => '/^[0-9A-Z]{26}$/'])`.
+     * `fn (TiptapSchema $schema) => $schema->allowNode('nexusLink', ['documentId' => '/^[0-9a-hjkmnp-tv-z]{26}$/i'])`.
      */
     public function schemaUsing(?Closure $callback): static
     {
