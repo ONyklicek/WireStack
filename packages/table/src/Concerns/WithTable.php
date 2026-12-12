@@ -2859,6 +2859,22 @@ trait WithTable
             return $failure->toArray();
         }
 
+        // A refusal that depends on the record — the table's update rule, the
+        // column's inline ability, a cell hidden for that record — is
+        // answered before the value is touched as well; the commit asks again
+        // under the lock.
+        if ($pipeline->guardsRecordBeforeWrite($column, $table)) {
+            $record = $table->findRecord($recordKey);
+
+            if (! $record) {
+                return ['success' => false, 'message' => __('wire-table::messages.record_not_found')];
+            }
+
+            if ($failure = $pipeline->guardRecord($column, $record, $table)) {
+                return $failure->toArray();
+            }
+        }
+
         // ── Format & validate (before transaction — no DB writes) ──
         // Hold on to the state the client sent. The record-aware pass inside the
         // transaction dehydrates from this, never from the output below.

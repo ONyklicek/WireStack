@@ -167,7 +167,7 @@ return $table
 ->isEditable(): bool
 ->authorizeInline(?string $ability): static
 ->getInlineEditAbility(): ?string
-->canInlineEdit(): bool
+->canInlineEdit(?Model $record = null): bool
 ->fillable(bool $condition = true): static
 ->isFillable(): bool
 ->editableRules(Closure $callback): static // fn (?Model $record): array
@@ -177,6 +177,10 @@ return $table
 ```
 
 `authorizeInline()` pojmenuje Laravel Gate ability ověřovanou při inline editaci.
+Ptá se s právě zapisovaným záznamem, takže policy `update(User $user, Order $order)`
+odpovídá po řádcích; na řádku, který odmítne, se editor vykreslí jen pro čtení a
+server odmítne zápis, jeho živou validaci i fill. Buňku, kterou `visibleForRecord()`
+pro záznam skryje, pro tento záznam zapsat nejde.
 `editable(false)` vypne editor a odmítne zápisy do sloupce; `fillable(false)`
 samostatně zabrání zápisu přes fill handle. `editableUsing()` nahradí výchozí
 zápis atributu vlastním callbackem pro uložení. Samotný editor stále pochází z
@@ -216,6 +220,15 @@ buňce vrátí data obklopující komponenty.
   konflikty vyvolat i (nápadnější) toast přes `Table::notifyEditConflicts()` — ten už vyžaduje
   zapojený notifikační systém (toast container); inline hláška funguje i bez něj. Z čeho se verze
   skládá, popisuje [oddíl níže](#presne-verze-s-haslockversion).
+- **Relační buňka zamyká řádek, který zapisuje.** `TextInputColumn::make('customer.name')` v
+  tabulce objednávek ukládá zákazníka, ne objednávku, takže samotná verze objednávky nevidí
+  přejmenování provedené na stránce zákazníka nebo z řádku jiné objednávky. Taková buňka nese obě
+  verze (`{objednávka}~customer={zákazník}` — pro prohlížeč neprůhledné); uložení zamkne řádek
+  zákazníka `FOR UPDATE` a edit odmítne jako konflikt, když se posunula kterákoli z nich. Polovinu
+  objednávky porovnávají ostatní buňky řádku, takže verze mezi nimi přechází jako dřív. Relační
+  buňka, která po uložení sousední buňky převzala její prostou verzi, nemá verzi zákazníka s čím
+  porovnat a projde, dokud ji další render neobnoví. Sloupec s vlastním `saveUsing()` /
+  `editableUsing()` rozhoduje, co zapisuje, a verzuje se jen řádkem.
 - **Buňka je během vlastního zápisu zamčená — a nic jiného.** Od uložení do odpovědi serveru je
   text input `readonly` a nese `aria-busy`; select, toggle a checkbox změnu provedenou mezitím
   vrátí. Zamčená, nikdy `disabled`: zakázaný prvek ztratí focus, takže po Enteru šel další stisk

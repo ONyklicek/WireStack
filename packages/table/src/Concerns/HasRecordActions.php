@@ -177,6 +177,7 @@ trait HasRecordActions
     public function recordAction(string|Action|RecordAction $action): static
     {
         $this->recordActions[] = $action;
+        $this->handRecordAuthorityTo([$action]);
         $this->recordActionResolver = null;
 
         return $this;
@@ -190,6 +191,7 @@ trait HasRecordActions
     public function recordActions(array $actions): static
     {
         $this->recordActions = array_values($actions);
+        $this->handRecordAuthorityTo($this->recordActions);
         $this->recordActionResolver = null;
 
         return $this;
