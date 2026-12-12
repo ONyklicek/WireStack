@@ -816,6 +816,127 @@ or for every table in `config/wire-table.php`:
 ->emitsCards(): bool
 ```
 
+### Lean Rows
+
+Livewire starts by looking up the component of every element that carries a
+`wire:` attribute, and the lookup walks back over the element's earlier siblings
+at every level on the way up. A button in row 400 walks over the 399 rows before
+it, so start-up grows with the square of the rows: on a 500-row page with forty
+columns and a dozen actions a row, Livewire spent 6.7 s starting.
+
+`leanRows()` takes those attributes out of the rows:
+
+```php
+$table->leanRows()
+```
+
+#### How it works
+
+The row's own `<tr>` keeps `wire:key` and, with [row partials](#row-partials),
+its `wire:partial` anchor — the morph needs both — and so do the keys of its
+selection cell and context menu. Inside it, a button no longer carries its call
+— it carries what the call is about:
+
+| classic | lean |
+|---|---|
+| `wire:click="executeTableAction('7', 'approve')"` | `data-wire-action="approve" data-wire-record="7" data-wire-seal="…"` |
+| `wire:click="openActionModal('7', 'edit')" wire:island="action-modals"` | `data-wire-action="edit" data-wire-record="7" data-wire-seal="…" data-wire-modal` |
+| `wire:navigate` on an action link or the record link | `x-navigate` |
+| `wire:key="act-7-approve"` on each button | — |
+
+The table's click listener reads those, finds the component the row belongs to
+— through a teleported menu as well — and makes the call `wire:click` would
+have made: `openActionModal()` aimed at the modal island when the button opens
+a modal, `executeTableAction()` otherwise, with the clicked element as its
+origin. `x-navigate` is what `wire:navigate` binds anyway. The same requests go
+out; the row action column, the action-group menu and the row's context and
+touch menus all switch together, because they ask the table for one resolver.
+
+The listener chooses the method itself, from that pair: no method name and no
+argument list is ever read from the page. And it acts only on an element that
+carries its table's **seal** — a hash, keyed with the application key, of the
+visitor's session and the component's id, which the table registers when it
+starts. The id is new with every mount, so a seal copied off an earlier page,
+even in the same session, is dead on this one. HTML that reaches the page from
+elsewhere with the same attributes — an `html()` column, rich content stored in
+a record — cannot carry the seal of the table that draws it, and does nothing
+when clicked.
+
+Behind the seal, the server answers a lean table's row call from the browser
+only for a record on the page it is showing; each record's own checks —
+visibility, authorisation, an inactive row's lock — still apply on top. A call
+your own code makes on the server is not affected.
+
+The look does not change; the markup does, which is why it is off unless asked
+for.
+
+#### What stays as it was
+
+A call the listener could not make exactly the way Livewire would keeps
+Livewire's attributes, on that action alone:
+
+- an action with `loadingIndicator()` — its spinner is `wire:loading`;
+- an action with `debounce()` — a `wire:click` modifier;
+- an action on a surface without a record.
+
+Columns are not touched: an editable cell already starts without Livewire
+attributes, and a `TextColumn` with `url()` keeps its `wire:navigate`.
+
+#### Example
+
+```php
+use NyonCode\WireCore\Actions\Action;
+use NyonCode\WireCore\Actions\ActionGroup;
+use NyonCode\WireTable\Columns\TextColumn;
+use NyonCode\WireTable\Table;
+
+class Orders extends Component
+{
+    use WithTable;
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->model(Order::class)
+            ->leanRows()                                // [tl! focus]
+            ->rowPartials()
+            ->columns([
+                TextColumn::make('number'),
+                TextColumn::make('total'),
+            ])
+            ->actions([
+                Action::make('approve')->action(fn (Order $order) => $order->approve()),
+                ActionGroup::make([
+                    Action::make('refund')->requiresConfirmation(),
+                    Action::make('open')->url(fn (Order $order) => route('orders.show', $order)),
+                ]),
+            ]);
+    }
+}
+```
+
+On a 500-row page of forty columns Livewire's start-up fell from 6.7 s to
+about 4 s; every click sends what it sent before.
+
+Turn it on for every table in `config/wire-table.php`, or with the
+`WIRE_TABLE_LEAN_ROWS` environment variable:
+
+```php
+'defaults' => [
+    'lean_rows' => true,
+],
+```
+
+#### Lean Rows API
+
+```php
+// Rows carry their calls as data (default: wire-table.defaults.lean_rows)
+->leanRows(bool $condition = true): static
+
+// Whether it is on
+->usesLeanRows(): bool
+```
+
 ### Query Caching
 
 Cache query results for a configured TTL:

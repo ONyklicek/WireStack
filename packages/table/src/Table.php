@@ -13,6 +13,7 @@ use Illuminate\Support\Str;
 use Illuminate\Support\Traits\Macroable;
 use NyonCode\WireCore\Actions\Action;
 use NyonCode\WireCore\Actions\ActionGroup;
+use NyonCode\WireCore\Actions\Contracts\ResolvesActionClick;
 use NyonCode\WireCore\Actions\Support\MenuDividers;
 use NyonCode\WireCore\Core\Plugin\PluginManager;
 use NyonCode\WireCore\Core\Query\Search\SearchConfig;
@@ -33,6 +34,7 @@ use NyonCode\WireCore\Foundation\View\Markup;
 use NyonCode\WireCore\Foundation\View\Palette;
 use NyonCode\WireCore\Foundation\View\Skeleton;
 use NyonCode\WireCore\Notifications\Contracts\NotificationDriver;
+use NyonCode\WireTable\Actions\DelegatedTableActionClickResolver;
 use NyonCode\WireTable\Actions\TableActionClickResolver;
 use NyonCode\WireTable\Columns\Column;
 use NyonCode\WireTable\Concerns\CanSelectRecords;
@@ -235,6 +237,9 @@ class Table implements AuthorizesRecordAbilities, Htmlable, Polls
 
     /** Opt-in row-granular rendering — {@see rowPartials()}. */
     protected bool $rowPartials = false;
+
+    /** Null until set: falls back to `config('wire-table.defaults.lean_rows')`. */
+    protected ?bool $leanRows = null;
 
     // Excel-style fill handle on editable cells. Opt-in: dragging it overwrites
     // rows, which would be a silent behaviour change for every existing table
@@ -894,6 +899,9 @@ class Table implements AuthorizesRecordAbilities, Htmlable, Polls
             view('wire-table::tables.partials.record-link', [
                 'url' => Skeleton::slot('url'),
                 'navigate' => $navigate,
+                // Lean rows: Alpine's `x-navigate`, which is what `wire:navigate`
+                // binds anyway, without the attribute Livewire starts up over.
+                'lean' => $this->usesLeanRows(),
                 'content' => Skeleton::slot('content'),
             ])->render(),
             'url',
@@ -1577,7 +1585,7 @@ class Table implements AuthorizesRecordAbilities, Htmlable, Polls
     public function getRowContextMenuHtml(Model $record): Htmlable
     {
         $html = '';
-        $click = new TableActionClickResolver;
+        $click = $this->getRowActionClick();
 
         // Rendered first, then settled: an item that renders nothing is hidden
         // for this record, and asking `canExecute()` up front as well would run
@@ -1751,6 +1759,72 @@ class Table implements AuthorizesRecordAbilities, Htmlable, Polls
     }
 
     /**
+     * Rows that carry no Livewire attribute but their own key.
+     *
+     * Livewire looks up the component of every element with a `wire:` attribute
+     * when it starts, and walks back over the element's previous siblings at
+     * every level on the way — so a button in row 400 walks over the 399 rows
+     * before it, and start-up grows with the square of the rows. With this on,
+     * a row's action buttons, menu items and record link carry what their
+     * call is about as data ({@see DelegatedTableActionClickResolver}), sealed
+     * for this component ({@see getLeanRowSeal()}), and the table's listener
+     * makes the call; the row keeps its own morph keys and partial anchor, and
+     * nothing else in it has a `wire:` attribute. Measured on a 500-row, 40-column table: Livewire's
+     * start-up from 6.7 s to about 4 s.
+     *
+     * Opt-in because the markup changes, not the behaviour: the same requests
+     * go out, aimed at the same islands. An action that needs Livewire's own
+     * attributes — a loading indicator, `wire:click` modifiers — keeps them.
+     * Project-wide default in `config('wire-table.defaults.lean_rows')`.
+     */
+    public function leanRows(bool $condition = true): static
+    {
+        $this->leanRows = $condition;
+
+        return $this;
+    }
+
+    /** Whether rows carry their calls as data ({@see leanRows()}). */
+    public function usesLeanRows(): bool
+    {
+        return $this->leanRows ?? (bool) config('wire-table.defaults.lean_rows', false);
+    }
+
+    /**
+     * How a row's actions reach the host — the one place that decides, so the
+     * action column, the context menu and the touch menu agree.
+     */
+    public function getRowActionClick(): ResolvesActionClick
+    {
+        return $this->usesLeanRows()
+            ? new DelegatedTableActionClickResolver($this->getLeanRowSeal())
+            : new TableActionClickResolver;
+    }
+
+    /**
+     * What a lean row's elements carry to prove the table rendered them.
+     *
+     * The table's listener acts on an element only when this matches the seal
+     * the table registered for its component, so HTML that reaches the page
+     * from elsewhere with the same `data-*` attributes — rich content, an HTML
+     * column — does nothing.
+     *
+     * A keyed hash (`app.key`) of the component's id and, when there is one,
+     * the visitor's session. The id is new with every mount, so a seal copied
+     * off one page is dead on the next: content stored or shown later cannot
+     * carry the seal of the table that draws it. Within one mount it holds,
+     * across every update and pagination.
+     */
+    public function getLeanRowSeal(): string
+    {
+        $component = $this->getLivewireComponent();
+        $id = is_object($component) && method_exists($component, 'getId') ? (string) $component->getId() : '';
+        $session = app()->bound('session.store') && app('session.store')->isStarted() ? (string) app('session.store')->getId() : '';
+
+        return substr(hash_hmac('sha256', 'wire-table.lean-rows|'.$session.'|'.$id, (string) config('app.key')), 0, 20);
+    }
+
+    /**
      * The teleported context-menu panel, rendered once and spliced per row.
      *
      * The panel is pure scaffolding — position, colours, `role="menu"` — and it holds
@@ -1816,7 +1890,7 @@ class Table implements AuthorizesRecordAbilities, Htmlable, Polls
     public function getRowTouchMenuHtml(Model $record): Htmlable
     {
         $html = '';
-        $click = new TableActionClickResolver;
+        $click = $this->getRowActionClick();
 
         foreach ($this->getTouchMenuActions() as $action) {
             $html .= $action->renderForDropdown($record, $click);

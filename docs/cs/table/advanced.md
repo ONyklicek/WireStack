@@ -813,6 +813,125 @@ nebo pro všechny tabulky v `config/wire-table.php`:
 ->emitsCards(): bool
 ```
 
+### Štíhlé řádky
+
+Livewire při startu dohledává komponentu každého prvku, který nese atribut
+`wire:`, a to hledání cestou nahoru prochází na každé úrovni všechny dřívější
+sourozence prvku. Tlačítko v řádku 400 projde 399 řádků před sebou, takže start
+roste s druhou mocninou řádků: na stránce s 500 řádky, čtyřiceti sloupci
+a tuctem akcí na řádek strávil Livewire startem 6,7 s.
+
+`leanRows()` ty atributy z řádků odstraní:
+
+```php
+$table->leanRows()
+```
+
+#### Jak to funguje
+
+Samotné `<tr>` řádku si nechá `wire:key` a s [řádkovými partials](#radkove-partials)
+i kotvu `wire:partial` — morph potřebuje obojí — a stejně tak klíče buňky
+výběru a kontextového menu. Tlačítko uvnitř už nenese své volání — nese to,
+čeho se volání týká:
+
+| klasicky | štíhle |
+|---|---|
+| `wire:click="executeTableAction('7', 'approve')"` | `data-wire-action="approve" data-wire-record="7" data-wire-seal="…"` |
+| `wire:click="openActionModal('7', 'edit')" wire:island="action-modals"` | `data-wire-action="edit" data-wire-record="7" data-wire-seal="…" data-wire-modal` |
+| `wire:navigate` na odkazu akce nebo záznamu | `x-navigate` |
+| `wire:key="act-7-approve"` na každém tlačítku | — |
+
+Posluchač kliknutí tabulky je přečte, najde komponentu, ke které řádek patří —
+i přes teleportované menu — a udělá volání, které by udělal `wire:click`:
+`openActionModal()` mířené na island modalu, když tlačítko modal otevírá, jinak
+`executeTableAction()`, s kliknutým prvkem jako původcem. `x-navigate` je to, na
+co se `wire:navigate` stejně váže. Odchází tytéž requesty; sloupec akcí, menu
+skupiny akcí i kontextové a dotykové menu řádku se přepnou spolu, protože si
+o jeden resolver říkají tabulce.
+
+Metodu si posluchač volí sám, z té dvojice: název metody ani seznam argumentů
+se ze stránky nikdy nečte. A jedná jen u prvku, který nese **pečeť** své
+tabulky — hash session návštěvníka a id komponenty, klíčovaný klíčem
+aplikace, který si tabulka při startu zaregistruje. Id je nové s každým
+připojením, takže pečeť opsaná z dřívější stránky, i ve stejné session, na této
+neplatí. HTML, které se na stránku dostane odjinud se stejnými atributy —
+sloupec s `html()`, bohatý obsah uložený v záznamu — pečeť tabulky, která ho
+vykresluje, nést nemůže a po kliknutí nedělá nic.
+
+Za pečetí server odpoví na volání řádku štíhlé tabulky z prohlížeče jen pro
+záznam na stránce, kterou právě ukazuje; vlastní kontroly každého záznamu —
+viditelnost, oprávnění, zámek neaktivního řádku — platí i nadále. Volání, které
+na serveru udělá váš vlastní kód, se to netýká.
+
+Vzhled se nemění; markup ano, a proto je to vypnuté, dokud o to nepožádáte.
+
+#### Co zůstává, jak bylo
+
+Volání, které by posluchač nedokázal udělat přesně jako Livewire, si atributy
+Livewire nechá, a to jen u té jedné akce:
+
+- akce s `loadingIndicator()` — její spinner je `wire:loading`;
+- akce s `debounce()` — modifikátor `wire:click`;
+- akce na ploše bez záznamu.
+
+Sloupců se to netýká: editovatelná buňka už teď startuje bez atributů Livewire
+a `TextColumn` s `url()` si své `wire:navigate` nechává.
+
+#### Příklad
+
+```php
+use NyonCode\WireCore\Actions\Action;
+use NyonCode\WireCore\Actions\ActionGroup;
+use NyonCode\WireTable\Columns\TextColumn;
+use NyonCode\WireTable\Table;
+
+class Orders extends Component
+{
+    use WithTable;
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->model(Order::class)
+            ->leanRows()                                // [tl! focus]
+            ->rowPartials()
+            ->columns([
+                TextColumn::make('number'),
+                TextColumn::make('total'),
+            ])
+            ->actions([
+                Action::make('approve')->action(fn (Order $order) => $order->approve()),
+                ActionGroup::make([
+                    Action::make('refund')->requiresConfirmation(),
+                    Action::make('open')->url(fn (Order $order) => route('orders.show', $order)),
+                ]),
+            ]);
+    }
+}
+```
+
+Na stránce s 500 řádky a čtyřiceti sloupci klesl start Livewire z 6,7 s
+zhruba na 4 s; každé kliknutí posílá totéž co předtím.
+
+Pro všechny tabulky to zapnete v `config/wire-table.php`, nebo proměnnou
+prostředí `WIRE_TABLE_LEAN_ROWS`:
+
+```php
+'defaults' => [
+    'lean_rows' => true,
+],
+```
+
+#### API štíhlých řádků
+
+```php
+// Řádky nesou svá volání jako data (výchozí: wire-table.defaults.lean_rows)
+->leanRows(bool $condition = true): static
+
+// Jestli je to zapnuté
+->usesLeanRows(): bool
+```
+
 ### Cachování dotazů
 
 Cachovat výsledky dotazu na nakonfigurovaný TTL:

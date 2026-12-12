@@ -108,6 +108,9 @@ const helpers = `
     }
     drop.forEach((n) => n.remove());
     for (const el of [root, ...root.querySelectorAll('*')]) {
+      // A lean row's seal is per mount by design: the fresh page is another
+      // mount and draws its own. Only its presence is compared.
+      if (el.hasAttribute('data-wire-seal')) el.setAttribute('data-wire-seal', 'seal');
       if (el.hasAttribute('class')) el.setAttribute('class', el.getAttribute('class').trim().split(/\\s+/).join(' '));
       if (live) {
         ['x-ignore', 'x-cloak', 'style'].forEach((a) => el.removeAttribute(a));

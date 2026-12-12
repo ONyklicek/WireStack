@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace NyonCode\WireTable\Concerns;
 
+use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -45,6 +46,40 @@ use Symfony\Component\HttpFoundation\Response;
  */
 trait InteractsWithTableActions
 {
+    /**
+     * A lean table answers a row call from the browser only for a row it drew.
+     *
+     * Livewire's `call` hook, so it sees what the browser asked for and nothing
+     * an action's own code calls on the server. A lean row's button carries its
+     * call as data, sealed per mount; this is the second fence behind the seal:
+     * even a forged call that got past it reaches only the records on the page
+     * the visitor is looking at, and each of those is still authorised per
+     * record as before. Classic tables are untouched.
+     *
+     * @param  array<int|string, mixed>  $params
+     */
+    #[ServerOnly]
+    public function callInteractsWithTableActions(string $methodName, array $params, Closure $returnEarly): void
+    {
+        if ($methodName !== 'openActionModal' && $methodName !== 'executeTableAction') {
+            return;
+        }
+
+        if (! $this->getTable()->usesLeanRows()) {
+            return;
+        }
+
+        $key = $params[0] ?? $params['recordKey'] ?? null;
+        $key = is_scalar($key) ? (string) $key : '';
+        // A sub-row belongs to the page its parent is on; the child itself is
+        // looked up under that parent, as it always was.
+        $key = SubRowKey::decode($key)[0] ?? $key;
+
+        if (! in_array($key, $this->getPageRecordKeys(), true)) {
+            $returnEarly();
+        }
+    }
+
     protected function actionFrameCount(): int
     {
         $frames = $this->tableState->get('modal.actions', []);

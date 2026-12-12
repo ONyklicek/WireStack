@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace NyonCode\WireTable\Support;
 
 use NyonCode\WireCore\Actions\ActionGroup;
+use NyonCode\WireCore\Actions\Contracts\ResolvesActionClick;
 use NyonCode\WireTable\Actions\HeaderActionClickResolver;
-use NyonCode\WireTable\Actions\TableActionClickResolver;
 use NyonCode\WireTable\Table;
 
 /**
@@ -70,7 +70,7 @@ final class ActionRenderPlan
         public readonly bool $collapseHeader,
         public readonly ?ActionGroup $mobileHeaderGroup,
         public readonly ?HeaderActionClickResolver $headerClick,
-        public readonly TableActionClickResolver $click,
+        public readonly ResolvesActionClick $click,
         public readonly string $position,
         public readonly string $alignment,
         public readonly string $alignmentClass,
@@ -107,7 +107,7 @@ final class ActionRenderPlan
             collapseHeader: $collapseHeader,
             mobileHeaderGroup: $collapseHeader ? $table->getMobileHeaderActionGroup() : null,
             headerClick: $collapseHeader ? new HeaderActionClickResolver : null,
-            click: new TableActionClickResolver,
+            click: $table->getRowActionClick(),
             position: $table->getActionsPosition(),
             alignment: $table->getActionsAlignment(),
             alignmentClass: $table->getActionsAlignmentClass(),

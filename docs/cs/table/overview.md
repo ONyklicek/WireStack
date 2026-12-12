@@ -888,6 +888,11 @@ $table->lazy()
 // mezisoučet jeho skupiny — místo překreslení celé tabulky
 ->rowPartials(bool $condition = true)
 ->usesRowPartials(): bool
+
+// Řádky nesou svá volání jako data, takže start Livewire přestane růst
+// s druhou mocninou řádků — viz Pokročilé → Štíhlé řádky
+->leanRows(bool $condition = true)                     // [tl! focus]
+->usesLeanRows(): bool
 ```
 
 ```php

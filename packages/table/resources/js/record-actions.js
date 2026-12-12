@@ -44,6 +44,7 @@ const INTERACTIVE = [
 import { createAutoScroller } from '../../../core/resources/js/support/autoscroll'
 import { rowAtY } from '../../../core/resources/js/support/rows'
 import { toTsv } from './fill/clipboard'
+import { registerLeanRowCalls } from './lean/row-calls'
 
 // Module-level handle to the single open context-menu panel, so opening one (or
 // right-clicking another row) always closes any other first.
@@ -1199,6 +1200,9 @@ const registerWireRecordActions = () => {
 
     window.Alpine.data('wireRecordActions', wireRecordActions)
 }
+
+// A document listener: installed when the script runs (lean/row-calls.js).
+registerLeanRowCalls()
 
 if (window.Alpine) {
     // Alpine already started (e.g. the script loaded after a Livewire navigation).

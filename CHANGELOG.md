@@ -4,7 +4,31 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **`Table::leanRows()`: rows that Livewire does not have to walk when it starts.** Livewire looks up the
+  component of every element with a `wire:` attribute, walking back over the element's earlier siblings at
+  every level — so a button in row 400 walks over the 399 rows before it, and start-up grows with the square
+  of the rows. With `leanRows()` a row's action buttons, action-group items, context and touch menu items and
+  record link carry what the call is about — the action, the row, whether it opens a modal — and the
+  table's listener makes the same call, from the same element, aimed at the same island. It picks the
+  method from a fixed pair and acts only on elements carrying the table's seal, a keyed hash of the
+  visitor's session and the component's id (new with every mount), so HTML that copies those attributes into a cell does nothing. Behind the seal, the server answers a lean
+  table's row call from the browser only for a record on the page it shows. The row keeps
+  its `wire:key` and partial anchor. On a 500-row, 40-column page with a dozen actions a row, Livewire's
+  start-up went from 6.7 s to about 4 s, and blocking time from 7.8 s to 5.4–6.7 s. An action with a loading indicator or `debounce()` keeps its
+  `wire:click`. Off by default because the markup changes; `wire-table.defaults.lean_rows` or
+  `WIRE_TABLE_LEAN_ROWS` turns it on for every table.
+
 ### Changed
+
+- **A row action's link and an action group compile once per table, not once per row.** An action whose
+  `url()` names the record (`/orders/{id}`) made every row a shape of its own, so its button — or its menu
+  item — was rendered from Blade once per row; an action group rendered its trigger and panel once per row
+  too. The url is now spliced into the compiled markup like the click, and the group's shell is compiled
+  once with its items spliced in. The page is byte for byte what it was. On a 500-row page with a link
+  button, a menu link and a group per row, a render went from 4,371 Blade views to 1,377 and from 2.7 s to
+  2.3 s on the server.
 
 - **With `rowPartials()` on, ticking a row on a table with totals answers with the footer.** On a table with
   summaries the browser sends each selection change to the server, because the footer's scope toggle grows a

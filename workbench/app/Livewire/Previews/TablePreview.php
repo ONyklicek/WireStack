@@ -280,6 +280,10 @@ class TablePreview extends Component
             return $this->scopedAnswersTable($table);
         }
 
+        if (in_array($this->variant, ['lean-rows', 'lean-rows-classic'], true)) {
+            return $this->leanRowsTable($table)->leanRows($this->variant === 'lean-rows');
+        }
+
         if ($this->variant === 'select-cells') {
             return $this->selectCellsTable($table);
         }
@@ -1415,6 +1419,63 @@ class TablePreview extends Component
             ->paginated()
             ->perPage(10)
             ->perPageOptions([10, 40]);
+    }
+
+    /**
+     * Lean rows, and the same table without them (`lean-rows-classic`), so a
+     * driver can do the same thing on both and compare what went to the server
+     * and what the page became. Every way a row reaches its host is here: a
+     * plain action, one with a modal, a link that navigates, an action group
+     * holding all three and a disabled item, a context menu and a double click.
+     */
+    private function leanRowsTable(Table $table): Table
+    {
+        return $table
+            ->model(GridLine::class)
+            ->gestures()
+            ->rowPartials()
+            ->selectable()
+            ->striped()
+            ->columns([
+                TextColumn::make('id')->label('#')->sortable(),
+                TextColumn::make('name')->label('Name')->searchable(),
+                TextColumn::make('amount')->label('Amount')->sortable()->summarizeSum('Total'),
+                TextColumn::make('status')->label('Status'),
+                // HTML content that copies what a lean row's buttons carry, with a
+                // guessed seal: the driver clicks it and expects nothing.
+                TextColumn::make('note')->label('Note')->html()->state(fn (GridLine $record) => '<span data-testid="forged-call" data-wire-action="bump" data-wire-record="'.$record->getKey().'" data-wire-seal="00000000000000000000">note</span>'),
+            ])
+            ->actions([
+                Action::make('open')->label('Open')->icon('outline:eye')->iconButton()
+                    ->url(fn (GridLine $record) => '/previews/table-lean-rows?opened='.$record->getKey()),
+                Action::make('bump')->label('Add 10')->icon('plus')
+                    ->action(fn (GridLine $record) => $record->increment('amount', 10)),
+                Action::make('rename')->label('Rename')->icon('outline:pencil')
+                    ->form(fn () => [TextInput::make('name')->label('Name')->required()])
+                    ->action(fn (GridLine $record, array $data) => $record->update(['name' => $data['name']])),
+                ActionGroup::make([
+                    Action::make('halve')->label('Halve')->icon('outline:scissors')
+                        ->action(fn (GridLine $record) => $record->update(['amount' => intdiv((int) $record->amount, 2)])),
+                    Action::make('note')->label('Note')->icon('outline:chat-bubble-left')
+                        ->form(fn () => [TextInput::make('status')->label('Status')->required()])
+                        ->action(fn (GridLine $record, array $data) => $record->update(['status' => $data['status']])),
+                    Action::make('locked')->label('Locked')->icon('outline:lock-closed')->disabled(),
+                    Action::make('visit')->label('Visit')->icon('outline:link')
+                        ->url(fn (GridLine $record) => '/previews/table-lean-rows?visited='.$record->getKey()),
+                ]),
+            ])
+            ->recordActions([
+                RecordAction::make('rename')->onDoubleClick()->onContextMenu(),
+                RecordAction::make('bump')->onContextMenu(),
+                RecordAction::make('open')->onContextMenu(),
+            ])
+            ->bulkActions([
+                BulkAction::make('approve')->label('Approve')->icon('outline:check')
+                    ->action(fn ($records) => GridLine::query()->whereKey($records->modelKeys())->update(['approved' => true])),
+            ])
+            ->defaultSort('id', 'asc')
+            ->paginated()
+            ->perPage(10);
     }
 
     /**

@@ -90,6 +90,10 @@ function diShapes(): array
         'url new tab' => fn () => Action::make('open')->label('Open')->url('/x', true),
         'url not navigated' => fn () => Action::make('open')->label('Open')->url('/x')->navigate(false),
         'url elsewhere' => fn () => Action::make('open')->label('Open')->url('https://example.test/x'),
+        'closure url, one row elsewhere' => fn () => Action::make('open')->label('Open')
+            ->url(fn ($r) => $r->getKey() === 2 ? 'https://example.test/'.$r->getKey() : '/r/'.$r->getKey()),
+        'closure url, some rows none' => fn () => Action::make('open')->label('Open')
+            ->url(fn ($r) => $r->getKey() === 2 ? null : '/r/'.$r->getKey()),
         'disabled' => fn () => Action::make('edit')->label('Edit')->disabled(),
         'closure disabled' => fn () => Action::make('edit')->label('Edit')->disabled(fn ($r) => $r->getKey() === 2),
         'confirmation' => fn () => Action::make('del')->label('Delete')->requiresConfirmation(),
@@ -188,4 +192,15 @@ it('binds a shortcut that runs once, and a row item only for its own row', funct
         ->and($row)->toContain('isContentEditable')
         ->and($bare)->toContain('$event.ctrlKey || $event.metaKey')
         ->and($bare)->not->toContain('isContentEditable');
+});
+
+it('compiles a per-record url once, and gives each row its own', function () {
+    $count = diRenderCost(Action::make('open')->label('Open')->url(fn ($r) => '/r/'.$r->getKey()), 20);
+
+    $action = Action::make('open')->label('Open')->url(fn ($r) => '/r/'.$r->getKey());
+
+    // One shape for twenty links: the url is a slot, not part of the shape.
+    expect($count)->toBe(1)
+        ->and($action->renderForDropdown(diRecord(3)))->toContain('href="/r/3"')
+        ->and($action->renderForDropdown(diRecord(4)))->toContain('href="/r/4"');
 });
