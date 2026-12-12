@@ -41,7 +41,11 @@ browser underlining a field full of product codes.
 
 **`minLength()` / `maxLength()` do two things at once.** They emit the HTML
 attributes *and* add the `min` / `max` validation rules, so the limit is enforced
-on the server as well as hinted in the browser. They are also checked at build
+on the server as well as hinted in the browser — a request that bypasses the
+browser cannot store a longer note. Either one also takes a Closure, resolved
+against the live state when the field is validated; a bound you wrote in
+`rules()` yourself wins over the derived one (see
+[Field Limits Are Rules](../validation.md#field-limits-are-rules)). Literal values are also checked at build
 time: a negative length, or a `minLength` above the `maxLength`, throws
 `FormConfigurationException` when the form is composed rather than failing quietly
 at validation.
@@ -143,8 +147,8 @@ body cannot be shorter than 50 and grows as it is written.
 ->cols(?int $cols)                    // the HTML cols attribute; w-full usually wins — prefer columnSpan()
 ->autosize(bool $condition = true)    // grow and shrink with the content — default false
 ->spellcheck(?bool $condition = true) // true|false forces it; null (default) leaves it to the browser
-->minLength(?int $length)             // HTML attribute AND the `min` validation rule
-->maxLength(?int $length)             // HTML attribute AND the `max` validation rule
+->minLength(int|Closure|null $length) // HTML attribute AND the `min` validation rule; fn (callable $get): ?int
+->maxLength(int|Closure|null $length) // HTML attribute AND the `max` validation rule; fn (callable $get): ?int
 ->getRows(): int
 ->getCols(): ?int
 ->isAutosize(): bool

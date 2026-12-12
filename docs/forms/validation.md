@@ -37,10 +37,9 @@ Select::make('role')
 
 `->email()`, `->numeric()`, `->integer()`, `->url()` and `->tel()` are *type*
 presets: they set the HTML input type and inputmode, which picks the phone
-keyboard and lets the browser offer its own hint. `->maxLength()` and
-`->minLength()` render the `maxlength` / `minlength` attributes. None of them
-adds a Laravel rule, and none of them survives a request that did not come from
-your form — the server has to be told separately what it will accept:
+keyboard and lets the browser offer its own hint. None of them adds a Laravel
+rule, and none of them survives a request that did not come from your form — the
+server has to be told separately what it will accept:
 
 | Method | What it actually does | The rule to add |
 |--------|-----------------------|-----------------|
@@ -49,11 +48,11 @@ your form — the server has to be told separately what it will accept:
 | `->integer()` | `type=number`, `inputmode=numeric`, `step=1` | `->rules(['integer'])` |
 | `->url()` | `type=url` | `->rules(['url'])` |
 | `->tel()` | `type=tel` | `->rules(['regex:…'])`, or use [PhoneInput](fields/phone-input.md) |
-| `->maxLength(255)` | `maxlength="255"` | `->rules(['max:255'])` |
-| `->minLength(3)` | `minlength="3"` | `->rules(['min:3'])` |
 
 The helpers that *are* rules are `->required()` (and `->requiredWith()`), which
-prepends `required`, and [`->unique()`](#unique-values). Some fields also carry
+prepends `required`, [`->unique()`](#unique-values), and the field limits below
+— [`->maxLength()`, `->minLength()`, `->minValue()`, `->maxValue()`](#field-limits-are-rules).
+Some fields also carry
 **implicit** rules they add on their own, because their state cannot be checked
 any other way: [`MoneyInput`](fields/money-input.md) validates the amount behind
 its formatted text, [`PhoneInput`](fields/phone-input.md) the number behind its
@@ -65,6 +64,88 @@ over its own option keys (unless you declared one yourself).
 > type=number>` submits `''` when it is emptied, and `TextInput` turns that into
 > `null` on the way to the record rather than writing an empty string to a
 > numeric column. See [Empty Values](fields/text-input.md#empty-values).
+
+### Field Limits Are Rules
+
+A limit set on a field is enforced twice: as the HTML attribute the browser
+honours while the user types, and as a Laravel rule the server checks on every
+request — a crafted Livewire update, a script, a browser with the attribute
+removed. The rule is derived when validation runs, after your own `rules()` and
+the field's implicit rules, so it sees what you declared:
+
+| Method | In the browser | On the server |
+|--------|----------------|---------------|
+| `->maxLength(255)` | `maxlength="255"` | `max:255` |
+| `->minLength(3)` | `minlength="3"` | `min:3`, plus `nullable` on an optional field |
+| `->minValue(0)` on a number input | `min="0"` | `numeric`, `min:0`, plus `nullable` on an optional field |
+| `->maxValue(100)` on a number input | `max="100"` | `numeric`, `max:100`, plus `nullable` on an optional field |
+
+```php
+TextInput::make('title')->maxLength(255);                 // max:255
+Textarea::make('note')->minLength(20)->maxLength(500);    // nullable, min:20, max:500
+TextInput::make('quantity')->integer()->minValue(1)->maxValue(99); // nullable, numeric, min:1, max:99
+```
+
+**What you wrote wins.** A bound already in `rules()` — `max:`, `min:`,
+`size:` or `between:` — is not derived a second time, so
+`->rules(['max:10'])->maxLength(20)` is validated against 10 while the browser
+still stops typing at 20. The same goes for `numeric`, `integer` and `decimal`:
+if you declared one, `numeric` is not added again.
+
+**A limit can depend on other fields.** `maxLength()` and `minLength()` take a
+Closure as well as an int, resolved against the live state each time the field
+is validated or rendered:
+
+```php
+TextInput::make('code')
+    ->maxLength(fn (callable $get): int => $get('kind') === 'short' ? 8 : 32);
+```
+
+**Length is always a count of characters.** Laravel's own `max:` changes meaning
+with the rest of the rule set — next to `numeric` it caps the *value*, so
+`max:5` would refuse every five-digit postal code. On a field that carries
+`numeric`, `integer` or `decimal` the length is therefore checked by a separate
+rule that counts characters whatever else is declared. Its message is Laravel's
+`validation.min.string` / `validation.max.string`, and your own `min` / `max`
+entry in `validationMessages()` replaces it. No `string` rule is added: a text
+input bound to an integer column holds an int, and `max:4` counts its digits.
+
+**A rich editor counts the text, not the markup.** `RichEditor` and
+`TiptapEditor` store HTML (or Tiptap JSON), which is longer than what the reader
+sees. Their limit counts the visible text — tags stripped, entities decoded, or
+the `text` of every JSON node — which is what the editor's counter shows, so the
+server never refuses what the counter allowed. Size the database column for the
+stored markup, not for the limit. `MarkdownEditor` and `CodeEditor` store plain
+text and count it as `Textarea` does.
+
+**A range only on a number input.** `minValue()` / `maxValue()` become rules on
+a `numeric()`, `integer()` or `type('range')` input, and only when the bound is
+a number: on a `type('date')` input the same methods take date strings, which
+`min:` cannot compare, so they stay browser hints. `MoneyInput` keeps its own
+amount rule, which already carries the bounds.
+
+**What stays in the browser.** `step()` is a stepper increment, not a rule — a
+`multiple_of` derived from it would be wrong whenever the minimum is not itself
+a multiple of the step; add `multiple_of` yourself when the value must land on
+the grid. A `mask()` is a typing aid, and `dynamicMask()` is a JavaScript
+expression the server cannot run; validate the shape with `regex:`. An
+[`OtpInput`](fields/otp-input.md)'s `length()` is structural: write
+`digits:6` (see that page).
+
+#### Upgrading: Limits Now Refuse Data
+
+Before this change `maxLength()`, `minLength()` and the editors' `maxLength()`
+reached only the HTML attribute, and `minValue()` / `maxValue()` on a number
+input only `min` / `max`. Data the browser would have stopped, but a request
+could still send, was saved. It is refused now, with a validation error on the
+field. Two cases to check when upgrading:
+
+- **Records that already exceed a limit.** Editing such a record and saving
+  without shortening the value now fails validation. Raise the limit to what the
+  column holds, or shorten the stored values first.
+- **A rule you added by hand to make up for the gap.** `->rules(['max:255'])`
+  next to `->maxLength(255)` keeps working — the declared rule wins and nothing
+  is duplicated — and can be dropped.
 
 ### Unique Values
 

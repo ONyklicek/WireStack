@@ -37,8 +37,7 @@ Select::make('role')
 
 `->email()`, `->numeric()`, `->integer()`, `->url()` a `->tel()` jsou *typové*
 presety: nastaví HTML input typ a inputmode, což vybere klávesnici na telefonu a
-nechá prohlížeč nabídnout vlastní nápovědu. `->maxLength()` a `->minLength()`
-vykreslí atributy `maxlength` / `minlength`. Žádný z nich nepřidává Laravel
+nechá prohlížeč nabídnout vlastní nápovědu. Žádný z nich nepřidává Laravel
 pravidlo a žádný nepřežije request, který nepřišel z vašeho formuláře — serveru
 se musí zvlášť říct, co přijme:
 
@@ -49,11 +48,11 @@ se musí zvlášť říct, co přijme:
 | `->integer()` | `type=number`, `inputmode=numeric`, `step=1` | `->rules(['integer'])` |
 | `->url()` | `type=url` | `->rules(['url'])` |
 | `->tel()` | `type=tel` | `->rules(['regex:…'])`, nebo použijte [PhoneInput](fields/phone-input.md) |
-| `->maxLength(255)` | `maxlength="255"` | `->rules(['max:255'])` |
-| `->minLength(3)` | `minlength="3"` | `->rules(['min:3'])` |
 
 Helpery, které pravidlem *jsou*: `->required()` (a `->requiredWith()`), který
-předřadí `required`, a [`->unique()`](#unikatni-hodnoty). Některá pole navíc nesou
+předřadí `required`, [`->unique()`](#unikatni-hodnoty) a limity pole popsané níže
+— [`->maxLength()`, `->minLength()`, `->minValue()`, `->maxValue()`](#limity-pole-jsou-pravidla).
+Některá pole navíc nesou
 **implicitní** pravidla, která si přidají sama, protože jejich stav jinak
 zkontrolovat nejde: [`MoneyInput`](fields/money-input.md) validuje částku za
 formátovaným textem, [`PhoneInput`](fields/phone-input.md) číslo za předvolbou,
@@ -65,6 +64,88 @@ s `options()` z enumu nebo pevného pole omezení `in:` nad vlastními klíči v
 > type=number>` po vymazání odešle `''` a `TextInput` z toho cestou k záznamu
 > udělá `null`, místo aby do číselného sloupce zapsal prázdný řetězec. Viz
 > [Prázdné hodnoty](fields/text-input.md#prazdne-hodnoty).
+
+### Limity pole jsou pravidla
+
+Limit nastavený na poli platí dvakrát: jako HTML atribut, který respektuje
+prohlížeč, zatímco uživatel píše, a jako Laravel pravidlo, které server
+kontroluje u každého requestu — podvrženého Livewire updatu, skriptu, prohlížeče
+s odebraným atributem. Pravidlo se odvodí při běhu validace, až po vašich
+`rules()` a implicitních pravidlech pole, takže vidí, co jste deklarovali:
+
+| Metoda | V prohlížeči | Na serveru |
+|--------|--------------|------------|
+| `->maxLength(255)` | `maxlength="255"` | `max:255` |
+| `->minLength(3)` | `minlength="3"` | `min:3`, u nepovinného pole navíc `nullable` |
+| `->minValue(0)` na číselném inputu | `min="0"` | `numeric`, `min:0`, u nepovinného pole navíc `nullable` |
+| `->maxValue(100)` na číselném inputu | `max="100"` | `numeric`, `max:100`, u nepovinného pole navíc `nullable` |
+
+```php
+TextInput::make('title')->maxLength(255);                 // max:255
+Textarea::make('note')->minLength(20)->maxLength(500);    // nullable, min:20, max:500
+TextInput::make('quantity')->integer()->minValue(1)->maxValue(99); // nullable, numeric, min:1, max:99
+```
+
+**Vyhrává to, co jste napsali.** Mez, která už v `rules()` je — `max:`, `min:`,
+`size:` nebo `between:` — se podruhé neodvozuje, takže
+`->rules(['max:10'])->maxLength(20)` se validuje proti 10, zatímco prohlížeč
+psaní zastaví až na 20. Totéž platí pro `numeric`, `integer` a `decimal`: když
+jste jedno z nich deklarovali, `numeric` se znovu nepřidá.
+
+**Limit může záviset na jiných polích.** `maxLength()` a `minLength()` berou
+kromě intu i Closure, vyhodnocenou proti živému stavu pokaždé, když se pole
+validuje nebo vykresluje:
+
+```php
+TextInput::make('code')
+    ->maxLength(fn (callable $get): int => $get('kind') === 'short' ? 8 : 32);
+```
+
+**Délka je vždy počet znaků.** Laravelovské `max:` mění význam podle zbytku
+pravidel — vedle `numeric` omezuje *hodnotu*, takže `max:5` by odmítlo každé
+pětimístné PSČ. Na poli s `numeric`, `integer` nebo `decimal` proto délku
+kontroluje samostatné pravidlo, které počítá znaky bez ohledu na ostatní
+deklarace. Jeho zpráva je laravelovská `validation.min.string` /
+`validation.max.string` a vaše vlastní položka `min` / `max` ve
+`validationMessages()` ji nahradí. Pravidlo `string` se nepřidává: textový input
+navázaný na celočíselný sloupec drží int a `max:4` počítá jeho číslice.
+
+**Rich editor počítá text, ne značky.** `RichEditor` a `TiptapEditor` ukládají
+HTML (nebo Tiptap JSON), které je delší než to, co čtenář vidí. Jejich limit
+počítá viditelný text — bez tagů, s dekódovanými entitami, nebo `text` všech
+JSON uzlů — tedy to, co ukazuje počítadlo editoru, takže server nikdy neodmítne,
+co počítadlo pustilo. Databázový sloupec dimenzujte na uložené značky, ne na
+limit. `MarkdownEditor` a `CodeEditor` ukládají prostý text a počítají ho stejně
+jako `Textarea`.
+
+**Rozsah jen na číselném inputu.** `minValue()` / `maxValue()` se stanou
+pravidly na inputu `numeric()`, `integer()` nebo `type('range')`, a jen když je
+mez číslo: na inputu `type('date')` berou tytéž metody řetězce s datem, které
+`min:` porovnat neumí, takže zůstávají nápovědou prohlížeče. `MoneyInput` si
+ponechává vlastní pravidlo pro částku, které meze už nese.
+
+**Co zůstává v prohlížeči.** `step()` je krok stepperu, ne pravidlo —
+`multiple_of` odvozené z něj by bylo špatně, kdykoli minimum samo není násobkem
+kroku; když hodnota musí padnout do mřížky, přidejte `multiple_of` sami. `mask()`
+je pomůcka pro psaní a `dynamicMask()` je JavaScriptový výraz, který server
+spustit neumí; tvar validujte přes `regex:`. `length()` u
+[`OtpInput`](fields/otp-input.md) je strukturální: napište `digits:6` (viz ta
+stránka).
+
+#### Upgrade: limity nyní data odmítají
+
+Před touto změnou se `maxLength()`, `minLength()` a `maxLength()` editorů
+dostaly jen do HTML atributu a `minValue()` / `maxValue()` na číselném inputu
+jen do `min` / `max`. Data, která by zastavil prohlížeč, ale request je přesto
+mohl poslat, se uložila. Teď se odmítnou s validační chybou na poli. Při
+upgradu zkontrolujte dva případy:
+
+- **Záznamy, které limit už překračují.** Editace takového záznamu a uložení bez
+  zkrácení hodnoty teď validací neprojde. Zvyšte limit na to, co sloupec drží,
+  nebo uložené hodnoty nejdřív zkraťte.
+- **Pravidlo, které jste kvůli mezeře přidali ručně.** `->rules(['max:255'])`
+  vedle `->maxLength(255)` funguje dál — deklarované pravidlo vyhrává a nic se
+  nezdvojí — a můžete ho smazat.
 
 ### Unikátní hodnoty
 

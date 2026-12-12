@@ -13,6 +13,25 @@ All notable changes to the Wire ecosystem will be documented in this file.
   working, and clients on the 2026-07-28 protocol revision are served too. The monorepo's development
   `laravel/boost` moves to `^2.9`, the first line that accepts `laravel/mcp` 1.x.
 
+### Fixed
+
+- **A field's length and range limits hold on the server, not only in the browser.** `maxLength()` and
+  `minLength()` rendered `maxlength` / `minlength` and added no rule, although their docblocks said they
+  did, so a request the browser did not build saved text of any length: a `Textarea` capped at 500 stored
+  900 characters, a `TextInput` capped at 255 stored 400, in a page form and in an action modal alike. They
+  now add `max:` / `min:` (with `nullable` on an optional field, so an empty one is not "too short"),
+  through the one owner `HasCharacterLimits`, and every field using it gets them: `TextInput`, `Textarea`,
+  and — moved onto the same concern — `MarkdownEditor`, `CodeEditor`, `RichEditor` and `TiptapEditor`, which
+  gain `minLength()`. The rich editors count the visible text, as their counter does, not the stored HTML or
+  Tiptap JSON. Next to a `numeric` / `integer` / `decimal` rule, where Laravel's `max:` would cap the value,
+  the length is checked by a rule that counts characters (`Validation\Rules\CharacterLength`). On a
+  `numeric()` / `integer()` input, `minValue()` / `maxValue()` add `numeric` with `min:` / `max:`
+  (`MoneyInput` keeps its amount rule). A bound already written in `rules()` wins and is not added twice.
+  `maxLength()` / `minLength()` also take a Closure, resolved when the field is validated. The rules reach
+  fields inside a Repeater row and a Builder block too. **Upgrade note:** data that used to save may now be
+  refused — an edit of a record that already exceeds a limit fails validation until the value is shortened
+  or the limit raised. See *Field Limits Are Rules* in the forms validation docs.
+
 ## [2.11.13]
 
 ### Changed

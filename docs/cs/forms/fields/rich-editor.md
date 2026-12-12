@@ -75,6 +75,11 @@ RichEditor::make('summary')
     ->maxLength(500)
 ```
 
+Limit je pravidlo na serveru (`minLength()` stejně nastaví spodní mez). Počítá
+text, který vidí čtenář — bez tagů, s dekódovanými entitami — ne uložené HTML,
+takže sloupec dimenzujte na značky. Viz
+[Limity pole jsou pravidla](../validation.md#limity-pole-jsou-pravidla).
+
 ## Lokalizace
 
 Tooltipy toolbaru i prompt pro odkaz pocházejí ze sdílené slovní zásoby editorů
@@ -98,7 +103,8 @@ php artisan vendor:publish --tag=wire-forms::translations
 | `toolbarButtons(array)` | array | Nahradit toolbar touto sadou tlačítek |
 | `disableToolbarButtons(array)` | array | Odstranit konkrétní tlačítka z toolbaru |
 | `disableAllToolbarButtons()` | — | Nezobrazovat toolbar (prostý rich text) |
-| `maxLength(int\|null)` | int | Limit znaků |
+| `maxLength(int\|Closure\|null)` | int | Nejvíc znaků viditelného textu, vynuceno na serveru |
+| `minLength(int\|Closure\|null)` | int | Nejméně znaků viditelného textu, vynuceno na serveru |
 | `disabled(bool\|Closure)` | bool | Znepřístupnit editor |
 | `readOnly(bool\|Closure)` | bool | Read-only režim |
 | `required()` | — | Označit jako povinné |

@@ -65,7 +65,8 @@ Plné zvýrazňování syntaxe vyžaduje integraci externí knihovny (např. Cod
 | `language(string)` | string | Jazykový popisek zobrazený v hlavičce (výchozí `'plaintext'`) |
 | `minHeight(int)` | int | Minimální výška editoru v pixelech (výchozí `200`) |
 | `withLineNumbers(bool)` | bool | Zobrazit sloupec s čísly řádků (výchozí `true`) |
-| `maxLength(int\|null)` | int | Maximální počet znaků |
+| `maxLength(int\|Closure\|null)` | int | Maximální počet znaků, vynucený na serveru |
+| `minLength(int\|Closure\|null)` | int | Minimální počet znaků, vynucený na serveru |
 | `placeholder(string\|Closure)` | string | Placeholder textarey |
 | `disabled(bool\|Closure)` | bool | Znepřístupnit editor |
 | `readOnly(bool\|Closure)` | bool | Read-only režim |

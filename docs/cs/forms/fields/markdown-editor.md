@@ -50,6 +50,10 @@ MarkdownEditor::make('bio')
     ->maxLength(500)   // zobrazí počítadlo a vynutí limit
 ```
 
+Limit platí i na serveru a počítá zdrojový Markdown, jak byl napsán;
+`minLength()` stejně nastaví spodní mez. Viz
+[Limity pole jsou pravidla](../validation.md#limity-pole-jsou-pravidla).
+
 ## Toolbarové zkratky
 
 Toolbar poskytuje klávesnicí přístupná tlačítka pro:
@@ -93,7 +97,8 @@ php artisan vendor:publish --tag=wire-forms::translations
 | `withPreview(bool)` | bool | Zobrazit záložky Write/Preview (výchozí `true`) |
 | `livePreview(bool)` | bool | Editor a náhled vedle sebe |
 | `minHeight(int)` | int | Minimální výška v pixelech (výchozí `200`) |
-| `maxLength(int\|null)` | int | Maximální počet znaků |
+| `maxLength(int\|Closure\|null)` | int | Maximální počet znaků, vynucený na serveru |
+| `minLength(int\|Closure\|null)` | int | Minimální počet znaků, vynucený na serveru |
 | `placeholder(string\|Closure)` | string | Placeholder textarey |
 | `disabled(bool\|Closure)` | bool | Znepřístupnit editor |
 | `readOnly(bool\|Closure)` | bool | Read-only režim |

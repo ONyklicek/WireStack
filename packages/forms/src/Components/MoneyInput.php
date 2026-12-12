@@ -244,6 +244,18 @@ class MoneyInput extends TextInput implements DehydratesState, HydratesState, Pr
         return $this->isRequired() ? [$rule] : ['nullable', $rule];
     }
 
+    /**
+     * None: {@see MoneyAmount} already carries the bounds, and `numeric` would
+     * refuse the grouping this field writes — even on a `numeric()` input.
+     *
+     * @param  array<int, mixed>  $declaredRules
+     * @return array<int, mixed>
+     */
+    protected function numericRangeRules(array $declaredRules): array
+    {
+        return [];
+    }
+
     /** A bound the rule can compare against, or null when it is not a number. */
     private function numericBound(int|float|string|null $value): ?float
     {

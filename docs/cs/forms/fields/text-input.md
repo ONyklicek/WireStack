@@ -60,6 +60,13 @@ TextInput::make('code')
     ->autocomplete('off')
 ```
 
+Každý limit se vynucuje na serveru stejně jako v prohlížeči: `minLength()` /
+`maxLength()` přidají `min:` / `max:` a na inputu `numeric()` nebo `integer()`
+přidají `minValue()` / `maxValue()` pravidlo `numeric` s `min:` / `max:`.
+`step()` a maska zůstávají v prohlížeči. Délky berou i Closure,
+`fn (callable $get): ?int`. Přednost a podrobnosti popisuje
+[Limity pole jsou pravidla](../validation.md#limity-pole-jsou-pravidla).
+
 ### Dynamická maska
 
 Vzor, který se mění spolu s hodnotou, se zapisuje jako Alpine výraz, který

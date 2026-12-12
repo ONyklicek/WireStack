@@ -6,10 +6,11 @@ namespace NyonCode\WireForms\Components;
 
 use NyonCode\WireCore\Foundation\Concerns\HasExtraInputAttributes;
 use NyonCode\WireForms\Concerns\HasCharacterLimits;
+use NyonCode\WireForms\Contracts\ProvidesConstraintValidationRules;
 use NyonCode\WireForms\Exceptions\FormConfigurationException;
 use NyonCode\WireForms\Support\FieldBounds;
 
-class Textarea extends Field
+class Textarea extends Field implements ProvidesConstraintValidationRules
 {
     use HasCharacterLimits;
     use HasExtraInputAttributes;

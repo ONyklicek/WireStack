@@ -50,6 +50,10 @@ MarkdownEditor::make('bio')
     ->maxLength(500)   // shows a counter and enforces the limit
 ```
 
+The limit holds on the server too, counting the Markdown source as typed; a
+`minLength()` sets a floor the same way. See
+[Field Limits Are Rules](../validation.md#field-limits-are-rules).
+
 ## Toolbar Shortcuts
 
 The toolbar provides keyboard-accessible buttons for:
@@ -93,7 +97,8 @@ php artisan vendor:publish --tag=wire-forms::translations
 | `withPreview(bool)` | bool | Show Write/Preview tabs (default `true`) |
 | `livePreview(bool)` | bool | Side-by-side editor and preview |
 | `minHeight(int)` | int | Minimum height in pixels (default `200`) |
-| `maxLength(int\|null)` | int | Maximum character count |
+| `maxLength(int\|Closure\|null)` | int | Maximum character count, enforced on the server |
+| `minLength(int\|Closure\|null)` | int | Minimum character count, enforced on the server |
 | `placeholder(string\|Closure)` | string | Textarea placeholder |
 | `disabled(bool\|Closure)` | bool | Disable the editor |
 | `readOnly(bool\|Closure)` | bool | Read-only mode |
