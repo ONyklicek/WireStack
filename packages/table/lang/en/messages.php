@@ -136,6 +136,8 @@ return [
     'import_result' => 'Imported :imported row(s), :failed failed.',
 
     'bulk_too_many' => 'Selection of :count records is over the :max limit for one action. Narrow the filter or raise bulkMaxRecords().',
+    'bulk_records_skipped' => '{1} :count selected record was left out: you may not do this to it.|[2,*] :count selected records were left out: you may not do this to them.',
+    'bulk_no_records_allowed' => 'None of the selected records can be changed this way.',
 
     // Selection
     'select_all' => 'Select all',

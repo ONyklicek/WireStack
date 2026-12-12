@@ -98,7 +98,9 @@ it('asks the Gate once per column, however many rows', function () {
         // A handful for the header, the plan and the first cell — not one per cell.
         ->and($this->asked['see-name'])->toBeLessThan(6)
         ->and($this->asked['see-secret'])->toBeLessThan(6)
-        ->and($this->asked['edit-note'])->toBe(1);
+        // editPermission() is asked of the Gate with the record (a policy may
+        // answer per row), so it is asked per row, not once per user.
+        ->and($this->asked['edit-note'])->toBeLessThanOrEqual(2 * 6);
 });
 
 it('still answers for each user on their own', function () {
