@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
+use NyonCode\WireCore\Foundation\Support\EvaluatesClosures;
 use NyonCode\WireForms\Concerns\HasCharacterLimits;
 
 class HasCharacterLimitsHost
 {
+    use EvaluatesClosures;
     use HasCharacterLimits;
 }
 

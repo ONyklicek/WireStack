@@ -5,12 +5,18 @@ declare(strict_types=1);
 use Laravel\Mcp\Facades\Mcp;
 use NyonCode\WireBoost\Console\McpCommand;
 use NyonCode\WireBoost\Install\AgentRegistry;
+use NyonCode\WireBoost\Install\ProjectRootResolver;
 use NyonCode\WireBoost\WireBoostServiceProvider;
 
 beforeEach(function () {
     $this->base = sys_get_temp_dir().'/wire-boost-cmd-'.uniqid();
     mkdir($this->base, 0755, true);
     app()->setBasePath($this->base);
+
+    // Started from the application itself. The suite runs from the monorepo
+    // root, which holds a testbench.yaml: left to getcwd(), every install below
+    // would write into the repository instead of the temporary application.
+    app()->instance(ProjectRootResolver::class, new ProjectRootResolver($this->base, $this->base));
 });
 
 afterEach(function () {
@@ -27,6 +33,64 @@ it('configures a selected agent', function () {
 
     expect(file_get_contents($this->base.'/CLAUDE.md'))->toContain('WireStack');
 });
+
+it('writes into an application\'s base path and says so', function () {
+    $this->artisan('wire-boost:install', ['--agent' => ['claude']])
+        ->expectsOutputToContain('Writing to ['.realpath($this->base).']')
+        ->assertSuccessful();
+
+    expect(json_decode((string) file_get_contents($this->base.'/.mcp.json'), true)['mcpServers']['wire-boost'])
+        ->toBe(['command' => 'php', 'args' => ['artisan', 'wire-boost:mcp']]);
+});
+
+it('writes into the package it was started in under testbench', function () {
+    $package = $this->base.'/package';
+    mkdir($package);
+    touch($package.'/testbench.yaml');
+    mkdir($package.'/.ai/guidelines', 0755, true);
+    file_put_contents($package.'/.ai/guidelines/house-rules.md', '# House rules of the package');
+
+    app()->instance(ProjectRootResolver::class, new ProjectRootResolver($package, $this->base));
+
+    $this->artisan('wire-boost:install', ['--agent' => ['claude']])
+        ->expectsOutputToContain('a package under Testbench')
+        ->assertSuccessful();
+
+    expect(is_file($package.'/CLAUDE.md'))->toBeTrue()
+        ->and(file_get_contents($package.'/CLAUDE.md'))->toContain('# House rules of the package')
+        ->and(is_file($package.'/.claude/skills/wire-table-development/SKILL.md'))->toBeTrue()
+        ->and(is_file($this->base.'/CLAUDE.md'))->toBeFalse()
+        ->and(json_decode((string) file_get_contents($package.'/.mcp.json'), true)['mcpServers']['wire-boost'])
+        ->toBe(['command' => 'php', 'args' => ['vendor/bin/testbench', 'wire-boost:mcp']]);
+
+    $this->artisan('wire-boost:update')
+        ->expectsOutputToContain('Refreshed Claude Code')
+        ->assertSuccessful();
+});
+
+it('writes where --path points', function () {
+    mkdir($this->base.'/elsewhere');
+
+    $this->artisan('wire-boost:install', ['--agent' => ['claude'], '--path' => 'elsewhere'])
+        ->expectsOutputToContain('as --path asked')
+        ->assertSuccessful();
+
+    $this->artisan('wire-boost:update', ['--path' => $this->base.'/elsewhere'])
+        ->expectsOutputToContain('Refreshed Claude Code')
+        ->assertSuccessful();
+
+    expect(is_file($this->base.'/elsewhere/CLAUDE.md'))->toBeTrue()
+        ->and(is_file($this->base.'/elsewhere/.mcp.json'))->toBeTrue()
+        ->and(is_file($this->base.'/CLAUDE.md'))->toBeFalse();
+});
+
+it('refuses a --path that is not a directory', function (string $command) {
+    $this->artisan($command, ['--agent' => ['claude'], '--path' => 'missing'])
+        ->expectsOutputToContain('[missing] is not a directory')
+        ->assertFailed();
+
+    expect(is_dir($this->base.'/missing'))->toBeFalse();
+})->with(['wire-boost:install', 'wire-boost:update']);
 
 it('warns about an unknown agent', function () {
     $this->artisan('wire-boost:install', ['--agent' => ['bogus']])

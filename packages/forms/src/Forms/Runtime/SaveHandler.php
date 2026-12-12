@@ -6,8 +6,6 @@ namespace NyonCode\WireForms\Forms\Runtime;
 
 use Closure;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-use Illuminate\Database\Eloquent\Relations\HasOneOrMany;
 use Illuminate\Support\Facades\DB;
 use NyonCode\WireCore\Core\Hydration\CastResolver;
 use NyonCode\WireCore\Core\Hydration\Dehydrator;
@@ -22,7 +20,6 @@ use NyonCode\WireCore\Foundation\Enums\Hook;
 use NyonCode\WireForms\Components\Field;
 use NyonCode\WireForms\Components\FileUpload;
 use NyonCode\WireForms\Components\MorphToSelect;
-use NyonCode\WireForms\Components\Repeater;
 use NyonCode\WireForms\Contracts\SavesAfterRecord;
 use NyonCode\WireForms\Exceptions\FormConfigurationException;
 use NyonCode\WireForms\Forms\Config\FormConfig;
@@ -45,11 +42,22 @@ final class SaveHandler
      */
     private array $unwritable = [];
 
+    private readonly RelationshipSaveHandler $relationships;
+
+    /**
+     * The key of every relationship row this save wrote, per repeater
+     * ({@see RelationshipSaveHandler::save()}).
+     *
+     * @var array<string, array{keyName: string, keys: array<int|string, mixed>}>
+     */
+    private array $writtenRows = [];
+
     public function __construct(
         private readonly FormConfig $config,
         private readonly FormRuntime $runtime,
     ) {
         $this->dehydrator = new StateDehydrator;
+        $this->relationships = new RelationshipSaveHandler;
     }
 
     public function save(): mixed
@@ -67,6 +75,12 @@ final class SaveHandler
         // hidden field's value is nobody's, a disabled or read-only one keeps
         // the record's (or, for a new record, its own default).
         $data = $this->withoutUnwritableState($data);
+        $data = $this->dehydrator->withoutUnwritableRows(
+            $data,
+            $this->config->schema,
+            fn (array $components): array => $this->runtime->getDefaultStateFor($components),
+            $this->runtime->getStateManager()->getState(),
+        );
 
         // 1c. A morph select's two columns are validated under their own keys,
         // so they come back in the validated data — for a field the user could
@@ -95,10 +109,21 @@ final class SaveHandler
         } catch (Throwable $e) {
             $this->settleStoredUploads(discard: true);
 
+            if ($e instanceof StaleModelException) {
+                $this->notifyConflict();
+            }
+
             throw $e;
         }
 
         $this->settleStoredUploads(discard: false);
+
+        // 7b. The form stays on the record it saved (an edit page does): what it
+        // now holds is what was just written, so that is what the next save is
+        // compared with — not what the form was opened with.
+        if ($record instanceof Model && $this->config->model instanceof Model) {
+            $this->rebaseline($record);
+        }
 
         // 8. Plugin hook: form.saved (observation)
         $manager = HookDispatch::manager(Hook::FormSaved);
@@ -183,8 +208,13 @@ final class SaveHandler
                 // column not present in the form.
                 $data = $this->restoreRelationshipRepeaterKeys($record, $data);
 
-                $relationHandler = new RelationshipSaveHandler;
-                $relationHandler->save($record, $this->writable($this->collectRelationshipRepeaterFields($this->config->schema)), $data);
+                $this->writtenRows = $this->relationships->save(
+                    $record,
+                    $this->writable($this->relationships->relationshipRepeaters($this->config->schema)),
+                    $data,
+                    RelationshipBaseline::of($this->runtime->getStateManager()->getState()),
+                    lockRows: $this->config->optimisticLockColumn !== null,
+                );
             }
 
             // 6b. Fields that persist themselves against the saved record.
@@ -420,25 +450,6 @@ final class SaveHandler
     }
 
     /**
-     * @param  array<int, mixed>  $schema
-     * @return array<int, Repeater>
-     */
-    private function collectRelationshipRepeaterFields(array $schema): array
-    {
-        $fields = [];
-
-        foreach ($schema as $component) {
-            if ($component instanceof Repeater && $component->getRelationship() !== null) {
-                $fields[] = $component;
-            } elseif ($component instanceof LayoutComponent) {
-                $fields = array_merge($fields, $this->collectRelationshipRepeaterFields($component->getSchema()));
-            }
-        }
-
-        return $fields;
-    }
-
-    /**
      * Re-attach each relationship-repeater item's primary key from raw state. The
      * key is not a schema field, so validate() drops it; RelationshipSaveHandler
      * needs it to update an existing child in place instead of recreating it.
@@ -450,19 +461,11 @@ final class SaveHandler
     {
         $rawState = $this->runtime->getStateManager()->getState();
 
-        foreach ($this->collectRelationshipRepeaterFields($this->config->schema) as $repeater) {
+        foreach ($this->relationships->relationshipRepeaters($this->config->schema) as $repeater) {
             $name = $repeater->getName();
-            $relationName = $repeater->getRelationship();
+            $relation = RelationshipBaseline::relation($record, $repeater);
 
-            if ($relationName === null || ! method_exists($record, $relationName)) {
-                continue;
-            }
-            if (! isset($data[$name]) || ! is_array($data[$name])) {
-                continue;
-            }
-
-            $relation = $record->{$relationName}();
-            if (! $relation instanceof HasOneOrMany && ! $relation instanceof BelongsToMany) {
+            if ($relation === null || ! isset($data[$name]) || ! is_array($data[$name])) {
                 continue;
             }
 
@@ -475,8 +478,10 @@ final class SaveHandler
                     continue;
                 }
 
+                // Put back as sent — a value that is no key included, so the
+                // write refuses the row rather than create it as new.
                 $rawKey = data_get($rawItems, "{$index}.{$keyName}");
-                if ($rawKey !== null && $rawKey !== '') {
+                if (RelationshipBaseline::rowKey($rawKey) !== null) {
                     $data[$name][$index][$keyName] = $rawKey;
                 }
             }
@@ -587,9 +592,33 @@ final class SaveHandler
             return;
         }
 
-        $this->notifyConflict();
-
         throw new StaleModelException($model, $column);
+    }
+
+    /**
+     * Make what this save wrote the form's new starting point: each row it
+     * created gets its key in the form's state, and the relationship and lock
+     * baselines are taken again.
+     *
+     * Without the key a created row is new again on the next save — created a
+     * second time, and the first copy removed as a row the user dropped. Without
+     * the lock baseline the next save compares with the version from before this
+     * one, and reports this user's own save as someone else's.
+     */
+    private function rebaseline(Model $record): void
+    {
+        $state = $this->runtime->getStateManager();
+
+        foreach ($this->writtenRows as $name => $written) {
+            foreach ($written['keys'] as $index => $key) {
+                if (data_get($state->getState(), "{$name}.{$index}") !== null) {
+                    $state->set("{$name}.{$index}.{$written['keyName']}", $key);
+                }
+            }
+        }
+
+        $this->runtime->captureRelationshipBaseline($record);
+        $this->runtime->refreshOptimisticLockBaseline($record);
     }
 
     private function notifyConflict(): void

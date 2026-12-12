@@ -15,6 +15,7 @@ use Spatie\Permission\PermissionRegistrar;
 use Workbench\App\Models\Document;
 use Workbench\App\Models\GestureRow;
 use Workbench\App\Models\Invoice;
+use Workbench\App\Models\MenuItem;
 use Workbench\App\Models\Project;
 use Workbench\App\Models\Task;
 use Workbench\App\Models\Team;
@@ -180,6 +181,16 @@ class DatabaseSeeder extends Seeder
             Document::query()->create($document)->delete();
         }
 
+        // A site menu, three levels deep, for the tree preview. Deterministic:
+        // verify-sortable-tree addresses the items by title.
+        $this->seedMenu([
+            'Home' => '/',
+            'Products' => ['Software' => ['Analytics' => null, 'Reporting' => null], 'Hardware' => null],
+            'Company' => ['About us' => null, 'Careers' => null, 'Press' => null],
+            'Blog' => '/blog',
+            'Contact' => '/contact',
+        ]);
+
         // The module packages' own demo rows. Called from here rather than run
         // by hand, which is how it was: the browser drivers assert against this
         // data, so a seeder nothing invokes is a driver that passes on whatever
@@ -187,6 +198,27 @@ class DatabaseSeeder extends Seeder
         $this->call(ModuleDemoSeeder::class);
 
         $this->seedCompanies($amelia, $mason, $sofia, $ethan);
+    }
+
+    /**
+     * @param  array<string, string|array<string, mixed>|null>  $items  title => url, or title => children
+     */
+    private function seedMenu(array $items, ?int $parent = null): void
+    {
+        $position = 0;
+
+        foreach ($items as $title => $value) {
+            $item = MenuItem::query()->create([
+                'title' => $title,
+                'url' => is_string($value) ? $value : null,
+                'parent_id' => $parent,
+                'position' => ++$position,
+            ]);
+
+            if (is_array($value)) {
+                $this->seedMenu($value, $item->getKey());
+            }
+        }
     }
 
     /**

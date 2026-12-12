@@ -79,6 +79,14 @@ jobs:
         run: |
           composer require "illuminate/support:${{ matrix.laravel }}" "illuminate/database:${{ matrix.laravel }}" --no-interaction --no-update
 
+      # Every Pint release Composer will still install (1.32.2 and later; the
+      # earlier ones carry a security advisory and are blocked) needs PHP 8.3.
+      # Pint only formats code, and the lint job runs it on 8.3, so the 8.2 leg
+      # goes without it rather than failing to resolve.
+      - name: Drop Pint on PHP 8.2
+        if: matrix.php == '8.2'
+        run: composer remove --dev laravel/pint --no-interaction --no-update
+
       - name: Install dependencies
         run: composer update --prefer-dist --no-interaction --no-progress
 

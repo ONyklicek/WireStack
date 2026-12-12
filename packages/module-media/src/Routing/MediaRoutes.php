@@ -6,6 +6,7 @@ namespace NyonCode\WireModuleMedia\Routing;
 
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Route as RouteFacade;
+use NyonCode\WireCore\Foundation\Routing\Contracts\GuardsRoutes;
 use NyonCode\WireCore\Foundation\Routing\Contracts\ProvidesRoutes;
 use NyonCode\WireCore\Foundation\Setup\RoutesFile;
 use NyonCode\WireModuleMedia\Http\Controllers\MediaController;
@@ -25,7 +26,7 @@ use NyonCode\WireModuleMedia\Http\Controllers\MediaController;
  * the group is placed — the library then has no URL for a file on a private
  * disk, exactly as before.
  */
-final class MediaRoutes implements ProvidesRoutes
+final class MediaRoutes implements GuardsRoutes, ProvidesRoutes
 {
     public const SHOW = 'wire-media.show';
 
@@ -43,8 +44,25 @@ final class MediaRoutes implements ProvidesRoutes
     {
         return [
             'prefix' => (string) config('wire-module-media.route.prefix', 'wire-media'),
-            'middleware' => (array) config('wire-module-media.route.middleware', ['web', 'auth']),
+            'middleware' => $this->middleware(),
         ];
+    }
+
+    /**
+     * What `wire-module-media.route.middleware` guards a file with, without the
+     * `web` stack — so `Route::wire('media')` streams a private file to nobody
+     * the module would not, wherever it is placed. Setting the key to `['web']`
+     * is how an application serves its files to anyone with the link.
+     */
+    public function requiredMiddleware(): array
+    {
+        return array_values(array_diff($this->middleware(), ['web']));
+    }
+
+    /** @return list<string> */
+    private function middleware(): array
+    {
+        return array_values(array_filter((array) config('wire-module-media.route.middleware', ['web', 'auth']), is_string(...)));
     }
 
     public function fixesNames(): bool

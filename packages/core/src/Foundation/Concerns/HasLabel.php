@@ -6,12 +6,15 @@ namespace NyonCode\WireCore\Foundation\Concerns;
 
 use Closure;
 use NyonCode\WireCore\Foundation\Support\NameLabel;
+use NyonCode\WireCore\Foundation\Support\ReadPass;
 
 /**
  * Provides a label property with auto-generation from name.
  */
 trait HasLabel
 {
+    use InteractsWithReadPass;
+
     protected string|Closure|null $label = null;
 
     protected bool $labelHidden = false;
@@ -20,6 +23,7 @@ trait HasLabel
     public function label(string|Closure|null $label): static
     {
         $this->label = $label;
+        $this->forgetForReadPass('label');
 
         return $this;
     }
@@ -58,13 +62,32 @@ trait HasLabel
      */
     public function hasVisibleLabel(): bool
     {
-        return ! $this->labelHidden && $this->getLabel() !== null && $this->getLabel() !== '';
+        if ($this->labelHidden) {
+            return false;
+        }
+
+        $label = $this->getLabel();
+
+        return $label !== null && $label !== '';
     }
 
+    /**
+     * The label, given or humanised from the name.
+     *
+     * A field asks for it several times while it draws — the `<label>`, the
+     * accessible name, the sheet title — so within one {@see ReadPass} it is
+     * worked out once. A closure label is still read with the state of that
+     * pass; outside a pass every call reads it afresh.
+     */
     public function getLabel(): ?string
     {
-        $label = $this->evaluate($this->label);
+        if (is_string($this->label)) {
+            return $this->label;
+        }
 
-        return $label ?? NameLabel::for($this->getName());
+        return $this->rememberForReadPass(
+            'label',
+            fn (): string => $this->evaluate($this->label) ?? NameLabel::for($this->getName()),
+        );
     }
 }

@@ -12,11 +12,13 @@ use NyonCode\WireCore\Foundation\Contracts\DehydratesState;
 use NyonCode\WireCore\Foundation\Support\EnumResolver;
 use NyonCode\WireForms\Concerns\CanSubmitNatively;
 use NyonCode\WireForms\Concerns\HasCharacterLimits;
+use NyonCode\WireForms\Contracts\ProvidesConstraintValidationRules;
 use NyonCode\WireForms\Contracts\SupportsNativeSubmit;
 use NyonCode\WireForms\Exceptions\FormConfigurationException;
+use NyonCode\WireForms\Support\ConstraintRules;
 use NyonCode\WireForms\Support\FieldBounds;
 
-class TextInput extends Field implements DehydratesState, SupportsNativeSubmit
+class TextInput extends Field implements DehydratesState, ProvidesConstraintValidationRules, SupportsNativeSubmit
 {
     use CanBeNullable;
     use CanSubmitNatively;
@@ -313,6 +315,41 @@ class TextInput extends Field implements DehydratesState, SupportsNativeSubmit
     public function isRevealable(): bool
     {
         return $this->isRevealable;
+    }
+
+    // ─── Validation ────────────────────────────────────────────────
+
+    /**
+     * The length rules every text field has, plus — on a number input — the
+     * range from `minValue()` / `maxValue()`.
+     *
+     * The range comes first: it adds `numeric`, which is what tells the length
+     * rules that Laravel's own `max:` would now compare the value.
+     *
+     * @param  array<int, mixed>  $declaredRules
+     * @return array<int, mixed>
+     */
+    public function constraintValidationRules(array $declaredRules): array
+    {
+        $range = $this->numericRangeRules($declaredRules);
+
+        return [...$range, ...$this->characterLimitRules([...$declaredRules, ...$range])];
+    }
+
+    /**
+     * `numeric` and the value bounds, on a `number` or `range` input only: on
+     * any other type a bound may be a date or a time, which `min:` cannot compare.
+     *
+     * @param  array<int, mixed>  $declaredRules
+     * @return array<int, mixed>
+     */
+    protected function numericRangeRules(array $declaredRules): array
+    {
+        if (! in_array($this->inputType, ['number', 'range'], true)) {
+            return [];
+        }
+
+        return ConstraintRules::numericRange($this->getMinValue(), $this->getMaxValue(), $declaredRules, $this->isRequired());
     }
 
     // ─── Save path ─────────────────────────────────────────────────
