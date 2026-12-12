@@ -130,7 +130,8 @@ it('keeps the trail inside the zone the page was opened in', function () {
     // every request after the first — right once, wrong forever, and rendering
     // perfectly throughout. The zone is read on mount and carried in the
     // snapshot, which is what this drives through a real request.
-    Route::name('business.')->middleware('web')->prefix('business')
+    // Without the panel's `auth`, said out loud: this is about the trail, not the guard.
+    Route::name('business.')->middleware('web')->withoutMiddleware('auth')->prefix('business')
         ->group(fn () => Route::wireResources(only: ['bc-invoices']));
 
     $html = $this->get('/business/bc-invoices/1')->getContent();
