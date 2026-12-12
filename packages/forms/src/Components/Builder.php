@@ -133,15 +133,42 @@ class Builder extends Repeater
     }
 
     /**
-     * The wildcard rules, not per-row ones: a row's fields depend on its block,
-     * and {@see getItemValidationRules()} already merges every block's into one
-     * set keyed under `data`.
+     * Not per-row rules built from one schema: a row's fields depend on its
+     * block. The rows still pass the key check {@see RepeaterRowRules::template()}
+     * makes, then get {@see getTemplateValidationRules()}.
      *
-     * @return array<string, array<int, mixed>>
+     * @return array<string, mixed>
      */
     public function getRowValidationRules(bool $shown = true): array
     {
         return app(RepeaterRowRules::class)->template($this, $shown);
+    }
+
+    /**
+     * One rule per item at `<path>.*`, resolved against the item it checks
+     * ({@see getNestedValidationRules()}), so each item is held to the block its
+     * type names. `$shown` false: the same keys, each only `nullable`.
+     *
+     * @return array<string, mixed>
+     */
+    public function getTemplateValidationRules(bool $shown = true): array
+    {
+        $path = $this->getStatePath();
+
+        if (! $shown) {
+            return ["{$path}.*" => Rule::forEach(fn (mixed $item): array => array_map(
+                fn (): array => ['nullable'],
+                $this->getItemValidationRulesFor($item),
+            ))];
+        }
+
+        $rules = [];
+
+        foreach ($this->getNestedValidationRules() as $suffix => $nestedRules) {
+            $rules["{$path}.{$suffix}"] = $nestedRules;
+        }
+
+        return $rules;
     }
 
     /**
