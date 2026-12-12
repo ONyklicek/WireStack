@@ -71,6 +71,10 @@ app(Tours::class)->register(
   under `wire-core.hooks.strict` (default `app.debug`). To switch a plugin's listeners off at runtime keep the
   `HookRegistration` `hook()` returns and `->remove()` it, or call `forgetHooksOf($pluginId)` — never a flag
   checked inside every listener.
+- A hook that only decorates (a render position, a badge) can isolate its listeners —
+  `PluginManager::isolate('name')` where it is dispatched, or `wire-core.hooks.isolate` — so a listener that
+  throws is reported and skipped instead of failing the page (not while `wire-core.hooks.strict` is on). Never
+  isolate one that scopes, saves or authorizes. `wire-core.hooks.slow_listener_ms` logs slow listeners.
 - A tour step names an element hook (`data-wire`), never a CSS selector; a step whose element is hidden,
   or whose `on()` page this person may not open, is skipped. Change `->since()` to show a tour again,
   never the id. Phones get a docked panel; a tour left halfway reopens at the step reached.

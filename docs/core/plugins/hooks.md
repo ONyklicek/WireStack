@@ -116,7 +116,7 @@ Array hooks receive the current payload array.
 |-----------------|--------|
 | `array` | Replaces the payload for the next callback |
 | `null` or another non-array value | Keeps the current payload unchanged |
-| exception | Bubbles up to the caller |
+| exception | Bubbles up to the caller — unless the hook isolates its listeners, see [When A Listener Throws](#when-a-listener-throws) |
 
 ### Hook Priority
 
@@ -421,6 +421,75 @@ app(PluginManager::class)->listeners(Hook::FormSaving);
 
 // RenderHook
 RenderHook::add(string $name, Closure $render, int $priority = 0, ?string $for = null, ?string $owner = null): HookRegistration
+```
+
+## When A Listener Throws
+
+By default an exception a listener throws reaches the code that dispatched the hook, exactly as it always has: a broken listener on `form.saving` fails the save. A hook can instead **isolate** its listeners — the failure is reported, that one listener is stepped over, and the page still renders.
+
+### How It Works
+
+- **The policy belongs to the hook, not to the listener.** Whether a failure may be stepped over depends on what the dispatch is for, and only the code that dispatches the hook knows that. `HookErrorPolicy::Propagate` is the default for every hook, the shipped ones included; `HookErrorPolicy::Isolate` is declared by the dispatching code with `$manager->isolate('name')`, or by the application in `wire-core.hooks.isolate`. Either source is enough, and neither can switch a hook the other isolated back.
+- **An isolated failure counts as a listener that had no say.** Its result is dropped, and the dispatch carries on with the payload it had before the failing listener ran. That is exact for an array, which a listener gets a copy of. An object is shared, though — a typed payload, or a query inside an array — so whatever the listener did to it before throwing stays done. On a render hook the position renders everything except that callback's markup.
+- **Rendering counts as part of the listener.** A render callback that returns a view whose template throws is isolated like a callback that throws itself, which is how a badge usually breaks.
+- **One report, with context.** The exception goes to Laravel's exception handler as a `HookListenerException` naming the hook, the listener (`Closure@file:line` or `Class::method`) and its owner — the same spelling [`listeners()`](#listing-what-is-registered) uses — with the original as `previous`. Its `context()` puts the three into the log entry as fields.
+- **Strict mode turns isolation off.** While `wire-core.hooks.strict` is on — and its default `null` follows `app.debug` — the original exception is rethrown unreported, so a developer sees the real trace instead of a log line. Isolation is for production, where the alternative is an error page.
+- **An exception that is an answer is never stepped over.** `ValidationException`, `AuthorizationException`, `AuthenticationException`, `HttpResponseException` and anything `abort()` throws reach the caller under every policy: a listener throws them to refuse something, and stepping over a refusal would let through exactly what it refused.
+- **With no exception handler to report to,** outside a booted application, the exception is rethrown. A failure nobody is told about is worse than one that surfaces.
+
+### Isolating A Hook
+
+The code that dispatches a hook declares the policy, at boot, next to where it documents the hook:
+
+```php
+use Illuminate\Support\ServiceProvider;
+use NyonCode\WireCore\Core\Plugin\PluginManager;
+
+final class StorefrontServiceProvider extends ServiceProvider
+{
+    public function boot(PluginManager $manager): void
+    {
+        // A badge that fails must not take the product page down with it.
+        $manager->isolate('storefront.product.badges'); // [tl! focus]
+    }
+}
+```
+
+An application isolates hooks it does not dispatch — a render position of the admin shell, a hook of an installed package — in config:
+
+```php
+// config/wire-core.php
+'hooks' => [
+    'isolate' => ['admin.topbar.end', 'panels.page.header.end'],
+],
+```
+
+**Do not isolate a hook that scopes, saves or authorizes.** A tenancy listener on `search.querying` that throws and is stepped over leaves the query **unscoped** — the one failure that is worse than an error page. That is why every shipped `Hook` case propagates, and why the policy is opt-in rather than a default.
+
+### Slow Listeners
+
+Set `wire-core.hooks.slow_listener_ms` and every listener slower than that many milliseconds logs a warning naming the hook, the listener, its owner and how long it took — every dispatcher, an isolated failure included:
+
+```php
+'hooks' => [
+    'slow_listener_ms' => env('WIRE_HOOKS_SLOW_LISTENER_MS'), // e.g. 50; 0 logs every listener
+],
+```
+
+Left `null`, nothing is measured. That costs one null check per listener call. The threshold is read once, the first time the manager needs it, which under Octane means once per worker. No duration is kept on the manager: it lives as long as the worker, and a per-listener timing there would be one request's number reported to the next. The log line is the measurement.
+
+### Error Policy API
+
+```php
+// PluginManager
+->isolate(Hook|string ...$names): void                // declare hooks whose listeners are isolated [tl! focus:start]
+->errorPolicy(Hook|string $name): HookErrorPolicy     // Isolate if declared or configured, else Propagate [tl! focus:end]
+
+// HookErrorPolicy — 'propagate' (default) | 'isolate'
+
+// HookListenerException — the report; never thrown
+//   readonly $hook, $listener, $owner; getPrevious() is the original
+->context(): array                                    // ['hook' => …, 'listener' => …, 'owner' => …]
 ```
 
 ## Related

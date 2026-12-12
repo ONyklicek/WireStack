@@ -307,6 +307,7 @@ it('lists every hook something listens to, with whose listener it is', function 
         ->assertSee('invoices')
         ->assertSee('"priority":-100')
         ->assertSee('Closure@')
+        ->assertSee('"errorPolicies":{"form.saving":"propagate","table.composing":"propagate"}')
         // the names a listener could be registered on, for an application with none
         ->assertSee('widget.configuring');
 });
@@ -314,12 +315,14 @@ it('lists every hook something listens to, with whose listener it is', function 
 it('describes the listeners of one hook in the order a dispatch runs them', function () {
     $manager = new PluginManager;
     app()->instance(PluginManager::class, $manager);
+    $manager->isolate('orders.exporting');
     $manager->hook('orders.exporting', fn (object $payload) => null, priority: 100, owner: 'wt-audit');
     $manager->hook('orders.exporting', fn (object $payload) => null, priority: -100, owner: 'wt-tenancy');
 
     $response = WireBoostServer::tool(DescribeHooks::class, ['hook' => 'orders.exporting'])->assertOk();
 
-    $response->assertSee('"owner":"wt-tenancy"')
+    $response->assertSee('"errorPolicy":"isolate"')
+        ->assertSee('"owner":"wt-tenancy"')
         ->assertSee('"owner":"wt-audit"')
         ->assertDontSee('widget.configuring');
 });

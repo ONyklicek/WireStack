@@ -53,6 +53,7 @@ si konfiguraci nastavují ručně.
 | `WIRE_TOURS_GUEST_DRIVER` | `session` | Totéž pro hosta |
 | `WIRE_TOURS_POSTPONE` | `3` | Kolikrát smí být welcome blok průvodce odbyt „Odložit“, než se ptát přestane |
 | `WIRE_HOOKS_STRICT` | `null` (řídí se `APP_DEBUG`) | Typovaný hook listener se špatnou návratovou hodnotou vyhodí výjimku (`true`) nebo se zaloguje (`false`) |
+| `WIRE_HOOKS_SLOW_LISTENER_MS` | `null` (vypnuto) | Zaloguje varování pro každý hook listener pomalejší než tolik milisekund |
 | `WIRE_AUTH_CODE_LOGIN` | `false` | Přihlášení kódem z e-mailu, bez hesla |
 | `WIRE_AUTH_CODE_SECOND_FACTOR` | `false` | Kód e-mailem po správném heslu |
 | `WIRE_AUTH_CODE_VERIFY_EMAIL` | `false` | Potvrzení adresy kódem |
@@ -275,9 +276,13 @@ Pluginy implementující `HasConfiguration` mohou také číst sloučené volby 
 
 `hooks.strict` rozhoduje, co udělá typovaný hook listener, který vrátí něco jiného než svůj payload nebo `null`: `true` vyhodí `HookContractException` se jménem listeneru, `false` zaloguje varování a výchozí `null` se řídí `app.debug`. Viz [Hooky](../core/plugins/hooks.md#kdyz-callback-vrati-neco-jineho).
 
+`hooks.isolate` vyjmenuje hooky, jejichž listenery se izolují: ten, který vyhodí výjimku, se nahlásí a přeskočí, místo aby shodil stránku — kromě doby, kdy je zapnutý `hooks.strict`. Každý nevyjmenovaný hook propaguje. `hooks.slow_listener_ms` zaloguje každý listener pomalejší než tolik milisekund; `null` neměří nic. Viz [Když listener vyhodí výjimku](../core/plugins/hooks.md#kdyz-listener-vyhodi-vyjimku).
+
 ```php
 'hooks' => [
     'strict' => env('WIRE_HOOKS_STRICT'),
+    'isolate' => [],                                                // např. ['admin.topbar.end']
+    'slow_listener_ms' => env('WIRE_HOOKS_SLOW_LISTENER_MS'),
 ],
 ```
 

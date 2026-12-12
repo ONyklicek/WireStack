@@ -116,7 +116,7 @@ Array hooky dostanou aktuální payload pole.
 |-----------------|--------|
 | `array` | Nahradí payload pro další callback |
 | `null` nebo jiná ne-array hodnota | Ponechá aktuální payload beze změny |
-| výjimka | Probublá k volajícímu |
+| výjimka | Probublá k volajícímu — pokud hook své listenery neizoluje, viz [Když listener vyhodí výjimku](#kdyz-listener-vyhodi-vyjimku) |
 
 ### Priorita hooku
 
@@ -420,6 +420,75 @@ app(PluginManager::class)->listeners(Hook::FormSaving);
 
 // RenderHook
 RenderHook::add(string $name, Closure $render, int $priority = 0, ?string $for = null, ?string $owner = null): HookRegistration
+```
+
+## Když listener vyhodí výjimku
+
+Ve výchozím stavu výjimka, kterou listener vyhodí, dojde ke kódu, který hook dispatchoval, přesně jako vždycky: rozbitý listener na `form.saving` shodí uložení. Hook může své listenery místo toho **izolovat** — selhání se nahlásí, ten jeden listener se přeskočí a stránka se přesto vykreslí.
+
+### Jak to funguje
+
+- **Politika patří hooku, ne listeneru.** Jestli jde selhání přeskočit, záleží na tom, k čemu dispatch slouží, a to ví jen kód, který hook dispatchuje. `HookErrorPolicy::Propagate` je výchozí pro každý hook, dodávané nevyjímaje; `HookErrorPolicy::Isolate` deklaruje dispatchující kód přes `$manager->isolate('name')`, nebo aplikace v `wire-core.hooks.isolate`. Stačí kterýkoli z obou zdrojů a ani jeden nemůže hook, který druhý izoloval, přepnout zpět.
+- **Izolované selhání se počítá jako listener, který neměl co říct.** Jeho výsledek se zahodí a dispatch pokračuje s payloadem, jaký měl, než selhávající listener běžel. U pole to platí přesně, listener dostává jeho kopii. Objekt je ale sdílený — typovaný payload nebo query uvnitř pole — takže co s ním listener před vyhozením udělal, zůstane. U render hooku se pozice vykreslí celá kromě markupu toho callbacku.
+- **Vykreslení je součástí listeneru.** Render callback, který vrátí view, jehož šablona vyhodí výjimku, se izoluje stejně jako callback, který ji vyhodí sám — a tak se badge rozbíjí nejčastěji.
+- **Jedno hlášení, s kontextem.** Výjimka jde do exception handleru Laravelu jako `HookListenerException` se jménem hooku, listeneru (`Closure@soubor:řádek` nebo `Třída::metoda`) a jeho vlastníka — stejným zápisem, jaký používá [`listeners()`](#vypis-toho-co-je-registrovane) — a s původní výjimkou jako `previous`. Její `context()` dá ty tři údaje do záznamu v logu jako pole.
+- **Strict režim izolaci vypíná.** Dokud je zapnutý `wire-core.hooks.strict` — a jeho výchozí `null` se řídí `app.debug` — původní výjimka se znovu vyhodí bez hlášení, takže vývojář vidí skutečný trace místo řádku v logu. Izolace je pro produkci, kde by alternativou byla chybová stránka.
+- **Výjimka, která je odpovědí, se nikdy nepřeskočí.** `ValidationException`, `AuthorizationException`, `AuthenticationException`, `HttpResponseException` a cokoli, co vyhodí `abort()`, dojde k volajícímu při jakékoli politice: listener je vyhazuje, aby něco odmítl, a přeskočit odmítnutí by pustilo přesně to, co odmítl.
+- **Bez exception handleru, kterému by šlo hlásit,** mimo nabootovanou aplikaci, se výjimka vyhodí znovu. Selhání, o kterém se nikdo nedozví, je horší než takové, které vyplave.
+
+### Izolace hooku
+
+Politiku deklaruje kód, který hook dispatchuje, při bootu, vedle místa, kde hook dokumentuje:
+
+```php
+use Illuminate\Support\ServiceProvider;
+use NyonCode\WireCore\Core\Plugin\PluginManager;
+
+final class StorefrontServiceProvider extends ServiceProvider
+{
+    public function boot(PluginManager $manager): void
+    {
+        // Badge, který selže, nesmí s sebou shodit stránku produktu.
+        $manager->isolate('storefront.product.badges'); // [tl! focus]
+    }
+}
+```
+
+Aplikace izoluje hooky, které sama nedispatchuje — render pozici admin shellu, hook nainstalovaného balíčku — v konfiguraci:
+
+```php
+// config/wire-core.php
+'hooks' => [
+    'isolate' => ['admin.topbar.end', 'panels.page.header.end'],
+],
+```
+
+**Neizolujte hook, který zužuje, ukládá nebo autorizuje.** Tenancy listener na `search.querying`, který vyhodí výjimku a přeskočí se, nechá query **nezúžené** — jediné selhání horší než chybová stránka. Proto každý dodávaný case `Hook` propaguje a proto je politika opt-in, ne výchozí.
+
+### Pomalé listenery
+
+Nastavte `wire-core.hooks.slow_listener_ms` a každý listener pomalejší než tolik milisekund zaloguje varování se jménem hooku, listeneru, jeho vlastníka a s dobou běhu — v každém dispatcheru, izolované selhání nevyjímaje:
+
+```php
+'hooks' => [
+    'slow_listener_ms' => env('WIRE_HOOKS_SLOW_LISTENER_MS'), // např. 50; 0 zaloguje každý listener
+],
+```
+
+Při `null` se nic neměří. Stojí to jednu kontrolu na null na každé volání listeneru. Práh se čte jednou, když ho manager poprvé potřebuje, což pod Octane znamená jednou za worker. Manager si žádnou dobu neuchovává: žije stejně dlouho jako worker a měření per listener by tam bylo číslo jednoho requestu nahlášené dalšímu. Měřením je řádek v logu.
+
+### API politiky chyb
+
+```php
+// PluginManager
+->isolate(Hook|string ...$names): void                // deklaruje hooky, jejichž listenery se izolují [tl! focus:start]
+->errorPolicy(Hook|string $name): HookErrorPolicy     // Isolate, pokud je deklarovaný nebo nakonfigurovaný, jinak Propagate [tl! focus:end]
+
+// HookErrorPolicy — 'propagate' (výchozí) | 'isolate'
+
+// HookListenerException — hlášení; nikdy se nevyhazuje
+//   readonly $hook, $listener, $owner; getPrevious() je původní výjimka
+->context(): array                                    // ['hook' => …, 'listener' => …, 'owner' => …]
 ```
 
 ## Související
