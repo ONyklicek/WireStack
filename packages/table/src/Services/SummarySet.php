@@ -46,11 +46,13 @@ final class SummarySet
      * @param  Collection<int, Model>  $records
      * @param  Builder<Model>|null  $query
      * @param  array<int, string>|null  $scopes
+     * @param  array<string, array<int, mixed>>|null  $batched  The query-scope batch, when the caller
+     *                                                          already read it (see ResultSetStats).
      * @return array<string, array<int, mixed>>
      */
-    public function build(array $columns, Collection $records, ?Builder $query = null, ?array $scopes = null): array
+    public function build(array $columns, Collection $records, ?Builder $query = null, ?array $scopes = null, ?array $batched = null): array
     {
-        $batched = $query !== null ? $this->batch->compute($columns, $query) : [];
+        $batched ??= $query !== null ? $this->batch->compute($columns, $query) : [];
 
         $summaries = [];
 

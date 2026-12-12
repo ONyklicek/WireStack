@@ -221,8 +221,7 @@ it('sends nothing partial when the write fails', function () {
 
 it('renders nothing at all when the write is refused', function (bool $partials, string $key, string $column) {
     // Nothing was written, so nothing on the page is stale — the cell rolls back
-    // from the answer. With partials on, the cell calls the component rather
-    // than the island, so a render here would be the whole component.
+    // from the answer, partials or not.
     $test = Livewire::test(RpHost::class, ['partials' => $partials]);
 
     $test->call('updateTableCell', $key, $column, 'Edited', null);

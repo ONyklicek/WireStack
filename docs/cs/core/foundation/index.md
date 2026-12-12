@@ -48,6 +48,7 @@ slovník vyplatí naučit jednou.
 | `HasSchema` | `schema(array $components)`, `getSchema()` | Pole dětských komponent |
 | `HasHtmlAttributes` | `htmlAttributes()`, `getHtmlAttributes()` | Sloučené HTML atributy |
 | `EvaluatesClosures` | `evaluate($value, $record, ...)` | Per-záznam resolvování closur |
+| `InteractsWithHtmlSanitization` | `sanitizeUsing($policy)`, `dangerouslySkipSanitization()` | Co bohatý obsah zachová — viz [HtmlPolicy](html-policy.md) |
 
 ### Specifické pro akce
 

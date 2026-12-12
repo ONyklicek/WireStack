@@ -78,34 +78,7 @@ final class MoveBoardCard
 
             $record->save();
 
-            if (! $this->observed($record)) {
-                $this->writer->write($board->getQuery(), $column, $keyName, $writes);
-
-                return;
-            }
-
-            foreach ($board->getQuery()->whereKey(array_keys($writes))->get() as $sibling) {
-                $sibling->setAttribute($column, $writes[$sibling->getKey()]);
-                $sibling->save();
-            }
+            $this->writer->writeSiblings($board->getQuery(), $record, $column, $writes);
         });
-    }
-
-    /** Whether a `save()` of this model is heard by anything — an observer, a listener, a booted closure. */
-    private function observed(Model $record): bool
-    {
-        $events = $record::getEventDispatcher();
-
-        if ($events === null) {
-            return false;
-        }
-
-        foreach (['saving', 'saved', 'updating', 'updated'] as $event) {
-            if ($events->hasListeners('eloquent.'.$event.': '.$record::class)) {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

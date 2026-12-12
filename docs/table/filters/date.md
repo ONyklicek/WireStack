@@ -15,10 +15,14 @@ use NyonCode\WireTable\Filters\DateFilter;
 
 ## How It Works
 
-**Every comparison is by day.** The filter never compares the stored value
-directly: it uses `whereDate` (or `whereYear` + `whereMonth` for a month), so on a
-datetime column *is on 3 March* matches 3 March at 14:00. That is also why a date
-filter is never planned by the `QueryPlanner` — every mode runs through its own
+**Every comparison is by day, as a range of the column itself.** *Is on 3 March*
+is `column >= '2026-03-03' AND column < '2026-03-04'`, so on a datetime column it
+matches 3 March at 14:00 and at 23:59:59, and not 4 March at midnight — the rows
+`DATE(column)` finds, but without wrapping the column in a function, so an index
+on it can answer. A month is the range from its first day to the next month's.
+*Before*, *after*, *on or before* and *on or after* are the same bounds on one
+side. A value that is not a calendar day falls back to `whereDate`. A date filter
+is never planned by the `QueryPlanner` — every mode runs through its own
 `apply()`.
 
 **The mode decides the shape of the state:**
@@ -47,15 +51,14 @@ from/to beside it, and before every render the table writes today's dates for it
 into from/to, so the picker shows the period the name stands for now. Picking
 days by hand clears the name.
 
-**A day in another timezone than the stored one.** Days are compared by
-`DATE(column)` — "on 3 March" matches 3 March at 14:00. When `->timezone()`
-differs from `app.timezone` and the column holds a moment (a `datetime` cast or
-one of the model's timestamps), `DATE()` would be the stored day, not the
-reader's: a row written at 23:30 UTC is the next day in Prague. There a day
-becomes the range from its first moment to the next day's, converted to
-`app.timezone` — `created_at >= '2026-11-11 23:00:00' AND created_at < '2026-11-12 23:00:00'`
-for 12 November in Prague, which an index on the column can also serve. A plain
-`date` column has no moment to shift and keeps `DATE()`.
+**A day in another timezone than the stored one.** When `->timezone()` differs
+from `app.timezone` and the column holds a moment (a `datetime` cast or one of the
+model's timestamps), the stored day is not the reader's: a row written at 23:30
+UTC is the next day in Prague. There the bounds are the day's first moment and
+the next day's, converted to `app.timezone` —
+`created_at >= '2026-11-11 23:00:00' AND created_at < '2026-11-12 23:00:00'` for
+12 November in Prague. A plain `date` column has no moment to shift and keeps
+the bare dates.
 
 **The controls are the forms pickers.** A single date is drawn with the forms
 `DateTimePicker`, a range with the forms `DateRangePicker` — one box, two months
@@ -73,7 +76,7 @@ The default mode renders one date input and matches that exact day.
 
 ```php
 DateFilter::make('created_at')
-// Applies: WHERE DATE(created_at) = '2024-01-15'
+// Applies: WHERE created_at >= '2024-01-15' AND created_at < '2024-01-16'
 ```
 
 ## Before, After, On
@@ -105,9 +108,9 @@ configuration.
 DateFilter::make('created_at')
     ->range()
 // Renders the DateRangePicker.
-// Both set:  WHERE DATE(created_at) >= from AND <= to
-// Only from: WHERE DATE(created_at) >= from
-// Only to:   WHERE DATE(created_at) <= to
+// Both set:  WHERE created_at >= from AND created_at < the day after to
+// Only from: WHERE created_at >= from
+// Only to:   WHERE created_at < the day after to
 ```
 
 ## Presets
@@ -189,9 +192,9 @@ DateFilter::make('birth_date')
 
 | from | to | Condition |
 |------|----|-----------|
-| set | null | `WHERE DATE(column) >= from` |
-| null | set | `WHERE DATE(column) <= to` |
-| set | set | `WHERE DATE(column) >= from AND <= to` |
+| set | null | `WHERE column >= from` |
+| null | set | `WHERE column < the day after to` |
+| set | set | `WHERE column >= from AND column < the day after to` |
 | null | null | No filter applied |
 
 A preset, when one is set, supplies both bounds and wins over the typed dates.

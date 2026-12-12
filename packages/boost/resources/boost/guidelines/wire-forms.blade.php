@@ -45,12 +45,15 @@ are addressed by name (`Wizard::make('signup')`).
 - Fields are `::make($name)` where `$name` is the state key under the form's `statePath`.
 - A custom field starts from `php artisan make:wire-field MoneyInput` — `app/Forms/Components/MoneyInput.php` (`getStateType()` + `viewName()`, no suffix added) and `resources/views/forms/components/money-input.blade.php` inside the `wire-forms::partials.field-wrapper-*` partials. Stubs: `wire-forms::stubs`.
 - Validation lives on the field: `->required()`, `->rules([...])`, `->minLength()` etc.
+- Field limits are server rules, not just HTML attributes: `maxLength()`/`minLength()` (TextInput, Textarea, Markdown/Code/Rich/Tiptap editors) add `max:`/`min:`, and on a `numeric()`/`integer()` input `minValue()`/`maxValue()` add `numeric` + `min:`/`max:`. A bound already in `->rules()` wins (no duplicate). Lengths accept a `$get`-aware Closure. Next to `numeric`/`integer`, and on rich editors (which count visible text, not HTML), the length is checked by `Validation\Rules\CharacterLength`. Do not restate `->rules(['max:255'])` beside `->maxLength(255)`. `step()`, masks and `OtpInput::length()` stay browser-side.
 - `->rules()` accepts a Closure (or Closure entries in the array), evaluated with `$get`/`$set` for rules that depend on live sibling state.
 - A Laravel closure rule — `function ($attribute, $value, $fail)` — goes to the validator as it is, not evaluated: a parameter named `$fail` marks it, and so do three parameters of which the field cannot supply a required one (so `$reject` or an optional `$reject = null` works too). A closure asking only for `$get`, `$set`, `$state`, `$component` and the like builds the rule.
 - Options accept arrays or an enum class: `->options(Status::class)` (shared `HasOptions`).
 - Reactivity is opt-in with `->live()`; default fields use deferred `wire:model`.
 - `->nativeSubmit()` renders the fields for the browser's own POST instead of Livewire: each carries `name` and `value=old(...)`, errors come from the shared `$errors` bag. The form element, its action, its CSRF token and its submit button stay in the view — the form object renders fields only. A field must implement `Contracts\SupportsNativeSubmit`; a schema containing one that does not throws `FormConfigurationException` at render, because a `wire:model`-only input has no `name` and would post nothing. `TextInput`, `Checkbox`, `Hidden` and `OtpInput` implement it — the fields the signed-out screens are made of. A checkbox posts a constant `value="1"` and answers by being present, so "off" is the missing key; `Hidden` is how a native form carries a value nobody typed, such as the reset token; `OtpInput` renders a real named input beside its boxes, so a code challenge is answerable with JavaScript off. `live()`/reactive fields, server-searching `Select`, `FileUpload` and `Repeater` cannot. The mode is applied after `form.configuring`, so a field a hook added is switched — and refused — like a declared one. Used by every signed-out screen in `wire-module-auth`, which posts to Fortify.
 - `Select`/`Radio`/`CheckboxList` share the same options API.
+- `TiptapEditor` and `RichEditor` **sanitise on the server** when a record is loaded and when it is saved (repeater rows and builder blocks included), against what the editor's extensions can write — `withImages()` keeps `img`, without it an `img` is dropped; a TipTap JSON document is walked node by node and unknown nodes, marks, attributes and unsafe `href`/`src` go. Adjust with `->sanitizeUsing(fn (HtmlPolicy $policy) => $policy->…)` (`NyonCode\WireCore\Foundation\Html\HtmlPolicy`, immutable — return the result). `->dangerouslySkipSanitization()` is only for content trusted authors alone write. Print stored editor HTML through @verbatim`<x-wire::rich-content :html="$post->body" />`@endverbatim, `HtmlEntry` or `TextColumn::richContent()` (all sanitise first), never @verbatim`{!! $post->body !!}`@endverbatim; a plain `->html()` column is not sanitised.
+- **A custom TipTap extension must be declared, or its content is lost on save**: under `outputJson()` an undeclared node is dropped with its content, and in HTML its element and attributes are stripped. Declare it for the whole app in a service provider's `boot()` — `app(RichContentExtensions::class)->allowNode('nexusLink', attributes: ['documentId' => AttributeRule::pattern('/^[0-9a-hjkmnp-tv-z]{26}$/i')->required()], content: true, renderedAs: ['a' => ['data-document-id' => '/^[0-9a-hjkmnp-tv-z]{26}$/i']])` (both in `NyonCode\WireCore\Foundation\Html`) — which every editor and every display surface then keeps; or for one field with `->schemaUsing(fn (TiptapSchema $schema) => $schema->allowNode(…)->withoutNodes(…))` (`NyonCode\WireForms\Support\TiptapSchema`, immutable — return the result; applied after the registry). Rules: `AttributeRule::pattern()`, `oneOf()`, `url()`/`mediaUrl()` (the policy's scheme checks), `integer()`, `using(fn ($v): bool)`, or the short forms regex string / list / Closure. `renderedAs` (tag => attributes) is what HTML and display keep; without it they keep nothing of the node. Children of a custom node are still sanitised; `content: false` makes it a leaf.
 - `FileUpload::acceptedFileTypes([...])` is checked **on the server** too (`Validation\Rules\AcceptedFileTypes`: an entry with a slash is a MIME type, `image/*` included; anything else an extension, with or without its dot; a file passes when either kind accepts it). Only a fresh upload is checked — a stored path on an edit form passes — and on a `multiple()` field the rule sits on each file. `maxSize()`/`minSize()` are server rules as well. Reuse the rule for any other upload path rather than writing `mimes`/`mimetypes` by hand.
 - `DateTimePicker`/`TimePicker` **display** in `config('wire-forms.date_format' | 'time_format' | 'datetime_format')` for their mode unless `->displayFormat()` says otherwise; the **stored** value keeps the state shape (`Y-m-d`, `H:i`, `Y-m-d\TH:i`), which is what `getFormat()` answers. A field that keeps seconds shows its raw state when the configured format has no `s`. `wire-forms.first_day_of_week` drives the calendar and `DateRangePicker`'s "this week".
 - Picker bounds: `minDate()`/`maxDate()` bound the days (a time they carry binds on that one day only); `minTime('06:00')->maxTime('18:00')` is a daily window that binds on **every** day of a time or datetime picker (and on both ends of `DateRangePicker::withTime()`), the stricter of the two winning on a bound day. Both are greyed out in the panel and repeated server-side by `DateWithinBounds`; `DateBoundary::timeOfDay()` reads the window and throws on anything but `H:i`/`H:i:s`.
@@ -82,6 +85,16 @@ Every value a save reads came back from the browser, so the server decides what 
       TextInput::make('total')->disabled()->dehydrated(),
 
 - A hidden or disabled relationship `Repeater` leaves its child rows untouched (an empty array no longer deletes them).
+- A relationship `Repeater` filled from its record (`->model($record)` **before** `->fill()`) removes only the rows it
+  was filled with — rows another user added since are kept — and a submitted row key the relation no longer has throws
+  `StaleModelException` (`$e->relation`) instead of re-creating the row. With `optimisticLock()` a row edited elsewhere
+  since is refused too. Fill the item keys (`id`) from the relation; never invent keys for new rows.
+- **The declared fields are the allow-list, not `$fillable`.** A form save and the `ManagePage` modals write every
+  declared, writable field whatever `$fillable` / `$guarded` say, and never a key the browser added; what
+  `mutateDataBeforeSave()` / `form.saving` add is written as given. `BulkEditAction` writes only what
+  `StateDehydrator::writesBrowserValue()` allows and additionally skips (and counts) a record that guards a change.
+  To add a visibility condition to a component you were handed, use `andVisible()` — `visible()` replaces the
+  author's.
 - Writing form data yourself (an action modal, `Model::create($data)`) goes through
   `$form->writableData($data)` — declared, writable keys only — and **`writableData($data, creating: true)` for a new
   record**, so a locked field gets its default instead of being left out (and saved as `null`).
@@ -89,7 +102,11 @@ Every value a save reads came back from the browser, so the server decides what 
   transaction** on the record's connection; a throw anywhere rolls the record back and deletes the files the save
   stored. Do slow side effects (mail, HTTP) after `save()` returns or in a queued job, not in `afterSave()`.
   `optimisticLock()` re-reads the row under `lockForUpdate()` inside that transaction — no `DB::transaction()` wrapper
-  is needed around `save()`.
+  is needed around `save()`. A successful save becomes the next baseline (an edit page can save twice), and in a
+  `WithForms` component a conflict lands as a validation error on the form's state path (`assertHasErrors(['data'])`)
+  instead of an exception. The lock is opt-in everywhere, panel `EditPage` included — turn it on in the resource's
+  `form()` for records people edit concurrently; use `HasLockVersion` + `optimisticLock('lock_version')` where two
+  saves can land in the same second.
 - **Choice fields hold to what they offer.** A `Select`/`Radio`/`CheckboxList` accepts only an offered value, on every
   item for a multiple select or checkbox list (`tags.*`): literal or enum options become `in:`, closure options are
   evaluated again on submit. A remote-search or create-option `Select` accepts a value its `getOptionLabelUsing()` /
@@ -113,7 +130,13 @@ Every value a save reads came back from the browser, so the server decides what 
   hidden/disabled/unauthorized action (a disabled `Button` runs nothing); remote search and option modals need a
   shown, editable select; repeater add/clone/remove/move obey `addable()`/`maxItems()`/`deletable()`/
   `reorderable()`/`cloneable()` and a Builder adds only declared block types.
-- A nested `Repeater` validates at its own depth (`contacts.*.phones.*.number`) and dehydrates its rows, uploads included.
+- A `Repeater` validates **each row in its own context**: child rules are built on the row's copy of the field and
+  mounted at the row's path (`items.0.product`), so `options(fn ($get) …)`, `required(fn ($get) …)` and
+  `visible(fn ($get) …)` see that row's siblings. A child hidden in a row has no rules and is **not written**; in a
+  relationship row a disabled/read-only child is not written either (new row: its `default()`). Row keys must be
+  ints or `[A-Za-z0-9_-]+` — anything else is refused on the repeater path. Only a form without a Livewire
+  component, and a `Builder`, use the template's wildcard rules (`items.*.product`).
+- A nested `Repeater` validates at its own depth (`contacts.0.phones.1.number`) and dehydrates its rows, uploads included.
 
 ### Browser-testing hooks
 

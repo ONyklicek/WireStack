@@ -148,15 +148,33 @@ final class TablePartials
             }
         }
 
+        return [...$partials, ...$this->summaries()];
+    }
+
+    /**
+     * The table's totals, on whichever widths this response draws them.
+     *
+     * On their own as well as with the rows a write moved: a selection moves
+     * nothing the server draws but these — the scope toggle and the selection's
+     * totals — so a selection change is answered with them alone.
+     *
+     * @return array<string, callable(): string>
+     */
+    public function summaries(): array
+    {
         if (! $this->host->tableHasSummaries()) {
-            return $partials;
+            return [];
         }
 
-        if ($desktop) {
+        $partials = [];
+        $layout = $this->table->getClientLayout();
+        $summaries = SummaryRenderer::for($this->table, $this->host, $this->plan);
+
+        if ($layout !== 'cards') {
             $partials['summary'] = fn (): string => $summaries->desktop();
         }
 
-        if ($cards) {
+        if ($this->table->isStackedOnMobile() && $layout !== 'table') {
             $partials['summary-mobile'] = fn (): string => $summaries->mobile();
         }
 

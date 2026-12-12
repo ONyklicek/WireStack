@@ -524,7 +524,9 @@ class Column extends DataComponent implements HasSearchColumns, HasSearchValueTy
      */
     public function canView(): bool
     {
-        return $this->isAuthorized() && ! $this->isFullyHidden();
+        // Asked once per cell, and the answer has no row in it: remembered per
+        // user rather than run through the Gate on every cell.
+        return $this->isAuthorizedRemembered() && ! $this->isFullyHidden();
     }
 
     /** Show the column only when the condition is true (a bool or a Closure asked once, without a record). */

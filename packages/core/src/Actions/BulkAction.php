@@ -32,6 +32,17 @@ class BulkAction extends BaseAction
     }
 
     /**
+     * A bulk action's `authorize($ability)`, and an `authorizeUsing()` callback
+     * that requires the record, are questions about each selected record: the
+     * button is drawn without asking them, and the host that runs the action
+     * asks them of every record, leaving out the ones they refuse.
+     */
+    protected function asksRecordRulesWithoutContext(): bool
+    {
+        return false;
+    }
+
+    /**
      * @throws Throwable
      */
     public function render(): string

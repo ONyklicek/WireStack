@@ -54,7 +54,7 @@ final class FormValidationResolver
     /**
      * Get all validation rules keyed by state path.
      *
-     * @return array<string, array<int, mixed>>
+     * @return array<string, mixed>
      */
     public function getRules(): array
     {
@@ -89,23 +89,22 @@ final class FormValidationResolver
             }
         }
 
-        // Repeaters: container rules at the repeater path, child rules at the
-        // per-item wildcard path (e.g. "data.contacts.*.label").
+        // Repeaters and builders: container rules at their path; a repeater's
+        // child rules per row at the row's own path (e.g. "data.contacts.0.label"),
+        // each built in that row — see RepeaterRowRules — and a builder's one
+        // rule per item, resolved against the block its type names, however
+        // deeply containers nest.
         foreach ($this->repeaters as $repeater) {
             if (! $this->isComponentVisible($repeater)) {
                 continue;
             }
 
-            $basePath = $repeater->getStatePath();
-
             $containerRules = $repeater->getContainerValidationRules();
             if ($containerRules !== []) {
-                $rules[$basePath] = $containerRules;
+                $rules[$repeater->getStatePath()] = $containerRules;
             }
 
-            foreach ($repeater->getItemValidationRules() as $childName => $childRules) {
-                $rules["{$basePath}.*.{$childName}"] = $childRules;
-            }
+            $rules = array_merge($rules, $repeater->getRowValidationRules());
         }
 
         return $rules;

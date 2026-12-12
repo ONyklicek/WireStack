@@ -75,10 +75,13 @@ try {
   `);
 
   const trigger = await eval_(`(() => {
-    const button = document.querySelector('tbody [data-testid^="action-"][wire\\\\:island]');
+    const button = document.querySelector('tbody [data-testid^="action-"]:is([wire\\\\:island], [data-wire-modal])');
     return button ? button.getAttribute('data-testid') : null;
   })()`);
 
+  // A classic row says so in `wire:island`; a lean row (`Table::leanRows()`)
+  // carries `data-wire-modal` and the table's listener names the island on the
+  // request. The checks below read the response either way.
   check('a row action declares the modal island as its target', trigger !== null, `trigger=${trigger}`);
 
   await shot('01-before');
@@ -86,7 +89,7 @@ try {
   // ── Opening a modal returns the island, not the table ──────────────
   const opened = await eval_(`(async () => {
     window.__wire = [];
-    document.querySelector('tbody [data-testid^="action-"][wire\\\\:island]').click();
+    document.querySelector('tbody [data-testid^="action-"]:is([wire\\\\:island], [data-wire-modal])').click();
     await new Promise((r) => setTimeout(r, 1200));
 
     return JSON.stringify({ modalOpen: window.$modalOpen(), wire: window.__wire });
@@ -116,7 +119,7 @@ try {
 
     const row = document.querySelector('tbody [data-row-key]');
     const key = row ? row.dataset.rowKey : null;
-    const name = document.querySelector('tbody [data-testid^="action-"][wire\\\\:island]')
+    const name = document.querySelector('tbody [data-testid^="action-"]:is([wire\\\\:island], [data-wire-modal])')
       ?.getAttribute('data-testid')?.replace('action-', '');
 
     window.__wire = [];
@@ -152,7 +155,7 @@ try {
   })()`));
 
   const reopen = async () => JSON.parse(await eval_(`(async () => {
-    document.querySelector('tbody [data-testid^="action-"][wire\\\\:island]').click();
+    document.querySelector('tbody [data-testid^="action-"]:is([wire\\\\:island], [data-wire-modal])').click();
     await new Promise((r) => setTimeout(r, 1200));
 
     return JSON.stringify({ modalOpen: window.$modalOpen() });

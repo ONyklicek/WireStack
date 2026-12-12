@@ -220,8 +220,16 @@ TextColumn::make('total')
 
 1. **Rozsah page**: po načtení výsledků `CanBeSummarized` projde Collection a spočítá
    agregát v PHP.
-2. **Rozsah query**: samostatný `$query->sum('amount')` (nebo avg/count/min/max) se
-   vykoná proti filtrovanému (ale nestránkovanému) datasetu.
+2. **Rozsah query**: SQL-nativní souhrny všech sloupců (sum, avg, count, min,
+   max, range) běží jako **jeden** agregační dotaz nad filtrovaným (ale
+   nestránkovaným) datasetem; closure, omezení `when()` nebo sloupec přes relaci
+   běží zvlášť.
+3. **Jedno čtení množiny**: na stránkované tabulce je počet řádků pro stránkování
+   průchod týmiž řádky, takže ho render přečte ve stejném dotazu jako součty —
+   `COUNT(*)` vedle `SUM` — a „všechny odpovídající řádky“ ve výběru berou počet
+   odtud také. Filtr, hledání ani zápis se nikdy neodpoví počtem nebo součtem
+   přečteným před nimi. Dotaz, jehož `COUNT(*)` není počet pro stránkování —
+   s `GROUP BY`, `HAVING`, `DISTINCT` nebo `UNION` — počítá zvlášť, jako vždy.
 
 ### API souhrnů
 
@@ -572,6 +580,11 @@ takže tabulka o 200 řádcích zaplatí 200 atributů a nic víc: žádná regi
 pošle ho jako efekt a prohlížeč ho vmorfuje do jeho kotvy. Nic dalšího na stránce
 se nerenderuje, neposílá ani nemorfuje.
 
+Editovatelná buňka míří svým zápisem na datovou oblast tabulky, tedy na tu část
+stránky, kterou běžný zápis překreslí. Se zapnutými řádkovými partials server
+odpoví oblastmi níže a datovou oblast do odpovědi nedá. Kde to nejde — zápis
+záznam ze stránky odstranil — je odpovědí datová oblast, přesně jako bez přepínače.
+
 Řádek nikdy není celá odpověď, takže zápis zařadí všechno, čím jeho změna pohnula:
 
 | co se pohnulo | kdy |
@@ -587,6 +600,18 @@ se nerenderuje, neposílá ani nemorfuje.
 pod aktuálním řazením posunula, ho nechá na místě až do dalšího plného renderu.
 To je celá ta výměna a proto je přepínač dobrovolný: na široké editovatelné
 mřížce, kde je editace ta práce, je to ta správná volba.
+
+Co uložení ukáže, případ po případu:
+
+| po uložení | s řádkovými partials |
+|---|---|
+| editovaný řádek | překreslený tam, kde stojí: každá buňka, jeho akce, jeho neaktivní stav |
+| nová hodnota, která by řádek pod řazením posunula | řádek zůstane na místě až do dalšího plného renderu — řazení, filtru, změny stránky, znovunačtení — a je vykreslený pro to místo: jeho pruh, ARIA index řádku i zastávka tabulátoru klávesnicové mřížky patří řádku, jako který tam stojí |
+| nová hodnota, která záznam ze stránky odstraní — mimo filtr, nebo pod řazením za konec stránky | překreslí se datová oblast jako bez přepínače a řádek zmizí |
+| totály | překreslené spolu s řádkem, takže totál přes editovaný sloupec je aktuální |
+| hodnota, kterou sloupec odmítne | chyba se ukáže v buňce a nic se nerenderuje ani neposílá |
+| několik uložení, i když je prohlížeč pošle jedním požadavkem | každé odpoví vlastním řádkem |
+| jiný řádek, který změnil listener nebo observer | ukáže se při dalším plném renderu |
 
 Jeden zápis si plný render pořád vezme, a je to vlastnost zápisu, ne tabulky:
 **editace sloupce, podle kterého tabulka seskupuje**, přesune záznam do jiné
@@ -639,6 +664,46 @@ Porovnává se hash vlastních atributů záznamu, takže to sdílí slepé mís
 [detekce změn](#detekce-zmen-preskocit-nezmenene-rendery): změna, která se
 rodičovského řádku nedotkne — souhrn z podřízené tabulky, počítaný sloupec — je
 pro ni neviditelná. Řekněte si o ni closure v `pollChangeDetection()`.
+
+#### S výběrem
+
+Na tabulce se [souhrny](#souhrnna-paticka-agregaty) je zaškrtnutí řádku cesta
+na server: přepínač rozsahu v patičce dostane volbu „výběr“ a součty výběru se
+pohnou. Bez přepínače server na takové zaškrtnutí odpoví celou tabulkou; s ním
+je odpovědí **jen patička** — obě patičky, tabulky i karet na tabulce se
+`stackedOnMobile()`. Checkbox, podbarvení řádku a lišta hromadných akcí patří
+prohlížeči a server nikdy nepotřebovaly.
+
+Na 500řádkové stránce tabulky o 60 000 záznamech s pěti sčítanými sloupci stojí
+zaškrtnutí **2,4 s a 21 MB** jako plný render a **136 ms a 13 kB** jako patička.
+
+| změna výběru | s řádkovými partials |
+|---|---|
+| zaškrtnutí nebo odškrtnutí řádku, výběr stránky, všeho, co odpovídá filtru, zpět na stránku, zrušení výběru | patičky |
+| zaškrtnutí, které jede v jednom požadavku s hledáním, filtrem, řazením nebo změnou stránky | plný render, jako bez přepínače |
+| tabulka bez souhrnů | nic, co server kreslí, na výběru nezávisí; požadavek nenese žádné zaškrtnutí, na které by se odpovídalo |
+
+#### S akcemi
+
+Akce řádku, modal řádku i hromadná akce odpoví stejně: **řádky, na kterých
+pracovaly** — a jejich karty, mezisoučty jejich skupin a součty — místo celé
+tabulky, a modalem, pokud nějaký zavřely.
+
+Na téže 500řádkové stránce stojí odeslání modalu řádku **2,1 s a 21 MB** jako
+plný render a **251 ms a 52 kB** jako řádek, součty a modal.
+
+Stránka se přečte před akcí a znovu po ní a řádky jsou odpovědí jen tehdy, když
+se na stránce nic jiného nepohnulo:
+
+| po akci | s řádkovými partials |
+|---|---|
+| akce řádku, odeslaný modal řádku | ten řádek, jeho karta, mezisoučet jeho skupiny, součty — a zavřený modal |
+| hromadná akce, potvrzená i nepotvrzená | vybrané řádky na této stránce a co pohnou; řádky mimo stránku se projeví v součtech |
+| řádek vytvořený, smazaný, posunutý pod řazením nebo do jiné skupiny; změnil se celkový počet nebo stránka | plný render — nebo datová oblast, když na ni tlačítko mířilo — jako bez přepínače |
+| akce změnila filtr, hledání, řazení nebo vlastnost stránky | plný render |
+| akce hlavičky | plný render: nejmenuje žádné řádky |
+| tabulka, jejíž filtry počítají své volby | plný render: počty leží mimo všechny řádky |
+| jiný řádek, který změnil listener nebo observer | ukáže se při příštím plném renderu |
 
 #### Příklad
 
@@ -746,6 +811,235 @@ nebo pro všechny tabulky v `config/wire-table.php`:
 // Zda je každá polovina v této odpovědi
 ->emitsTable(): bool
 ->emitsCards(): bool
+```
+
+### Výkonový režim
+
+Široká editovatelná mřížka se draho překresluje a přesun fokusu z jedné buňky na
+další je překreslení. `performanceMode()` zařídí, že se při tom kroku překreslí
+řádek, ve kterém se stal, a ne celá tabulka.
+
+```php
+$table->performanceMode()
+```
+
+Na mřížce s dvaceti editovatelnými buňkami v řádku trvá stisk `Tab` na další
+buňku bez něj **1,2 s při 500 řádcích a 97 ms při 100**, s ním
+**83 ms a 18 ms** — měřeno v headless Chrome od keydown do konce
+snímku, který vyvolá, medián ze sedmi stisků.
+
+#### Jak to funguje
+
+Čas se netráví v JavaScriptu: `Tab` spustí pár milisekund skriptu. Tráví se v
+prohlížeči. Vše uvnitř scrollovací oblasti tabulky se kreslí do jedné vrstvy, a
+když se v ní posune focus ring, prohlížeč ji celou zaznamená znovu — každý input
+na každém řádku — takže cena jednoho kroku roste se stránkou. CSS přechody buněk
+ji násobí: barva rámečku, která se prolíná 150 ms, je několik snímků a každý z
+nich je to překreslení znovu.
+
+Režim mění dvě věci, obě v CSS a obě jen uvnitř tabulky:
+
+- **Každý řádek těla se kreslí do vlastní vrstvy** — `will-change: opacity` na
+  každém `<tr>`. Změna v řádku znovu zaznamená ten řádek.
+- **Nic v tabulce nepřechází** — `transition: none` na tabulce a všem v ní.
+
+`<table>` nese atribut `data-wire-performance-mode` a pravidla, která se na něj
+váží, přicházejí s tabulkou jako `<style>`, vypsaný jednou na stránku a jen
+tehdy, když ho některá tabulka na ní používá. Nic jiného se neliší: stejný
+markup kolem atributu, stejný stav, stejné požadavky. Tabulka bez režimu
+vykreslí bajt po bajtu totéž, co vykreslovala, než režim existoval.
+
+Vrstva je záměrně `opacity`, ne známější `transform`. Transformovaný řádek se
+stane containing blockem všeho, co je v něm pozicované, a se slitými rámečky
+tabulky změnil, jak se pod připnutým sloupcem kreslí linky mezi řádky. Vrstva z
+`opacity` nedělá ani jedno; v klidu tabulka ve výkonovém režimu vykreslí pixel
+po pixelu totéž co bez něj.
+
+Výchozí hodnota pro všechny tabulky je `config('wire-table.defaults.performance_mode')`,
+`false`, dokud ji nenastavíte. `performanceMode()` na tabulce má přednost.
+
+#### Co za to platíte
+
+- **Žádné animace uvnitř tabulky.** Podbarvení při najetí myší, focus ring,
+  jezdec přepínače a fajfka checkboxu se přepnou hned, místo aby najely. V klidu
+  tabulka vypadá přesně jako bez režimu. Co se otevírá *ven* z tabulky —
+  seznam selectu, dropdown řádku, kontextové menu, modal — se animuje dál,
+  protože nic z toho uvnitř tabulky není.
+- **Vrstva na řádek.** Prohlížeč rasterizuje jen vrstvy poblíž viewportu, ale
+  eviduje každou: režim je pro stránku o 100–500 řádcích, ne důvod vykreslit
+  5 000.
+- **Řádek je stacking context.** Nic uvnitř řádku nejde pomocí `z-index`
+  vykreslit přes další řádek. Vše, co framework z řádku nebo buňky otevírá, se
+  nejdřív přesune ven z tabulky a není tím dotčeno; vlastní view sloupce, které
+  nechává overlay přesahovat přes řádek pod sebou, musí udělat totéž
+  (`x-teleport="body"`).
+- **Pohyb, ne zápis.** Režim zlevní fokus, najetí myší a klávesnici. Co pošle
+  zpět zápis, je věc [řádkových partials](#radkove-partials), a obojí se dá
+  kombinovat.
+
+#### Příklad
+
+```php
+use NyonCode\WireTable\Columns\SelectColumn;
+use NyonCode\WireTable\Columns\TextColumn;
+use NyonCode\WireTable\Columns\TextInputColumn;
+use NyonCode\WireTable\Table;
+
+class InvoiceLines extends Component
+{
+    use WithTable;
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->model(InvoiceLine::class)
+            ->gestures()
+            ->fillHandle()
+            ->rowPartials()
+            ->performanceMode()                         // [tl! focus]
+            ->perPage(250)
+            ->columns([
+                TextColumn::make('sku'),
+                TextInputColumn::make('quantity')->numeric(),
+                TextInputColumn::make('unit_price')->numeric(),
+                SelectColumn::make('vat_rate')->options(['21' => '21 %', '12' => '12 %', '0' => '0 %']),
+            ]);
+    }
+}
+```
+
+`Tab` prochází buňky a šipky řádky jako dřív, fill handle se táhne jako dřív a
+uložení odpoví svým řádkem — jen nic mezi tím nečeká, až se znovu vykreslí celá
+stránka.
+
+#### API výkonového režimu
+
+```php
+// Vypnout přechody v tabulce a kreslit každý řádek těla do vlastní vrstvy
+// (výchozí: wire-table.defaults.performance_mode, false)
+->performanceMode(bool $condition = true): static
+
+// Jestli je zapnutý — nastavení tabulky, jinak výchozí hodnota z configu
+->usesPerformanceMode(): bool
+```
+
+### Štíhlé řádky
+
+Livewire při startu dohledává komponentu každého prvku, který nese atribut
+`wire:`, a to hledání cestou nahoru prochází na každé úrovni všechny dřívější
+sourozence prvku. Tlačítko v řádku 400 projde 399 řádků před sebou, takže start
+roste s druhou mocninou řádků: na stránce s 500 řádky, čtyřiceti sloupci
+a tuctem akcí na řádek strávil Livewire startem 6,7 s.
+
+`leanRows()` ty atributy z řádků odstraní:
+
+```php
+$table->leanRows()
+```
+
+#### Jak to funguje
+
+Samotné `<tr>` řádku si nechá `wire:key` a s [řádkovými partials](#radkove-partials)
+i kotvu `wire:partial` — morph potřebuje obojí — a stejně tak klíče buňky
+výběru a kontextového menu. Tlačítko uvnitř už nenese své volání — nese to,
+čeho se volání týká:
+
+| klasicky | štíhle |
+|---|---|
+| `wire:click="executeTableAction('7', 'approve')"` | `data-wire-action="approve" data-wire-record="7" data-wire-seal="…"` |
+| `wire:click="openActionModal('7', 'edit')" wire:island="action-modals"` | `data-wire-action="edit" data-wire-record="7" data-wire-seal="…" data-wire-modal` |
+| `wire:navigate` na odkazu akce nebo záznamu | `x-navigate` |
+| `wire:key="act-7-approve"` na každém tlačítku | — |
+
+Posluchač kliknutí tabulky je přečte, najde komponentu, ke které řádek patří —
+i přes teleportované menu — a udělá volání, které by udělal `wire:click`:
+`openActionModal()` mířené na island modalu, když tlačítko modal otevírá, jinak
+`executeTableAction()`, s kliknutým prvkem jako původcem. `x-navigate` je to, na
+co se `wire:navigate` stejně váže. Odchází tytéž requesty; sloupec akcí, menu
+skupiny akcí i kontextové a dotykové menu řádku se přepnou spolu, protože si
+o jeden resolver říkají tabulce.
+
+Metodu si posluchač volí sám, z té dvojice: název metody ani seznam argumentů
+se ze stránky nikdy nečte. A jedná jen u prvku, který nese **pečeť** své
+tabulky — hash session návštěvníka a id komponenty, klíčovaný klíčem
+aplikace, který si tabulka při startu zaregistruje. Id je nové s každým
+připojením, takže pečeť opsaná z dřívější stránky, i ve stejné session, na této
+neplatí. HTML, které se na stránku dostane odjinud se stejnými atributy —
+sloupec s `html()`, bohatý obsah uložený v záznamu — pečeť tabulky, která ho
+vykresluje, nést nemůže a po kliknutí nedělá nic.
+
+Za pečetí server odpoví na volání řádku štíhlé tabulky z prohlížeče jen pro
+záznam na stránce, kterou právě ukazuje; vlastní kontroly každého záznamu —
+viditelnost, oprávnění, zámek neaktivního řádku — platí i nadále. Volání, které
+na serveru udělá váš vlastní kód, se to netýká.
+
+Vzhled se nemění; markup ano, a proto je to vypnuté, dokud o to nepožádáte.
+
+#### Co zůstává, jak bylo
+
+Volání, které by posluchač nedokázal udělat přesně jako Livewire, si atributy
+Livewire nechá, a to jen u té jedné akce:
+
+- akce s `loadingIndicator()` — její spinner je `wire:loading`;
+- akce s `debounce()` — modifikátor `wire:click`;
+- akce na ploše bez záznamu.
+
+Sloupců se to netýká: editovatelná buňka už teď startuje bez atributů Livewire
+a `TextColumn` s `url()` si své `wire:navigate` nechává.
+
+#### Příklad
+
+```php
+use NyonCode\WireCore\Actions\Action;
+use NyonCode\WireCore\Actions\ActionGroup;
+use NyonCode\WireTable\Columns\TextColumn;
+use NyonCode\WireTable\Table;
+
+class Orders extends Component
+{
+    use WithTable;
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->model(Order::class)
+            ->leanRows()                                // [tl! focus]
+            ->rowPartials()
+            ->columns([
+                TextColumn::make('number'),
+                TextColumn::make('total'),
+            ])
+            ->actions([
+                Action::make('approve')->action(fn (Order $order) => $order->approve()),
+                ActionGroup::make([
+                    Action::make('refund')->requiresConfirmation(),
+                    Action::make('open')->url(fn (Order $order) => route('orders.show', $order)),
+                ]),
+            ]);
+    }
+}
+```
+
+Na stránce s 500 řádky a čtyřiceti sloupci klesl start Livewire z 6,7 s
+zhruba na 4 s; každé kliknutí posílá totéž co předtím.
+
+Pro všechny tabulky to zapnete v `config/wire-table.php`, nebo proměnnou
+prostředí `WIRE_TABLE_LEAN_ROWS`:
+
+```php
+'defaults' => [
+    'lean_rows' => true,
+],
+```
+
+#### API štíhlých řádků
+
+```php
+// Řádky nesou svá volání jako data (výchozí: wire-table.defaults.lean_rows)
+->leanRows(bool $condition = true): static
+
+// Jestli je to zapnuté
+->usesLeanRows(): bool
 ```
 
 ### Cachování dotazů
@@ -1003,7 +1297,7 @@ $table
     ])
     ->actions([
         Action::make('edit')->label(fn (User $record) => "Edit {$record->name}")->icon('pencil')->color('primary'),
-        DeleteAction::make(),
+        DeleteAction::make()->action(fn ($record) => $record->delete()),
     ])
     ->headerActions([
         HeaderAction::make('invite')->label('Invite user')->icon('plus')->color('primary'),
@@ -1541,7 +1835,7 @@ $table
     ->recordActions([                          // samostatné pravé menu
         ViewAction::make()->onContextMenu(),
         EditAction::make()->onContextMenu(),
-        DeleteAction::make()->onContextMenu(),
+        DeleteAction::make()->action(fn ($record) => $record->delete())->onContextMenu(),
     ]);
 ```
 
@@ -1891,7 +2185,7 @@ class OrderTable extends Component
                 BulkAction::make('export')
                     ->icon('download')
                     ->action(fn ($records) => $this->export($records)),
-                DeleteBulkAction::make(),
+                DeleteBulkAction::make()->action(fn ($records) => $records->each->delete()),
             ])
             ->headerActions([
                 HeaderAction::make('create')

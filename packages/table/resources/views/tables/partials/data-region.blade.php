@@ -163,6 +163,7 @@
     $stickyLayerClass = $plan->layout()->stickyLayerClass;
     $isStackedOnMobile = $plan->layout()->isStackedOnMobile;
     $tableHiddenClass = $plan->layout()->tableHiddenClass;
+    $performanceMode = $plan->layout()->performanceMode;
     $cardsVisibleClass = $plan->layout()->cardsVisibleClass;
     // Which halves are EMITTED, as opposed to which is visible. Under the list
     // layout the <table> is not in the document at all — one rendering per
@@ -191,6 +192,15 @@
                              but a poll renders this island alone and leaves the
                              wrapper as it was, so the controller reads this copy. --}}
                         <span hidden data-selection-sync data-page-keys="{{ json_encode($pageRecordKeys) }}" data-matching="{{ $recordCount }}"></span>
+                    @endif
+                    @if($table->usesLeanRows())
+                        {{-- Lean rows: the seal their elements must carry, registered by
+                             an x-init no sanitized HTML can carry (lean/row-calls.js).
+                             The bundle with the listener comes with it. --}}
+                        <span hidden x-init="(window.__wireLeanRowSeals ??= {})[$wire.$id] = @js($table->getLeanRowSeal())"></span>
+                        @once
+                            @include('wire-table::tables.partials.record-actions-assets')
+                        @endonce
                     @endif
                     @if($tracksClientLayout)
                         <span hidden data-wire-layout="{{ $plan->layout()->clientLayout ?? 'both' }}" data-wire-layout-query="{{ $plan->layout()->stackedMediaQuery }}"></span>
@@ -229,9 +239,17 @@
                          first characters of the first column. A scrollbar says both,
                          answers a drag, and is a property of the box rather than state
                          that can be wrong after a morph. The frame, the three overlays
-                         and all of the wiring went with it. --}}
+                         and all of the wiring went with it.
+
+                         Performance mode (Table::performanceMode()) adds two things and
+                         nothing else: its stylesheet, included on the scroller-assets line,
+                         and the attribute on the <table> those rules key off. Both are
+                         written so that a table WITHOUT it renders byte for byte what it
+                         rendered before the mode existed — a directive on a line of its
+                         own would leave that line's indentation behind, and an `@if`
+                         block outside a tag adds Livewire's morph markers. --}}
                     @if($rendersTable)
-                        @include('wire-core::partials.scroller-assets')
+                        @include('wire-core::partials.scroller-assets')@includeWhen($performanceMode, 'wire-table::tables.partials.performance-mode-styles')
                         @if($stickyHeaderFollowsPage)
                             @include('wire-table::tables.partials.sticky-header-assets')
                         @endif
@@ -258,7 +276,7 @@
                             @include('wire-table::tables.partials.cell-filter-menu')
                         @endif
                         @if($hasVisibleColumns)
-                            <table
+                            <table{{ $performanceMode ? ' data-wire-performance-mode' : '' }}
                                     @if($hasPinnedColumns) data-wire-pinned @endif
                                     @if($tableRole)
                                         role="{{ $tableRole }}"

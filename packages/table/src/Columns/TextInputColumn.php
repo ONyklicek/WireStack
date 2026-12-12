@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace NyonCode\WireTable\Columns;
 
 use Closure;
-use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Validator;
 use NyonCode\WireCore\Core\Capabilities\Capability;
@@ -19,6 +18,7 @@ use NyonCode\WireCore\Foundation\ValueObjects\MoneyFormat;
 use NyonCode\WireCore\Foundation\View\CellSync;
 use NyonCode\WireCore\Foundation\View\Markup;
 use NyonCode\WireCore\Foundation\View\Primitives;
+use NyonCode\WireForms\Support\ConstraintRules;
 use NyonCode\WireTable\Concerns\HasRecordVersion;
 use NyonCode\WireTable\Concerns\HasView;
 use NyonCode\WireTable\Concerns\InteractsWithRecordDisabledState;
@@ -53,8 +53,6 @@ class TextInputColumn extends Column implements DehydratesState, HydratesState, 
     protected bool $readonly = false;
 
     protected ?Closure $readonlyCallback = null;
-
-    protected ?string $editPermission = null;
 
     /** @var array<int|string, mixed>|Closure|null */
     protected array|Closure|null $rules = null;
@@ -243,7 +241,7 @@ class TextInputColumn extends Column implements DehydratesState, HydratesState, 
     // Validation & Constraints
     // ==========================================
 
-    /** Set the maximum input length (HTML maxlength). */
+    /** Set the maximum input length (HTML maxlength, and the `max` validation rule). */
     public function maxLength(?int $maxLength): static
     {
         $this->maxLength = $maxLength;
@@ -251,7 +249,7 @@ class TextInputColumn extends Column implements DehydratesState, HydratesState, 
         return $this;
     }
 
-    /** Set the minimum input length (HTML minlength). */
+    /** Set the minimum input length (HTML minlength, and the `min` validation rule). */
     public function minLength(?int $minLength): static
     {
         $this->minLength = $minLength;
@@ -275,7 +273,7 @@ class TextInputColumn extends Column implements DehydratesState, HydratesState, 
         return $this;
     }
 
-    /** Set the minimum numeric value (HTML min). */
+    /** Set the minimum numeric value (HTML min; on a number input also `numeric` and the `min` rule). */
     public function min(?string $min): static
     {
         $this->min = $min;
@@ -283,7 +281,7 @@ class TextInputColumn extends Column implements DehydratesState, HydratesState, 
         return $this;
     }
 
-    /** Set the maximum numeric value (HTML max). */
+    /** Set the maximum numeric value (HTML max; on a number input also `numeric` and the `max` rule). */
     public function max(?string $max): static
     {
         $this->max = $max;
@@ -401,7 +399,38 @@ class TextInputColumn extends Column implements DehydratesState, HydratesState, 
             array_unshift($rules, 'required');
         }
 
-        return $rules;
+        return [...$rules, ...$this->constraintRules($rules)];
+    }
+
+    /**
+     * The server half of the input's own limits, built by the forms owner so a
+     * cell and a form field read `maxLength(255)` the same way: `max:` / `min:`
+     * for the length (a character-counting rule next to `numeric`), and on a
+     * number input `numeric` with `min:` / `max:` for the value. A bound already
+     * among the declared rules wins.
+     *
+     * @param  array<int|string, mixed>  $declared
+     * @return array<int, mixed>
+     */
+    private function constraintRules(array $declared): array
+    {
+        $declared = array_values($declared);
+        $required = in_array('required', $declared, true);
+
+        $range = in_array($this->inputType, ['number', 'range'], true)
+            ? ConstraintRules::numericRange($this->min, $this->max, $declared, $required)
+            : [];
+
+        return [
+            ...$range,
+            ...ConstraintRules::characterLength(
+                $this->minLength,
+                $this->maxLength,
+                [...$declared, ...$range],
+                $required,
+                messages: $this->validationMessages,
+            ),
+        ];
     }
 
     // ==========================================
@@ -420,12 +449,16 @@ class TextInputColumn extends Column implements DehydratesState, HydratesState, 
         return $this;
     }
 
-    /** Require this ability before an inline edit is allowed to save. */
+    /**
+     * Require this ability before an inline edit is allowed to save — the same
+     * check as {@see authorizeInline()}, which it names: asked of the Gate with
+     * the record, so a permission package's `Gate::before` (its configurable
+     * super-admin included) and a model policy both answer, and a permission
+     * that does not exist refuses instead of throwing.
+     */
     public function editPermission(?string $permission): static
     {
-        $this->editPermission = $permission;
-
-        return $this;
+        return $this->authorizeInline($permission);
     }
 
     /** Save the edit when the input loses focus (default true). */
@@ -655,31 +688,7 @@ class TextInputColumn extends Column implements DehydratesState, HydratesState, 
             return false;
         }
 
-        if ($this->editPermission) {
-            /** @var Authenticatable|null $user */
-            $user = auth()->guard()->user();
-
-            if (! $user) {
-                return false;
-            }
-
-            // Super Admin persistence
-            if (method_exists($user, 'hasRole') && $user->hasRole('Super Admin')) {
-                return true;
-            }
-
-            if (method_exists($user, 'hasPermissionTo')) {
-                return $user->hasPermissionTo($this->editPermission);
-            }
-
-            if (method_exists($user, 'can')) {
-                return $user->can($this->editPermission);
-            }
-
-            return false;
-        }
-
-        return $this->isEditable();
+        return $this->isEditable() && $this->canInlineEdit($record);
     }
 
     public function isReadonly(Model $record): bool
@@ -911,6 +920,10 @@ class TextInputColumn extends Column implements DehydratesState, HydratesState, 
     {
         // The look every input shares; one short class with the stylesheet on.
         $classes = [TableClasses::get('wt-input')];
+
+        if ($this->inputType === 'number') {
+            $classes[] = TableClasses::get('wt-input-number');
+        }
 
         if ($hasPrefix) {
             $classes[] = 'pl-7';

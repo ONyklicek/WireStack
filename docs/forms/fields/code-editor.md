@@ -65,7 +65,8 @@ Full syntax highlighting requires integrating an external library (e.g. CodeMirr
 | `language(string)` | string | Language label shown in the header (default `'plaintext'`) |
 | `minHeight(int)` | int | Minimum editor height in pixels (default `200`) |
 | `withLineNumbers(bool)` | bool | Show a line-number gutter (default `true`) |
-| `maxLength(int\|null)` | int | Maximum character count |
+| `maxLength(int\|Closure\|null)` | int | Maximum character count, enforced on the server |
+| `minLength(int\|Closure\|null)` | int | Minimum character count, enforced on the server |
 | `placeholder(string\|Closure)` | string | Textarea placeholder |
 | `disabled(bool\|Closure)` | bool | Disable the editor |
 | `readOnly(bool\|Closure)` | bool | Read-only mode |

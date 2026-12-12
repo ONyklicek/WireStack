@@ -28,6 +28,7 @@ final readonly class SortClause
      * @param  string|null  $sqlExpression  Raw SQL expression
      * @param  bool  $isRelation  Whether this sort goes through a relation
      * @param  string|null  $nullsPosition  NULLS FIRST or NULLS LAST (null = DB default)
+     * @param  array<int, mixed>  $bindings  Values the SQL expression's placeholders take
      */
     public function __construct(
         public string $column,
@@ -36,6 +37,7 @@ final readonly class SortClause
         public ?string $sqlExpression = null,
         public bool $isRelation = false,
         ?string $nullsPosition = null,
+        public array $bindings = [],
     ) {
         // Direction and NULLS position are interpolated into orderByRaw for SQL-expression
         // and NULLS sorts, so they are normalised against SqlSafety's fixed keyword allow-list
