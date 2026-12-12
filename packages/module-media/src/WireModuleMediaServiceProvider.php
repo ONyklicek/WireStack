@@ -14,6 +14,7 @@ use NyonCode\WireCore\Foundation\Routing\RouteGroups;
 use NyonCode\WireCore\Foundation\Setup\RoutesFile;
 use NyonCode\WireCore\Foundation\Setup\SetupRegistry;
 use NyonCode\WireCore\Foundation\View\PageChrome;
+use NyonCode\WireModuleMedia\Console\AssignTenantCommand;
 use NyonCode\WireModuleMedia\Console\MakeThumbnailsCommand;
 use NyonCode\WireModuleMedia\Console\SyncUsageCommand;
 use NyonCode\WireModuleMedia\Contracts\MakesThumbnails;
@@ -22,6 +23,7 @@ use NyonCode\WireModuleMedia\Install\RouteMediaFiles;
 use NyonCode\WireModuleMedia\Livewire\MediaPicker;
 use NyonCode\WireModuleMedia\Routing\MediaRoutes;
 use NyonCode\WireModuleMedia\Support\GdThumbnailer;
+use NyonCode\WireModuleMedia\Support\MediaTenancy;
 
 /** A module that arrives as a package; see wire-module-users for the shape. */
 class WireModuleMediaServiceProvider extends PackageServiceProvider
@@ -45,6 +47,10 @@ class WireModuleMediaServiceProvider extends PackageServiceProvider
                 // this in one line and nothing else here changes.
                 $this->app->bind(MakesThumbnails::class, GdThumbnailer::class);
 
+                // One per process, so whether the tenant column is migrated is
+                // asked of the schema once rather than on every query.
+                $this->app->singleton(MediaTenancy::class);
+
                 $this->app->resolving(PluginManager::class, function (PluginManager $manager): void {
                     if (! $manager->has('media')) {
                         $manager->register(new MediaModule);
@@ -66,7 +72,7 @@ class WireModuleMediaServiceProvider extends PackageServiceProvider
                 $this->app->booting(static fn () => MediaRoutes::placeByDefault(RoutesFile::forApplication()));
             })
             ->hasViews()
-            ->hasCommands([MakeThumbnailsCommand::class, SyncUsageCommand::class])
+            ->hasCommands([MakeThumbnailsCommand::class, SyncUsageCommand::class, AssignTenantCommand::class])
             ->bootedPackage(function (): void {
                 // The picker, addressable by name so a Blade file can mount it
                 // without importing a class from a package it does not require.

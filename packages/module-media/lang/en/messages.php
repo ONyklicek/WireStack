@@ -79,6 +79,11 @@ return [
     'no_picker' => 'The media library is not available on this page, so there is nothing to choose from.',
     'not_allowed' => 'You are not allowed to do that to the library.',
 
+    // A tenant-scoped library opened outside every tenant zone.
+    'no_tenant_heading' => 'This library belongs to a tenant',
+    'no_tenant' => 'The media library is kept per tenant, and this page is not inside one, so there are no files to show and nowhere to store a new one. Open the library inside a tenant zone, or set WIRE_MEDIA_TENANCY=false for one library shared by every tenant.',
+    'no_tenant_upload' => 'This file has no tenant to belong to: the media library is kept per tenant and this page is not inside one. Upload it inside a tenant zone.',
+
     // The image editor (ADR 0035). Two outcomes, two buttons: a crop that
     // becomes its own file, and a replacement that writes new bytes under the
     // row a published page already links to.

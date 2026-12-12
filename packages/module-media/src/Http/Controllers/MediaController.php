@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use NyonCode\WireModuleMedia\Models\Media;
 use NyonCode\WireModuleMedia\Support\MediaAccess;
+use NyonCode\WireModuleMedia\Support\MediaTenancy;
 use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -31,6 +32,11 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * checked against the policy through {@see MediaAccess} — because middleware
  * answers "is anybody signed in" and a policy answers "may *this* person see
  * *this* file", and only the second one is the question.
+ *
+ * **And found inside its tenant.** The key is looked up through
+ * {@see MediaTenancy::serve()} rather than route-model binding: the route sits
+ * outside any tenant zone, where a scoped lookup finds nothing, so the file is
+ * found in its own tenant and served only to a member of it.
  */
 class MediaController
 {
@@ -43,15 +49,17 @@ class MediaController
      * file and a grid of a hundred private photographs stayed a hundred
      * full-size photographs.
      */
-    public function show(Request $request, Media $media): Response
+    public function show(Request $request, MediaTenancy $tenancy, mixed $media): Response
     {
-        return $this->stream($media, 'inline', $request->query('variant'));
+        return $tenancy->serve($media, fn (Media $file): Response => $this->stream($file, 'inline', $request->query('variant')))
+            ?? abort(404);
     }
 
     /** The same bytes, as a download. */
-    public function download(Request $request, Media $media): Response
+    public function download(MediaTenancy $tenancy, mixed $media): Response
     {
-        return $this->stream($media, 'attachment');
+        return $tenancy->serve($media, fn (Media $file): Response => $this->stream($file, 'attachment'))
+            ?? abort(404);
     }
 
     private function stream(Media $media, string $disposition, mixed $variant = null): Response

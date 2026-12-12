@@ -71,7 +71,11 @@ it('takes a refused type once the application loosens the list', function () {
 it('refuses a refused type the create page already stored, and removes it', function () {
     Storage::disk('public')->put('media/page.html', '<html><script>alert(1)</script></html>');
 
+    // Removed only when the caller says it stored the file itself: a path that
+    // arrived as data is refused and left alone, whatever it names.
     expect(fn () => (new StoreUpload)->record('public', 'media/page.html', 'page.html'))->toThrow(ValidationException::class)
+        ->and(Storage::disk('public')->exists('media/page.html'))->toBeTrue()
+        ->and(fn () => (new StoreUpload)->record('public', 'media/page.html', 'page.html', owned: true))->toThrow(ValidationException::class)
         ->and(Storage::disk('public')->exists('media/page.html'))->toBeFalse()
         ->and(Media::count())->toBe(0);
 });
@@ -121,5 +125,7 @@ it('refuses a refused type from the create page with a message on its field', fu
         ->call('save')
         ->assertHasErrors();
 
-    expect(Media::count())->toBe(0);
+    // Its own fresh upload, so the copy the field wrote is taken back off the disk.
+    expect(Media::count())->toBe(0)
+        ->and(Storage::disk('public')->allFiles())->toBe([]);
 });
