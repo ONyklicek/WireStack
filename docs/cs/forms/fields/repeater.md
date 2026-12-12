@@ -78,6 +78,8 @@ jste pustili; controller uzel vrátí tam, kde byl, a zavolá
 `reorderRepeaterItems`. Karta nenese `wire:key`, kdežto blok Builderu je klíčovaný
 indexem — takže tentýž puštěný DOM by v jednom rozvržení dokonvergoval a ve
 druhém se překlopil zpět. Nechat řádek umístit server ten rozpor odstraní.
+Se [`stableItemKey()`](#stabilni-klice-polozek) jsou obě klíčované vlastním
+klíčem řádku a řádek dál umisťuje server.
 Viditelný výsledek je stejný; mechanismus je jeden zdroj pravdy místo dvou.
 
 **Pořadí se neuloží, dokud si o to neřeknete.** Bez
@@ -92,6 +94,27 @@ načtení zmizel. `cloneable()` proto z kopie odstraní
 [`itemKeyName()`](#duplikace-radku) (výchozí `id`), aby se uložila jako nový
 potomek. Název klíče je vlastní nastavení repeateru; název, který s sebou pošle
 request, se ignoruje.
+
+**Pak kopie ztratí to, co podle vás nesmí sdílet, v pevném pořadí.** Všechny
+ostatní hodnoty se zkopírují, skrytá pole včetně — identifikátor držený
+v `Hidden::make('_id')` by tak skončil na dvou řádcích. Po odstranění klíče
+záznamu: (1) každý repeater nebo builder vnořený v řádku zkopíruje *své* řádky
+podle vlastních pravidel, jakkoli hluboko; (2) pole z
+[`cloneResets()`](#resetovani-poli-kopie) začnou znovu na svém `->default()`,
+bez něj na `null` (`[]` u vnořeného repeateru); (3) kopie dostane nový
+[stabilní klíč](#stabilni-klice-polozek), pokud je repeater má; (4)
+`cloneUsing()` dostane výsledek a vrátí stav, se kterým kopie začne. Celé to
+běží na serveru, uvnitř roundtripu `cloneRepeaterItem`, než se kopie zapíše do
+seznamu — originálu se nic nedotkne.
+
+**Řádek se adresuje svou pozicí.** Řádky se ukládají jako seznam a každý
+endpoint, klíč chyby i cesta stavu jmenuje řádek indexem, který přesun,
+odebrání nebo duplikace posune. To je uložený tvar a nemění se.
+`stableItemKey()` přidá identitu, která se nehýbe: UUID mezi vlastními poli
+řádku, zapsané při přidání řádku, zachované při každém přesunu a nahrazené při
+duplikaci. Řádky načtené bez něj ho dostanou při první změně seznamu.
+Vykreslený řádek je jím klíčovaný (`wire:key`), takže jeho DOM jde s řádkem;
+klíče chyb dál jmenují index.
 
 **Politika rozbalení rozhoduje o tom, jak se řádek vykreslí *poprvé*.**
 Nevynucuje se znovu při každém re-renderu: s `expandLast()` přidání řádku otevře
@@ -203,6 +226,68 @@ Repeater::make('contacts')
     ->itemKeyName('uuid')   // odstraněno z kopie; výchozí 'id'
     ->schema([TextInput::make('name')])
 ```
+
+## Resetování polí kopie
+
+JSON repeater často nese vlastní identifikátory — `Hidden` id, podle kterého
+aplikace páruje řádky, referenční číslo, stav. Zkopírované tak, jak jsou, je
+sdílejí dva řádky. `cloneResets()` jmenuje pole, na kterých kopie začíná znovu:
+každé dostane svůj `->default()`, nebo `null`, když žádný nedeklaruje. Klíče
+mohou být tečkové cesty. Na cokoli, co výchozí hodnota nevyjádří — nový
+identifikátor, popisek, že jde o kopii — dostane `cloneUsing()` stav kopie a
+vrátí nový.
+
+```php
+use Illuminate\Support\Str;
+
+Repeater::make('lines')
+    ->cloneable()
+    ->cloneResets(['_id', 'status'])                               // [tl! focus:start]
+    ->cloneUsing(fn (array $item, int $index): array => [
+        ...$item,
+        '_id' => (string) Str::uuid(),                             // nové id místo null
+        'description' => "{$item['description']} (kopie)",
+    ])                                                             // [tl! focus:end]
+    ->schema([
+        Hidden::make('_id'),
+        TextInput::make('description'),
+        Select::make('status')->options(['draft' => 'Koncept', 'sent' => 'Odesláno'])->default('draft'),
+    ])
+```
+
+`cloneUsing()` běží poslední a vyhodnocuje se jako každá jiná closure pole:
+`$item` je stav kopie, `$index` pozice, ze které se kopírovalo, a `$get` /
+`$set` / `$component` se injektují podle jména. Musí vrátit pole.
+
+Repeater vnořený v řádku si do kopie přinese vlastní pravidla: jeho
+`cloneResets()`, `cloneUsing()` a stabilní klíč platí pro každý jeho řádek
+v kopii, ať je sám `cloneable()`, nebo ne. Pravidlo deklarujte na kontejneru,
+ve kterém pole leží.
+
+## Stabilní klíče položek
+
+`stableItemKey()` dá každému řádku UUID pod názvem pole podle vaší volby
+(výchozí `_key`). Řádek si ho ponechá, když se přesune, duplikát dostane nový a
+vykreslený řádek je jím klíčovaný, takže cokoli prohlížeč pro řádek drží —
+fokus, otevřený editor, vlastní stav komponenty — jde s řádkem, místo aby
+zůstalo na jeho pozici.
+
+```php
+Repeater::make('lines')
+    ->stableItemKey('_id')        // klíč žije v řádku, vedle jeho polí
+    ->cloneable()                 // duplikát dostane nové _id
+    ->schema([
+        Hidden::make('_id'),      // deklarované: validuje se a ukládá s řádkem
+        TextInput::make('description'),
+    ])
+```
+
+Klíč se uloží, jen když ho deklaruje některé pole řádku, jako tady
+`Hidden::make('_id')`. Nedeklarovaný žije ve stavu formuláře a validace ho
+vynechá z dat, která uložení zapíše, takže jeho zapnutí nezmění, co drží JSON
+sloupec. Klíče chyb a cesty stavu dál jmenují index řádku
+(`lines.2.description`); když váš vlastní kód potřebuje řádky rozlišit, čtěte
+klíč z řádku (`$get('_id')`).
 
 ## Které řádky začínají otevřené
 
@@ -397,6 +482,9 @@ zbytek sdílené plochy polí je v [Pole formuláře](index.md).
 ->table(bool $condition = true)                        // řádky pod jedním záhlavím místo karty za každou
 ->orderColumn(?string $column = 'sort_order')          // zapíše pozici každého řádku při uložení; null = vypnuto (výchozí)
 ->itemKeyName(string $name)                            // klíč odstraněný z duplikátu — výchozí 'id'
+->cloneResets(array $fields)                           // pole, na kterých duplikát začne znovu: jejich výchozí hodnota, jinak null
+->cloneUsing(?Closure $callback)                       // fn(array $item, int|string $index, ?string $type): array — běží poslední
+->stableItemKey(?string $field = '_key')               // UUID pro každý řádek, zachované při přesunu, nové u duplikátu; null = vypnuto (výchozí)
 ->itemLabel(string|Closure|null $label)                // string | fn(array $state, int $index): ?string
 ->addButtonLabel(?string $label)                       // výchozí __('Add item')
 ->emptyStateHeading(string|Closure|null $heading)      // výchozí __('No items yet')
@@ -411,6 +499,10 @@ zbytek sdílené plochy polí je v [Pole formuláře](index.md).
 ->getRelationship(): ?string
 ->getOrderColumn(): ?string
 ->getItemKeyName(): string
+->getCloneResets(): array
+->getCloneUsing(): ?Closure
+->getStableItemKey(): ?string
+->getItemKey(mixed $item, int|string $index): string   // stabilní klíč řádku, jinak jeho index
 ->getItemLabel(array $itemState, int $index): ?string
 ->hasItemLabel(): bool
 ->getEmptyStateHeading(): ?string

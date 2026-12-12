@@ -15,9 +15,11 @@ use NyonCode\WireCore\Foundation\Concerns\HasEmptyStateHeading;
 use NyonCode\WireCore\Foundation\Concerns\HasItemExpansion;
 use NyonCode\WireCore\Foundation\Contracts\CanBeDehydrated as CanBeDehydratedContract;
 use NyonCode\WireCore\Foundation\Support\EvaluatesClosures;
+use NyonCode\WireForms\Concerns\CanCloneItems;
 use NyonCode\WireForms\Concerns\ClonesItemSchema;
 use NyonCode\WireForms\Concerns\HasFormValidation;
 use NyonCode\WireForms\Concerns\HasItemLimits;
+use NyonCode\WireForms\Concerns\HasStableItemKeys;
 use NyonCode\WireForms\Contracts\HasValidation;
 use NyonCode\WireForms\Forms\Runtime\RelationshipSaveHandler;
 use NyonCode\WireForms\Validation\NestedValidationRules;
@@ -42,6 +44,7 @@ class Repeater extends LayoutComponent implements CanBeDehydratedContract, HasVa
         dehydrated as private declareDehydrated;
         isDehydrated as isDehydratedByDeclaration;
     }
+    use CanCloneItems;
     use ClonesItemSchema;
     use EvaluatesClosures;
     use HasDefault;
@@ -52,6 +55,7 @@ class Repeater extends LayoutComponent implements CanBeDehydratedContract, HasVa
     // needs (expandFirst/expandLast). Using both would bind the wrong collapsed().
     use HasItemExpansion;
     use HasItemLimits;
+    use HasStableItemKeys;
 
     protected ?string $relationship = null;
 
@@ -62,8 +66,6 @@ class Repeater extends LayoutComponent implements CanBeDehydratedContract, HasVa
     protected bool $reorderable = false;
 
     protected bool $table = false;
-
-    protected bool $cloneable = false;
 
     protected ?string $orderColumn = null;
 
@@ -148,22 +150,6 @@ class Repeater extends LayoutComponent implements CanBeDehydratedContract, HasVa
     public function reorderable(bool $condition = true): static
     {
         $this->reorderable = $condition;
-
-        return $this;
-    }
-
-    /**
-     * Whether each row offers a "duplicate" button.
-     *
-     * The copy is inserted directly below its original and carries every field's
-     * value — except {@see itemKeyName()}, which is stripped so the relationship
-     * save treats it as a new child. Leaving the key on would make both rows
-     * match the same record: the second `fill()->save()` would overwrite the
-     * first and one of the two rows would vanish on reload.
-     */
-    public function cloneable(bool $condition = true): static
-    {
-        $this->cloneable = $condition;
 
         return $this;
     }
@@ -282,16 +268,6 @@ class Repeater extends LayoutComponent implements CanBeDehydratedContract, HasVa
         return $this->reorderable && ! $this->isDisabled();
     }
 
-    /**
-     * Duplicating a row adds one, so it is gated by the same switches adding is:
-     * a full repeater must not grow past `maxItems()` through the back door, and
-     * a repeater that cannot be added to cannot be cloned into either.
-     */
-    public function isCloneable(): bool
-    {
-        return $this->cloneable && $this->isAddable();
-    }
-
     public function getOrderColumn(): ?string
     {
         return $this->orderColumn;
@@ -300,6 +276,43 @@ class Repeater extends LayoutComponent implements CanBeDehydratedContract, HasVa
     public function getItemKeyName(): string
     {
         return $this->itemKeyName;
+    }
+
+    /**
+     * Where an item keeps its fields' state: the item itself, for a repeater
+     * row. A Builder keeps it under the item's `data`.
+     *
+     * @param  array<string, mixed>  $item
+     * @return array<string, mixed>
+     */
+    public function getItemState(array $item): array
+    {
+        return $item;
+    }
+
+    /**
+     * The item with its fields' state replaced — the inverse of
+     * {@see getItemState()}.
+     *
+     * @param  array<string, mixed>  $item
+     * @param  array<string, mixed>  $state
+     * @return array<string, mixed>
+     */
+    public function withItemState(array $item, array $state): array
+    {
+        return $state;
+    }
+
+    /**
+     * The schema that edits this item, unbound — the one schema of a repeater;
+     * a Builder's depends on the item's block.
+     *
+     * @param  array<string, mixed>  $item
+     * @return array<int, Component|LayoutComponent>
+     */
+    public function getItemTemplate(array $item): array
+    {
+        return $this->schema;
     }
 
     /**

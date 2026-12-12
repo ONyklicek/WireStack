@@ -47,6 +47,14 @@ schema. Remove, duplicate and move are the repeater's own endpoints, unchanged.
 added to a block later is simply absent from items saved before it. Code that
 reads the content must treat every key in `data` as optional.
 
+**A duplicate is a copy of the block's data, minus what the block must not
+share.** The repeater's [copy rules](repeater.md#resetting-fields-on-a-copy)
+apply to a block's `data`: the `type` is kept, the fields named in
+`cloneResets()` start over, `cloneUsing()` gets the `data` (and the block name as
+`$type`) — and a repeater or builder inside the block copies its own items by its
+own rules. A [stable key](repeater.md#stable-item-keys) lives in `data` too,
+beside the block's fields.
+
 **The trap: a stored type is not a declared type.** `addBuilderItem()` appends
 whatever block name it is handed, and stored content outlives the code that
 declared it — a block renamed or removed next month still sits in last month's
@@ -159,8 +167,38 @@ nothing.
 Two things do not apply. `relationship()`: mixed block types have no single
 related model, so a builder is stored as an array rather than saved through a
 relation — and with no relation there is no key to strip, so a duplicated block
-is a plain copy. And `table()`, which throws: a table lays *one* schema out as
+is a plain copy unless you [reset fields on it](#resetting-fields-on-a-copy). And `table()`, which throws: a table lays *one* schema out as
 columns, and a builder's items each carry a different one.
+
+## Resetting Fields On A Copy
+
+Blocks that carry identifiers — a `Hidden` id a page's anchors or a search index
+point at — must not hand them to a duplicate. Name them in `cloneResets()`; they
+are keys of the block's `data`. A builder nested in a block declares its own, and
+duplicating the outer block applies them to every nested item in the copy:
+
+```php
+Builder::make('content')
+    ->cloneable()
+    ->cloneResets(['_id'])                                          // [tl! focus]
+    ->blocks([
+        Block::make('section')->schema([
+            Hidden::make('_id'),
+            TextInput::make('title'),
+            Builder::make('children')
+                ->cloneResets(['_id'])                              // [tl! focus]
+                ->blocks([
+                    Block::make('text')->schema([Hidden::make('_id'), Textarea::make('body')]),
+                ]),
+        ]),
+    ])
+    ->cloneUsing(fn (array $item, ?string $type): array => $type === 'section'
+        ? [...$item, 'title' => "{$item['title']} (copy)"]
+        : $item)
+```
+
+Duplicating a `section` gives the copy and each of its `text` children a `null`
+`_id`, and the copy's title says it is one. The original keeps every id it had.
 
 ## Validation
 
@@ -395,9 +433,11 @@ The public page then renders it with the partial loop from
 ## Builder API
 
 The block-choosing surface. Everything else — `addable`, `deletable`,
-`reorderable`, `cloneable`, `collapsible`, `collapsed`, `expandAll`/`expandFirst`/
-`expandLast`/`collapseAll`, `itemLabel`, `emptyLabel`, `minItems`, `maxItems` —
-is the [Repeater API](repeater.md#repeater-api), unchanged.
+`reorderable`, `cloneable`, `cloneResets`, `cloneUsing`, `stableItemKey`,
+`collapsible`, `collapsed`, `expandAll`/`expandFirst`/`expandLast`/`collapseAll`,
+`itemLabel`, `emptyLabel`, `minItems`, `maxItems` — is the
+[Repeater API](repeater.md#repeater-api), unchanged; what a field name means there
+is a key of the block's `data`.
 
 ```php
 ->blocks(array $blocks)            // array<int, Block> — the block types this builder can place

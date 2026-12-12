@@ -137,6 +137,11 @@ Every value a save reads came back from the browser, so the server decides what 
   ints or `[A-Za-z0-9_-]+` — anything else is refused on the repeater path. Only a form without a Livewire
   component, and a `Builder`, use the template's wildcard rules (`items.*.product`).
 - A nested `Repeater` validates at its own depth (`contacts.0.phones.1.number`) and dehydrates its rows, uploads included.
+- A duplicated row/block copies every value, hidden ids included. Use `->cloneResets(['_id'])` (back to the field's
+  `default()`, else null) and/or `->cloneUsing(fn (array $item, $index, ?string $type) => [...])` on the container the
+  field lives in; nested repeaters/builders apply their own rules to the copy. A Builder's keys are its block `data`.
+- Rows are addressed by index. `->stableItemKey('_key')` adds a UUID per row (kept across moves, new on a duplicate,
+  used as `wire:key`); it is stored only if a field of the row declares it (`Hidden::make('_key')`).
 
 ### Browser-testing hooks
 
