@@ -93,7 +93,7 @@ class GestureLabPreview extends Component
             ->bulkActions([
                 BulkAction::make('activate')->label('Activate')->icon('check')->color('success'),
                 BulkAction::make('archive')->label('Archive')->icon('outline:archive-box')->color('warning'),
-                DeleteBulkAction::make(),
+                DeleteBulkAction::make()->action(fn ($records) => $records->each->delete()),
             ])
             ->defaultSort('name');
 

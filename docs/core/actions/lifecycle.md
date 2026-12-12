@@ -270,6 +270,45 @@ Three of these have a rule worth stating outright, because each was a trap:
   `$confirmed`, or it will raise the same halt again — which is why the default
   skips them.
 
+## When A Callback Throws
+
+An exception from the callback — or from a `before()` or `after()` hook around it
+— is the action failing, not the request. The host catches it, and:
+
+1. hands it to the application's exception handler (`report()`), so it is logged
+   — and asserted with `Exceptions::fake()` in a test — like any other;
+2. sends the action's `failureNotification()`, or a generic "… failed" naming
+   the action when none is configured;
+3. fires `ActionFailed` (with the exception) and then `ActionExecuted` with
+   `success: false`, so a listener pairing it with `ActionExecuting` is closed;
+4. refreshes the table, because the callback may have written part of what it
+   meant to.
+
+The user gets a toast instead of an error page. Four kinds of exception are the
+user's to see and go through untouched: a `ValidationException` (field errors),
+an `AuthorizationException`, an `abort()` and an `HttpResponseException`. A host
+that wants every exception to reach the handler unchanged overrides
+`shouldRethrowActionException()` to return `true`.
+
+**Nothing is rolled back unless you ask.** A bulk callback that throws at record
+400 has written records 1–399. `->transaction()` runs the before hooks, the
+callback and the after hooks in one database transaction, so the whole set
+commits or none of it does:
+
+```php
+BulkAction::make('post')
+    ->transaction()                         // [tl! focus]
+    ->failureNotification('Posting failed; nothing was posted.')
+    ->action(fn (Collection $records) => $records->each->post());
+```
+
+It is opt-in because a transaction cannot take back what left the database — a
+payment captured, a mail sent, a file written — and a long bulk set held in one
+transaction holds its row locks for as long as it runs. The transaction opens on
+the connection given as `->transaction(connection: 'ledger')`, else on the
+acted-on record's, else on the default one. A queued action honours it on the
+worker the same way.
+
 ## Running On A Queue
 
 Most actions should stay synchronous — a user who clicks Delete expects the row
@@ -342,6 +381,59 @@ rebuilds the host and asks `resolveActionByName()`, which a table host has. A
 `->queue()` action on a host without it is refused in the request
 (`QueuedActionException::hostCannotQueue()`), before the user is told the work
 is on its way.
+
+### Bulk and header actions, at any size
+
+Every kind queues: a row action, a bulk action and a header action alike. The
+job carries the kind with the name, because a row action and a bulk action may
+share one (`delete`).
+
+**A bulk selection travels as keys, frozen when the user confirmed.** The
+request lists the selection's keys in one query for one column — no model is
+loaded, so `bulkMaxRecords()`, which caps what one *request* may load, does not
+apply. A row that joins an "all matching" filter after the click is not acted
+on. The payload has a cap of its own, `wire-core.actions.queue.max_keys`
+(10 000 keys, well inside a queue's message limit such as SQS's 256 kB): a
+larger selection is refused before its keys are listed, and the user is told
+the count and the limit. On the worker the keys are read back a chunk at a time
+(`wire-core.actions.queue.chunk`, 500), through the table's own query, so a row
+the user may no longer see is skipped. The callback receives them as a
+`LazyCollection`; one whose `$records` is typed `Collection` or `array` is given
+the whole set gathered first, because that is what it asked for.
+
+**It is asked again before it runs.** On the worker, as the user who queued it,
+the host checks the action once more: a row action against the record as it is
+now — its row lock, `disabled()`, `visible()`, `authorize()` — and a bulk or
+header action against its own rules. A permission revoked or a record voided in
+between refuses the run, and the user is told.
+
+**The host is rebuilt with what it was mounted with.** A table whose query reads
+`$this->order` — set by `mount()` from the route — would otherwise act on
+another order's rows. What travels is an allowlist: the public properties named
+like a parameter of the component's `mount()`, and those marked
+`#[QueuedState]` (models as identifiers, read fresh). Nothing else leaves the
+request — a token or a half-typed form in a public property stays out of the
+queue — and the job is encrypted with the application key (`ShouldBeEncrypted`),
+so its form data is unreadable in the queue backend and in `failed_jobs`. After
+rotating `APP_KEY`, list the old key in `APP_PREVIOUS_KEYS` until the queue has
+drained, or the jobs queued before cannot be decrypted.
+
+```php
+#[QueuedState]                 // read by table(), set outside mount()
+public int $warehouseId;
+```
+
+**It is tried once, and bounded.** A bulk action that failed at record 400 is
+not safe to start again from record 1, so the job has `$tries = 1`, a
+`$timeout` from `wire-core.actions.queue.timeout` (900 s — keep it below the
+connection's `retry_after`), and a `failed()` that sends the action's
+`failureNotification()` to the user who started it.
+
+**Its notices go where they will be read.** The default `session` driver hands a
+notice to the page being rendered, and a worker renders none. A notice sent from
+a worker is therefore stored for the bell when the notifications table exists
+and the configured drivers would not store it; a configuration that lists
+`database`, or a driver set explicitly, is used as it is.
 
 ## Plugin Hooks: action.executing / action.executed
 

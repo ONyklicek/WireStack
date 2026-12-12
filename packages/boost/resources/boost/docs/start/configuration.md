@@ -38,6 +38,9 @@ you, so the lines above are for an application setting one up by hand.
 |----------|---------|---------|
 | `WIRE_NAVIGATE` | `true` | Links between this application's pages follow `wire:navigate` |
 | `WIRE_NOTIFICATIONS_DRIVER` | `session` | Core notifications |
+| `WIRE_ACTIONS_QUEUE_TIMEOUT` | `900` | Seconds a queued action may run on the worker |
+| `WIRE_ACTIONS_QUEUE_CHUNK` | `500` | Keys a queued bulk action reads per query |
+| `WIRE_ACTIONS_QUEUE_MAX_KEYS` | `10000` | Most keys a queued bulk action carries |
 | `WIRE_AUDIT_ENABLED` | `true` | Core audit log |
 | `WIRE_AUDIT_USER_MODEL` | `App\Models\User` | Core audit log |
 | `WIRE_FORMS_UPLOAD_DISK` | `public` | Forms file upload |
@@ -244,6 +247,25 @@ with `SearchConfig::maxTerms()`; neither goes below one.
 Sets are used together with deterministic, collision-free resolution. See
 [Core → Foundation → Icons](../core/foundation/icons.md#icons) for the full API, the
 `prefix:name` model, custom sets, and accessibility.
+
+### Queued Actions
+
+`actions.queue` shapes how an action sent to a worker with `->queue()` runs
+there. It is tried once — a bulk action that died halfway is not safe to start
+again — and stopped after `timeout` seconds, which must stay below the queue
+connection's `retry_after`. A bulk action reads its records `chunk` keys at a
+time, and carries at most `max_keys` keys — a larger selection is refused with
+the count and the limit. See [Running On A Queue](../core/actions/lifecycle.md#running-on-a-queue).
+
+```php
+'actions' => [
+    'queue' => [
+        'timeout' => (int) env('WIRE_ACTIONS_QUEUE_TIMEOUT', 900),
+        'chunk' => (int) env('WIRE_ACTIONS_QUEUE_CHUNK', 500),
+        'max_keys' => (int) env('WIRE_ACTIONS_QUEUE_MAX_KEYS', 10000),
+    ],
+],
+```
 
 ### Plugins
 
@@ -555,7 +577,8 @@ See [Sortable Installation](../sortable/installation.md).
 ## Routes And Panels
 
 Every package's routes are a group — `panel` (the resource pages), `zones`,
-`tenant-entry`, and what the installed modules bring (`tenants`, `auth-codes`) —
+`tenant-entry`, `exports` (the table's streamed export download), and what the
+installed modules bring (`tenants`, `auth-codes`, `media`) —
 and no provider registers any. The application places each one: with
 `Route::wire('panel')` in `routes/web.php`, inside a group of its own, or with an
 entry in `wire-core.routes`, which the framework's one route file registers.

@@ -5,6 +5,10 @@ declare(strict_types=1);
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Support\Facades\Gate;
+use NyonCode\WireCore\Actions\Action;
+use NyonCode\WireCore\Actions\ActionGroup;
+use NyonCode\WireCore\Actions\ModalFooterAction;
+use NyonCode\WireTable\Support\RecordAction;
 use NyonCode\WireTable\Table;
 
 class TableAuthorizationRecord extends Model
@@ -200,4 +204,103 @@ it('denies view when view policy denies', function () {
     $record->exists = true;
 
     expect(Table::make()->authorize()->canView($record))->toBeFalse();
+});
+
+// ─── allowsRecordAbility / authorizesRecordAbility ────────────────────────
+
+it('says which abilities it answers itself', function () {
+    expect(Table::make()->authorizesRecordAbility('update'))->toBeFalse()
+        ->and(Table::make()->authorizeCreate(false)->authorizesRecordAbility('create'))->toBeTrue()
+        ->and(Table::make()->authorizeDelete(false)->authorizesRecordAbility('delete'))->toBeTrue()
+        ->and(Table::make()->authorizeView(false)->authorizesRecordAbility('view'))->toBeTrue()
+        ->and(Table::make()->authorizeView(false)->authorizesRecordAbility('restore'))->toBeFalse()
+        ->and(Table::make()->authorize()->authorizesRecordAbility('restore'))->toBeTrue();
+});
+
+it('leaves an ability about an existing record to the call that has it', function () {
+    $table = Table::make()->authorizeUpdate(false)->authorizeCreate(false);
+
+    expect($table->allowsRecordAbility('update'))->toBeTrue()
+        ->and($table->allowsRecordAbility('create'))->toBeFalse();
+});
+
+it('sends an ability outside the four to the policy only when the table asks it', function () {
+    actAsTableAuthorizationUser();
+    Gate::define('restore', fn ($user, $record): bool => $record->getAttribute('id') === 1);
+
+    $one = new TableAuthorizationRecord(['id' => 1]);
+    $two = new TableAuthorizationRecord(['id' => 2]);
+
+    expect(Table::make()->allowsRecordAbility('restore', $two))->toBeTrue()
+        ->and(Table::make()->authorize()->allowsRecordAbility('restore', $one))->toBeTrue()
+        ->and(Table::make()->authorize()->allowsRecordAbility('restore', $two))->toBeFalse();
+});
+
+it('becomes the authority of every action it registers, inside groups and bindings', function () {
+    $grouped = Action::make('grouped')->recordAbility('delete');
+    $bound = Action::make('bound')->recordAbility('delete');
+    $added = Action::make('added')->recordAbility('delete');
+    $record = new TableAuthorizationRecord(['id' => 1]);
+
+    Table::make()
+        ->authorizeDelete(false)
+        ->actions([ActionGroup::make([$grouped])])
+        ->recordActions([RecordAction::make($bound)])
+        ->recordAction($added);
+
+    expect($grouped->canExecute($record))->toBeFalse()
+        ->and($bound->canExecute($record))->toBeFalse()
+        ->and($added->canExecute($record))->toBeFalse()
+        // A selection is answered per record by the host that runs it.
+        ->and($added->canExecute(collect([$record])))->toBeTrue();
+});
+
+class TableAuthorizationChild extends Model
+{
+    protected $guarded = [];
+}
+
+class TableAuthorizationChildPolicy
+{
+    public function delete($user, TableAuthorizationChild $child): bool
+    {
+        return $child->getAttribute('id') === 1;
+    }
+}
+
+it('hands its authority to the actions a modal registers and to its footer actions', function () {
+    $nested = Action::make('nested')->recordAbility('delete');
+    $footer = ModalFooterAction::make('purge')->recordAbility('delete');
+    $record = new TableAuthorizationRecord(['id' => 1]);
+
+    Table::make()
+        ->model(TableAuthorizationRecord::class)
+        ->authorizeDelete(false)
+        ->actions([Action::make('open')->registerActions([$nested])->modalFooterActions([$footer])]);
+
+    expect($nested->canExecute($record))->toBeFalse()
+        ->and($footer->canExecute($record))->toBeFalse();
+});
+
+it('asks a sub-row record its own policy, never the overrides written for the table model', function () {
+    actAsTableAuthorizationUser();
+    Gate::policy(TableAuthorizationChild::class, TableAuthorizationChildPolicy::class);
+
+    $delete = Action::make('remove')->recordAbility('delete');
+
+    Table::make()
+        ->query(TableAuthorizationRecord::query())
+        ->authorize()
+        ->authorizeDelete(fn (TableAuthorizationRecord $record) => true)
+        ->subRowActions([$delete]);
+
+    expect($delete->canExecute(new TableAuthorizationChild(['id' => 1])))->toBeTrue()
+        ->and($delete->canExecute(new TableAuthorizationChild(['id' => 2])))->toBeFalse();
+
+    $open = Action::make('remove')->recordAbility('delete');
+
+    Table::make()->model(TableAuthorizationRecord::class)->authorizeDelete(false)->subRowActions([$open]);
+
+    // No policy asked, so a child is not refused by the parent's override.
+    expect($open->canExecute(new TableAuthorizationChild(['id' => 2])))->toBeTrue();
 });

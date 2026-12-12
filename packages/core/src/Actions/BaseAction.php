@@ -8,6 +8,7 @@ use AllowDynamicProperties;
 use Closure;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Traits\Macroable;
+use NyonCode\WireCore\Actions\Concerns\CanBeTransactional;
 use NyonCode\WireCore\Actions\Concerns\HasDynamicProperties;
 use NyonCode\WireCore\Actions\Concerns\HasIcons;
 use NyonCode\WireCore\Actions\Concerns\HasKeyboardShortcut;
@@ -16,6 +17,8 @@ use NyonCode\WireCore\Actions\Concerns\HasLoadingState;
 use NyonCode\WireCore\Actions\Concerns\HasModal;
 use NyonCode\WireCore\Actions\Concerns\HasVisibility;
 use NyonCode\WireCore\Actions\Concerns\Queueable;
+use NyonCode\WireCore\Core\Actions\ActionResult;
+use NyonCode\WireCore\Core\Support\Trans;
 use NyonCode\WireCore\Foundation\Colors\Color;
 use NyonCode\WireCore\Foundation\Concerns\HasColor;
 use NyonCode\WireCore\Foundation\Concerns\HasSize;
@@ -36,6 +39,7 @@ use ReflectionMethod;
 #[AllowDynamicProperties]
 abstract class BaseAction implements ActionContract, Htmlable
 {
+    use CanBeTransactional;
     use HasColor;
     use HasDynamicProperties;
     use HasIcons;
@@ -106,6 +110,21 @@ abstract class BaseAction implements ActionContract, Htmlable
     public function getActionCallback(): ?Closure
     {
         return $this->actionCallback;
+    }
+
+    /**
+     * Refuse to run until {@see action()} names what running means.
+     *
+     * For a preset whose label promises a change it cannot make by itself — a
+     * delete, a restore — run without a callback it would do nothing and still
+     * look done. It refuses instead, with a message saying the callback is
+     * missing; `->action()` replaces the refusal.
+     */
+    protected function refuseUntilGivenAnAction(): static
+    {
+        return $this->action(static fn (): ActionResult => ActionResult::failure(
+            Trans::get('wire-core::actions.preset_without_action'),
+        ));
     }
 
     // ─── Getters ────────────────────────────────────────────────

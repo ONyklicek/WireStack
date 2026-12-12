@@ -10,6 +10,9 @@ Wire Table can export the current table query as CSV, Excel, or PDF. Exports use
 ## Basic Export Buttons
 
 Add buttons or menu items that call `exportTable()` from the Livewire component using `WithTable`.
+A table answers them only when it offers an export: it declares an `ExportAction`
+(below), or says `->exportable()` for buttons of your own —
+[Who may export](#who-may-export).
 
 ```blade
 <button type="button" wire:click="exportTable('csv')">
@@ -92,10 +95,44 @@ checks, not the button you drew. When the table declares an `ExportAction`, that
 action is the gate: the format must be one of its `formats()`, and the action
 must be visible, authorized and not disabled for the current user. A format the
 action does not offer answers **403**; a value that is no format at all
-(`exportTable('json')`) answers **400**. A table with no `ExportAction` leaves
-the decision to the host that wires the buttons, as before — put the
-`authorize()` on an `ExportAction` rather than on the Blade button, or the
-endpoint answers whoever calls it.
+(`exportTable('json')`) answers **400**.
+
+**A table with no `ExportAction` refuses (403)** unless it says otherwise with
+`Table::exportable()`. Every table used to answer `$wire.exportTable('csv')` from
+the browser console, whether it showed an export or not. A table with buttons of
+its own opts in, every format then allowed — so put the condition in it rather
+than on the Blade button, which the browser can skip:
+
+```php
+$table->exportable(fn () => auth()->user()->can('export', Order::class));
+```
+
+An export run from an action of your own goes through the same gate; declare an
+`ExportAction` with the permission instead (`ExportAction::makeExport()->permission('orders.export')`).
+
+### What comes back, and how much
+
+A direct call renders nothing: the answer is a file, never the table again.
+
+**The file streams from a route of its own.** A Livewire method can hand the
+browser a file only inside its JSON answer, base64-encoded — 35–52 MB for one
+export of a large table, decoded on the main thread. With the `exports` route
+group placed, `exportTable()` answers with a redirect to a one-use link (a random
+token, valid five minutes, for the user who asked) and the file streams from
+there, written as it is read; the table is rebuilt from its class, the state the
+export was asked under, and its `mount()` properties, and asked again whether
+this user may export. The group is placed for you while
+`wire-table.export.route.automatic` is on (prefix `wire-exports`, middleware
+`web`); place it yourself with `Route::wire('exports')`, or switch it off and the
+file travels inside the answer as before.
+
+**One download writes at most `wire-table.export.max_rows` rows** (10 000;
+`null` lifts it). A larger export is queued — the file lands on a disk and a
+notification says where, see [Queue a Large Export](#queue-a-large-export) — and
+the user is told so; from a host a worker cannot rebuild (its `mount()` takes
+parameters) it is refused with the count and the limit. 100 000 rows took 60 s
+in a request, and past PHP's time limit the file was cut off mid-row after a
+`200`.
 
 ## Exported Columns
 
@@ -329,6 +366,13 @@ and guard, signs them in for the run without a session, and signs them out
 however it ends, so the worker's next job is not run as them. When the account
 is gone by the time the worker gets to it, the export is refused with an
 `ExportException` rather than run as nobody.
+
+The worker asks again whether the user may export in this format before it writes
+a row, and refuses with a notice if not. The job is tried once, bounded by
+`wire-core.actions.queue.timeout`, encrypted in the queue (the state it carries
+holds what the user searched for), and `failed()` tells the user. Its notices are
+stored for the bell when the configured driver would hand them to a page nobody is
+rendering.
 
 `queueTableExport()` is checked in the request, where the user can still be told:
 

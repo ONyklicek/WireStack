@@ -194,11 +194,15 @@ order), "select page" and the header box skip the row, and a forged toggle is
 refused. Unticking is always allowed, so a row locked *after* it was selected can
 still be removed from the selection.
 
-One limit, and it is the honest one: a **"select all matching"** selection is a
-query, not a list — that is what makes selecting 128 000 rows possible at all —
-and a predicate written in PHP cannot be put into that query. A bulk action that
-must not touch inactive records checks the record itself, exactly as it would for
-any other rule the database cannot express.
+A **"select all matching"** selection is a query, not a list — that is what makes
+selecting 128 000 rows possible at all — and a predicate written in PHP cannot be
+put into it. So the lock is applied again when a bulk action runs: the selection
+is loaded, every record the lock covers is left out of the run, and the user is
+told how many. A run with nothing left is refused.
+
+The edit lock reaches the bulk side too. `BulkEditAction` — and any bulk action
+whose record ability is `update` — leaves an inactive record alone while
+`editing(false)` holds, the same record inline editing refuses.
 
 ### `actions(false)` — make the row inert
 

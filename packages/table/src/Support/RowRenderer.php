@@ -6,6 +6,7 @@ namespace NyonCode\WireTable\Support;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Js;
+use NyonCode\WireCore\Actions\Support\RenderVisibility;
 use NyonCode\WireCore\Foundation\Concerns\InteractsWithPartials;
 use NyonCode\WireTable\Table;
 
@@ -59,7 +60,12 @@ final class RowRenderer
      */
     public function render(Model $record, int $rowIndex): string
     {
-        return TablePartials::region($this->table, fn (): string => $this->row($record, $rowIndex));
+        // One visibility answer per action for the row: its button, its menu,
+        // its context menu and every group item ask the same question of the
+        // same record several times over ({@see RenderVisibility}).
+        return RenderVisibility::scope(
+            fn (): string => TablePartials::region($this->table, fn (): string => $this->row($record, $rowIndex)),
+        );
     }
 
     private function row(Model $record, int $rowIndex): string
