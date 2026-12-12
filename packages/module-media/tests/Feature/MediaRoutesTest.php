@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Routing\RouteCollection;
 use Illuminate\Support\Facades\Route;
 use NyonCode\WireCore\Foundation\Setup\Contracts\SetupConsole;
 use NyonCode\WireCore\Foundation\Setup\RoutesFile;
@@ -113,6 +114,25 @@ it('starts a config entry from the module s prefix and middleware', function () 
     config()->set('wire-module-media.route.middleware', ['web']);
 
     expect((new MediaRoutes)->defaults())->toBe(['prefix' => 'files', 'middleware' => ['web']]);
+});
+
+it('guards a file with the module s own middleware, wherever the group is placed', function () {
+    config()->set('wire-module-media.route.middleware', ['web', 'auth', 'verified']);
+    Route::setRoutes(new RouteCollection);
+
+    $routes = Route::wire('media');
+
+    expect((new MediaRoutes)->requiredMiddleware())->toBe(['auth', 'verified'])
+        ->and($routes['show']->middleware())->toBe(['auth', 'verified'])
+        ->and($routes['download']->middleware())->toBe(['auth', 'verified']);
+});
+
+it('serves files to anyone with the link when the module s middleware says so', function () {
+    config()->set('wire-module-media.route.middleware', ['web']);
+    Route::setRoutes(new RouteCollection);
+
+    expect((new MediaRoutes)->requiredMiddleware())->toBe([])
+        ->and(Route::wire('media')['show']->middleware())->toBe([]);
 });
 
 it('places the group itself only for an application that placed it nowhere', function () {

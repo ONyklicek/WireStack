@@ -6,8 +6,8 @@ namespace NyonCode\WireForms\Components;
 
 use NyonCode\WireCore\Foundation\Concerns\HasDefault;
 use NyonCode\WireCore\Foundation\Mentions\MentionRenderer;
-use NyonCode\WireForms\Exceptions\FormConfigurationException;
-use NyonCode\WireForms\Support\FieldBounds;
+use NyonCode\WireForms\Concerns\HasCharacterLimits;
+use NyonCode\WireForms\Contracts\ProvidesConstraintValidationRules;
 
 /**
  * TipTap rich text editor with a fully configurable toolbar and extension system.
@@ -16,8 +16,10 @@ use NyonCode\WireForms\Support\FieldBounds;
  * automatically by the field's Blade view, so no npm install, build step, or
  * manual import is required. See docs/forms/fields/tiptap-editor.md.
  */
-class TiptapEditor extends Field
+class TiptapEditor extends Field implements ProvidesConstraintValidationRules
 {
+    use HasCharacterLimits;
+
     /** @var array<int, string> */
     protected array $toolbarButtons = self::DEFAULT_TOOLBAR;
 
@@ -27,8 +29,6 @@ class TiptapEditor extends Field
     protected string $outputFormat = 'html';
 
     protected int $minHeight = 240;
-
-    protected ?int $maxLength = null;
 
     protected bool $withImages = false;
 
@@ -199,21 +199,6 @@ class TiptapEditor extends Field
         return $this;
     }
 
-    /** Allow at most this many characters. */
-    /**
-     * Cap the character count (adds the `max` validation rule).
-     *
-     * @throws FormConfigurationException When negative.
-     */
-    public function maxLength(?int $length): static
-    {
-        FieldBounds::assertNotNegative(static::class, 'maxLength', $length);
-
-        $this->maxLength = $length;
-
-        return $this;
-    }
-
     // ─── Getters ───────────────────────────────────────────────────
 
     /**
@@ -237,11 +222,6 @@ class TiptapEditor extends Field
     public function getMinHeight(): int
     {
         return $this->minHeight;
-    }
-
-    public function getMaxLength(): ?int
-    {
-        return $this->maxLength;
     }
 
     public function isWithImages(): bool
@@ -359,7 +339,7 @@ class TiptapEditor extends Field
             'placeholder' => $this->getPlaceholder(),
             'default' => $this->getDefaultContent(),
             'prompts' => $this->getPromptLabels(),
-            'maxLength' => $this->maxLength,
+            'maxLength' => $this->getMaxLength(),
             'withImages' => $this->withImages,
             'withTables' => $this->withTables,
             'withTextAlign' => $this->withTextAlign,
@@ -369,6 +349,12 @@ class TiptapEditor extends Field
                 $this->mentions,
             ),
         ];
+    }
+
+    /** The limit counts the text a reader sees, as the editor's counter does, not the stored markup. */
+    protected function countsRichText(): bool
+    {
+        return true;
     }
 
     protected function viewName(): string

@@ -82,6 +82,7 @@ interpolovaný do zprávy:
 } catch (StaleModelException $e) {
     $e->model;       // záznam, který se posunul
     $e->lockColumn;  // sloupec, který to zachytil
+    $e->relation;    // relace repeateru, jejíž řádek se posunul, nebo null
 }
 ```
 
