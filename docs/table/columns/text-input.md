@@ -42,6 +42,12 @@ TextInputColumn::make('secret')->password()       // type="password"
 TextInputColumn::make('code')->type('search')     // any type you need
 ```
 
+A number cell is drawn without the browser's stepper arrows (`wt-input-number`).
+In a grid the input is narrow and the arrows covered most of it, so the click
+that only meant to focus the cell stepped the value and the blur saved it. For
+the same reason a focused number cell lets go of the focus when the mouse wheel
+turns over it: the page scrolls, the value stays. The arrow keys still step it.
+
 ## Formatted Numbers
 
 `money()` displays the value with separators and parses it back to a number on
@@ -171,8 +177,11 @@ TextInputColumn::make('name')
 ```
 
 `editPermission()` is enforced server-side on every save, not just in the UI. It
-resolves against the authenticated user via `hasPermissionTo()` or `can()`, and a
-user holding the `Super Admin` role always passes.
+is another name for `authorizeInline()`: the ability is asked of Laravel's Gate
+with the record being written, so a permission, a gate or a model policy answers,
+and the super-admin your permission package registers on `Gate::before` passes,
+whichever role you configured it as. A permission that does not exist refuses the
+edit instead of throwing, and a guest is refused.
 
 ## TextInputColumn API
 

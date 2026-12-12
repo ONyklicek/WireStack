@@ -423,6 +423,26 @@ final class QueryPlanner
         $relationSegments = $sort->relationPath->getRelationSegments();
         $relationNames = array_map(fn ($s) => $s->getName(), $relationSegments);
 
+        // A column on a related row is read by a correlated subquery, not a join:
+        // a join rode into every COUNT and aggregate, and duplicated the row of
+        // a hasOne that is one of many. See RelationSortSubquery. A path it
+        // cannot build one for keeps the join it always had.
+        $subquery = $terminal instanceof AggregateSegment
+            ? null
+            : (new RelationSortSubquery)->build($modelClass, $relationNames, $sort->relationPath->getColumnName());
+
+        if ($subquery !== null) {
+            $sortClauses[] = new SortClause(
+                column: $sort->relationPath->getColumnName(),
+                direction: $sort->direction,
+                sqlExpression: '('.$subquery->toSql().')',
+                isRelation: true,
+                bindings: $subquery->getBindings(),
+            );
+
+            return;
+        }
+
         $alias = $this->registerRelationJoins($modelClass, $baseTable, $relationNames);
 
         if ($alias !== null) {

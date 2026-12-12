@@ -64,7 +64,7 @@ public function table(Table $table): Table
         ->subRowsSortable(default: 'line_total', direction: 'desc')
         ->subRowActions([
             Action::make('edit')->label('Edit')->icon('pencil')->color('primary'),
-            DeleteAction::make(),
+            DeleteAction::make()->action(fn ($record) => $record->delete()),
         ]);
 }
 ```
