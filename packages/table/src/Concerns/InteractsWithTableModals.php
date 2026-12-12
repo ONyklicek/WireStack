@@ -47,15 +47,17 @@ trait InteractsWithTableModals
     {
         // With row partials, answered with the selected rows when nothing else moved.
         return $this->runScopedAction(
-            fn () => $this->runBulkAction($actionName),
+            fn () => $this->runNamedBulkAction($actionName),
             fn (array $page): array => $this->selectedKeysOn($page),
         );
     }
 
     /**
+     * The bulk action of this name, run when it may be — what the button calls.
+     *
      * @return Response|null
      */
-    private function runBulkAction(string $actionName)
+    private function runNamedBulkAction(string $actionName)
     {
         $action = $this->findBulkAction($actionName);
 
