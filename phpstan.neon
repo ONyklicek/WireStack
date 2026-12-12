@@ -97,6 +97,7 @@ parameters:
         # ListPage, so its body is still checked against the class it serves.
         - { identifier: trait.unused, path: packages/panels/src/Resources/Concerns/InteractsWithListTabs.php }
         - { identifier: trait.unused, path: packages/panels/src/Resources/Concerns/InteractsWithUnsavedChanges.php }
+        - { identifier: trait.unused, path: packages/panels/src/Resources/Concerns/InteractsWithRecordPreview.php }
         - { identifier: trait.unused, path: packages/panels/src/Resources/Concerns/InteractsWithTrashedRecords.php }
         # Every page composing these is a Livewire host excluded above — ViewPage
         # and Page joined the list when they began hosting header actions — so
