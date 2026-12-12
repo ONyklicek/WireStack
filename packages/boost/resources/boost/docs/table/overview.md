@@ -87,12 +87,12 @@ class UserTable extends Component
                     ->icon('pencil')
                     ->color('primary')
                     ->url(fn (User $record) => route('users.edit', $record)),
-                DeleteAction::make(),
+                DeleteAction::make()->action(fn ($record) => $record->delete()),
             ])
             ->bulkActions([
                 BulkAction::make('activate')->label('Activate')->icon('check')->color('success'),
                 BulkAction::make('export')->label('Export selected')->icon('outline:arrow-down-tray')->color('gray'),
-                DeleteBulkAction::make(),
+                DeleteBulkAction::make()->action(fn ($records) => $records->each->delete()),
             ])
             ->headerActions([
                 HeaderAction::make('invite')
@@ -295,7 +295,7 @@ selection visible inside the pinned column while everything else disappears
 behind it — the pane is part of the row, not a panel stuck beside it.
 
 ```php
-->actions([Action::make('edit'), DeleteAction::make()])
+->actions([Action::make('edit'), DeleteAction::make()->action(fn ($record) => $record->delete())])
 ->stickyActions()                            // pinned right, following actionsPosition()
 
 ->actionsPosition('start')
@@ -546,7 +546,7 @@ The [Quick Start](#quick-start) table with three records ticked — the bulk act
 ->bulkActions([
     BulkAction::make('activate')->label('Activate')->icon('check')->color('success'),
     BulkAction::make('export')->label('Export selected')->icon('outline:arrow-down-tray')->color('gray'),
-    DeleteBulkAction::make(),
+    DeleteBulkAction::make()->action(fn ($records) => $records->each->delete()),
 ])
 ```
 

@@ -186,7 +186,8 @@ trait HasInactiveRecords
     }
 
     /**
-     * Hand every editable column the table's row-level rule.
+     * Hand every editable column the table's row-level rule: the inactive lock,
+     * and the table's own `update` authorization when it has one.
      *
      * Called from {@see Table::columnSet()} on first use after either half was
      * declared, which is what makes the declaration order irrelevant. A column
@@ -200,9 +201,19 @@ trait HasInactiveRecords
 
         $this->inactiveStatePending = false;
 
-        $resolver = $this->hasInactiveRecords() && ! $this->getInactiveRow()->allowsEditing()
-            ? fn (Model $record): bool => $this->isRecordInactive($record)
-            : null;
+        $locksInactive = $this->hasInactiveRecords() && ! $this->getInactiveRow()->allowsEditing();
+
+        // The table's update rule is a row-level rule about the record too, and
+        // travels the same way: an editor is drawn read-only where the write
+        // would be refused ({@see AuthorizesTableRecords}).
+        $authorizesUpdate = $this->authorizesRecordAbility('update');
+
+        $resolver = match (true) {
+            $locksInactive && $authorizesUpdate => fn (Model $record): bool => $this->isRecordInactive($record) || ! $this->canUpdate($record),
+            $locksInactive => fn (Model $record): bool => $this->isRecordInactive($record),
+            $authorizesUpdate => fn (Model $record): bool => ! $this->canUpdate($record),
+            default => null,
+        };
 
         foreach ($set->all() as $column) {
             if ($column instanceof InheritsRecordState) {

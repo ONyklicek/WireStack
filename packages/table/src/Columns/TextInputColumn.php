@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace NyonCode\WireTable\Columns;
 
 use Closure;
-use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Validator;
 use NyonCode\WireCore\Core\Capabilities\Capability;
@@ -53,8 +52,6 @@ class TextInputColumn extends Column implements DehydratesState, HydratesState, 
     protected bool $readonly = false;
 
     protected ?Closure $readonlyCallback = null;
-
-    protected ?string $editPermission = null;
 
     /** @var array<int|string, mixed>|Closure|null */
     protected array|Closure|null $rules = null;
@@ -420,12 +417,16 @@ class TextInputColumn extends Column implements DehydratesState, HydratesState, 
         return $this;
     }
 
-    /** Require this ability before an inline edit is allowed to save. */
+    /**
+     * Require this ability before an inline edit is allowed to save — the same
+     * check as {@see authorizeInline()}, which it names: asked of the Gate with
+     * the record, so a permission package's `Gate::before` (its configurable
+     * super-admin included) and a model policy both answer, and a permission
+     * that does not exist refuses instead of throwing.
+     */
     public function editPermission(?string $permission): static
     {
-        $this->editPermission = $permission;
-
-        return $this;
+        return $this->authorizeInline($permission);
     }
 
     /** Save the edit when the input loses focus (default true). */
@@ -655,51 +656,7 @@ class TextInputColumn extends Column implements DehydratesState, HydratesState, 
             return false;
         }
 
-        if ($this->editPermission) {
-            /** @var Authenticatable|null $user */
-            $user = auth()->guard()->user();
-
-            if (! $user) {
-                return false;
-            }
-
-            // The permission half has no record in it, and this is asked once
-            // per cell: answered once per user and permission.
-            $remembered = $this->rememberedEditPermission;
-
-            if ($remembered !== null && $remembered['user'] === $user && $remembered['permission'] === $this->editPermission) {
-                return $remembered['allowed'];
-            }
-
-            $allowed = $this->userHasEditPermission($user, $this->editPermission);
-
-            $this->rememberedEditPermission = ['user' => $user, 'permission' => $this->editPermission, 'allowed' => $allowed];
-
-            return $allowed;
-        }
-
-        return $this->isEditable();
-    }
-
-    /** @var array{user: Authenticatable, permission: string, allowed: bool}|null */
-    private ?array $rememberedEditPermission = null;
-
-    private function userHasEditPermission(Authenticatable $user, string $permission): bool
-    {
-        // Super Admin persistence
-        if (method_exists($user, 'hasRole') && $user->hasRole('Super Admin')) {
-            return true;
-        }
-
-        if (method_exists($user, 'hasPermissionTo')) {
-            return $user->hasPermissionTo($permission);
-        }
-
-        if (method_exists($user, 'can')) {
-            return $user->can($permission);
-        }
-
-        return false;
+        return $this->isEditable() && $this->canInlineEdit($record);
     }
 
     public function isReadonly(Model $record): bool
