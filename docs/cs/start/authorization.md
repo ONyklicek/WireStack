@@ -72,14 +72,46 @@ public function table(Table $table): Table
 }
 ```
 
-Wire kontroluje tyto policy metody, když jsou potřeba:
+Tabulka se pak ptá policy modelu všude, kde se záznamem něco dělá — na
+serveru a pokaždé; skryté tlačítko nikdy není jedinou ochranou:
 
-| Schopnost tabulky | Policy ability |
-|------------------|----------------|
-| Vytvořit záznam | `create` |
-| Aktualizovat záznam | `update` |
-| Smazat záznam | `delete` |
-| Zobrazit záznam | `view` |
+| Kde | Policy ability | Co udělá zamítnutí |
+|-----|----------------|--------------------|
+| Inline editace, její živá validace, tažení fill handle | `update` | Editor se vykreslí jen pro čtení; podvržený zápis je odmítnut a tažení řádek přeskočí |
+| Akce, která upravuje (`EditAction`) | `update` | Tlačítko se pro daný řádek nevykreslí; podvržené volání je odmítnuto |
+| Akce, která maže (`DeleteAction`, `DeleteBulkAction`) | `delete` | Totéž; hromadná akce odmítnuté záznamy z běhu vynechá a řekne kolik |
+| Akce, která zobrazuje (`ViewAction`) | `view` | Totéž |
+| Akce, která vytváří | `create` | Tlačítko v hlavičce nebo v prázdném stavu se nevykreslí; podvržené volání je odmítnuto |
+| `RestoreAction`, `ForceDeleteAction` a jejich hromadná dvojčata | `restore`, `forceDelete` | Totéž |
+
+Selhává bezpečně: jakmile je `authorize()` zapnuté, model bez policy nebo
+policy, která danou ability nedeklaruje, odmítá. Tabulka, která nikdy nezavolá
+`authorize()` ani žádný přepis, se neptá na nic — přesně jako dřív.
+
+Předpřipravené akce vědí, kterou ability uplatňují. Vlastní akce to řekne
+pomocí `recordAbility()` a tabulka za ni odpoví stejně:
+
+```php
+use NyonCode\WireCore\Actions\Action;
+use NyonCode\WireCore\Actions\HeaderAction;
+
+->actions([
+    Action::make('archive')
+        ->recordAbility('delete')   // ptá se jako delete tabulky [tl! focus]
+        ->action(fn (Order $record) => $record->update(['archived_at' => now()])),
+])
+->headerActions([
+    HeaderAction::make('new')
+        ->recordAbility('create')   // ptá se jako create tabulky [tl! focus]
+        ->url(route('orders.create')),
+])
+```
+
+Policy rozhoduje, co smí uživatel se zobrazeným záznamem *udělat*, ne které
+záznamy se zobrazí. `view` skryje akci zobrazení na řádku; řádek neodstraní.
+Udržet řádky jiného tenanta mimo seznam je úkol dotazu — scope,
+[tenant scope](#multi-tenancy) nebo `modifyQueryUsing()` — protože pravidlo
+napsané v PHP nemůže zkrátit stránkovaný dotaz, aniž by lhalo o jeho počtu.
 
 ## Přepisy tabulky
 
@@ -92,21 +124,28 @@ return $table
     ->authorizeCreate(fn () => auth()->user()?->can('create', Order::class) ?? false)
     ->authorizeUpdate(fn (Order $record) => ! $record->is_locked)
     ->authorizeDelete(fn (Order $record) => $record->status === 'draft')
-    ->authorizeView(fn (Order $record) => $record->tenant_id === auth()->user()?->tenant_id);
+    ->authorizeView(fn (Order $record) => $record->author_id === auth()->id());
 ```
 
-Každý přepis přijímá boolean nebo closuru.
+Každý přepis přijímá boolean nebo closuru, odpovídá za svou ability místo
+policy a funguje i bez `authorize()` — samotný přepis řídí jen tuto jednu
+ability a ostatní tři nechává být.
 
 ## Inline editace
 
-Editovatelné sloupce mohou pro inline editaci vyžadovat Gate ability.
+Editovatelné sloupce mohou pro inline editaci vyžadovat Gate ability. Ptá se
+s právě zapisovaným záznamem, takže metoda policy odpovídá po řádcích:
 
 ```php
 TextInputColumn::make('price')
-    ->authorizeInline('orders.update-price');
+    ->authorizeInline('update');   // OrderPolicy::update(User $user, Order $order)
 ```
 
-Pokud uživatel neprojde kontrolou ability, sloupec zůstane viditelný, ale inline editace je zamítnuta.
+Pokud uživatel kontrolou ability pro řádek neprojde, sloupec zůstane viditelný,
+editor na tom řádku se vykreslí jen pro čtení a server odmítne zápis, jeho živou
+validaci i tažení fill handle — u každého typu editovatelného sloupce (text input,
+select, toggle, checkbox, prostý sloupec s `->editable()`). Buňka skrytá pro
+záznam přes `visibleForRecord()` je odmítnuta stejně.
 
 ## Akce
 

@@ -167,7 +167,7 @@ return $table
 ->isEditable(): bool
 ->authorizeInline(?string $ability): static
 ->getInlineEditAbility(): ?string
-->canInlineEdit(): bool
+->canInlineEdit(?Model $record = null): bool
 ->fillable(bool $condition = true): static
 ->isFillable(): bool
 ->editableRules(Closure $callback): static // fn (?Model $record): array
@@ -177,6 +177,10 @@ return $table
 ```
 
 `authorizeInline()` pojmenuje Laravel Gate ability ověřovanou při inline editaci.
+Ptá se s právě zapisovaným záznamem, takže policy `update(User $user, Order $order)`
+odpovídá po řádcích; na řádku, který odmítne, se editor vykreslí jen pro čtení a
+server odmítne zápis, jeho živou validaci i fill. Buňku, kterou `visibleForRecord()`
+pro záznam skryje, pro tento záznam zapsat nejde.
 `editable(false)` vypne editor a odmítne zápisy do sloupce; `fillable(false)`
 samostatně zabrání zápisu přes fill handle. `editableUsing()` nahradí výchozí
 zápis atributu vlastním callbackem pro uložení. Samotný editor stále pochází z
