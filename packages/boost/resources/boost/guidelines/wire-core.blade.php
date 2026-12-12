@@ -13,6 +13,8 @@ Row, header and bulk actions are objects with a fluent API and lifecycle hooks:
         ->requiresConfirmation()
         ->action(fn ($record) => $record->approve());
 
+- The destructive presets (`DeleteAction`, `DeleteBulkAction`, `ForceDelete*`, `Restore*`) carry no behaviour:
+  always give them `->action(...)`. Without one they refuse with an error notification.
 - Presets: `DeleteAction`, `EditAction`, `ViewAction`, `RestoreAction`, `ForceDeleteAction`, plus bulk presets (`DeleteBulkAction`, `RestoreBulkAction`, `ForceDeleteBulkAction`). They confirm and label themselves; the host supplies `->action()`.
 - A chain repeated on a second surface becomes a preset class: `php artisan make:wire-action Archive [--bulk]` writes `app/Wire/Actions/ArchiveAction.php` (or `ArchiveBulkAction`) — defaults set in the constructor, `make(string $name = 'archive')`. Not `app/Actions` (business actions live there). Stubs: `wire-core::stubs`.
 - `->url()` takes a **static string or a per-record Closure**, and the two are not interchangeable on a
@@ -79,7 +81,9 @@ Row, header and bulk actions are objects with a fluent API and lifecycle hooks:
   action — on row, bulk, header, page, infolist entry / section header and widget actions, and on
   `ModalFooterAction` (which takes the same `visible()` / `hidden()` / `disabled()` / `authorize()` vocabulary,
   judged against the modal's record). `disabled()` is drawn inert and refused. A nested action is reachable only
-  where its parent is runnable. Never rely on hiding a button as the only guard, and never pass a client-sent
+  where its parent is runnable. `->recordAbility('delete')` (set by the Delete/Edit/View/Restore/ForceDelete
+  presets) names the policy ability an action exercises; a table with `authorize()` answers it per record.
+  Never rely on hiding a button as the only guard, and never pass a client-sent
   `confirmed` flag: `executeTableAction()` & co ignore it; PHP callers use the `*WithData()` methods.
 - **Keyboard shortcuts**: `mod` means Ctrl or Cmd; one key press runs one action (the first button to answer
   claims it); a row action's shortcut answers only on the hovered/focused row and never from a text field.
