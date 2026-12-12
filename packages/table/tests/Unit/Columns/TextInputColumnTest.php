@@ -8,8 +8,8 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Support\Facades\Gate;
 use NyonCode\WireCore\Foundation\View\Palette;
 use NyonCode\WireTable\Columns\TextInputColumn;
-use Spatie\Permission\Exceptions\PermissionDoesNotExist;
 use NyonCode\WireTable\Support\TableClasses;
+use Spatie\Permission\Exceptions\PermissionDoesNotExist;
 use Workbench\App\Models\User;
 
 function ticRecord(array $attributes = []): Model
