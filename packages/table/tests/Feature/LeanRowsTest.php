@@ -245,3 +245,10 @@ it('makes the same call from a lean row', function () {
 
     expect(LrRow::find(3)->amount)->toBe(31);
 });
+
+it('leaves an action without a row to wire:click', function () {
+    $resolver = (new Table)->leanRows()->getRowActionClick();
+
+    expect($resolver->delegatedAttributes(Action::make('bump'), null))->toBeNull()
+        ->and(Action::make('bump')->label('Bump')->render(null, $resolver))->toContain('wire:click="executeTableAction(&#039;&#039;, &#039;bump&#039;)"');
+});
