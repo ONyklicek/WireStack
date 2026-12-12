@@ -63,6 +63,11 @@ palette find the area without being told.
   `->sizes()` on `ImageEntry`/`ImageColumn`, `sizes=` on @verbatim`<x-wire::file-thumb>`@endverbatim, default `wire-core.images.sizes`);
   `srcset($size)` stays `1x`/`2x`. `wire-module-media.urls.temporary` signs disk URLs only for the current tenant's
   file past the policy, else the route. The backfill is retry-safe (`--force` regenerates, `--queue` dispatches).
+- **`HasMedia` on a ULID/UUID-keyed model needs the opt-in migration**: `wire_mediables.mediable_id` is a big
+  integer until `php artisan vendor:publish --tag="wire-module-media::string-morph-keys"` and `migrate` widen it to
+  `string(36)` (indexes and existing integer links kept). Never change the column by hand or swap `allMedia()` for a
+  plain `morphToMany()` — `allMedia()` binds keys as strings and casts the owner key in `whereHas()`, which
+  PostgreSQL needs against the string column.
 - **Fortify owns the security, `wire-module-auth` owns the screens.** Anything Fortify has an answer for
   stays Fortify's. One-time codes are the only authentication this stack owns: four switches under
   `wire-module-auth.codes`, all off by default, each routed by the `auth-codes` group only while on.
