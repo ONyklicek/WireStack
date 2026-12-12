@@ -147,6 +147,16 @@ BulkAction::make('archive')
 `selectedRecordsQuery()` hands you the same selection as a query builder, for a
 mass update or an export that streams.
 
+**With the cap lifted, nothing is loaded for a callback that does not ask.** A
+bulk action under `bulkMaxRecords(null)` whose callback and hooks do not name
+`$records` — the `eachSelectedRecord()` shape above — is handed the selection as
+a `LazyCollection` over its keys, listed once when it runs, instead of every
+model loaded first for nobody. A callback that names `$records` still gets the
+collection. A **queued** bulk action is not held to this cap: it carries keys —
+at most `wire-core.actions.queue.max_keys`, 10 000 by default — and its worker
+reads them in chunks — see
+[Running On A Queue](../core/actions/lifecycle.md#running-on-a-queue).
+
 ### Taking A Delete Back — `undoable()`
 
 `->undoable(int $seconds = 10)` on a row or bulk action turns its success notice
@@ -185,9 +195,13 @@ sets fields to the same value on every selected record.
 it showed would blank whatever the user meant to leave alone. A key the form sends
 that you did not list is ignored, so is a disabled field, and the values are
 validated against each field's rules and — for a select — its option set before
-anything is written. Records are saved one by one through Eloquent's `fill()`
-(the model's `$fillable` / `$guarded` apply),
-so casts, observers, the audit trail and `optimisticLock()` see an ordinary save.
+anything is written. A listed field is written only when a form save would write
+it: one that is hidden (its own `visible()` / `hidden()` still counts next to the
+switch), disabled, read-only or `dehydrated(false)` is not, whatever the request
+switched on. The model keeps the last word as well: a record whose `$fillable` /
+`$guarded` refuses a changed attribute is skipped and counted, never half-written
+in silence. Records are saved one by one through Eloquent, so casts, observers,
+the audit trail and `optimisticLock()` see an ordinary save.
 Where the model has a policy with an `update` method, a record it refuses is
 skipped and counted, never written; with no such policy every selected record is
 written. Before that, the table leaves out what it refuses itself: a record

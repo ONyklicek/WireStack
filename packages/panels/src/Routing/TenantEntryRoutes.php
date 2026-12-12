@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace NyonCode\WirePanels\Routing;
 
+use NyonCode\WireCore\Foundation\Routing\Contracts\GuardsRoutes;
 use NyonCode\WireCore\Foundation\Routing\Contracts\ProvidesRoutes;
 
 /**
@@ -15,7 +16,7 @@ use NyonCode\WireCore\Foundation\Routing\Contracts\ProvidesRoutes;
  * `app/{tenant}`, or `//{tenant}.example.com` — and `uri`, where the bare
  * address answers relative to the group.
  */
-final class TenantEntryRoutes implements ProvidesRoutes
+final class TenantEntryRoutes implements GuardsRoutes, ProvidesRoutes
 {
     public static function key(): string
     {
@@ -24,7 +25,13 @@ final class TenantEntryRoutes implements ProvidesRoutes
 
     public function defaults(): array
     {
-        return ['middleware' => ['web', 'auth']];
+        return ['middleware' => ['web', ...$this->requiredMiddleware()]];
+    }
+
+    public function requiredMiddleware(): array
+    {
+        // It sends the person signed in to their own company — so `Route::wire()` puts `auth` on it wherever it is placed.
+        return ['auth'];
     }
 
     public function fixesNames(): bool

@@ -470,6 +470,13 @@ else — a column they may not see, one with no sort control, a name that is no 
 table's `defaultSort()`. The direction is normalised before the planner or a
 `sortUsing()` callback sees it: anything but `desc` is `asc`.
 
+`defaultSort()` itself is the developer's order and is held to none of that. It
+may name a column the table declares without `sortable()`, or an attribute it
+shows no column for — `defaultSort('created_at', 'desc')` on a list with no
+date column, a `position`, a dotted relation path — and the rows are ordered by
+it. A name that is no attribute at all fails in SQL, where a typo shows, rather
+than leaving the rows in whatever order the database chose.
+
 ### Pagination
 
 ```php

@@ -6,6 +6,8 @@ namespace NyonCode\WireTable\Concerns;
 
 use Illuminate\Database\Eloquent\Model;
 use NyonCode\WireCore\Foundation\Support\RecordVersion;
+use NyonCode\WireTable\Columns\Column;
+use NyonCode\WireTable\Support\CellVersion;
 
 /**
  * Optimistic-lock version token for an editable cell, as the client should hold it.
@@ -32,10 +34,15 @@ trait HasRecordVersion
      * stateless object. Memoised on the instance, the same way the column already
      * memoises its input attributes and its skeleton.
      */
-    private ?RecordVersion $recordVersionResolver = null;
+    private ?CellVersion $recordVersionResolver = null;
 
+    /**
+     * The token this cell holds: the record's version, and the related row's
+     * beside it for a cell that writes one ({@see CellVersion}).
+     */
     protected function recordVersion(Model $record): string
     {
-        return ($this->recordVersionResolver ??= app(RecordVersion::class))->stamp($record) ?? '0';
+        return ($this->recordVersionResolver ??= app(CellVersion::class))
+            ->stamp($this instanceof Column ? $this : null, $record);
     }
 }

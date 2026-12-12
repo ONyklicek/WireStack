@@ -38,6 +38,9 @@ you, so the lines above are for an application setting one up by hand.
 |----------|---------|---------|
 | `WIRE_NAVIGATE` | `true` | Links between this application's pages follow `wire:navigate` |
 | `WIRE_NOTIFICATIONS_DRIVER` | `session` | Core notifications |
+| `WIRE_ACTIONS_QUEUE_TIMEOUT` | `900` | Seconds a queued action may run on the worker |
+| `WIRE_ACTIONS_QUEUE_CHUNK` | `500` | Keys a queued bulk action reads per query |
+| `WIRE_ACTIONS_QUEUE_MAX_KEYS` | `10000` | Most keys a queued bulk action carries |
 | `WIRE_AUDIT_ENABLED` | `true` | Core audit log |
 | `WIRE_AUDIT_USER_MODEL` | `App\Models\User` | Core audit log |
 | `WIRE_FORMS_UPLOAD_DISK` | `public` | Forms file upload |
@@ -50,6 +53,8 @@ you, so the lines above are for an application setting one up by hand.
 | `WIRE_TOURS_DRIVER` | `session` | Where a signed-in user's tour progress and finished tours are kept |
 | `WIRE_TOURS_GUEST_DRIVER` | `session` | The same, for a guest |
 | `WIRE_TOURS_POSTPONE` | `3` | How many times a tour's welcome block may be answered with "Later" before it stops asking |
+| `WIRE_HOOKS_STRICT` | `null` (follows `APP_DEBUG`) | A typed hook listener returning the wrong type throws (`true`) or is logged (`false`) |
+| `WIRE_HOOKS_SLOW_LISTENER_MS` | `null` (off) | Log a warning for every hook listener slower than this many milliseconds |
 | `WIRE_AUTH_CODE_LOGIN` | `false` | Signing in with a mailed code, no password |
 | `WIRE_AUTH_CODE_SECOND_FACTOR` | `false` | A mailed code after a correct password |
 | `WIRE_AUTH_CODE_VERIFY_EMAIL` | `false` | Confirming an address by code |
@@ -245,6 +250,25 @@ Sets are used together with deterministic, collision-free resolution. See
 [Core → Foundation → Icons](../core/foundation/icons.md#icons) for the full API, the
 `prefix:name` model, custom sets, and accessibility.
 
+### Queued Actions
+
+`actions.queue` shapes how an action sent to a worker with `->queue()` runs
+there. It is tried once — a bulk action that died halfway is not safe to start
+again — and stopped after `timeout` seconds, which must stay below the queue
+connection's `retry_after`. A bulk action reads its records `chunk` keys at a
+time, and carries at most `max_keys` keys — a larger selection is refused with
+the count and the limit. See [Running On A Queue](../core/actions/lifecycle.md#running-on-a-queue).
+
+```php
+'actions' => [
+    'queue' => [
+        'timeout' => (int) env('WIRE_ACTIONS_QUEUE_TIMEOUT', 900),
+        'chunk' => (int) env('WIRE_ACTIONS_QUEUE_CHUNK', 500),
+        'max_keys' => (int) env('WIRE_ACTIONS_QUEUE_MAX_KEYS', 10000),
+    ],
+],
+```
+
 ### Plugins
 
 Register application or package plugins in the `plugins` array:
@@ -266,6 +290,18 @@ Plugins that implement `HasConfiguration` can also read merged options from `wir
             'format' => 'xlsx',
         ],
     ],
+],
+```
+
+`hooks.strict` decides what a typed hook listener returning something other than its payload or `null` does: `true` throws a `HookContractException` naming the listener, `false` logs a warning, and the default `null` follows `app.debug`. See [Hooks](../core/plugins/hooks.md#when-a-callback-returns-something-else).
+
+`hooks.isolate` lists hooks whose listeners are isolated: one that throws is reported and stepped over instead of failing the page, except while `hooks.strict` is on. Every hook not listed propagates. `hooks.slow_listener_ms` logs every listener slower than that many milliseconds; `null` measures nothing. See [When A Listener Throws](../core/plugins/hooks.md#when-a-listener-throws).
+
+```php
+'hooks' => [
+    'strict' => env('WIRE_HOOKS_STRICT'),
+    'isolate' => [],                                                // e.g. ['admin.topbar.end']
+    'slow_listener_ms' => env('WIRE_HOOKS_SLOW_LISTENER_MS'),
 ],
 ```
 
@@ -555,7 +591,8 @@ See [Sortable Installation](../sortable/installation.md).
 ## Routes And Panels
 
 Every package's routes are a group — `panel` (the resource pages), `zones`,
-`tenant-entry`, and what the installed modules bring (`tenants`, `auth-codes`) —
+`tenant-entry`, `exports` (the table's streamed export download), and what the
+installed modules bring (`tenants`, `auth-codes`, `media`) —
 and no provider registers any. The application places each one: with
 `Route::wire('panel')` in `routes/web.php`, inside a group of its own, or with an
 entry in `wire-core.routes`, which the framework's one route file registers.
@@ -568,6 +605,7 @@ entry in `wire-core.routes`, which the framework's one route file registers.
         'admin' => ['uses' => 'panel', 'prefix' => 'admin', 'middleware' => ['web', 'auth', 'can:admin']],
         'business' => ['uses' => 'panel', 'prefix' => 'business', 'only' => ['orders']],
     ],                                 // [tl! focus:end]
+    'authenticate_after' => [],        // your own sign-in middleware, run before the guard
 ],
 ```
 
@@ -575,8 +613,10 @@ An entry takes Laravel's group attributes (`prefix`, `domain`, `middleware`,
 `without_middleware`, `as`, `where`, `namespace`, `scope_bindings`), `can`, the
 group's own options, and `routes` for single routes. An entry named otherwise
 than its group is that group's zone. Nothing is registered by default, the panel
-starts from `['web', 'auth']` so an entry naming no middleware is guarded, and
-groups from config are matched before `routes/web.php`.
+starts from `['web', 'auth']` and keeps `auth` whatever an entry names, and
+groups from config are matched before `routes/web.php`. `authenticate_after` lists
+middleware of your own that signs somebody in — see
+[your own sign-in middleware](../panels/routing.md#your-own-sign-in-middleware).
 
 `wire-panels` keeps only where two addresses lead — `routes.zone_entry.primary`
 and `.view` for the address above the zones, `routes.tenant_entry.view` for a

@@ -42,6 +42,12 @@ TextInputColumn::make('secret')->password()       // type="password"
 TextInputColumn::make('code')->type('search')     // jakýkoli typ, který potřebuješ
 ```
 
+Číselná buňka se kreslí bez šipek prohlížeče (`wt-input-number`). V mřížce je
+input úzký a šipky zabíraly většinu z něj, takže kliknutí, které mělo buňku jen
+zaměřit, hodnotu posunulo a blur ji uložil. Ze stejného důvodu zaměřená číselná
+buňka při otočení kolečkem myši nad ní fokus pustí: stránka se posune, hodnota
+zůstane. Šipky na klávesnici ji posouvají dál.
+
 ## Formátovaná čísla
 
 `money()` zobrazí hodnotu se separátory a při uložení ji parsuje zpět na číslo.
@@ -90,12 +96,28 @@ TextInputColumn::make('name')->liveValidation(debounce: 150)
 
 ### Nativní omezení
 
-Vykreslí se jako atributy inputu, takže je vynucuje i prohlížeč. Nenahrazují
-`rules()` — podvržený požadavek prohlížeč obejde.
+Vykreslí se jako atributy inputu, takže uživatele zastaví už prohlížeč, a
+vynucují se i na serveru, takže editace, která prohlížeč obejde — podvržené
+volání, tažení fill handle — se odmítne validační zprávou buňky a nic se
+nezapíše:
+
+- `minLength()` / `maxLength()` přidají `min:` / `max:` (vedle minima i
+  `nullable`, aby vymazaná buňka nebyla „příliš krátká“). Vedle pravidla
+  `numeric`, `integer` nebo `decimal` je kontroluje pravidlo, které počítá znaky,
+  protože laravelovské `max:` by tam omezilo hodnotu.
+- `min()` / `max()` na inputu `numeric()`, `integer()` nebo `decimal()` přidají
+  `numeric` s `min:` / `max:`. Na textovém nebo datumovém inputu zůstávají
+  nápovědou prohlížeče, protože mez s datem `min:` porovnat neumí.
+- Mez, kterou jste napsali do `rules()`, vyhrává a nepřidá se podruhé.
+- `step()` a `pattern()` zůstávají v prohlížeči; když je musí držet server,
+  napište `multiple_of:` nebo `regex:`.
+
+Jsou to stejná pravidla, jaká vytvoří limity pole formuláře — viz
+[Limity pole jsou pravidla](../../forms/validation.md#limity-pole-jsou-pravidla).
 
 ```php
 TextInputColumn::make('quantity')
-    ->min('0')->max('9999')      // meze pro číslo/datum
+    ->min('0')->max('9999')      // meze pro číslo; na inputu numeric() kontrolované i na serveru
     ->step('0.5')
     ->minLength(3)->maxLength(255)
     ->pattern('[A-Z]{3}-[0-9]+')
@@ -198,9 +220,9 @@ vyhodilo výjimku, a host je odmítnut.
 ->validationAttribute(string $attribute)
 ->liveValidation(bool $live = true, int $debounce = 500)
 
-// Nativní omezení inputu
-->min(?string $min) / ->max(?string $max)
-->minLength(?int $length) / ->maxLength(?int $length)
+// Omezení inputu, vynucená i na serveru
+->min(?string $min) / ->max(?string $max)               // HTML min/max; na číselném inputu i numeric + min:/max:
+->minLength(?int $length) / ->maxLength(?int $length)   // HTML minlength/maxlength A min:/max:
 ->pattern(?string $pattern)
 ->step(?string $step)
 

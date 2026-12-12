@@ -13,6 +13,7 @@ use NyonCode\WireCore\Tours\TourLedger;
 use Workbench\App\Http\Middleware\SignInDemoUser;
 use Workbench\App\Http\Middleware\UseBarNavigation;
 use Workbench\App\Livewire\Dashboards\ShowOverview;
+use Workbench\App\Livewire\Pages\MenuTree;
 use Workbench\App\Livewire\Pages\TaskBoard;
 use Workbench\App\Livewire\Previews\ActionPreview;
 use Workbench\App\Livewire\Previews\CorePreview;
@@ -88,6 +89,7 @@ $screens = [
     'table-sticky-header' => ['title' => 'Wire Table Sticky Header', 'subtitle' => '40 rows in a 20rem scroll region: the header pins to the table\'s own scrollport, and the edge gradients say which side there is more table on.', 'component' => TablePreview::class, 'variant' => 'sticky-header'],
     'table-sticky-header-page' => ['title' => 'Wire Table Sticky Header (page)', 'subtitle' => '40 rows, uncapped: scroll the page and the header stays at the top of the window until the last row goes past.', 'component' => TablePreview::class, 'variant' => 'sticky-header-page'],
     'table-sticky-actions' => ['title' => 'Wire Table Sticky Actions', 'subtitle' => 'The actions column pinned to the right edge of a table three screens wide: the columns disappear behind an opaque pane, on striped, hovered and selected rows alike.', 'component' => TablePreview::class, 'variant' => 'sticky-actions'],
+    'table-selection-row-delete' => ['title' => 'Wire Table Selection · row delete', 'subtitle' => 'The paged selection fixture with a Remove row action: deleting a row moves the page, so select-all-matching and the keyboard work from the new keys.', 'component' => TablePreview::class, 'variant' => 'selection-row-delete'],
     'table-selection-only' => ['title' => 'Wire Table Selection Only', 'subtitle' => 'Selectable without any record action: the variant that proves grid semantics attach to selectable() itself.', 'component' => TablePreview::class, 'variant' => 'selection-only'],
     'table-list' => ['title' => 'Wire Table List Layout', 'subtitle' => 'layout(\'list\'): the card rendering as the only rendering, at every width — no table, no selection, row verbs behind one trigger.', 'component' => TablePreview::class, 'variant' => 'list'],
     'table-stacked-selection' => ['title' => 'Wire Table Stacked Selection', 'subtitle' => 'Card layout with the always-visible select-all strip, the select-all-matching escalation, and mobile sorting.', 'component' => TablePreview::class, 'variant' => 'stacked-selection'],
@@ -129,6 +131,7 @@ $screens = [
     'table-inactive-rows' => ['title' => 'Wire Table Inactive Rows', 'subtitle' => 'A deactivated user: the row is dimmed and struck through, every editable cell on it refuses to open, its checkbox is inert — and the action that reactivates it still works.', 'component' => TablePreview::class, 'variant' => 'inactive-rows'],
     'table-select-cells' => ['title' => 'Wire Table Select Cells', 'subtitle' => 'SelectColumn as the shared combobox: a searchable status, a native priority, an owner with a create-option form, multiple labels. One list per column, cloned on first open.', 'component' => TablePreview::class, 'variant' => 'select-cells'],
     'table-column-layout' => ['title' => 'Wire Table Column Layout', 'subtitle' => 'resizableColumns() and pinnableColumns(): drag a header edge, pin a column from the view menu; Name is pinned by the developer.', 'component' => TablePreview::class, 'variant' => 'column-layout'],
+    'table-editable-numeric' => ['title' => 'Wire Table Numeric Cells', 'subtitle' => 'Inline-editable integer and decimal cells beside a text cell: tabbing through them unchanged writes nothing.', 'component' => TablePreview::class, 'variant' => 'editable-numeric'],
     'table-editable-fill' => ['title' => 'Wire Table Editable + Fill', 'subtitle' => 'Inline-editable text, select and toggle cells with the Excel-style fill handle. Email opts out via ->fillable(false).', 'component' => TablePreview::class, 'variant' => 'editable-fill'],
     'table-editable-fill-selectable' => ['title' => 'Wire Table Editable + Fill + Selection', 'subtitle' => 'The editable/fill table with selectable() on: the fill root nests inside the selection root and both gestures drag over the same rows.', 'component' => TablePreview::class, 'variant' => 'editable-fill-selectable'],
     'table-editable-fill-paged' => ['title' => 'Wire Table Editable + Fill + Pagination', 'subtitle' => 'Inline editing next to a page-size select: one Livewire commit carries both a cell edit (which skips the render) and the per-page change (which needs one).', 'component' => TablePreview::class, 'variant' => 'editable-fill-paged'],
@@ -322,6 +325,7 @@ $resourcePages = [
     'resource-view' => ['Invoice (view)', 'ViewPage: a read-only infolist plus the same relation manager.', ViewInvoice::class, ['record' => 1]],
     'resource-manage' => ['Teams (manage)', 'ManagePage: the list, with create and edit in modals over it.', ManageTeams::class, []],
     'task-board' => ['Tasks (board)', 'A Page composing WithBoard: the tasks in lanes by status, dragged between them.', TaskBoard::class, []],
+    'menu-tree' => ['Site menu (tree)', 'A Page composing WithTree: a three-level menu, dragged up, down, in and out, with the keyboard moves and open/close.', MenuTree::class, []],
 ];
 
 // The workspace shell: one sidebar built from Workspace::navigation() over every
@@ -661,8 +665,10 @@ $zoneMembership = [
     'admin' => ['overview', 'invoices', 'tasks', 'setup', 'general', 'appearance'],
 ];
 
+// Open to a guest on purpose — the drivers here read the menu, not the sign-in —
+// so the panel's own `auth` is dropped by name, the one way to drop it.
 foreach ($zoneMembership as $zone => $only) {
-    Route::name($zone.'.')->prefix('previews/zoned/'.$zone)->group(function () use ($only): void {
+    Route::name($zone.'.')->prefix('previews/zoned/'.$zone)->withoutMiddleware('auth')->group(function () use ($only): void {
         Route::wireResources(only: $only);
     });
 }
@@ -691,7 +697,7 @@ Route::delete('previews/fixtures/unsaved-invoices', fn () => response()->json([
 // The admin zone's menu drawn as a bar under the header, for verify-topnav. Not
 // in $zoneMembership: it is the same zone's pages in the other shape, not a
 // third set of pages, and the zones preview below is about membership.
-Route::name('bar.')->prefix('previews/zoned/bar')->middleware(UseBarNavigation::class)->group(function () use ($zoneMembership): void {
+Route::name('bar.')->prefix('previews/zoned/bar')->middleware(UseBarNavigation::class)->withoutMiddleware('auth')->group(function () use ($zoneMembership): void {
     Route::wireResources(only: $zoneMembership['admin']);
 });
 

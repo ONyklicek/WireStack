@@ -146,6 +146,15 @@ BulkAction::make('archive')
 `selectedRecordsQuery()` vrátí tentýž výběr jako query builder — pro hromadný
 update nebo export, který streamuje.
 
+**Bez limitu se pro callback, který o záznamy nežádá, nic nenačítá.** Hromadná
+akce pod `bulkMaxRecords(null)`, jejíž callback ani hooky nejmenují `$records` —
+tvar s `eachSelectedRecord()` výše — dostane výběr jako `LazyCollection` nad
+jeho klíči, vypsanými jednou při spuštění, místo aby se předem načetl každý
+model pro nikoho. Callback, který `$records` jmenuje, dostane kolekci jako dřív.
+Hromadná akce **ve frontě** tento limit nemá: veze klíče — nejvýš
+`wire-core.actions.queue.max_keys`, výchozí 10 000 — a její worker je čte po
+dávkách — viz [Běh na frontě](../core/actions/lifecycle.md#beh-na-fronte).
+
 ### Vrácení smazání — `undoable()`
 
 `->undoable(int $seconds = 10)` na řádkové nebo hromadné akci změní oznámení
@@ -184,9 +193,13 @@ která na každém vybraném záznamu nastaví pole na stejnou hodnotu.
 která by zapsala každé zobrazené pole, by vymazala všechno, co chtěl uživatel
 nechat být. Klíč, který formulář pošle a vy jste ho neuvedli, se ignoruje, stejně
 jako zakázané pole, a hodnoty se před zápisem ověří pravidly každého pole a — u
-selectu — jeho množinou voleb. Záznamy se ukládají jeden po druhém přes
-`fill()` v Eloquentu (platí `$fillable` / `$guarded` modelu), takže casty, observery,
-auditní stopa i `optimisticLock()` vidí obyčejné uložení. Když má model policy
+selectu — jeho množinou voleb. Uvedené pole se zapíše jen tehdy, když by ho
+zapsalo i uložení formuláře: skryté (vlastní `visible()` / `hidden()` platí vedle
+přepínače dál), disabled, read-only nebo `dehydrated(false)` se nezapíše, ať
+request zapnul cokoli. Poslední slovo má i model: záznam, jehož `$fillable` /
+`$guarded` změněný atribut odmítne, se přeskočí a započítá, nikdy se potichu
+nezapíše napůl. Záznamy se ukládají jeden po druhém přes Eloquent, takže casty,
+observery, auditní stopa i `optimisticLock()` vidí obyčejné uložení. Když má model policy
 s metodou `update`, záznam, který odmítne, se přeskočí a započítá, nikdy nezapíše;
 bez takové policy se zapíše každý vybraný záznam. Ještě předtím tabulka vynechá,
 co odmítá sama: záznam, který `rowInactive()` zamyká pro editaci, a záznam, který

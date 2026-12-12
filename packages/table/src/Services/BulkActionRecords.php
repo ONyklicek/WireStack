@@ -46,7 +46,25 @@ final class BulkActionRecords
         return [$skipped === 0 ? $records : $allowed, $skipped];
     }
 
-    private function allows(Table $table, BulkAction $action, mixed $record): bool
+    /**
+     * Whether any record could be refused — the cheap check a path that holds
+     * the selection as keys takes before reading a single model. False when the
+     * table locks no inactive row, the action declares no authorization, and
+     * the table does not answer the ability the action exercises.
+     */
+    public function asksPerRecord(Table $table, BulkAction $action): bool
+    {
+        if ($table->hasInactiveRecords() || $action->declaresAuthorization()) {
+            return true;
+        }
+
+        $ability = $action->getRecordAbility();
+
+        return $ability !== null && $table->authorizesRecordAbility($ability);
+    }
+
+    /** Whether the action may run on this one record. */
+    public function allows(Table $table, BulkAction $action, mixed $record): bool
     {
         if (! $record instanceof Model) {
             return $action->isAuthorized($record);

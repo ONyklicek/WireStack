@@ -45,6 +45,7 @@ are addressed by name (`Wizard::make('signup')`).
 - Fields are `::make($name)` where `$name` is the state key under the form's `statePath`.
 - A custom field starts from `php artisan make:wire-field MoneyInput` — `app/Forms/Components/MoneyInput.php` (`getStateType()` + `viewName()`, no suffix added) and `resources/views/forms/components/money-input.blade.php` inside the `wire-forms::partials.field-wrapper-*` partials. Stubs: `wire-forms::stubs`.
 - Validation lives on the field: `->required()`, `->rules([...])`, `->minLength()` etc.
+- Field limits are server rules, not just HTML attributes: `maxLength()`/`minLength()` (TextInput, Textarea, Markdown/Code/Rich/Tiptap editors) add `max:`/`min:`, and on a `numeric()`/`integer()` input `minValue()`/`maxValue()` add `numeric` + `min:`/`max:`. A bound already in `->rules()` wins (no duplicate). Lengths accept a `$get`-aware Closure. Next to `numeric`/`integer`, and on rich editors (which count visible text, not HTML), the length is checked by `Validation\Rules\CharacterLength`. Do not restate `->rules(['max:255'])` beside `->maxLength(255)`. `step()`, masks and `OtpInput::length()` stay browser-side.
 - `->rules()` accepts a Closure (or Closure entries in the array), evaluated with `$get`/`$set` for rules that depend on live sibling state.
 - A Laravel closure rule — `function ($attribute, $value, $fail)` — goes to the validator as it is, not evaluated: a parameter named `$fail` marks it, and so do three parameters of which the field cannot supply a required one (so `$reject` or an optional `$reject = null` works too). A closure asking only for `$get`, `$set`, `$state`, `$component` and the like builds the rule.
 - Options accept arrays or an enum class: `->options(Status::class)` (shared `HasOptions`).
@@ -82,6 +83,16 @@ Every value a save reads came back from the browser, so the server decides what 
       TextInput::make('total')->disabled()->dehydrated(),
 
 - A hidden or disabled relationship `Repeater` leaves its child rows untouched (an empty array no longer deletes them).
+- A relationship `Repeater` filled from its record (`->model($record)` **before** `->fill()`) removes only the rows it
+  was filled with — rows another user added since are kept — and a submitted row key the relation no longer has throws
+  `StaleModelException` (`$e->relation`) instead of re-creating the row. With `optimisticLock()` a row edited elsewhere
+  since is refused too. Fill the item keys (`id`) from the relation; never invent keys for new rows.
+- **The declared fields are the allow-list, not `$fillable`.** A form save and the `ManagePage` modals write every
+  declared, writable field whatever `$fillable` / `$guarded` say, and never a key the browser added; what
+  `mutateDataBeforeSave()` / `form.saving` add is written as given. `BulkEditAction` writes only what
+  `StateDehydrator::writesBrowserValue()` allows and additionally skips (and counts) a record that guards a change.
+  To add a visibility condition to a component you were handed, use `andVisible()` — `visible()` replaces the
+  author's.
 - Writing form data yourself (an action modal, `Model::create($data)`) goes through
   `$form->writableData($data)` — declared, writable keys only — and **`writableData($data, creating: true)` for a new
   record**, so a locked field gets its default instead of being left out (and saved as `null`).
@@ -89,7 +100,11 @@ Every value a save reads came back from the browser, so the server decides what 
   transaction** on the record's connection; a throw anywhere rolls the record back and deletes the files the save
   stored. Do slow side effects (mail, HTTP) after `save()` returns or in a queued job, not in `afterSave()`.
   `optimisticLock()` re-reads the row under `lockForUpdate()` inside that transaction — no `DB::transaction()` wrapper
-  is needed around `save()`.
+  is needed around `save()`. A successful save becomes the next baseline (an edit page can save twice), and in a
+  `WithForms` component a conflict lands as a validation error on the form's state path (`assertHasErrors(['data'])`)
+  instead of an exception. The lock is opt-in everywhere, panel `EditPage` included — turn it on in the resource's
+  `form()` for records people edit concurrently; use `HasLockVersion` + `optimisticLock('lock_version')` where two
+  saves can land in the same second.
 - **Choice fields hold to what they offer.** A `Select`/`Radio`/`CheckboxList` accepts only an offered value, on every
   item for a multiple select or checkbox list (`tags.*`): literal or enum options become `in:`, closure options are
   evaluated again on submit. A remote-search or create-option `Select` accepts a value its `getOptionLabelUsing()` /
@@ -113,7 +128,13 @@ Every value a save reads came back from the browser, so the server decides what 
   hidden/disabled/unauthorized action (a disabled `Button` runs nothing); remote search and option modals need a
   shown, editable select; repeater add/clone/remove/move obey `addable()`/`maxItems()`/`deletable()`/
   `reorderable()`/`cloneable()` and a Builder adds only declared block types.
-- A nested `Repeater` validates at its own depth (`contacts.*.phones.*.number`) and dehydrates its rows, uploads included.
+- A `Repeater` validates **each row in its own context**: child rules are built on the row's copy of the field and
+  mounted at the row's path (`items.0.product`), so `options(fn ($get) …)`, `required(fn ($get) …)` and
+  `visible(fn ($get) …)` see that row's siblings. A child hidden in a row has no rules and is **not written**; in a
+  relationship row a disabled/read-only child is not written either (new row: its `default()`). Row keys must be
+  ints or `[A-Za-z0-9_-]+` — anything else is refused on the repeater path. Only a form without a Livewire
+  component, and a `Builder`, use the template's wildcard rules (`items.*.product`).
+- A nested `Repeater` validates at its own depth (`contacts.0.phones.1.number`) and dehydrates its rows, uploads included.
 
 ### Browser-testing hooks
 
