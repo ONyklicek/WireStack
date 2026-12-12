@@ -105,7 +105,7 @@ class SpaTablePreview extends Component
             ])
             ->bulkActions([
                 BulkAction::make('activate')->label('Activate')->icon('check')->color('success'),
-                DeleteBulkAction::make(),
+                DeleteBulkAction::make()->action(fn ($records) => $records->each->delete()),
             ])
             ->defaultSort('name')
             ->paginated(false);
