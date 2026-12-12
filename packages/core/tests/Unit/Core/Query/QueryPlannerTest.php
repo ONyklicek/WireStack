@@ -389,6 +389,17 @@ it('plans simple sort', function () {
         ->and($plan->sortClauses[0]->tableAlias)->toBe('users');
 });
 
+it('plans a select-alias sort unqualified', function () {
+    // An aggregate alias (withCount's `posts_count`) lives only in the select
+    // list; qualified with the base table it names a column that is not there.
+    $plan = $this->planner->plan('App\\Models\\User', sorts: [SortDefinition::selectAlias('posts_count', 'desc')]);
+
+    expect($plan->sortClauses)->toHaveCount(1)
+        ->and($plan->sortClauses[0]->getQualifiedColumn())->toBe('posts_count')
+        ->and($plan->sortClauses[0]->direction)->toBe('desc')
+        ->and($plan->sortClauses[0]->tableAlias)->toBeNull();
+});
+
 it('plans relation sort with join', function () {
     $sorts = [
         SortDefinition::make('company.name', 'desc'),

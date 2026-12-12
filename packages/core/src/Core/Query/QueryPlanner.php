@@ -397,6 +397,16 @@ final class QueryPlanner
         string $baseTable,
         array &$sortClauses,
     ): void {
+        if ($sort->isSelectAlias) {
+            // A select-list alias (an aggregate) is no table's column: unqualified.
+            $sortClauses[] = new SortClause(
+                column: $sort->column,
+                direction: $sort->direction,
+            );
+
+            return;
+        }
+
         if ($sort->relationPath === null) {
             // Simple sort on base table
             $sortClauses[] = new SortClause(

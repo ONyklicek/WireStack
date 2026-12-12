@@ -15,6 +15,7 @@ use NyonCode\WireCore\Actions\Contracts\RendersAsMenuItem;
 use NyonCode\WireCore\Actions\Contracts\ResolvesActionClick;
 use NyonCode\WireCore\Actions\Support\MenuDividers;
 use NyonCode\WireCore\Actions\Support\MountActionClickResolver;
+use NyonCode\WireCore\Actions\Support\RenderVisibility;
 use NyonCode\WireCore\Foundation\Colors\Color;
 use NyonCode\WireCore\Foundation\Concerns\HasColor;
 use NyonCode\WireCore\Foundation\Concerns\HasContextualVisibility;
@@ -122,7 +123,13 @@ class ActionGroup implements Htmlable
     /** Hidden by its own rule, or because a group it sits in is hidden for the context. */
     public function isHidden(mixed $context = null): bool
     {
-        return $this->isHiddenByOwnRule($context) || $this->isHiddenByParentGroup($context);
+        // Every item re-asks its group, once per question it is asked itself.
+        return RenderVisibility::remember(
+            $this,
+            'hidden',
+            $context,
+            fn (): bool => $this->isHiddenByOwnRule($context) || $this->isHiddenByParentGroup($context),
+        );
     }
 
     /**
