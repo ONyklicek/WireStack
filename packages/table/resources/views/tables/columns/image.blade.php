@@ -1,6 +1,6 @@
 {{-- ImageColumn cell --}}
 @php
-    /** @var array<int, string> $urls resolved image URLs (already capped by stackLimit) */
+    /** @var array<int, array{url: string, srcset: string|null, sizes: string|null}> $images resolved images (already capped by stackLimit) */
     /** @var int $overflow how many images the stack limit hid */
     /** @var bool $stacked */
     /** @var string $sizeClasses */
@@ -13,12 +13,12 @@
     $imageClasses = trim($sizeClasses.' '.$shapeClasses.' '.($stacked ? $stackRing : $ringClasses).' object-cover');
 @endphp
 
-@if(count($urls) === 1 && ! $stacked)
-    <img src="{{ $urls[0] }}" alt="" class="{{ $imageClasses }}">
+@if(count($images) === 1 && ! $stacked)
+    <img src="{{ $images[0]['url'] }}"@if($images[0]['srcset']) srcset="{{ $images[0]['srcset'] }}"@if($images[0]['sizes']) sizes="{{ $images[0]['sizes'] }}"@endif @endif alt="" class="{{ $imageClasses }}">
 @else
     <div @class(['flex items-center', '-space-x-2' => $stacked, 'flex-wrap gap-2' => ! $stacked])>
-        @foreach($urls as $url)
-            <img src="{{ $url }}" alt="" class="{{ $imageClasses }}">
+        @foreach($images as $image)
+            <img src="{{ $image['url'] }}"@if($image['srcset']) srcset="{{ $image['srcset'] }}"@if($image['sizes']) sizes="{{ $image['sizes'] }}"@endif @endif alt="" class="{{ $imageClasses }}">
         @endforeach
 
         @if($overflow > 0)

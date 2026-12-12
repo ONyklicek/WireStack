@@ -190,6 +190,33 @@ it('falls back to a default image url', function () {
     expect($entry->getImageUrls())->toBe(['https://cdn/default.png']);
 });
 
+it('offers each image of the state its own srcset, with the sizes it is drawn at', function () {
+    $entry = ImageEntry::make('photos')
+        ->srcset(fn (string $state, array $record): string => $state.'?w=320 320w, '.$state.'?w=640 640w')
+        ->sizes('240px')
+        ->defaultImageUrl('https://cdn/default.png')
+        ->record(['photos' => ['https://a/1.png', 'https://a/2.png']]);
+
+    expect($entry->getImageSources())->toBe([
+        ['url' => 'https://a/1.png', 'srcset' => 'https://a/1.png?w=320 320w, https://a/1.png?w=640 640w', 'sizes' => '240px'],
+        ['url' => 'https://a/2.png', 'srcset' => 'https://a/2.png?w=320 320w, https://a/2.png?w=640 640w', 'sizes' => '240px'],
+    ]);
+
+    $html = $entry->toHtml();
+
+    expect($html)->toContain('srcset="https://a/1.png?w=320 320w, https://a/1.png?w=640 640w"')
+        ->toContain('sizes="240px"');
+});
+
+it('gives the fallback image no srcset, and an image without one none either', function () {
+    $fallback = ImageEntry::make('avatar')->srcset('/x 2x')->defaultImageUrl('https://cdn/default.png')->record(['avatar' => null]);
+    $plain = ImageEntry::make('avatar')->record(['avatar' => 'https://cdn/x.png']);
+
+    expect($fallback->getImageSources())->toBe([['url' => 'https://cdn/default.png', 'srcset' => null, 'sizes' => null]])
+        ->and($plain->getImageSources())->toBe([['url' => 'https://cdn/x.png', 'srcset' => null, 'sizes' => null]])
+        ->and($plain->toHtml())->not->toContain('srcset=');
+});
+
 // ─── KeyValueEntry ───────────────────────────────────────────────────────────
 
 it('returns array state as pairs', function () {

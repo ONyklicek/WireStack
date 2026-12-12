@@ -66,6 +66,16 @@ what is drawn inside it. It renders the picture only when the file is an image
 because a PDF drawn through `<img>` is a broken-image icon claiming the file is
 damaged.
 
+`srcset` takes candidates in either kind — densities (`… 1x, … 2x`) or widths
+(`… 320w, … 640w`) — and `sizes` says how wide the box draws the picture. `sizes`
+is rendered only beside widths, and falls back to `wire-core.images.sizes`
+(default `100vw`) when none is given:
+
+```blade
+<x-wire::file-thumb :name="$file->name" :mime="$file->mime_type" :url="$file->previewUrl('tile')"
+    :srcset="$file->widthSrcset()" sizes="(min-width: 1024px) 12rem, 33vw" />
+```
+
 ## Layout Components
 
 A canonical layout vocabulary lives in `NyonCode\WireCore\Foundation\Schema\*` and is shared by both

@@ -135,6 +135,59 @@ return [
          * `true` uses the default queue; a string names one.
          */
         'queue' => env('WIRE_MEDIA_THUMBNAIL_QUEUE', false),
+
+        /*
+         * The visibility every copy is written with. Null writes each with its
+         * original's — a thumbnail of a private file is as private as the file
+         * — and where the disk keeps none (a bucket with ACLs switched off),
+         * with the disk's default.
+         */
+        'visibility' => env('WIRE_MEDIA_THUMBNAIL_VISIBILITY'),
+
+        /*
+         * Widths for a `srcset` in width descriptors (`… 640w, … 1280w`), for a
+         * page that draws a picture at a width it decides — a hero, an article
+         * image — rather than at one of the sizes above.
+         *
+         * `widths` is made of every image; `conversions` gives one size its own
+         * list, which `$media->widthSrcset('preview')` then offers instead. A
+         * width wider than the original is never made: it is capped to the
+         * original's own width. Empty — the default — makes nothing, and every
+         * srcset stays the `1x`/`2x` one it always was.
+         *
+         * Run `php artisan migrate` before turning this on, then
+         * `wire-module-media:thumbnails --widths` for the files already there.
+         */
+        'responsive' => [
+            'widths' => env('WIRE_MEDIA_WIDTHS', []),
+
+            'conversions' => [
+                // 'preview' => [480, 960, 1440],
+            ],
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Addresses Of Private Files
+    |--------------------------------------------------------------------------
+    |
+    | A file on a disk with no `url` of its own is served through the route
+    | above. `temporary` hands out a signed, expiring address straight to the
+    | disk instead, where the disk can sign one (S3, a local disk that serves
+    | its files) — no request through the application for every image. Only
+    | inside the file's own tenant and past the Media policy, because whoever
+    | holds the address can fetch the file until it expires; everywhere else,
+    | the route.
+    |
+    | `expiry` is in minutes. An address lasts between one and two of them and
+    | stays the same within a window, so a browser can cache what it fetched.
+    |
+    */
+    'urls' => [
+        'temporary' => env('WIRE_MEDIA_TEMPORARY_URLS', false),
+
+        'expiry' => env('WIRE_MEDIA_TEMPORARY_URL_EXPIRY', 60),
     ],
 
     /*

@@ -4,41 +4,86 @@ declare(strict_types=1);
 
 namespace NyonCode\WireModuleMedia\Actions;
 
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use League\Flysystem\FilesystemException;
 use NyonCode\WireModuleMedia\Contracts\MakesThumbnails;
+use NyonCode\WireModuleMedia\Exceptions\MediaException;
 use NyonCode\WireModuleMedia\Models\Media;
+use NyonCode\WireModuleMedia\Support\DiskFiles;
+use NyonCode\WireModuleMedia\Support\ResponsiveWidths;
+use NyonCode\WireModuleMedia\Support\StoredFileFacts;
 
 /**
- * Give one file a scaled copy, if it can have one.
+ * Give one file its scaled copies, if it can have them.
  *
- * Separate from {@see StoreUpload} because it is needed twice: once when a file
- * arrives, and once for every file that arrived before thumbnails existed —
- * which is what `php artisan wire-module-media:thumbnails` walks.
+ * Needed twice: when a file arrives ({@see StoreUpload}), and for every file
+ * that arrived before — what `php artisan wire-module-media:thumbnails` walks.
+ * Two families of copy come from one read of the original: the **named sizes**
+ * (`row`, `tile`, `preview` — the longest edge each surface draws) and, when
+ * `thumbnails.responsive` lists any, the **widths** of a width srcset
+ * ({@see ResponsiveWidths}).
  *
- * **It never fails the thing that called it.** Every reason a thumbnail cannot
- * be made is a normal answer here: thumbnails switched off, a file with no
- * pixels, a server built without GD, a disk with no local file to read. Each
- * returns false and leaves `thumb_path` null, and every view falls back to the
- * original. A library that refused an upload because it could not make a smaller
- * copy of it would be a worse library.
+ * **Any disk.** The original is read through the disk's stream into a temporary
+ * file, resized there, and every copy is written back through the disk with its
+ * content type and the original's visibility ({@see DiskFiles}). Nothing here
+ * asks a disk for a local path.
+ *
+ * **It never fails the thing that called it.** Thumbnails switched off, a file
+ * with no pixels, a server without GD, a file the disk does not have — each is
+ * a false, and every view falls back to the original. A disk that fails mid-way
+ * is reported and answered false too, except through {@see orFail()}, which a
+ * queued job uses so it can try again.
+ *
+ * **Retry-safe.** Copies are written first and the row last, every write
+ * overwrites, and a copy the row already lists is kept unless `$force` — so a
+ * run that died half-way is finished by the next one, not doubled.
  */
 final readonly class MakeThumbnail
 {
-    public function __construct(private MakesThumbnails $thumbnailer) {}
+    /** `$only` that fills in the widths and leaves the named sizes alone. */
+    public const WIDTHS = '@widths';
+
+    public function __construct(private MakesThumbnails $thumbnailer, private DiskFiles $files = new DiskFiles) {}
 
     /**
-     * @param  bool  $force  Remake one that already exists — what the backfill
-     *                       command passes when the configured width has changed.
+     * @param  bool  $force  Remake copies that already exist — what the backfill
+     *                       command passes when the configured sizes have changed.
+     * @param  string|null  $only  One named size, or {@see WIDTHS}; null for everything.
      */
     public function __invoke(Media $media, bool $force = false, ?string $only = null): bool
+    {
+        try {
+            return $this->orFail($media, $force, $only);
+        } catch (FilesystemException|MediaException $e) {
+            // Reported, not raised: an upload must not fail because a disk
+            // hiccuped while making its preview. The backfill finishes it.
+            report($e);
+
+            return false;
+        }
+    }
+
+    /**
+     * The same, except that a disk which fails is an exception rather than
+     * false — the difference between "cannot have one" and "try again".
+     *
+     * @throws MediaException when the disk will not give up the original or take a copy
+     * @throws FilesystemException when a disk configured to throw does so
+     */
+    public function orFail(Media $media, bool $force = false, ?string $only = null): bool
     {
         if (! config('wire-module-media.thumbnails.enabled', true)) {
             return false;
         }
 
-        if (! $force && $media->thumb_path !== null && $only === null) {
-            return false;
+        // Nothing missing, so nothing is read — what makes a re-run over a
+        // bucket of fifty thousand files cheap. A size, or the widths, asked
+        // for by name and already there is a yes; "everything" already there
+        // is the no it always was.
+        if (! $force && ! $this->lacks($media, $only)) {
+            return $only !== null;
         }
 
         if (! $this->thumbnailer->supports((string) $media->mime_type)) {
@@ -46,25 +91,30 @@ final readonly class MakeThumbnail
         }
 
         $storage = Storage::disk((string) $media->disk);
-        $source = $storage->path((string) $media->path);
 
-        // Not a local disk, or a file that is not there. Reading it back from S3
-        // to make a preview is a download per upload, and a convenience that
-        // costs that is not one.
-        if (! is_file($source)) {
+        // A row that outlived its file: nothing to read, nothing to retry.
+        if (! $storage->exists((string) $media->path)) {
             return false;
         }
 
-        $sizes = self::sizes();
+        return $this->files->withLocalCopy(
+            $storage,
+            (string) $media->path,
+            fn (string $source, string $scratch): bool => $this->makeFrom($media, $storage, $source, $scratch, $force, $only),
+        );
+    }
+
+    private function makeFrom(Media $media, Filesystem $storage, string $source, string $scratch, bool $force, ?string $only): bool
+    {
+        $visibility = $this->files->visibilityFor($storage, (string) $media->path);
+        $existing = $media->thumb_variants ?? [];
+        $made = [];
+        $fresh = [];
 
         // `--size=preview` on the backfill: fill in one name that was added to
         // the config later, without remaking the ones that already exist.
-        if ($only !== null) {
-            $sizes = array_intersect_key($sizes, [$only => true]);
-        }
-
-        $existing = $media->thumb_variants ?? [];
-        $made = [];
+        $sizes = $only === self::WIDTHS ? [] : self::sizes();
+        $sizes = $only === null || $only === self::WIDTHS ? $sizes : array_intersect_key($sizes, [$only => true]);
 
         foreach ($sizes as $name => $max) {
             if (! $force && isset($existing[$name])) {
@@ -73,14 +123,20 @@ final readonly class MakeThumbnail
                 continue;
             }
 
-            $relative = self::pathFor($media, $name);
+            $local = $scratch.'/'.$name.'.webp';
 
-            if ($this->thumbnailer->make($source, $storage->path($relative), $max)) {
-                $made[$name] = $relative;
+            if ($this->write($storage, $source, $local, self::pathFor($media, $name), $max, $visibility)) {
+                $made[$name] = self::pathFor($media, $name);
+                $fresh[] = $local;
             }
         }
 
-        if ($made === []) {
+        $inPlay = $only === null || $only === self::WIDTHS;
+        [$width, $height] = $media->width && $media->height ? [(int) $media->width, (int) $media->height] : StoredFileFacts::dimensions($source);
+        $current = $media->responsive_variants ?? [];
+        $widths = $inPlay ? $this->makeWidths($media, $storage, $source, $scratch, (int) $width, (int) $height, $force, $visibility, $fresh) : [];
+
+        if ($made === [] && $widths === []) {
             return false;
         }
 
@@ -93,13 +149,102 @@ final readonly class MakeThumbnail
         // `thumb_path` keeps holding the tile. Every view that predates variants
         // reads it, and a library that upgrades has to render before it has
         // remade anything.
-        $media->update([
-            'thumb_path' => $variants['tile'] ?? $media->thumb_path ?? reset($variants),
-            'thumb_variants' => $variants,
-            'placeholder' => $media->placeholder !== null && ! $force
-                ? $media->placeholder
-                : self::averageColour($storage->path(reset($variants))),
-        ]);
+        $media->update(array_filter([
+            'thumb_path' => $variants['tile'] ?? $media->thumb_path ?? (reset($variants) ?: null),
+            'thumb_variants' => $variants === [] ? $media->thumb_variants : $variants,
+            'placeholder' => $media->placeholder !== null && ! $force ? $media->placeholder : StoredFileFacts::averageColour($fresh[0] ?? $source),
+            // Only where widths are in play, so a library that never configured
+            // any never writes the column — or needs it migrated.
+            'responsive_variants' => ! $inPlay || ($widths === [] && $current === []) ? false : ($widths === [] ? null : $widths),
+            // Measured from the copy when the upload could not be — an S3 file
+            // stored before this read originals through the stream.
+            'width' => $media->width ?? $width,
+            'height' => $media->height ?? $height,
+        ], static fn (mixed $value): bool => $value !== false));
+
+        // Widths nobody asks for any more, removed once the row stops naming
+        // them — never before, or a page rendered in between shows a hole.
+        foreach ($inPlay ? array_diff($current, $widths) : [] as $stale) {
+            $storage->delete($stale);
+        }
+
+        return true;
+    }
+
+    /**
+     * Make the configured widths, capped to the original's, keeping those the
+     * row already lists.
+     *
+     * @param  array<int, string>  $fresh  Local copies written in this run, appended to.
+     * @return array<int, string> `[640 => 'thumbnails/x-640w.webp', …]`
+     */
+    private function makeWidths(Media $media, Filesystem $storage, string $source, string $scratch, int $width, int $height, bool $force, ?string $visibility, array &$fresh): array
+    {
+        $current = $media->responsive_variants ?? [];
+        $made = [];
+
+        foreach (ResponsiveWidths::capped(ResponsiveWidths::all(), $width) as $target) {
+            if (! $force && isset($current[$target])) {
+                $made[$target] = $current[$target];
+
+                continue;
+            }
+
+            // The contract speaks in longest edges; a portrait picture's
+            // longest edge is its height, scaled by the same factor.
+            $max = (int) max($target, round($target * $height / max(1, $width)));
+            $local = $scratch.'/'.$target.'w.webp';
+
+            if ($this->write($storage, $source, $local, self::pathForWidth($media, $target), $max, $visibility)) {
+                $made[$target] = self::pathForWidth($media, $target);
+                $fresh[] = $local;
+            }
+        }
+
+        return $made;
+    }
+
+    /** Whether the row is missing what `$only` asks for. */
+    private function lacks(Media $media, ?string $only): bool
+    {
+        return match ($only) {
+            null => $media->thumb_path === null || $this->missesWidths($media),
+            self::WIDTHS => $this->missesWidths($media),
+            default => ! isset(($media->thumb_variants ?? [])[$only]),
+        };
+    }
+
+    /** Whether widths are configured that this row does not have yet. */
+    private function missesWidths(Media $media): bool
+    {
+        $wanted = ResponsiveWidths::all();
+
+        if ($wanted === []) {
+            return false;
+        }
+
+        // Not measured yet (an S3 upload from before): the only way to know is to look.
+        if (! $media->width) {
+            return true;
+        }
+
+        $have = array_keys($media->responsive_variants ?? []);
+
+        return array_diff(ResponsiveWidths::capped($wanted, (int) $media->width), array_map(intval(...), $have)) !== [];
+    }
+
+    /** Resize into a local file, then write it to the disk; false when the thumbnailer made nothing. */
+    private function write(Filesystem $storage, string $source, string $local, string $relative, int $max, ?string $visibility): bool
+    {
+        if (! $this->thumbnailer->make($source, $local, $max) || ! is_file($local)) {
+            return false;
+        }
+
+        // What the copy is, read from the copy: GD writes WebP, and a
+        // thumbnailer bound in its place may not.
+        $type = @mime_content_type($local);
+
+        $this->files->put($storage, $relative, $local, is_string($type) && str_starts_with($type, 'image/') ? $type : 'image/webp', $visibility);
 
         return true;
     }
@@ -146,37 +291,11 @@ final readonly class MakeThumbnail
             : $directory.'/'.$base.'-'.$size.'.webp';
     }
 
-    /**
-     * The picture's average colour, as `#rrggbb`.
-     *
-     * A one-pixel downscale of a copy that has just been written — free where
-     * the resize is already happening, and enough for a grid to have its shape
-     * and its rough colours before a single image has arrived. A blurhash would
-     * be prettier and is a dependency; this is one GD call.
-     *
-     * Null on a server without GD, exactly like everything else here: a
-     * thumbnail is a convenience and nothing about it may fail an upload.
-     */
-    private static function averageColour(string $absolute): ?string
+    /** Where one width of one file lives, beside its named sizes. */
+    public static function pathForWidth(Media $media, int $width): string
     {
-        if (! extension_loaded('gd') || ! is_file($absolute)) {
-            return null;
-        }
+        $directory = trim((string) config('wire-module-media.thumbnails.directory', 'thumbnails'), '/');
 
-        $image = @imagecreatefromstring((string) @file_get_contents($absolute));
-
-        if ($image === false) {
-            return null;
-        }
-
-        $pixel = imagecreatetruecolor(1, 1);
-        imagecopyresampled($pixel, $image, 0, 0, 0, 0, 1, 1, imagesx($image), imagesy($image));
-
-        $rgb = imagecolorat($pixel, 0, 0);
-
-        imagedestroy($image);
-        imagedestroy($pixel);
-
-        return sprintf('#%02x%02x%02x', ($rgb >> 16) & 0xFF, ($rgb >> 8) & 0xFF, $rgb & 0xFF);
+        return $directory.'/'.Str::beforeLast(basename((string) $media->path), '.').'-'.$width.'w.webp';
     }
 }
