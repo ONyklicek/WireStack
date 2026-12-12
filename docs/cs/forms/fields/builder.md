@@ -164,23 +164,46 @@ nesou každá jiné.
 
 ## Validace
 
-Pravidla polí bloků se montují pod obálku `data` položky, tedy na
-`<path>.*.data.<field>`. Protože resolver validuje podle wildcard cesty, bloky
-sdílející *název* pole sdílejí i jeho pravidla — vyhrává první blok, který ten
-název deklaruje, takže pravidla jsou jen tak přísná jako jeho. Kde se bloky musí
-validovat jinak, pojmenujte pole odlišně:
+Každá položka se validuje podle bloku, který jmenuje její typ, a podle ničeho
+jiného. Při validaci formuláře builder namontuje na `<path>.*` jedno pravidlo na
+položku a validátor ho vyhodnotí proti položce, kterou právě kontroluje: `type`
+položky musí jmenovat deklarovaný blok a její `data` se drží pravidel polí toho
+bloku, na `<path>.<index>.data.<field>`. Dva bloky tak mohou deklarovat pole
+stejného názvu s různými pravidly — povinný `text` v nadpisu vedle volitelného v
+sekci, select `style` s jinými volbami v citaci a v oddělovači — a každá položka
+se zodpovídá jen svému bloku:
 
 ```php
-Block::make('heading')->schema([
-    TextInput::make('heading_text')->rules(['required', 'max:120']),
-]),
-Block::make('quote')->schema([
-    TextInput::make('quote_text')->rules(['required', 'max:500']),
-]),
+Builder::make('content')->blocks([
+    Block::make('heading')->schema([
+        TextInput::make('text')->rules(['required', 'max:120']), // [tl! focus]
+    ]),
+    Block::make('section')->schema([
+        TextInput::make('text'), // [tl! focus]
+    ]),
+    Block::make('quote')->schema([
+        Select::make('style')->options(['italic' => 'Italic', 'bold' => 'Bold']), // [tl! focus]
+    ]),
+    Block::make('separator')->schema([
+        Select::make('style')->options(['dashed' => 'Dashed', 'dotted' => 'Dotted']), // [tl! focus]
+    ]),
+])
 ```
 
+Chyby padají na vlastní cestu položky (`content.3.data.text`), odkud je čte
+`wire:model` pole, takže se hláška ukáže u svého pole stejně jako kdekoli jinde
+ve formuláři.
+
 Pole bez pravidel dostane `nullable`, takže jeho hodnota ve validovaných datech
-zůstane, místo aby tiše zmizela.
+zůstane, místo aby tiše zmizela. Repeater nebo builder uvnitř bloku si přinese
+pravidla svých položek, ať je vnořený jakkoli hluboko — builder v bloku,
+repeater v bloku, builder v řádku repeateru — takže jejich položky dojdou do
+`using()` i do uložení i s typem a poli.
+
+Položka, jejíž typ nejmenuje žádný deklarovaný blok — neznámý, chybějící, nebo
+vůbec nejde o položku — nedostane žádná pravidla dat: její `type` neprojde
+`required` nebo `in:` a z jejích dat se nevaliduje nic. Uložení z ní také nic
+neponechá.
 
 ## Bloky, které už neexistují
 
@@ -384,6 +407,7 @@ je [Repeater API](repeater.md#repeater-api), beze změny.
 ->getBlocks(): array
 ->getBlock(string $name): ?Block   // null pro název, který žádný blok nedeklaruje
 ->getItemType(mixed $item): ?string // uložený typ, nebo null, když chybí nebo je prázdný
+->getItemValidationRulesFor(mixed $item): array // pravidla jedné položky: její typ plus pravidla bloku, který jmenuje
 ```
 
 `table()` je jediná část Repeater API, která sem nepřechází. Tabulkový layout

@@ -164,23 +164,45 @@ columns, and a builder's items each carry a different one.
 
 ## Validation
 
-Block field rules mount under the item's `data` envelope, at
-`<path>.*.data.<field>`. Because the resolver validates by wildcard path, blocks
-sharing a field *name* share its rules — the first block declaring the name wins,
-so rules are only as strict as that block's. Name fields distinctly where blocks
-must validate differently:
+Each item is validated by the block its type names, and by nothing else. When
+the form validates, the builder mounts one rule per item at `<path>.*`, and the
+validator resolves it against the item it is checking: the item's `type` must
+name a declared block, and its `data` is held to that block's field rules, at
+`<path>.<index>.data.<field>`. Two blocks may therefore declare a field of the
+same name with different rules — a required `text` on a heading beside an
+optional one on a section, a `style` select with different options on a quote
+and a separator — and each item answers to its own block:
 
 ```php
-Block::make('heading')->schema([
-    TextInput::make('heading_text')->rules(['required', 'max:120']),
-]),
-Block::make('quote')->schema([
-    TextInput::make('quote_text')->rules(['required', 'max:500']),
-]),
+Builder::make('content')->blocks([
+    Block::make('heading')->schema([
+        TextInput::make('text')->rules(['required', 'max:120']), // [tl! focus]
+    ]),
+    Block::make('section')->schema([
+        TextInput::make('text'), // [tl! focus]
+    ]),
+    Block::make('quote')->schema([
+        Select::make('style')->options(['italic' => 'Italic', 'bold' => 'Bold']), // [tl! focus]
+    ]),
+    Block::make('separator')->schema([
+        Select::make('style')->options(['dashed' => 'Dashed', 'dotted' => 'Dotted']), // [tl! focus]
+    ]),
+])
 ```
 
+Errors land at the item's own path (`content.3.data.text`), where the field's
+`wire:model` reads them, so a message shows next to its field as it does
+anywhere else in the form.
+
 A field with no rules still gets `nullable`, so its value is kept in the
-validated data rather than silently dropped.
+validated data rather than silently dropped. A repeater or builder inside a
+block brings its own items' rules, however deep — a builder in a block, a
+repeater in a block, a builder in a repeater row — so their items reach
+`using()` and the save with their type and their fields.
+
+An item whose type names no declared block — unknown, missing, or not an item
+at all — gets no data rules: its `type` fails `required` or `in:`, and nothing
+of its data is validated. The save keeps none of it either.
 
 ## Blocks That No Longer Exist
 
@@ -384,6 +406,7 @@ is the [Repeater API](repeater.md#repeater-api), unchanged.
 ->getBlocks(): array
 ->getBlock(string $name): ?Block   // null for a name no block declares
 ->getItemType(mixed $item): ?string // the stored type, or null when missing or empty
+->getItemValidationRulesFor(mixed $item): array // the rules of one item: its type, plus the rules of the block it names
 ```
 
 `table()` is the one part of the Repeater API that does not carry over. The
