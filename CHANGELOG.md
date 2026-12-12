@@ -13,7 +13,7 @@ All notable changes to the Wire ecosystem will be documented in this file.
   record link carry what the call is about — the action, the row, whether it opens a modal — and the
   table's listener makes the same call, from the same element, aimed at the same island. It picks the
   method from a fixed pair and acts only on elements carrying the table's seal, a keyed hash of the
-  component's id, so HTML that copies those attributes into a cell does nothing. The row keeps
+  visitor's session and the component's name, so HTML that copies those attributes into a cell does nothing. The row keeps
   its `wire:key` and partial anchor. On a 500-row, 40-column page with a dozen actions a row, Livewire's
   start-up went from 6.7 s to about 4 s, and blocking time from 7.8 s to 5.4–6.7 s. An action with a loading indicator or `debounce()` keeps its
   `wire:click`. Off by default because the markup changes; `wire-table.defaults.lean_rows` or

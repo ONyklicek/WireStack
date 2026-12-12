@@ -1925,15 +1925,24 @@ class Table implements Htmlable, Polls
      * The table's listener acts on an element only when this matches the seal
      * the table registered for its component, so HTML that reaches the page
      * from elsewhere with the same `data-*` attributes — rich content, an HTML
-     * column — does nothing: it was stored before the component existed, and
-     * the seal is a keyed hash of the component's id, new with every mount.
+     * column — does nothing: whoever wrote it could not know the seal.
+     *
+     * A keyed hash (`app.key`) of the visitor's session and the component's
+     * name: secret from anyone who is not that visitor, and the same across a
+     * reload and every update, so a row rendered on its own is the row a fresh
+     * page draws. Without a session it falls back to the component's id, which
+     * is new with every mount.
      */
     public function getLeanRowSeal(): string
     {
         $component = $this->getLivewireComponent();
-        $id = is_object($component) && method_exists($component, 'getId') ? (string) $component->getId() : '';
+        $session = app()->bound('session.store') && app('session.store')->isStarted() ? app('session.store')->getId() : null;
 
-        return substr(hash_hmac('sha256', 'wire-table.lean-rows|'.$id, (string) config('app.key')), 0, 20);
+        $scope = $session !== null
+            ? 'session|'.$session.'|'.(is_object($component) && method_exists($component, 'getName') ? (string) $component->getName() : '')
+            : 'mount|'.(is_object($component) && method_exists($component, 'getId') ? (string) $component->getId() : '');
+
+        return substr(hash_hmac('sha256', 'wire-table.lean-rows|'.$scope, (string) config('app.key')), 0, 20);
     }
 
     /**

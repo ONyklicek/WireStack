@@ -854,11 +854,14 @@ touch menus all switch together, because they ask the table for one resolver.
 
 The listener chooses the method itself, from that pair: no method name and no
 argument list is ever read from the page. And it acts only on an element that
-carries its table's **seal** — a keyed hash of the component's id, new with
-every mount, which the table registers when it starts. HTML that reaches the
-page from elsewhere with the same attributes — an `html()` column, rich content
-stored in a record — was written before that component existed, cannot carry
-its seal, and does nothing when clicked.
+carries its table's **seal** — a hash, keyed with the application key, of the
+visitor's session and the table component's name, which the table registers
+when it starts. HTML that reaches the page from elsewhere with the same
+attributes — an `html()` column, rich content stored in a record — was written
+by someone who could not know that seal, and does nothing when clicked. The
+seal stays the same across a reload and every update, so a row rendered on its
+own matches the row a fresh page draws; without a session it is keyed to the
+component's id instead.
 
 The look does not change; the markup does, which is why it is off unless asked
 for.

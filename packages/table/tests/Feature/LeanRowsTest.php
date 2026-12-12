@@ -214,7 +214,9 @@ it('names no method and no argument list in a lean row', function () {
         ->not->toMatch('/data-wire-[a-z]+="[^"]*(executeTableAction|openActionModal|\$wire|\$set|call\()/');
 });
 
-it('seals its rows per mount, with nothing a stored cell could know', function () {
+it('seals its rows per mount without a session, with nothing a stored cell could know', function () {
+    expect(app('session.store')->isStarted())->toBeFalse();
+
     $one = Livewire::test(LrHost::class, ['lean' => true]);
     $two = Livewire::test(LrHost::class, ['lean' => true]);
 
@@ -222,7 +224,7 @@ it('seals its rows per mount, with nothing a stored cell could know', function (
     $sealTwo = $two->instance()->getTable()->getLeanRowSeal();
 
     expect($sealOne)->not->toBe($sealTwo)
-        ->and($sealOne)->toBe(substr(hash_hmac('sha256', 'wire-table.lean-rows|'.$one->id(), (string) config('app.key')), 0, 20))
+        ->and($sealOne)->toBe(substr(hash_hmac('sha256', 'wire-table.lean-rows|mount|'.$one->id(), (string) config('app.key')), 0, 20))
         // The table registers its seal from an x-init of its own, which no
         // sanitized HTML carries; its rows carry the same one.
         ->and($one->html())->toMatch('/x-init="\(window\.__wireLeanRowSeals \?\?= \{\}\)\[\$wire\.\$id\] = [^"]*'.$sealOne.'/')
@@ -230,6 +232,24 @@ it('seals its rows per mount, with nothing a stored cell could know', function (
         // The forged copy in the note column is drawn as content, with its guess.
         ->toContain('data-testid="forged"')
         ->toContain('data-wire-seal="0000000000"');
+});
+
+it('seals its rows per session: the same across mounts, another for another visitor', function () {
+    $session = app('session.store');
+    $session->setId(str_repeat('a', 40));
+    $session->start();
+
+    $one = Livewire::test(LrHost::class, ['lean' => true]);
+    $two = Livewire::test(LrHost::class, ['lean' => true]);
+    $seal = $one->instance()->getTable()->getLeanRowSeal();
+
+    // A reload draws the row a partial left: the seal does not move with the mount.
+    expect($two->instance()->getTable()->getLeanRowSeal())->toBe($seal)
+        ->and($seal)->toBe(substr(hash_hmac('sha256', 'wire-table.lean-rows|session|'.$session->getId().'|'.$one->instance()->getName(), (string) config('app.key')), 0, 20));
+
+    $session->setId(str_repeat('b', 40));
+
+    expect(Livewire::test(LrHost::class, ['lean' => true])->instance()->getTable()->getLeanRowSeal())->not->toBe($seal);
 });
 
 it('keeps classic rows free of the seal and its listener', function () {
