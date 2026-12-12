@@ -21,6 +21,7 @@ use NyonCode\WireForms\Components\TiptapEditor;
 use NyonCode\WireForms\Concerns\WithActions;
 use NyonCode\WireForms\Forms\Form;
 use NyonCode\WireForms\Forms\WithForms;
+use NyonCode\WireForms\Validation\Rules\CharacterLength;
 
 /*
  * A field's limits hold on the server, not only in the browser.
@@ -431,7 +432,7 @@ it('keeps a numeric range and a character limit apart on one number input', func
             fn ($rule) => $rule->toBe('required'),
             fn ($rule) => $rule->toBe('numeric'),
             fn ($rule) => $rule->toBe('max:1000'),
-            fn ($rule) => $rule->toBeInstanceOf(NyonCode\WireForms\Validation\Rules\CharacterLength::class),
+            fn ($rule) => $rule->toBeInstanceOf(CharacterLength::class),
         );
 });
 
@@ -454,3 +455,20 @@ it('leaves the range of a numeric() money input to its amount rule', function ()
     expect($rules)->not->toContain('numeric')
         ->and($rules)->not->toContain('max:100');
 });
+
+it('leaves an empty rich editor to required()', function (mixed $empty) {
+    $failed = false;
+    (new CharacterLength(min: 3, richText: true))
+        ->validate('note', $empty, function () use (&$failed) {
+            $failed = true;
+        });
+
+    expect($failed)->toBeFalse();
+
+    SllFormHost::$schema = fn (): array => [RichEditor::make('note')->minLength(3)];
+
+    Livewire::test(SllFormHost::class)
+        ->set('data.note', $empty)
+        ->call('check')
+        ->assertHasNoErrors();
+})->with(['null' => [null], 'empty string' => ['']]);
