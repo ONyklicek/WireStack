@@ -47,6 +47,7 @@ Livewire nebo používat samostatně.
 | [Validace](forms/validation.md) | Pravidla, hlášky a vlastní validační chování |
 | [Reaktivní pole](forms/reactive-fields.md) | Pole, která živě reagují na jiná pole |
 | [Životní cyklus ukládání](forms/save-lifecycle.md) | Validace, mutace, perzistence a notifikace |
+| [Automatické ukládání](forms/autosave.md) | Formulář, který se sám uloží po dopsání, bez přepsání novější verze |
 | [Reference polí](forms/fields/index.md) | Všechna pole — vstupní, layoutová, zobrazovací, relační, repeater |
 | [Rozšiřování formulářů](forms/custom-fields.md) | Vlastní pole, zobrazovací komponenty, presety a balíčkování |
 

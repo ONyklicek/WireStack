@@ -53,6 +53,7 @@ parameters:
         - { identifier: trait.unused, path: packages/core/src/Infolists/Concerns/WithInfolists.php }
         - { identifier: trait.unused, path: packages/core/src/Panels/Concerns/WithEditablePanel.php }
         - { identifier: trait.unused, path: packages/core/src/Notifications/Concerns/InteractsWithNotifications.php }
+        - { identifier: trait.unused, path: packages/forms/src/Concerns/InteractsWithAutosave.php }
         - { identifier: trait.unused, path: packages/forms/src/Concerns/DispatchesStateUpdates.php }
         - { identifier: trait.unused, path: packages/forms/src/Concerns/InteractsWithActionForms.php }
         - { identifier: trait.unused, path: packages/forms/src/Concerns/InteractsWithFieldActions.php }

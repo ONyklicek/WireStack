@@ -20,6 +20,7 @@ import wirePhoneInput from './fields/phone-input'
 import wireSignaturePad from './fields/signature-pad'
 import wireSlider from './fields/slider'
 import wireUnsavedChanges from './unsaved-changes'
+import wireAutosave from './autosave'
 
 /**
  * The wire-forms field controllers.
@@ -70,6 +71,7 @@ const registerWireFormsFields = () => {
     window.Alpine.data('wireSignaturePad', wireSignaturePad)
     window.Alpine.data('wireSlider', wireSlider)
     window.Alpine.data('wireUnsavedChanges', wireUnsavedChanges)
+    window.Alpine.data('wireAutosave', wireAutosave)
 }
 
 if (window.Alpine) registerWireFormsFields()

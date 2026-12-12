@@ -46,6 +46,7 @@ used standalone.
 | [Validation](forms/validation.md) | Rules, messages, and custom validation behavior |
 | [Reactive Fields](forms/reactive-fields.md) | Fields that react to other fields, live |
 | [Save Lifecycle](forms/save-lifecycle.md) | Validation, mutation, persistence, and notifications |
+| [Autosave](forms/autosave.md) | A form that saves itself after typing stops, without overwriting a newer version |
 | [Field Reference](forms/fields/index.md) | Every field — input, layout, display, relationship, repeater |
 | [Extending Forms](forms/custom-fields.md) | Custom fields, display components, presets, and packaging |
 
