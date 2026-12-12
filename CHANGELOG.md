@@ -31,6 +31,15 @@ All notable changes to the Wire ecosystem will be documented in this file.
   fields inside a Repeater row and a Builder block too. **Upgrade note:** data that used to save may now be
   refused — an edit of a record that already exceeds a limit fails validation until the value is shortened
   or the limit raised. See *Field Limits Are Rules* in the forms validation docs.
+- **An editable cell's length and range limits hold on the server too.** `TextInputColumn::maxLength()` /
+  `minLength()` and, on a `numeric()` / `integer()` / `decimal()` input, `min()` / `max()` reached only the
+  `<input>`, so an inline edit, a fill-handle drag or a crafted call to the cell endpoint stored whatever it
+  was sent. The column's rules now carry the same `max:` / `min:` (and `numeric` with `min:` / `max:` for a
+  number input) that a form field's limits produce, built by the same forms owner, with the same precedence
+  (a bound in `rules()` wins) and the same character counting next to a numeric rule. Every write path asks
+  the column — the cell save, the live check and the fill handle — and a refused edit answers with the
+  cell's validation message and writes nothing. **Upgrade note:** a cell whose stored value already exceeds
+  its limit can no longer be saved unchanged in length; shorten it or raise the limit.
 
 ## [2.11.13]
 

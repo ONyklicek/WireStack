@@ -91,12 +91,28 @@ TextInputColumn::make('name')->liveValidation(debounce: 150)
 
 ### Native Constraints
 
-Rendered as attributes on the input, so the browser enforces them too. They do
-not replace `rules()` — a forged request bypasses the browser.
+Rendered as attributes on the input, so the browser stops the user early, and
+enforced on the server as well, so an edit that bypasses the browser — a crafted
+call, a fill-handle drag — is refused with the cell's validation message and
+nothing is written:
+
+- `minLength()` / `maxLength()` add `min:` / `max:` (with `nullable` next to a
+  minimum, so a cleared cell is not "too short"). Next to a `numeric`, `integer`
+  or `decimal` rule they are checked by a rule that counts characters, because
+  Laravel's `max:` would cap the value there.
+- `min()` / `max()` on a `numeric()`, `integer()` or `decimal()` input add
+  `numeric` with `min:` / `max:`. On a text or date input they stay browser
+  hints, since a date bound is not something `min:` can compare.
+- A bound you wrote in `rules()` wins and is not added twice.
+- `step()` and `pattern()` stay in the browser; write `multiple_of:` or
+  `regex:` when the server must hold them.
+
+The rules are the same ones a form field's limits produce — see
+[Field Limits Are Rules](../../forms/validation.md#field-limits-are-rules).
 
 ```php
 TextInputColumn::make('quantity')
-    ->min('0')->max('9999')      // number/date bounds
+    ->min('0')->max('9999')      // number bounds; on a numeric() input also checked on the server
     ->step('0.5')
     ->minLength(3)->maxLength(255)
     ->pattern('[A-Z]{3}-[0-9]+')
@@ -196,9 +212,9 @@ user holding the `Super Admin` role always passes.
 ->validationAttribute(string $attribute)
 ->liveValidation(bool $live = true, int $debounce = 500)
 
-// Native input constraints
-->min(?string $min) / ->max(?string $max)
-->minLength(?int $length) / ->maxLength(?int $length)
+// Input constraints, enforced on the server too
+->min(?string $min) / ->max(?string $max)               // HTML min/max; on a number input also numeric + min:/max:
+->minLength(?int $length) / ->maxLength(?int $length)   // HTML minlength/maxlength AND min:/max:
 ->pattern(?string $pattern)
 ->step(?string $step)
 

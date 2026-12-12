@@ -90,12 +90,28 @@ TextInputColumn::make('name')->liveValidation(debounce: 150)
 
 ### Nativní omezení
 
-Vykreslí se jako atributy inputu, takže je vynucuje i prohlížeč. Nenahrazují
-`rules()` — podvržený požadavek prohlížeč obejde.
+Vykreslí se jako atributy inputu, takže uživatele zastaví už prohlížeč, a
+vynucují se i na serveru, takže editace, která prohlížeč obejde — podvržené
+volání, tažení fill handle — se odmítne validační zprávou buňky a nic se
+nezapíše:
+
+- `minLength()` / `maxLength()` přidají `min:` / `max:` (vedle minima i
+  `nullable`, aby vymazaná buňka nebyla „příliš krátká“). Vedle pravidla
+  `numeric`, `integer` nebo `decimal` je kontroluje pravidlo, které počítá znaky,
+  protože laravelovské `max:` by tam omezilo hodnotu.
+- `min()` / `max()` na inputu `numeric()`, `integer()` nebo `decimal()` přidají
+  `numeric` s `min:` / `max:`. Na textovém nebo datumovém inputu zůstávají
+  nápovědou prohlížeče, protože mez s datem `min:` porovnat neumí.
+- Mez, kterou jste napsali do `rules()`, vyhrává a nepřidá se podruhé.
+- `step()` a `pattern()` zůstávají v prohlížeči; když je musí držet server,
+  napište `multiple_of:` nebo `regex:`.
+
+Jsou to stejná pravidla, jaká vytvoří limity pole formuláře — viz
+[Limity pole jsou pravidla](../../forms/validation.md#limity-pole-jsou-pravidla).
 
 ```php
 TextInputColumn::make('quantity')
-    ->min('0')->max('9999')      // meze pro číslo/datum
+    ->min('0')->max('9999')      // meze pro číslo; na inputu numeric() kontrolované i na serveru
     ->step('0.5')
     ->minLength(3)->maxLength(255)
     ->pattern('[A-Z]{3}-[0-9]+')
@@ -195,9 +211,9 @@ a uživatel s rolí `Super Admin` projde vždy.
 ->validationAttribute(string $attribute)
 ->liveValidation(bool $live = true, int $debounce = 500)
 
-// Nativní omezení inputu
-->min(?string $min) / ->max(?string $max)
-->minLength(?int $length) / ->maxLength(?int $length)
+// Omezení inputu, vynucená i na serveru
+->min(?string $min) / ->max(?string $max)               // HTML min/max; na číselném inputu i numeric + min:/max:
+->minLength(?int $length) / ->maxLength(?int $length)   // HTML minlength/maxlength A min:/max:
 ->pattern(?string $pattern)
 ->step(?string $step)
 
