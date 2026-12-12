@@ -15,6 +15,8 @@ use NyonCode\WireCore\Foundation\Routing\RouteGroups;
  * it — written out in `routes/web.php` around `Route::wire('key')`, or described
  * in `wire-core.routes.groups` and registered by the framework's one route
  * file. The same implementation serves both, and no provider registers a route.
+ * A group that must never be served to a guest implements {@see GuardsRoutes}
+ * beside this, and carries its guard to wherever it is placed.
  *
  * Registered with {@see RouteGroups} from
  * the package's provider:
@@ -28,10 +30,15 @@ interface ProvidesRoutes
 
     /**
      * The group attributes a config entry starts from — `wire-core.routes.defaults`
-     * under them, the entry over them. A group whose pages must not be open to
-     * anybody says `auth` here, so an entry that names no middleware is guarded
-     * rather than public. The route-file path does not read it: there the group
-     * around the call is the application's, written out where it can be seen.
+     * under them, the entry over them.
+     *
+     * Read by the config path only. `Route::wire()` in a route file does not
+     * read it: there the prefix, the domain and the middleware are the group
+     * the application writes around the call. What must hold on both paths —
+     * the `auth` in front of a group whose pages must not be open to anybody —
+     * is {@see GuardsRoutes::requiredMiddleware()}, which `Route::wire()` puts
+     * on every route whatever group it sits in. Name it here too, so the entry
+     * starts from it.
      *
      * @return array<string, mixed>
      */

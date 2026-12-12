@@ -40,7 +40,10 @@ plného produktových kódů.
 
 **`minLength()` / `maxLength()` dělají dvě věci naráz.** Vypíšou HTML atributy
 *a* přidají validační pravidla `min` / `max`, takže se limit vynucuje na serveru,
-ne jen naznačuje v prohlížeči. A kontrolují se už při skládání: záporná délka nebo
+ne jen naznačuje v prohlížeči — request, který prohlížeč obejde, delší poznámku
+neuloží. Obě berou i Closure, vyhodnocenou proti živému stavu ve chvíli validace;
+mez, kterou jste sami napsali do `rules()`, má přednost před odvozenou (viz
+[Limity pole jsou pravidla](../validation.md#limity-pole-jsou-pravidla)). Literální hodnoty se kontrolují už při skládání: záporná délka nebo
 `minLength` nad `maxLength` vyhodí `FormConfigurationException` při sestavení
 formuláře, místo aby to tiše spadlo až při validaci.
 
@@ -142,8 +145,8 @@ než 50 znaků a roste, jak se píše.
 ->cols(?int $cols)                    // HTML atribut cols; obvykle vyhraje w-full — použij radši columnSpan()
 ->autosize(bool $condition = true)    // růst a zmenšování podle obsahu — výchozí false
 ->spellcheck(?bool $condition = true) // true|false to vynutí; null (výchozí) nechá na prohlížeči
-->minLength(?int $length)             // HTML atribut A validační pravidlo `min`
-->maxLength(?int $length)             // HTML atribut A validační pravidlo `max`
+->minLength(int|Closure|null $length) // HTML atribut A validační pravidlo `min`; fn (callable $get): ?int
+->maxLength(int|Closure|null $length) // HTML atribut A validační pravidlo `max`; fn (callable $get): ?int
 ->getRows(): int
 ->getCols(): ?int
 ->isAutosize(): bool

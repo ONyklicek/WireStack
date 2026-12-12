@@ -236,7 +236,7 @@ beforeEach(function () {
     app(ResourceRegistry::class)->register(NrOrderResource::class);
     app(ResourceRegistry::class)->register(NrLineResource::class);
 
-    Route::middleware('web')->group(fn () => Route::wireResources(only: ['nr-orders', 'nr-lines']));
+    Route::middleware('web')->withoutMiddleware('auth')->group(fn () => Route::wireResources(only: ['nr-orders', 'nr-lines']));
 });
 
 it('routes the nested pages under one record of the parent', function () {
