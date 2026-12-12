@@ -266,11 +266,21 @@ trait CanBeSummarized
     /**
      * Normalize a raw batched SQL aggregate to match the per-summary query path.
      *
+     * @param  bool  $overResultSet  The aggregate was read off the query's result
+     *                               set (a grouped/distinct/limited query), as the
+     *                               per-summary path then reads it too.
+     *
      * @internal Used by {@see SummaryBatch}.
      */
-    public function normalizeBatchedSummaryValue(SummaryType $type, mixed $raw): mixed
+    public function normalizeBatchedSummaryValue(SummaryType $type, mixed $raw, bool $overResultSet = false): mixed
     {
-        return app(SummaryCalculator::class)->normalizeBatched($type, $raw, $this->getSummaryTarget());
+        $target = $this->getSummaryTarget();
+
+        return app(SummaryCalculator::class)->normalizeBatched(
+            $type,
+            $raw,
+            $overResultSet ? $target->overResultSet() : $target,
+        );
     }
 
     /**
