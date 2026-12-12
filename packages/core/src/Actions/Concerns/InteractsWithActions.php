@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace NyonCode\WireCore\Actions\Concerns;
 
 use Closure;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Validation\ValidationException;
 use NyonCode\WireCore\Actions\Action;
 use NyonCode\WireCore\Actions\ActionHalt;
 use NyonCode\WireCore\Actions\BaseAction;
@@ -21,6 +24,7 @@ use NyonCode\WireCore\Core\Actions\ActionPipeline;
 use NyonCode\WireCore\Core\Actions\ActionResult;
 use NyonCode\WireCore\Core\Events\ActionExecuted;
 use NyonCode\WireCore\Core\Events\ActionExecuting;
+use NyonCode\WireCore\Core\Events\ActionFailed;
 use NyonCode\WireCore\Core\Plugin\HookDispatch;
 use NyonCode\WireCore\Core\Plugin\Hooks\ActionExecutedPayload;
 use NyonCode\WireCore\Core\Plugin\Hooks\ActionExecutingPayload;
@@ -32,6 +36,7 @@ use NyonCode\WireCore\Foundation\Contracts\ClassifiesComponentActions;
 use NyonCode\WireCore\Foundation\Contracts\HasFieldActions;
 use NyonCode\WireCore\Foundation\Enums\Hook;
 use NyonCode\WireCore\Foundation\Schema\Section;
+use NyonCode\WireCore\Foundation\Support\QueuedHostState;
 use NyonCode\WireCore\Foundation\Support\QueuedInitiator;
 use NyonCode\WireCore\Infolists\Components\Entry;
 use NyonCode\WireCore\Infolists\Components\RepeatableEntry;
@@ -40,6 +45,8 @@ use NyonCode\WireCore\Modals\ModalStack;
 use NyonCode\WireCore\Notifications\Notification;
 use NyonCode\WireCore\Notifications\NotificationManager;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Throwable;
 
 /**
  * Canonical, form-agnostic action runtime shared by every action host
@@ -361,10 +368,16 @@ trait InteractsWithActions
      * "started" notification is immediate and transient; the one that matters
      * arrives when the job finishes, which is what the database driver is for.
      *
+     * The kind travels with the name, because a row action and a bulk action
+     * may share one; and the host's own public properties travel with it, so a
+     * table whose query depends on what `mount()` was given reads the same rows
+     * on the worker ({@see QueuedHostState}).
+     *
      * @param  array<int, mixed>  $recordIds
      * @param  array<string, mixed>  $data
+     * @param  string  $actionType  'row', 'bulk' or 'header'
      */
-    protected function dispatchQueuedAction(object $action, array $recordIds, array $data): void
+    protected function dispatchQueuedAction(object $action, array $recordIds, array $data, string $actionType = 'row'): void
     {
         // Refused here, in the request, rather than on the worker after the
         // user has been told the action is on its way.
@@ -382,6 +395,9 @@ trait InteractsWithActions
             formData: $data,
             completionMessage: $this->queuedActionCompletionMessage($action),
             initiator: QueuedInitiator::current(),
+            actionType: $actionType,
+            hostState: app(QueuedHostState::class)->capture($this),
+            failureMessage: $this->queuedActionFailureMessage($action),
         );
 
         $connection = method_exists($action, 'getQueueConnection') ? $action->getQueueConnection() : null;
@@ -400,6 +416,16 @@ trait InteractsWithActions
         return Trans::get('wire-core::messages.action_queued_done', [
             'action' => $action->getLabel() ?? $action->getName(),
         ]);
+    }
+
+    /** What the user who queued it is told when the job fails for good. */
+    protected function queuedActionFailureMessage(object $action): string
+    {
+        $configured = $action->getFailureNotificationMessage();
+
+        return $configured !== null && $configured !== ''
+            ? $configured
+            : Trans::get('wire-core::messages.action_failed_queued', ['action' => $action->getLabel() ?? $action->getName()]);
     }
 
     protected function actionCallbackBindings(): array
@@ -448,6 +474,12 @@ trait InteractsWithActions
      */
     protected function resolveActionRecordIds(array $payload): array
     {
+        // A set frozen into its keys (a queued or streamed bulk action) says
+        // them itself; reading them off the records would load every one.
+        if (isset($payload['recordKeys']) && is_array($payload['recordKeys'])) {
+            return array_values($payload['recordKeys']);
+        }
+
         if (isset($payload['record']) && is_object($payload['record']) && method_exists($payload['record'], 'getKey')) {
             return [$payload['record']->getKey()];
         }
@@ -651,7 +683,7 @@ trait InteractsWithActions
         // the wrapped before/after callbacks, the halt plumbing — is browser
         // work a job has no use for.
         if (method_exists($action, 'isQueued') && $action->isQueued()) {
-            $this->dispatchQueuedAction($action, $recordIds, $data);
+            $this->dispatchQueuedAction($action, $recordIds, $data, $actionType);
 
             return null;
         }
@@ -662,6 +694,12 @@ trait InteractsWithActions
         $context->set('actionType', $actionType);
         $context->set('haltKey', $haltKey);
         $context->set('component', $this);
+
+        // Only asked when the action wants one: the first record of a lazily
+        // read set is a query of its own.
+        if ($action->runsInTransaction()) {
+            $context->set('transaction', $action->resolveTransactionConnection($this->firstActionRecord($payload)));
+        }
 
         // Wrap before callbacks as adapter closures.
         //
@@ -746,8 +784,25 @@ trait InteractsWithActions
         };
 
         // Execute through Core ActionPipeline
+        //
+        // A throw anywhere inside — a before hook, the callback, an after hook —
+        // is the action failing, not the request: it is reported, announced and
+        // told to the user instead of reaching them as an error page. What the
+        // user can act on (a validation error, an abort, a denied gate) is
+        // theirs to see and goes through untouched.
         $pipeline = app(ActionPipeline::class);
-        $pipelineResult = $pipeline->execute($context, $mainAction);
+
+        try {
+            $pipelineResult = $pipeline->execute($context, $mainAction);
+        } catch (Throwable $exception) {
+            if ($this->shouldRethrowActionException($exception)) {
+                throw $exception;
+            }
+
+            $this->failAction($action, $payload, $recordIds, $sourceId, $exception);
+
+            return null;
+        }
 
         // Check for pending halt
         $pendingHalt = $context->get('pendingHalt');
@@ -837,6 +892,76 @@ trait InteractsWithActions
         event(new ActionExecuted($sourceId, $action->getName(), $recordIds, $pipelineResult->isSuccess()));
 
         return $pipelineResult->download;
+    }
+
+    /**
+     * Report a failed action, tell the user, and announce it.
+     *
+     * The exception goes to the application's handler first, so it is logged
+     * (and faked in a test) exactly like any other. The user sees the action's
+     * configured failure notification, or a generic one naming the action —
+     * never nothing: the callback may have written part of what it meant to.
+     * `ActionFailed` carries the exception; `ActionExecuted` follows with
+     * `success: false` so a listener pairing it with `ActionExecuting` closes.
+     *
+     * @param  array<string, mixed>  $payload
+     * @param  array<int, mixed>  $recordIds
+     */
+    protected function failAction(mixed $action, array $payload, array $recordIds, string $sourceId, Throwable $exception): void
+    {
+        report($exception);
+
+        $message = $action->getFailureNotificationMessage($payload['record'] ?? $payload['records'] ?? null);
+
+        $this->sendActionNotification(Notification::error(
+            $message !== null && $message !== ''
+                ? $message
+                : Trans::get('wire-core::messages.action_failed', ['action' => $action->getLabel() ?? $action->getName()]),
+        ));
+
+        // Whatever the callback wrote before it threw is on the page's next
+        // render, not the cached one.
+        $this->afterActionExecuted();
+
+        event(new ActionFailed($sourceId, $action->getName(), $recordIds, $exception));
+        event(new ActionExecuted($sourceId, $action->getName(), $recordIds, false));
+    }
+
+    /**
+     * Whether an exception thrown by an action is the user's to see rather than
+     * the action's failure: field errors, an `abort()`, a denied gate, a
+     * response the callback threw on purpose. A host that wants every exception
+     * to reach the handler untouched overrides this to return true.
+     */
+    protected function shouldRethrowActionException(Throwable $exception): bool
+    {
+        return $exception instanceof ValidationException
+            || $exception instanceof AuthorizationException
+            || $exception instanceof HttpExceptionInterface
+            || $exception instanceof HttpResponseException;
+    }
+
+    /**
+     * The record an action acts on, or the first of its set — what decides the
+     * connection a transactional action opens its transaction on.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    protected function firstActionRecord(array $payload): mixed
+    {
+        if (isset($payload['record'])) {
+            return $payload['record'];
+        }
+
+        $records = $payload['records'] ?? null;
+
+        if (is_iterable($records)) {
+            foreach ($records as $record) {
+                return $record;
+            }
+        }
+
+        return null;
     }
 
     /**

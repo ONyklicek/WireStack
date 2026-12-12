@@ -490,3 +490,9 @@ it('refuses to sort by a nested aggregate', function () {
     expect(fn () => $this->planner->plan('App\\Models\\User', sorts: [SortDefinition::make('company.users->count()', 'desc')]))
         ->toThrow(InvalidRelationPathException::class, 'company.users');
 });
+
+it('plans an aggregate sort the old way, not as a related-row subquery', function () {
+    $plan = $this->planner->plan('App\\Models\\User', sorts: [SortDefinition::make('users->count()', 'desc')]);
+
+    expect(array_filter($plan->sortClauses, fn ($sort) => $sort->bindings !== []))->toBe([]);
+});

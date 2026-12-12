@@ -7,6 +7,7 @@ namespace NyonCode\WireCore\Foundation\Support;
 use Closure;
 use Illuminate\Contracts\Auth\Factory as AuthFactory;
 use Illuminate\Contracts\Auth\StatefulGuard;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use ReflectionProperty;
 
@@ -77,6 +78,26 @@ final class QueuedInitiator
         Auth::shouldUse((string) $this->guard);
 
         return true;
+    }
+
+    /**
+     * The initiator as a model, looked up without signing them in.
+     *
+     * For what runs outside {@see runAs()} — a job's `failed()` handler, which
+     * the worker calls after the job has already signed them out — and still
+     * has to say who the failure is for. Null for nobody, for an account that
+     * is gone, and for a guard that keeps no users to look one up in.
+     */
+    public function user(): ?Model
+    {
+        if ($this->id === null) {
+            return null;
+        }
+
+        $guard = app(AuthFactory::class)->guard($this->guard);
+        $user = method_exists($guard, 'getProvider') ? $guard->getProvider()->retrieveById($this->id) : null;
+
+        return $user instanceof Model ? $user : null;
     }
 
     /**

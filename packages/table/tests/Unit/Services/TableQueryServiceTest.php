@@ -1069,7 +1069,7 @@ it('leaves an aggregate column for the planner and does not auto-detect it', fun
 // was wired into registerRelationChain, sorting by a belongsTo column silently
 // produced `select * from users` (no join, unsorted). These lock the behaviour.
 
-it('sorts by a belongsTo relation column via a LEFT JOIN', function () {
+it('sorts by a belongsTo relation column through a correlated subquery', function () {
     $table = Table::make()->model(TqsUser::class)->columns([
         Column::make('name'),
         Column::make('company.name')->sortable(),
@@ -1082,12 +1082,11 @@ it('sorts by a belongsTo relation column via a LEFT JOIN', function () {
         sortDirection: 'asc',
     );
 
-    // A real LEFT JOIN on the related table, ordered by the joined column.
+    // Ordered by the related column read in a subquery — no join, so nothing
+    // rides into a COUNT over the same query and the base select stays plain.
     expect(tqsUnquoted($query->toSql()))
-        ->toContain('left join tqs_companies')
-        ->toContain('order by')
-        // The base select is qualified so `name` is unambiguous.
-        ->toContain('tqs_users.*');
+        ->toContain('order by (select tqs_companies.name from tqs_companies')
+        ->not->toContain('join');
 
     // Alice + Charlie (Acme) sort before Bob (Evil). The Acme pair ties on the
     // company name, so assert the group, not a DB-specific intra-tie order.
@@ -1148,7 +1147,7 @@ it('leaves a plain query untouched when no relation column is sorted', function 
         ->and(tqsUnquoted($sql))->not->toContain('tqs_users.*');
 });
 
-it('sorts by a hasOne relation column via a LEFT JOIN', function () {
+it('sorts by a hasOne relation column through a correlated subquery', function () {
     // hasOne is the other singular joinable relation: the builder keys it as
     // parent.id = related.foreign_key. Bios sort Alpha < Mike < Zulu, i.e.
     // Alice < Charlie < Bob.
@@ -1165,10 +1164,9 @@ it('sorts by a hasOne relation column via a LEFT JOIN', function () {
     );
 
     expect(tqsUnquoted($query->toSql()))
-        ->toContain('left join tqs_profiles')
-        ->toContain('tqs_users.id')       // hasOne joins on the parent key…
-        ->toContain('tqs_users.*')
-        ->toContain('order by');
+        ->toContain('order by (select tqs_profiles.bio from tqs_profiles')
+        ->toContain('tqs_users.id')       // keyed on the parent key…
+        ->not->toContain('join');
 
     // Bios sort Alpha < Mike < Zulu (unique keys), so the order is deterministic.
     expect($query->get()->pluck('name')->all())->toBe(['Alice', 'Charlie', 'Bob']);
@@ -1225,9 +1223,9 @@ it('filters by a belongsTo relation column natively via whereHas', function () {
     expect($query->get()->pluck('name')->sort()->values()->all())->toBe(['Alice', 'Charlie']);
 });
 
-it('sorts via a join and filters via whereHas on the same relation', function () {
-    // Sorting still needs a LEFT JOIN (the ordered column must be selectable);
-    // filtering is an independent EXISTS subquery. Both target company.
+it('sorts via a subquery and filters via whereHas on the same relation', function () {
+    // Sorting reads the column in a correlated subquery; filtering is an
+    // independent EXISTS. Both target company.
     $table = Table::make()->model(TqsUser::class)
         ->columns([Column::make('name'), Column::make('company.name')->sortable()])
         ->filters([
@@ -1244,9 +1242,9 @@ it('sorts via a join and filters via whereHas on the same relation', function ()
     );
     $sql = $query->toSql();
 
-    // One join for the sort, an EXISTS for the filter.
-    expect(substr_count($sql, 'left join'))->toBe(1);
-    expect(strtolower($sql))->toContain('exists')->toContain('order by');
+    // A subquery for the sort, an EXISTS for the filter, no join.
+    expect(strtolower($sql))->not->toContain('join')
+        ->toContain('exists')->toContain('order by (select');
     expect($query->get()->pluck('name')->sort()->values()->all())->toBe(['Alice', 'Charlie']);
 });
 
@@ -1294,8 +1292,8 @@ it('accepts the relation path directly in the filter name (dot notation)', funct
 });
 
 it('sorts through a nested belongsTo chain (user -> company -> country)', function () {
-    // Each belongsTo segment in the chain is registered and joined in turn, so a
-    // two-level path resolves to two chained LEFT JOINs ending on the leaf column.
+    // Each belongsTo segment nests one subquery in the previous one, ending on
+    // the leaf column.
     $table = Table::make()->model(TqsUser::class)->columns([
         Column::make('name'),
         Column::make('company.country.name')->sortable(),
@@ -1308,22 +1306,20 @@ it('sorts through a nested belongsTo chain (user -> company -> country)', functi
         sortDirection: 'asc',
     );
 
-    // Two chained joins, base select qualified, ordered by the leaf column.
-    expect(substr_count(tqsUnquoted($query->toSql()), 'left join'))->toBe(2);
+    // Two nested subqueries, ordered by the leaf column, no join.
     expect(tqsUnquoted($query->toSql()))
-        ->toContain('left join tqs_companies')
-        ->toContain('left join tqs_countries')
-        ->toContain('tqs_users.*');
+        ->toContain('from tqs_companies')
+        ->toContain('(select tqs_countries.name from tqs_countries')
+        ->not->toContain('join');
 
     // All three users resolve (every company shares Wonderland); no error.
     expect($query->get())->toHaveCount(3);
 });
 
-it('sorts through a hasOneThrough via two chained joins (base -> intermediate -> far)', function () {
-    // HasOneThrough reaches the far table through an intermediate one, so it
-    // needs TWO joins: base -> intermediate (through.first = base.local) and
-    // intermediate -> far (far.foreign = through.secondLocal). The intermediate
-    // gets its own synthetic alias.
+it('sorts through a hasOneThrough (base -> intermediate -> far)', function () {
+    // HasOneThrough reaches the far table through an intermediate one: the
+    // relation's own existence query joins the two inside the subquery, and the
+    // outer query keys it on the base table.
     $table = Table::make()->model(TqsMechanic::class)->columns([
         Column::make('name'),
         Column::make('ownerThrough.name')->sortable(),
@@ -1336,12 +1332,12 @@ it('sorts through a hasOneThrough via two chained joins (base -> intermediate ->
         sortDirection: 'asc',
     );
 
-    // Two joins: the intermediate cars table and the far owners table.
-    expect(substr_count(tqsUnquoted($query->toSql()), 'left join'))->toBe(2);
-    expect(tqsUnquoted($query->toSql()))
-        ->toContain('left join tqs_cars')
-        ->toContain('left join tqs_owners')
-        ->toContain('tqs_mechanics.*');
+    // The far owners table, reached through the intermediate cars table, both
+    // inside the subquery; the outer query joins nothing.
+    $sql = tqsUnquoted($query->toSql());
+    expect($sql)->toContain('order by (select tqs_owners.name from tqs_owners')
+        ->toContain('tqs_cars')
+        ->and(substr($sql, 0, (int) strpos($sql, 'order by')))->not->toContain('join');
 
     // Owners sort Anna < Mona < Zara (unique keys) → Mo, Jack, Manny.
     expect($query->get()->pluck('name')->all())->toBe(['Mo', 'Jack', 'Manny']);
@@ -1369,7 +1365,7 @@ it('filters through a hasOneThrough natively via whereHas', function () {
 });
 
 it('sorts via chained joins and filters via whereHas on one hasOneThrough', function () {
-    // Sorting emits the two through joins (intermediate + far); the filter is an
+    // Sorting reads through the relation in a subquery; the filter is an
     // independent nested EXISTS, so the two mechanisms coexist.
     $table = Table::make()->model(TqsMechanic::class)
         ->columns([Column::make('name'), Column::make('ownerThrough.name')->sortable()])
@@ -1386,9 +1382,8 @@ it('sorts via chained joins and filters via whereHas on one hasOneThrough', func
     );
     $sql = $query->toSql();
 
-    // Two joins for the sort; an EXISTS for the filter.
-    expect(substr_count($sql, 'left join'))->toBe(2);
-    expect(strtolower($sql))->toContain('exists')->toContain('order by');
+    // A subquery for the sort; an EXISTS for the filter.
+    expect(strtolower($sql))->toContain('exists')->toContain('order by (select');
     // Only Mo's owner is Anna.
     expect($query->get()->pluck('name')->all())->toBe(['Mo']);
 });
@@ -1481,4 +1476,20 @@ it('does not order a grouped table by a key it cannot group on', function () {
     );
 
     expect($query->getQuery()->orders)->toBeNull();
+});
+
+it('searches a hasOneThrough column through its two joins (base -> intermediate -> far)', function () {
+    // A sort no longer joins, so searching is what still reaches the far table
+    // through the intermediate one.
+    $table = Table::make()->model(TqsMechanic::class)
+        ->columns([Column::make('name'), Column::make('ownerThrough.name')->searchable()]);
+
+    $query = (new TableQueryService)->buildQuery(
+        baseQuery: TqsMechanic::query(),
+        table: $table,
+        search: 'Zara',
+    );
+
+    expect(substr_count(tqsUnquoted($query->toSql()), 'left join'))->toBe(2)
+        ->and($query->get()->pluck('name')->all())->toBe(['Manny']);
 });

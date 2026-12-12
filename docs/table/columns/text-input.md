@@ -42,6 +42,12 @@ TextInputColumn::make('secret')->password()       // type="password"
 TextInputColumn::make('code')->type('search')     // any type you need
 ```
 
+A number cell is drawn without the browser's stepper arrows (`wt-input-number`).
+In a grid the input is narrow and the arrows covered most of it, so the click
+that only meant to focus the cell stepped the value and the blur saved it. For
+the same reason a focused number cell lets go of the focus when the mouse wheel
+turns over it: the page scrolls, the value stays. The arrow keys still step it.
+
 ## Formatted Numbers
 
 `money()` displays the value with separators and parses it back to a number on
