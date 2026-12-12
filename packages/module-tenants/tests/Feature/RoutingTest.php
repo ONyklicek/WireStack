@@ -105,6 +105,16 @@ it('registers both screens inside the application s group, and hands them back b
         ->and($routes['accept']->middleware())->toBe(['web', 'auth', 'verified', 'signed']);
 });
 
+it('signs a guest in before either screen, wherever the group is placed', function () {
+    // Outside any group of the application's: the `auth` is the group's own.
+    Route::setRoutes(new RouteCollection);
+    $routes = Route::wire('tenants');
+
+    expect((new TenantRoutes)->requiredMiddleware())->toBe(['auth'])
+        ->and($routes['register']->middleware())->toBe(['auth'])
+        ->and($routes['accept']->middleware())->toBe(['signed', 'auth']);
+});
+
 it('refuses a group that would rename what the invitation e-mail links to', function () {
     Route::name('app.')->group(fn () => Route::wire('tenants'));
 })->throws(RouteRegistrationException::class, "Route::wire('tenants')");

@@ -86,8 +86,9 @@ empty component name. Or name your own:
 ```
 
 **A guard.** A login screen in front of an unguarded panel is decoration. The
-installer says which of the two an application has — it reads
-`wire-panels.routes.middleware` and warns when `auth` is not in it.
+panel's route group requires `auth` on every route it registers, whether it is
+placed with `Route::wire()` or a `wire-core.routes.groups` entry; only an explicit
+`without_middleware: ['auth']` opens it.
 
 ## Changing a form
 

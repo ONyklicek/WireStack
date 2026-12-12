@@ -13,6 +13,7 @@ use NyonCode\WireCore\Tours\TourLedger;
 use Workbench\App\Http\Middleware\SignInDemoUser;
 use Workbench\App\Http\Middleware\UseBarNavigation;
 use Workbench\App\Livewire\Dashboards\ShowOverview;
+use Workbench\App\Livewire\Pages\MenuTree;
 use Workbench\App\Livewire\Pages\TaskBoard;
 use Workbench\App\Livewire\Previews\ActionPreview;
 use Workbench\App\Livewire\Previews\CorePreview;
@@ -323,6 +324,7 @@ $resourcePages = [
     'resource-view' => ['Invoice (view)', 'ViewPage: a read-only infolist plus the same relation manager.', ViewInvoice::class, ['record' => 1]],
     'resource-manage' => ['Teams (manage)', 'ManagePage: the list, with create and edit in modals over it.', ManageTeams::class, []],
     'task-board' => ['Tasks (board)', 'A Page composing WithBoard: the tasks in lanes by status, dragged between them.', TaskBoard::class, []],
+    'menu-tree' => ['Site menu (tree)', 'A Page composing WithTree: a three-level menu, dragged up, down, in and out, with the keyboard moves and open/close.', MenuTree::class, []],
 ];
 
 // The workspace shell: one sidebar built from Workspace::navigation() over every
@@ -662,8 +664,10 @@ $zoneMembership = [
     'admin' => ['overview', 'invoices', 'tasks', 'setup', 'general', 'appearance'],
 ];
 
+// Open to a guest on purpose — the drivers here read the menu, not the sign-in —
+// so the panel's own `auth` is dropped by name, the one way to drop it.
 foreach ($zoneMembership as $zone => $only) {
-    Route::name($zone.'.')->prefix('previews/zoned/'.$zone)->group(function () use ($only): void {
+    Route::name($zone.'.')->prefix('previews/zoned/'.$zone)->withoutMiddleware('auth')->group(function () use ($only): void {
         Route::wireResources(only: $only);
     });
 }
@@ -692,7 +696,7 @@ Route::delete('previews/fixtures/unsaved-invoices', fn () => response()->json([
 // The admin zone's menu drawn as a bar under the header, for verify-topnav. Not
 // in $zoneMembership: it is the same zone's pages in the other shape, not a
 // third set of pages, and the zones preview below is about membership.
-Route::name('bar.')->prefix('previews/zoned/bar')->middleware(UseBarNavigation::class)->group(function () use ($zoneMembership): void {
+Route::name('bar.')->prefix('previews/zoned/bar')->middleware(UseBarNavigation::class)->withoutMiddleware('auth')->group(function () use ($zoneMembership): void {
     Route::wireResources(only: $zoneMembership['admin']);
 });
 

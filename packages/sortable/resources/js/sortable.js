@@ -14,6 +14,7 @@
  */
 
 import Sortable from 'sortablejs';
+import { wireSortableTree } from './tree.js';
 
 // One pair of morph hooks for the page rather than one pair per table:
 // Livewire's hook() has no off switch, so registering inside init() stacks a
@@ -846,6 +847,7 @@ function register() {
     if (registered || !window.Alpine) return;
     registered = true;
     window.Alpine.data('wireSortable', wireSortable);
+    window.Alpine.data('wireSortableTree', wireSortableTree);
 }
 
 if (window.Alpine) {

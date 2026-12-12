@@ -101,6 +101,70 @@ All notable changes to the Wire ecosystem will be documented in this file.
   and then `ActionExecuted` with `success: false`. A `ValidationException`, an `AuthorizationException`, an
   `abort()` and an `HttpResponseException` still go through untouched; a host overrides
   `shouldRethrowActionException()` to let every exception through.
+- **Trees in wire-sortable: menus and page trees, rearranged by drag or keyboard.** `Tree` declares the records,
+  the parent column (`parent_id`) and the order column; `WithTree`, composed into a `Page` or any Livewire
+  component, draws them (`wire-sortable::tree.content` / `tree.tree`) and answers a move. A node is dragged up
+  and down among its siblings and sideways into or out of a level; the tree is one tab stop with the ARIA tree
+  keys (arrows move the focus, Left/Right close and open) and Shift+arrows move the focused node. Every move is
+  checked on the server in one transaction with the tree row-locked — the node and parent must be in the tree's
+  `query()`, a move over a parent the browser no longer shows is refused as stale, a move into the node's own
+  branch is refused, and `maxDepth()` counts the branch the node carries — then both sibling lists are numbered
+  `1..n` again. A refused move writes nothing and says why in the tree's status line. Gate it with
+  `reorderable(bool|Closure)` and `canMoveTreeNode()`, react in `treeNodeMoved()`. Closed nodes' children are not
+  rendered (`expandedDepth()`), which keeps a large tree cheap. The write is an adjacency list by default and a
+  `MovesTreeNodes` contract (`moveUsing()`), so a nested set such as kalnoy/nestedset can take it over.
+- **`OrderWriter::writeSiblings()`**: a moved record's siblings in one statement, or one `save()` apiece when the
+  model is observed — the rule a board already followed, now shared by the board and the tree.
+- **`WireCore\Foundation\Setup\CommandSetupConsole` — the setup console over an Artisan command, in
+  `wire-core`.** `SetupConsole` lived in core, but its only implementation was `wire-suite`'s
+  `CommandConsole`, so a package or application that runs setup steps from its own command without
+  requiring `wire-suite` had to write its own adapter — and miss what this one knows: unattended, every
+  question returns its default without drawing anything, and before each question Laravel Prompts is
+  pointed back at this command's output and at a person, which an earlier `Artisan::call()` leaves pointing
+  elsewhere. `new CommandSetupConsole($this, $this->input->isInteractive())`; `wire:install` uses it now.
+- **`wire-boost:install --path=` and `wire-boost:update --path=`, and the right directory in a package.**
+  Both commands wrote to `base_path()`, which under Testbench is the skeleton in
+  `vendor/orchestra/testbench-core/laravel`: a package's `CLAUDE.md`, skills and `.mcp.json` landed in
+  `vendor/`, out of every agent's sight and deleted by the next `composer update`. The root is now decided
+  in one place (`Install\ProjectRootResolver`): `--path` (relative to the working directory, refused when it
+  is not a directory), then the working directory when it holds a `testbench.yaml` (or `.dist`) and is not
+  the base path, then the base path — an application is unchanged. The command prints where it writes. In a
+  package the MCP entry starts the server with `php vendor/bin/testbench wire-boost:mcp`, and `.ai/guidelines`
+  and `.ai/skills` are read from the package.
+
+### Deprecated
+
+- **`NyonCode\Wire\Install\CommandConsole`** (wire-suite) forwards to `CommandSetupConsole` and keeps its
+  constructor; it goes in 3.0.
+- **A typed hook listener that returns the wrong thing is reported.** A listener of a typed hook passes its
+  payload on by returning it, or leaves it alone by returning nothing; anything else — the query an arrow
+  function just narrowed, an array — used to be dropped without a trace. It now throws a
+  `HookContractException` naming the listener (`Closure@file:line` or `Class::method`), the hook and the type
+  it returned while `wire-core.hooks.strict` is on, and logs a warning with the same description otherwise.
+  The payload passes on unchanged either way. The switch defaults to `null`, which follows `app.debug`;
+  `WIRE_HOOKS_STRICT=false` keeps a debug environment logging. Returning nothing stays allowed.
+- **Hooks can be listed, owned and removed.** `PluginManager::hook()` returns a `HookRegistration` (it
+  returned nothing before) whose `remove()` takes the callback out again, and takes an optional `owner:` that
+  defaults to the plugin whose `register()` or `boot()` is running. `forgetHooksOf($owner)` removes every
+  callback of one owner, which is how a plugin switched off inside an Octane or queue worker stops being
+  called. `listeners($hook)` describes a hook's callbacks in dispatch order — priority, scope, owner, request
+  scope, dispatcher and the callback's name — and `hookNames()` lists every hook with one.
+  `RenderHook::add()` takes `owner:` and returns the registration too.
+- **`describe-hooks` in Wire Boost.** The same listing for an agent: every hook something listens to, or one
+  hook's listeners, in the order they run — and each hook's error policy.
+- **A hook can isolate its listeners.** By default a listener that throws still fails the dispatch, as before.
+  A hook declared isolated — `PluginManager::isolate($name)` from the code that dispatches it, or
+  `wire-core.hooks.isolate` from the application — reports the exception as a `HookListenerException` naming
+  the hook, the listener and its owner (the original as `previous`), drops that listener's result and carries
+  on, so one broken badge no longer takes a page down. Render hooks count a view that fails while rendering as
+  the listener's failure. Validation, authorization and `abort()` exceptions are answers, not failures, and
+  always reach the caller. While `wire-core.hooks.strict` is on (null follows `app.debug`) the original
+  exception is rethrown, so a developer still sees it. `PluginManager::errorPolicy($name)` says which policy a
+  hook has; every shipped hook propagates.
+- **Slow hook listeners are logged.** Set `wire-core.hooks.slow_listener_ms` (`WIRE_HOOKS_SLOW_LISTENER_MS`)
+  and every listener slower than that logs a warning with the hook, the listener, its owner and the time it
+  took. Left `null`, nothing is measured.
+  hook's listeners, in the order they run.
 ### Fixed
 
 - **A relationship repeater no longer brings back rows someone else deleted, nor drops rows someone else
@@ -164,6 +228,28 @@ All notable changes to the Wire ecosystem will be documented in this file.
   model guards it.
 ### Security
 
+- **`Route::wire()` keeps a route group's guard, wherever the group is placed.** The `panel`, `zones`,
+  `tenant-entry`, `tenants` and `media` groups start from `auth` in their defaults, but only a
+  `wire-core.routes.groups` entry read those. `Route::wire('panel')` (and `wireResources()`, `wireResource()`,
+  `wireZoneEntry()`) placed outside a group with `auth` served the create, edit and delete screens, the zone
+  and tenant entries, company registration and private media files to guests. A group now declares what it
+  must never run without (`Foundation\Routing\Contracts\GuardsRoutes::requiredMiddleware()`), and
+  `Route::wire()` puts it on every route the group registers, on both paths and inside any group. The shipped
+  groups require `auth`; `media` requires `wire-module-media.route.middleware` without `web`, so `['web']`
+  still serves files publicly. What is already on a route is not added again: `auth` runs once, `auth:admin`
+  around the call counts as the guard, and so does a middleware group of the application's own that contains
+  `auth`. Dropping the guard is explicit: `without_middleware: ['auth']` on the call (a new option of every
+  group), `'without_middleware' => ['auth']` on a config entry, `Route::withoutMiddleware('auth')` around the
+  call, or under `routes` for one route.
+  **Check your routes:** a config entry that lists middleware without `auth` (`'middleware' => ['web']`) now
+  gets `auth` added; add `'without_middleware' => ['auth']` if the group is meant to be public. A group of your
+  own that implements only `ProvidesRoutes` is unchanged. `Route::wire()` still does not apply a group's prefix
+  or domain from `defaults()` — write them in the group around the call.
+  **Upgrade note — your own sign-in middleware.** A middleware that signs somebody in on the way to a page
+  (auto-login, SSO, impersonation) now meets the group's `auth`, and Laravel sorts `Authenticate` ahead of it:
+  the person it would sign in lands on `/login`. Name it in the new `wire-core.routes.authenticate_after`
+  (class names or router aliases, default `[]`); it is put in the middleware priority just before the guard,
+  after the session. A name that is neither a class nor an alias throws at boot.
 - **`Table::authorize()` and the `authorizeCreate|Update|Delete|View()` overrides are enforced.** They were
   documented as the table's policy checks and nothing asked them: an inline edit, a delete or a view went
   through whatever the policy said. The table now asks them on the server wherever it acts on a record. An
@@ -212,6 +298,34 @@ All notable changes to the Wire ecosystem will be documented in this file.
   The MCP server, its tools and its resources are unchanged: clients that still open with `initialize` keep
   working, and clients on the 2026-07-28 protocol revision are served too. The monorepo's development
   `laravel/boost` moves to `^2.9`, the first line that accepts `laravel/mcp` 1.x.
+
+### Fixed
+
+- **A field's length and range limits hold on the server, not only in the browser.** `maxLength()` and
+  `minLength()` rendered `maxlength` / `minlength` and added no rule, although their docblocks said they
+  did, so a request the browser did not build saved text of any length: a `Textarea` capped at 500 stored
+  900 characters, a `TextInput` capped at 255 stored 400, in a page form and in an action modal alike. They
+  now add `max:` / `min:` (with `nullable` on an optional field, so an empty one is not "too short"),
+  through the one owner `HasCharacterLimits`, and every field using it gets them: `TextInput`, `Textarea`,
+  and — moved onto the same concern — `MarkdownEditor`, `CodeEditor`, `RichEditor` and `TiptapEditor`, which
+  gain `minLength()`. The rich editors count the visible text, as their counter does, not the stored HTML or
+  Tiptap JSON. Next to a `numeric` / `integer` / `decimal` rule, where Laravel's `max:` would cap the value,
+  the length is checked by a rule that counts characters (`Validation\Rules\CharacterLength`). On a
+  `numeric()` / `integer()` input, `minValue()` / `maxValue()` add `numeric` with `min:` / `max:`
+  (`MoneyInput` keeps its amount rule). A bound already written in `rules()` wins and is not added twice.
+  `maxLength()` / `minLength()` also take a Closure, resolved when the field is validated. The rules reach
+  fields inside a Repeater row and a Builder block too. **Upgrade note:** data that used to save may now be
+  refused — an edit of a record that already exceeds a limit fails validation until the value is shortened
+  or the limit raised. See *Field Limits Are Rules* in the forms validation docs.
+- **An editable cell's length and range limits hold on the server too.** `TextInputColumn::maxLength()` /
+  `minLength()` and, on a `numeric()` / `integer()` / `decimal()` input, `min()` / `max()` reached only the
+  `<input>`, so an inline edit, a fill-handle drag or a crafted call to the cell endpoint stored whatever it
+  was sent. The column's rules now carry the same `max:` / `min:` (and `numeric` with `min:` / `max:` for a
+  number input) that a form field's limits produce, built by the same forms owner, with the same precedence
+  (a bound in `rules()` wins) and the same character counting next to a numeric rule. Every write path asks
+  the column — the cell save, the live check and the fill handle — and a refused edit answers with the
+  cell's validation message and writes nothing. **Upgrade note:** a cell whose stored value already exceeds
+  its limit can no longer be saved unchanged in length; shorten it or raise the limit.
 
 ## [2.11.13]
 
