@@ -96,7 +96,7 @@ class TablePreview extends Component
     private const MODAL_VARIANTS = ['modal-form', 'modal-slideover-mobile', 'modal-slideover-compose', 'modal-fullscreen-mobile', 'modal-wizard', 'modal-nested'];
 
     /** Variants backed by the GestureRow selection-gesture fixtures. */
-    private const GESTURE_VARIANTS = ['selection-gestures', 'selection-gestures-paged', 'selection-only', 'gestures-poll', 'gestures-live', 'gestures-live-broadcast', 'gestures-poll-url', 'sticky-header', 'sticky-header-page', 'sticky-actions'];
+    private const GESTURE_VARIANTS = ['selection-gestures', 'selection-gestures-paged', 'selection-only', 'gestures-poll', 'gestures-live', 'gestures-live-broadcast', 'gestures-poll-url', 'sticky-header', 'sticky-header-page', 'sticky-actions', 'selection-row-delete'];
 
     /**
      * Variants of the users table that exist to show whole-row interaction, and
@@ -1328,6 +1328,24 @@ class TablePreview extends Component
             $table->paginated()->perPage(20);
         } else {
             $table->paginated(false);
+        }
+
+        // The paged fixture with row actions that answer from inside the data
+        // region: one deletes its row — the page's keys and the matching count
+        // move, so the answer has to be the whole table — and one only changes
+        // the row, which stays the island's answer.
+        if ($this->variant === 'selection-row-delete') {
+            $table->paginated()->perPage(20)->actions([
+                Action::make('remove')
+                    ->label('Remove')
+                    ->icon('outline:trash')
+                    ->color('danger')
+                    ->action(fn (GestureRow $record) => $record->delete()),
+                Action::make('pause')
+                    ->label('Pause')
+                    ->icon('outline:pause')
+                    ->action(fn (GestureRow $record) => $record->update(['status' => 'paused'])),
+            ]);
         }
 
         // Two fixtures for the two halves of polling, because they take

@@ -23,6 +23,7 @@ use NyonCode\WireCore\Notifications\Notification;
 use NyonCode\WireCore\Notifications\NotificationAction;
 use NyonCode\WireCore\Notifications\NotificationManager;
 use NyonCode\WireTable\Columns\SelectColumn;
+use NyonCode\WireTable\Support\PageShape;
 use NyonCode\WireTable\Support\SubRowKey;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -566,6 +567,23 @@ trait InteractsWithTableActions
      */
     public function executeTableAction(string $recordKey, string $actionName, bool $confirmed = false)
     {
+        // A row button sits in the data region and is answered with that island
+        // alone; when the action moved the page, the markup around it has to move
+        // too. See answerMovedPageInFull().
+        $shape = $this->pageShapeBeforeIslandAnswer();
+
+        $result = $this->runTableAction($recordKey, $actionName);
+
+        $this->answerMovedPageInFull($shape);
+
+        return $result;
+    }
+
+    /**
+     * @return Response|null
+     */
+    private function runTableAction(string $recordKey, string $actionName)
+    {
         $action = $this->findRowAction($actionName, $recordKey);
 
         if (! $action) {
@@ -589,6 +607,54 @@ trait InteractsWithTableActions
             'record' => $record,
             'data' => [],
         ], $recordKey, 'row');
+    }
+
+    /**
+     * The page's shape before a row action, when its answer may be the data
+     * region alone and something outside the region is drawn from the page.
+     *
+     * Only a selectable table draws the page outside the region — the wrapper's
+     * `data-page-keys` / `data-matching` and the "select all N matching" strip —
+     * and only a page that has rendered the island can be answered with it.
+     * Anything else renders in full anyway, and is spared the read.
+     */
+    private function pageShapeBeforeIslandAnswer(): ?string
+    {
+        if (! $this->getTable()->isSelectable() || ! method_exists($this, 'getIslands')) {
+            return null;
+        }
+
+        foreach ($this->getIslands() as $island) {
+            if (($island['name'] ?? null) === 'data-region' && ! empty($island['token'])) {
+                return $this->currentPageShape();
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Take the full render when the action moved the page.
+     *
+     * A delete, or a write that takes a row out of the filter or the sort,
+     * changes the page's keys and the matching count. The island answer would
+     * redraw the rows and leave the wrapper's copies and the selection strip as
+     * they were, so select-all would act on keys that are gone. `forceRender()`
+     * outranks the `skipRender()` Livewire's island targeting takes; an action
+     * that only changed a row's contents keeps the island answer.
+     */
+    private function answerMovedPageInFull(?string $before): void
+    {
+        if ($before === null || $before === $this->currentPageShape()) {
+            return;
+        }
+
+        $this->forceRender();
+    }
+
+    private function currentPageShape(): string
+    {
+        return PageShape::of($this->getSelectablePageRecordKeys(), $this->getTableRecords());
     }
 
     /**

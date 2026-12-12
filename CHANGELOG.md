@@ -21,6 +21,13 @@ All notable changes to the Wire ecosystem will be documented in this file.
   the export's summary rows and the sub-row grand totals now aggregate over the query's result set as a
   derived table whenever it has any of these, in the batched query and in the per-summary path alike
   (median, `when()` restrictions, closures). A plain query keeps its single aggregate over the base table.
+- **A row action that moves the page answers with the page.** A row's button sits in the table's data region
+  and is answered with that region alone. On a selectable table the wrapper around it carries the page's
+  keys and the matching count (`data-page-keys`, `data-matching`) and the "select all N matching" strip, so
+  deleting a row — or a write that took it out of the filter — left them as they were: the strip kept
+  offering the old count. When a row action changes the page's selectable keys, the matching count or the
+  page it is on, the answer is now the full render. An action that only changes its row keeps the region
+  answer, and a table that is not selectable is not read before the action.
 
 ## [2.11.13]
 
