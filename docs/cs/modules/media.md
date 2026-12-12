@@ -213,6 +213,15 @@ vychází z `wire-module-media.route.prefix` a `.middleware`. Jména rout jsou p
 (`wire-media.show`, `wire-media.download`), protože se z nich skládá URL každého
 souboru.
 
+**Stráž jde se skupinou.** `Route::wire('media')` dá
+`wire-module-media.route.middleware` bez `web` na obě routy sám, takže soubor
+zůstane přesně tak soukromý, jak říká config, ať volání sedí kdekoli — ve skupině,
+která zapomněla `auth`, i mimo všechny skupiny. Nastavte klíč na `['web']` a
+soubory dostane každý s odkazem, nebo stráž odeberte tam, kde skupinu umisťujete,
+přes `without_middleware: ['auth']` ([vlastní stráž skupiny](../panels/routing.md#vlastni-straz-skupiny)).
+Prefix se takhle nenese: holé volání odpovídá na `/{media}`, takže `prefix()`
+kolem něj nechte.
+
 **`automatic` udrží aktualizovanou aplikaci v chodu.** Každá instalace z doby
 před touto skupinou měla routu, aniž by o ni žádala, a v den, kdy by zmizela, by
 přišla o URL každého neveřejného souboru. Dokud je tedy `route.automatic`

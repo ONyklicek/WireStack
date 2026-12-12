@@ -155,7 +155,7 @@ beforeEach(function () {
 /** What an application that routes its resources has done. Per test, so that the one which routes nothing simply does not call it. */
 function snRoutes(?string $zone = null): void
 {
-    $group = Route::middleware('web');
+    $group = Route::middleware('web')->withoutMiddleware('auth');
 
     if ($zone !== null) {
         $group = $group->name($zone.'.')->prefix($zone);

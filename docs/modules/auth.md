@@ -1317,9 +1317,10 @@ draws it.
 
 ## Guarding The Panel
 
-The panel's route group placed from `wire-core.routes.groups` requires a
-signed-in user by default — an entry that names no middleware starts from the
-panel's own `['web', 'auth']`:
+The panel's route group requires a signed-in user wherever it is placed — an
+entry of `wire-core.routes.groups` starts from the panel's own `['web', 'auth']`,
+and `Route::wire()` puts `auth` back on any route that lacks it
+([the group's own guard](../panels/routing.md#the-groups-own-guard)):
 
 ```php
 // config/wire-core.php

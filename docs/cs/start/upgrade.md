@@ -62,6 +62,39 @@ Před upgradem ověřte, že je vaše aplikace splňuje.
 
 ---
 
+## Stráž skupiny rout jde s ní (2.12)
+
+`Route::wire()` teď dává vyžadovaný middleware skupiny na každou routu, kterou
+registruje — `auth` u `panel`, `zones`, `tenant-entry` a `tenants`,
+`wire-module-media.route.middleware` bez `web` u `media` — v route souboru stejně
+jako z configu ([vlastní stráž skupiny](../panels/routing.md#vlastni-straz-skupiny)).
+Aplikace, která je umisťovala do vlastní skupiny s `auth`, nepozná žádnou změnu.
+
+Řádek potřebuje jediné místo: skupina, která měla být veřejná. Vynechat `auth` ze
+seznamu middleware ji už neotevře; jmenovat ho ve `without_middleware` ano:
+
+```php
+// config/wire-core.php
+'kiosk' => ['uses' => 'panel', 'middleware' => ['web']],                                    // [tl! --]
+'kiosk' => ['uses' => 'panel', 'middleware' => ['web'], 'without_middleware' => ['auth']],  // [tl! ++]
+
+// routes/web.php
+Route::middleware('web')->group(fn () => Route::wire('panel', zone: 'kiosk'));                                     // [tl! --]
+Route::middleware('web')->group(fn () => Route::wire('panel', zone: 'kiosk', without_middleware: ['auth']));       // [tl! ++]
+```
+
+Váš vlastní middleware, který někoho přihlašuje — automatické přihlášení, SSO,
+impersonace — teď potká `auth` panelu a Laravel spustí `Authenticate` jako první:
+člověk, kterého by přihlásil, skončí na `/login`. Vyjmenujte ho ve
+`wire-core.routes.authenticate_after` ([vlastní přihlašovací middleware](../panels/routing.md#vlastni-prihlasovaci-middleware)):
+
+```php
+// config/wire-core.php
+'routes' => ['authenticate_after' => [SignInFromSso::class]],   // [tl! ++]
+```
+
+---
+
 ## Jména zastaralá ve 2.11, odstraněná ve 3.0 (2.11)
 
 Nic z toho se upgradem nerozbije. Každé staré jméno dál funguje, deleguje na nové a jednou za request vyvolá PHP

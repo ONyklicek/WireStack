@@ -172,8 +172,10 @@ Before changing shared behavior, ask:
   verification, the two-factor challenge, the sign-out in the user menu:
   `packages/module-auth/`, then `docs/modules/auth.md` and ADR
   `architecture/decisions/0032-authentication-surface.md`. Fortify owns the
-  security; that package owns the screens. The panel's own guard is
-  `wire-panels.routes.middleware`, which defaults to `['web', 'auth']`
+  security; that package owns the screens. The panel's own guard is its route
+  group's `requiredMiddleware()` (`auth`, `Foundation/Routing/Contracts/GuardsRoutes`):
+  every route `Route::wire()` or a `wire-core.routes.groups` entry registers gets
+  it, and only an explicit `without_middleware` takes it off
 - A **one-time code** — signing in without a password, a second factor by mail,
   confirming an address or resetting a password by code: the same package's
   `Contracts/OneTimeCodes.php`, `Services/`, `Http/Controllers/` and

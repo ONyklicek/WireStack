@@ -217,6 +217,15 @@ Or name it as a `media` entry of `wire-core.routes.groups`, which starts from
 (`wire-media.show`, `wire-media.download`), because every file's URL is built
 from them.
 
+**The guard travels with the group.** `Route::wire('media')` puts
+`wire-module-media.route.middleware`, without `web`, on both routes itself, so a
+file stays exactly as private as the config says wherever the call sits — inside
+a group that forgot `auth`, or outside every group. Set the key to `['web']` to
+serve files to anyone with the link, or drop the guard where you place the group
+with `without_middleware: ['auth']` ([the group's own guard](../panels/routing.md#the-groups-own-guard)).
+The prefix is not carried the same way: a bare call answers `/{media}`, so keep
+the `prefix()` around it.
+
 **`automatic` keeps an upgraded application working.** Every installation before
 the group existed had the route without asking for it, and would lose every
 private file's URL the day it stopped being there. So while

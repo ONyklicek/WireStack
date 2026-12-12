@@ -79,7 +79,8 @@ beforeEach(function () {
     View::addLocation(__DIR__.'/../../Fixtures/views');
     config()->set('livewire.component_layout', 'plain-layout');
 
-    Route::middleware('web')->group(fn () => Route::wireResources(only: ['audit-log']));
+    // Without the panel's `auth`, said out loud: what is on screen is the point here.
+    Route::middleware('web')->withoutMiddleware('auth')->group(fn () => Route::wireResources(only: ['audit-log']));
 });
 
 /** Everything the log's two pages send a browser, for every entry there is. */

@@ -6,6 +6,7 @@ namespace NyonCode\WirePanels\Routing;
 
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Route as RouteFacade;
+use NyonCode\WireCore\Foundation\Routing\Contracts\GuardsRoutes;
 use NyonCode\WireCore\Foundation\Routing\Contracts\ProvidesRoutes;
 use NyonCode\WirePanels\Exceptions\TenancyConfigurationException;
 use NyonCode\WirePanels\Http\Middleware\IdentifyTenant;
@@ -25,7 +26,7 @@ use NyonCode\WirePanels\Http\Middleware\IdentifyTenant;
  * - `only` / `except`: registered keys; `resource` and `pages`: one class's
  *   pages, all or those named.
  */
-final class PanelRoutes implements ProvidesRoutes
+final class PanelRoutes implements GuardsRoutes, ProvidesRoutes
 {
     public static function key(): string
     {
@@ -34,7 +35,13 @@ final class PanelRoutes implements ProvidesRoutes
 
     public function defaults(): array
     {
-        return ['middleware' => ['web', 'auth']];
+        return ['middleware' => ['web', ...$this->requiredMiddleware()]];
+    }
+
+    public function requiredMiddleware(): array
+    {
+        // A resource's create, edit and delete screens — so `Route::wire()` puts `auth` on it wherever it is placed.
+        return ['auth'];
     }
 
     public function fixesNames(): bool

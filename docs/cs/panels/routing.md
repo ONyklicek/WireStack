@@ -331,10 +331,11 @@ a opakovat se nemůže.
 | `routes` | Změny jednotlivých rout podle klíče: `['orders' => ['can' => 'orders.export']]` — `middleware`, `without_middleware`, `can`, `where` |
 | `uses`, `enabled` | Skupina, kterou záznam umisťuje; `false` ho přeskočí, stejně jako `'enabled' => false` |
 
-**Záznam, který nejmenuje žádný middleware, je hlídaný.** Panel má jako vlastní
-výchozí bod `['web', 'auth']` — `defaults` jde přes něj, záznam přes obojí —,
-protože registruje obrazovky pro vytvoření, úpravu a smazání a skupina bez `auth`
-je naservíruje komukoli s URL, aniž by cokoli vypadalo špatně.
+**Záznam je hlídaný, ať jmenuje jakýkoli middleware.** Panel má jako vlastní
+výchozí bod `['web', 'auth']` — `defaults` jde přes něj, záznam přes obojí — a
+záznam, který seznam nahradí bez `auth`, ho dostane zpátky, protože panel
+registruje obrazovky pro vytvoření, úpravu a smazání: viz
+[vlastní stráž skupiny](#vlastni-straz-skupiny).
 
 **Pasti.** Skupiny z configu se registrují dřív, než se přečte `routes/web.php`,
 takže se matchují **před** vším v něm: aplikace s catch-all routou pod stejným
@@ -344,6 +345,116 @@ nepojmenovaný panel — se odmítne, ne smíří; umístit ji přes sebe samu n
 a je dovolené. A stránka, která existuje jen uvnitř firmy, se ve skupině bez
 `{tenant}` přeskočí, takže aplikace bez tenancy nikdy nedostane adresu, která by
 mohla odpovědět jen 404.
+
+## Vlastní stráž skupiny
+
+**`Route::wire()` dá stráž skupiny vždy na její routy.** Skupina, která
+implementuje `GuardsRoutes`, jmenuje middleware, bez kterého se nikdy nesmí
+servírovat — `requiredMiddleware()` — a dostane ho každá routa, kterou skupina
+zaregistruje: z route souboru i z configu, uvnitř jakékoli skupiny, kterou
+aplikace postavila, i mimo všechny. Jde přímo na routu, takže skupina kolem volání
+platí dál: její `web` před ním, její `can:` vedle něj. Při Livewire round tripu se
+spustí znovu jako zbytek persistentního middleware stránky.
+
+| Skupina | Co vyžaduje |
+| --- | --- |
+| `panel`, `zones`, `tenant-entry` | `auth` |
+| `tenants` | `auth` |
+| `media` | `wire-module-media.route.middleware` bez `web` — výchozí `auth`, nic, když je `['web']` |
+| `auth-codes` | nic: každá její routa nese Fortifyho vlastní `guest:` nebo `auth:` |
+
+Co už tam je, se nepřidává znovu. `auth` kolem volání se spustí jednou;
+`auth:admin` kolem něj se počítá jako stráž, takže routa přihlášená pod jiným
+guardem se nikdy nebude chtít přihlásit ještě pod výchozím; a počítá se i vaše
+vlastní skupina middleware, která `auth` obsahuje. `can:` zastoupí jen stejné
+oprávnění.
+
+Stráž je autentizace, ne `web`: session přinese route soubor, do kterého se
+skupina umisťuje. Skupina umístěná bez něj — třeba v `routes/api.php` — žádného
+uživatele nenajde a odmítne každého, což je ten bezpečný způsob, jak se mýlit.
+
+**Odebrat ji se píše nahlas.** Vynechat `auth` ze seznamu middleware vypadá stejně
+jako ho zapomenout, takže to nic nedělá; jmenovat ho ve `without_middleware`
+ano, na každém místě, kde se skupina umisťuje:
+
+```php
+// routes/web.php
+Route::prefix('shared')->group(fn () => Route::wire('media', without_middleware: ['auth']));   // [tl! focus]
+
+Route::withoutMiddleware('auth')->prefix('kiosk')                  // [tl! focus]
+    ->group(fn () => Route::wire('panel', zone: 'kiosk'));
+
+// nebo jen jedna routa: soubor otevřený, jeho stažení dál po přihlášení
+Route::prefix('files')->group(fn () => Route::wire('media', routes: [
+    'show' => ['without_middleware' => ['auth']],
+]));
+
+// config/wire-core.php
+'groups' => [
+    'kiosk' => ['uses' => 'panel', 'middleware' => ['web'], 'without_middleware' => ['auth']],
+],
+```
+
+Vlastní skupina dostane stejnou ochranu, když kontrakt implementuje vedle
+`ProvidesRoutes`; skupina, která ho neimplementuje, se umisťuje přesně jako dřív:
+
+```php
+use NyonCode\WireCore\Foundation\Routing\Contracts\GuardsRoutes;
+use NyonCode\WireCore\Foundation\Routing\Contracts\ProvidesRoutes;
+
+final class BillingRoutes implements GuardsRoutes, ProvidesRoutes
+{
+    public function requiredMiddleware(): array   // [tl! focus:start]
+    {
+        return ['auth'];
+    }                                             // [tl! focus:end]
+
+    // key(), defaults(), fixesNames(), register() jako dřív
+}
+```
+
+### Vlastní přihlašovací middleware
+
+**Váš middleware, který někoho přihlašuje, musí být vyjmenovaný.** Automatické
+přihlášení, SSO, impersonace: cokoli, co návštěvníka přihlásí cestou na stránku.
+Laravel řadí middleware každé routy podle seznamu priorit, který si drží, a
+`Authenticate` na něm je, kdežto váš middleware ne — takže se `Authenticate`
+posune před položky skupiny `web` a s nimi i před ten váš. Stráž proběhne první,
+nikoho nenajde a člověk, kterého se váš middleware chystal přihlásit, skončí na
+`/login`. Vypadá to, že je špatně stráž; je to pořadí.
+
+Vyjmenujte middleware ve `wire-core.routes.authenticate_after` — třídu, nebo alias,
+pod kterým ho router zná — a na ten seznam se zařadí těsně před stráž, za session,
+do které zapisuje:
+
+```php
+// config/wire-core.php
+'routes' => [
+    'authenticate_after' => [SignInFromSso::class],   // [tl! focus]
+],
+
+// routes/web.php
+Route::middleware(['web', SignInFromSso::class])->prefix('admin')
+    ->group(fn () => Route::wire('panel'));
+```
+
+Jméno, které není ani třída, ani alias, se odmítne už při bootu, místo aby
+nechalo všechny na přihlašovací obrazovce.
+
+**Zbytek `defaults()` patří cestě přes config.** Ve 2.x `Route::wire()` z toho,
+z čeho skupina vychází, nečte nic dalšího: ani prefix, ani doménu. Ty přicházejí
+ze skupiny, kterou kolem volání napíšete vy, takže holé volání sedí v kořeni —
+`Route::wire('media')` odpovídá na `/{media}` a `Route::wire('tenants')` na
+`/register`, vedle Fortifyho vlastní. Prefix mu dejte sami:
+
+```php
+// routes/web.php
+Route::prefix('wire-media')->group(fn () => Route::wire('media'));   // /wire-media/{media} [tl! focus]
+Route::prefix('tenants')->group(fn () => Route::wire('tenants'));    // /tenants/register
+```
+
+Záznam `media` nebo `tenants` ve `wire-core.routes.groups` začíná z prefixu
+skupiny sám.
 
 ## Jak na ně odkazovat
 
@@ -414,6 +525,8 @@ ResourceRoutes::uriFor(string $name, string|RoutePage $page): string       // th
 ResourceRoutes::takesRecord(string $name, string|RoutePage $page): bool    // read off that URI, not off the kind
 ResourceRoutes::zoneEntry(string $uri = '/'): Route   // `wire.zones`; the macro is Route::wireZoneEntry()
 Route::wire(string $group, mixed ...$options): array   // any package's route group, keyed; `panel` takes zone:, tenant:, only:, except: [tl! focus]
+// každá skupina bere i routes: (změny podle klíče routy) a without_middleware: (odebrané ze všech rout, vyžadovaná stráž včetně)
+GuardsRoutes::requiredMiddleware(): array             // list<string> — Route::wire() ho dá na každou routu skupiny
 ZoneDirectory::all(): array                           // zone => its shortest route, in registration order
 ZoneDirectory::reachableBy(?Authenticatable $user): array   // zone => URL, only those its `can:` lets in
 ZoneDirectory::landingFor(?Authenticatable $user): ?string  // preference, primary, the only one — or null

@@ -43,6 +43,11 @@ return [
         // ships `['web', 'auth']`. Empty, so no group loses its own guard.
         'defaults' => [],
         'groups' => [],
+        // Middleware of your own that signs somebody in — an auto-login, SSO,
+        // impersonation. Laravel sorts `Authenticate` ahead of it, so the person
+        // it would sign in is sent to log in first; named here (a class or an
+        // alias), it runs just before the guard instead.
+        'authenticate_after' => [],
     ],
 
     /*
