@@ -364,9 +364,10 @@ The signed-out surface, and the smallest package in the repo on purpose:
 It owns **no authentication beyond the codes**: the credential check, the
 throttle, the session regeneration, the reset tokens, the verification links, the
 TOTP window and the recovery codes are Fortify's (ADR 0032, amended by 0037). It
-ships no frame and no `Module` manifest. The panel's own guard is `wire-panels.routes.middleware`, which
-defaults to `['web', 'auth']`; the installer warns when an application has taken
-it out.
+ships no frame and no `Module` manifest. The panel's own guard is its route group's
+`requiredMiddleware()` (`auth`): every route the group registers gets it, through
+`Route::wire()` or a config entry alike, and only an explicit `without_middleware`
+takes it off.
 
 Start files:
 
