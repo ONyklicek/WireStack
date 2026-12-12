@@ -89,23 +89,20 @@ final class FormValidationResolver
             }
         }
 
-        // Repeaters: container rules at the repeater path, child rules at the
-        // per-item wildcard path (e.g. "data.contacts.*.label").
+        // Repeaters: container rules at the repeater path, child rules per row
+        // at the row's own path (e.g. "data.contacts.0.label"), each built in
+        // that row — see RepeaterRowRules.
         foreach ($this->repeaters as $repeater) {
             if (! $this->isComponentVisible($repeater)) {
                 continue;
             }
 
-            $basePath = $repeater->getStatePath();
-
             $containerRules = $repeater->getContainerValidationRules();
             if ($containerRules !== []) {
-                $rules[$basePath] = $containerRules;
+                $rules[$repeater->getStatePath()] = $containerRules;
             }
 
-            foreach ($repeater->getItemValidationRules() as $childName => $childRules) {
-                $rules["{$basePath}.*.{$childName}"] = $childRules;
-            }
+            $rules = array_merge($rules, $repeater->getRowValidationRules());
         }
 
         return $rules;

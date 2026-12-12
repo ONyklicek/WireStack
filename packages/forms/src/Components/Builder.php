@@ -8,6 +8,7 @@ use NyonCode\WireCore\Foundation\Components\Component;
 use NyonCode\WireCore\Foundation\Components\LayoutComponent;
 use NyonCode\WireForms\Contracts\HasValidation;
 use NyonCode\WireForms\Exceptions\FormConfigurationException;
+use NyonCode\WireForms\Validation\RepeaterRowRules;
 
 /**
  * Block builder for heterogeneous content: a list of items where each item picks
@@ -108,13 +109,38 @@ class Builder extends Repeater
      */
     public function getItemSchema(int $index, ?string $blockName = null): array
     {
+        return $this->getBlockRowSchema($index, $blockName);
+    }
+
+    /**
+     * The block schema of the row stored under `$key` — an index, or whatever
+     * key the submitted rows carry — bound to that row's `data`, the way
+     * {@see Repeater::getRowSchema()} binds one schema to a row. Empty for a
+     * type no block declares.
+     *
+     * @return array<int, Component|LayoutComponent>
+     */
+    public function getBlockRowSchema(int|string $key, ?string $blockName): array
+    {
         $block = $blockName !== null ? $this->getBlock($blockName) : null;
 
         if ($block === null) {
             return [];
         }
 
-        return $this->cloneSchemaForItem($block->getSchema(), $this->getItemStatePath($index));
+        return $this->cloneSchemaForItem($block->getSchema(), "{$this->getStatePath()}.{$key}.data");
+    }
+
+    /**
+     * The wildcard rules, not per-row ones: a row's fields depend on its block,
+     * and {@see getItemValidationRules()} already merges every block's into one
+     * set keyed under `data`.
+     *
+     * @return array<string, array<int, mixed>>
+     */
+    public function getRowValidationRules(bool $shown = true): array
+    {
+        return app(RepeaterRowRules::class)->template($this, $shown);
     }
 
     /**

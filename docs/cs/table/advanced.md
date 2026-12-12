@@ -1003,7 +1003,7 @@ $table
     ])
     ->actions([
         Action::make('edit')->label(fn (User $record) => "Edit {$record->name}")->icon('pencil')->color('primary'),
-        DeleteAction::make(),
+        DeleteAction::make()->action(fn ($record) => $record->delete()),
     ])
     ->headerActions([
         HeaderAction::make('invite')->label('Invite user')->icon('plus')->color('primary'),
@@ -1541,7 +1541,7 @@ $table
     ->recordActions([                          // samostatné pravé menu
         ViewAction::make()->onContextMenu(),
         EditAction::make()->onContextMenu(),
-        DeleteAction::make()->onContextMenu(),
+        DeleteAction::make()->action(fn ($record) => $record->delete())->onContextMenu(),
     ]);
 ```
 
@@ -1891,7 +1891,7 @@ class OrderTable extends Component
                 BulkAction::make('export')
                     ->icon('download')
                     ->action(fn ($records) => $this->export($records)),
-                DeleteBulkAction::make(),
+                DeleteBulkAction::make()->action(fn ($records) => $records->each->delete()),
             ])
             ->headerActions([
                 HeaderAction::make('create')

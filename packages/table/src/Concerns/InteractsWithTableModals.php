@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace NyonCode\WireTable\Concerns;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 use NyonCode\WireCore\Actions\Action;
 use NyonCode\WireCore\Actions\BaseAction;
+use NyonCode\WireCore\Actions\BulkAction;
 use NyonCode\WireCore\Foundation\Attributes\ServerOnly;
 use NyonCode\WireCore\Foundation\Support\RecordVersion;
 use NyonCode\WireCore\Notifications\Notification;
+use NyonCode\WireTable\Services\BulkActionRecords;
 use NyonCode\WireTable\Support\SubRowKey;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -41,27 +44,7 @@ trait InteractsWithTableModals
      */
     public function executeBulkAction(string $actionName, bool $confirmed = false)
     {
-        $action = $this->findBulkAction($actionName);
-
-        if (! $action || ! $action->canExecute()) {
-            return null;
-        }
-
-        if ($this->getSelectedRecordsCount() === 0) {
-            return null;
-        }
-
-        // An "all matching" selection is a query: it may be far larger than one
-        // request can turn into models. Refusing out loud beats dying halfway
-        // through the set, or acting on a silently truncated one.
-        if ($this->refuseOversizedBulkSelection()) {
-            return null;
-        }
-
-        return $this->executeActionPipeline($action, [
-            'records' => $this->getSelectedRecords(),
-            'data' => [],
-        ], '__bulk__', 'bulk');
+        return $this->runBulkAction($actionName, []);
     }
 
     /**
@@ -208,8 +191,12 @@ trait InteractsWithTableModals
             return [null, null];
         }
 
+        // A bulk frame's context is the records its action may run on, never
+        // the raw selection: everything the frame hands a callback — a footer
+        // action's `$records`, the modal's form defaults and content — sees only
+        // those ({@see BulkActionRecords}).
         $context = match (true) {
-            $isBulk => $this->getSelectedRecords(),
+            $isBulk => $action instanceof BulkAction ? $this->allowedSelectedRecords($action)[0] : $this->getSelectedRecords(),
             $isHeader => null,
             default => $recordKey !== null ? $this->getRecord($recordKey) : null,
         };
@@ -299,6 +286,15 @@ trait InteractsWithTableModals
     /** @return Response|null */
     public function executeBulkActionWithData(string $actionName, array $data = [], bool $confirmed = false)
     {
+        return $this->runBulkAction($actionName, $data, $confirmed);
+    }
+
+    /**
+     * The one path both bulk entry points take: the action, a selection that
+     * one request may load, the records the action may run on, then the run.
+     */
+    private function runBulkAction(string $actionName, array $data, bool $confirmed = false): ?Response
+    {
         $action = $this->findBulkAction($actionName);
 
         if (! $action || ! $action->canExecute()) {
@@ -309,14 +305,62 @@ trait InteractsWithTableModals
             return null;
         }
 
+        // An "all matching" selection is a query: it may be far larger than one
+        // request can turn into models. Refusing out loud beats dying halfway
+        // through the set, or acting on a silently truncated one.
         if ($this->refuseOversizedBulkSelection()) {
             return null;
         }
 
+        $records = $this->authorizedBulkRecords($action);
+
+        if ($records === null) {
+            return null;
+        }
+
         return $this->executeActionPipeline($action, [
-            'records' => $this->getSelectedRecords(),
+            'records' => $records,
             'data' => $data,
         ], '__bulk__', 'bulk', $confirmed);
+    }
+
+    /**
+     * The selected records the action may run on, asked one by one
+     * ({@see BulkActionRecords}). The ones left out are counted to the user;
+     * a run with none left is refused, out loud, rather than run on nothing.
+     *
+     * @return Collection<int, mixed>|null
+     */
+    protected function authorizedBulkRecords(BulkAction $action): ?Collection
+    {
+        [$records, $skipped] = $this->allowedSelectedRecords($action);
+
+        if ($skipped === 0) {
+            return $records;
+        }
+
+        if ($records->isEmpty()) {
+            $this->sendNotification(Notification::error(__('wire-table::messages.bulk_no_records_allowed')));
+
+            return null;
+        }
+
+        $this->sendNotification(Notification::warning(
+            trans_choice('wire-table::messages.bulk_records_skipped', $skipped, ['count' => $skipped]),
+        ));
+
+        return $records;
+    }
+
+    /**
+     * The selected records the action may run on, and how many were left out —
+     * the one place every bulk path takes the selection from.
+     *
+     * @return array{0: Collection<int, mixed>, 1: int}
+     */
+    protected function allowedSelectedRecords(BulkAction $action): array
+    {
+        return app(BulkActionRecords::class)->partition($this->getTable(), $action, $this->getSelectedRecords());
     }
 
     /**
