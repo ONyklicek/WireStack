@@ -19,8 +19,8 @@ use NyonCode\WireForms\Concerns\ClonesItemSchema;
 use NyonCode\WireForms\Concerns\HasFormValidation;
 use NyonCode\WireForms\Concerns\HasItemLimits;
 use NyonCode\WireForms\Contracts\HasValidation;
-use NyonCode\WireForms\Contracts\ProvidesItemValidationRules;
 use NyonCode\WireForms\Forms\Runtime\RelationshipSaveHandler;
+use NyonCode\WireForms\Validation\NestedValidationRules;
 
 /**
  * Repeater field for HasMany / array data with inline add/remove/reorder.
@@ -487,70 +487,30 @@ class Repeater extends LayoutComponent implements CanBeDehydratedContract, HasVa
 
     /**
      * Per-item child validation rules keyed by child field name, e.g.
-     * ['label' => ['required'], 'email' => ['email']]. The resolver expands
-     * these to wildcard paths like "data.contacts.*.label".
+     * ['label' => ['required'], 'email' => ['email']]. A repeater or builder
+     * nested in the row brings its own items' rules, keyed under its name
+     * ({@see NestedValidationRules::forSchema()}).
      *
-     * @return array<string, array<int, mixed>>
+     * @return array<string, mixed>
      */
     public function getItemValidationRules(): array
     {
-        return $this->collectItemValidationRules($this->schema);
+        return NestedValidationRules::forSchema($this->schema);
     }
 
     /**
-     * Recursively collect per-item field rules, descending into nested layout
-     * components (Grid, Section, Fieldset, …) so fields wrapped in a layout are
-     * validated the same as direct children.
+     * Every rule below the repeater, keyed relative to its own path: each row
+     * the same, at `*.{child}`. {@see NestedValidationRules::forContainer()}
+     * mounts the result, at the top level and inside another container alike.
      *
-     * A repeater nested in a row is not a layout here: its children live in
-     * its own rows, one level further down, so its rules are keyed the way the
-     * form keys a top-level repeater's — container rules at its name, child
-     * rules at `{name}.*.{child}`. A list field's per-item rules mount at
-     * `{name}.*`, as they do at the top level.
-     *
-     * @param  array<int, Component|LayoutComponent>  $components
-     * @return array<string, array<int, mixed>>
+     * @return array<string, mixed>
      */
-    private function collectItemValidationRules(array $components): array
+    public function getNestedValidationRules(): array
     {
         $rules = [];
 
-        foreach ($components as $component) {
-            if ($component instanceof self) {
-                $name = $component->getName();
-                $containerRules = $component->getContainerValidationRules();
-
-                if ($containerRules !== []) {
-                    $rules[$name] = $containerRules;
-                }
-
-                foreach ($component->getItemValidationRules() as $childName => $childRules) {
-                    $rules["{$name}.*.{$childName}"] = $childRules;
-                }
-
-                continue;
-            }
-
-            if ($component instanceof LayoutComponent) {
-                $rules = array_merge($rules, $this->collectItemValidationRules($component->getSchema()));
-
-                continue;
-            }
-
-            if ($component instanceof HasValidation) {
-                $childRules = $component->getValidationRules();
-                // Fall back to ['nullable'] like the top-level resolver does: a
-                // child with no rules still needs a wildcard entry, or Livewire's
-                // validate() omits it from the validated data and its value is
-                // silently dropped before it reaches the relationship save.
-                $rules[$component->getName()] = $childRules !== [] ? $childRules : ['nullable'];
-
-                $itemRules = $component instanceof ProvidesItemValidationRules ? $component->itemValidationRules() : [];
-
-                if ($itemRules !== []) {
-                    $rules["{$component->getName()}.*"] = $itemRules;
-                }
-            }
+        foreach ($this->getItemValidationRules() as $childName => $childRules) {
+            $rules["*.{$childName}"] = $childRules;
         }
 
         return $rules;

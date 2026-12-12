@@ -66,6 +66,12 @@ All notable changes to the Wire ecosystem will be documented in this file.
   so `validate()` left it out of the validated data, and the save — which keeps nothing of an item whose
   type names no block — wrote every block back empty. The type is now validated: required, and one of the
   declared blocks.
+- **A builder or repeater inside a builder block keeps its items through a save.** The block's rules
+  stopped at the nested container's own rules, so its items carried none: `validate()` left their `type`
+  and fields out of the validated data, and `using()` and the save received the nested items empty. A
+  repeater or builder in a block, a builder in a repeater row, and any deeper nesting now have their items
+  validated at every level, by one rule collector the repeater and the builder share. An item whose type
+  names no declared block fails its `in:` rule at any depth.
 
 - **A field inside a builder block is dehydrated on save.** `Builder` items were written exactly as the
   browser sent them, because the dehydrator asked the builder for a schema it does not have — each item

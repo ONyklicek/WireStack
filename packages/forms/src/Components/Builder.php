@@ -7,8 +7,8 @@ namespace NyonCode\WireForms\Components;
 use Illuminate\Validation\Rule;
 use NyonCode\WireCore\Foundation\Components\Component;
 use NyonCode\WireCore\Foundation\Components\LayoutComponent;
-use NyonCode\WireForms\Contracts\HasValidation;
 use NyonCode\WireForms\Exceptions\FormConfigurationException;
+use NyonCode\WireForms\Validation\NestedValidationRules;
 
 /**
  * Block builder for heterogeneous content: a list of items where each item picks
@@ -121,7 +121,8 @@ class Builder extends Repeater
     /**
      * Per-item rules: the item's `type`, which must name a declared block, and
      * the child rules of every block, keyed under the item's `data` envelope so
-     * the resolver mounts them at `<path>.*.data.<field>`.
+     * the resolver mounts them at `<path>.*.data.<field>`. A repeater or
+     * builder inside a block brings its own items' rules, however deep.
      *
      * Blocks sharing a field name share its rules — the resolver validates by
      * wildcard path, which cannot tell one block's `text` from another's. The
@@ -129,7 +130,7 @@ class Builder extends Repeater
      * that block's rules; name fields distinctly where blocks must validate
      * differently.
      *
-     * @return array<string, array<int, mixed>>
+     * @return array<string, mixed>
      */
     public function getItemValidationRules(): array
     {
@@ -140,36 +141,8 @@ class Builder extends Repeater
         $rules = ['type' => ['required', 'string', Rule::in(array_map(fn (Block $block): string => $block->getName(), $this->blocks))]];
 
         foreach ($this->blocks as $block) {
-            foreach ($this->collectBlockRules($block->getSchema()) as $field => $fieldRules) {
+            foreach (NestedValidationRules::forSchema($block->getSchema()) as $field => $fieldRules) {
                 $rules["data.{$field}"] ??= $fieldRules;
-            }
-        }
-
-        return $rules;
-    }
-
-    /**
-     * @param  array<int, Component|LayoutComponent>  $components
-     * @return array<string, array<int, mixed>>
-     */
-    private function collectBlockRules(array $components): array
-    {
-        $rules = [];
-
-        foreach ($components as $component) {
-            if ($component instanceof LayoutComponent) {
-                $rules = array_merge($rules, $this->collectBlockRules($component->getSchema()));
-
-                continue;
-            }
-
-            if ($component instanceof HasValidation) {
-                $componentRules = $component->getValidationRules();
-
-                // Fall back to ['nullable'] like the repeater does: a child with no
-                // rules still needs a wildcard entry, or Livewire's validate() omits
-                // it from the validated data and the value is silently dropped.
-                $rules[$component->getName()] = $componentRules !== [] ? $componentRules : ['nullable'];
             }
         }
 
