@@ -48,6 +48,7 @@ your icon, your colour, your size, are you visible — and they answer them with
 | `HasSchema` | `schema(array $components)`, `getSchema()` | Child component array |
 | `HasHtmlAttributes` | `htmlAttributes()`, `getHtmlAttributes()` | Merged HTML attrs |
 | `EvaluatesClosures` | `evaluate($value, $record, ...)` | Per-record Closure resolution |
+| `InteractsWithHtmlSanitization` | `sanitizeUsing($policy)`, `dangerouslySkipSanitization()` | What rich content keeps — see [HtmlPolicy](html-policy.md) |
 
 ### Action-specific
 

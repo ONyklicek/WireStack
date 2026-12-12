@@ -277,8 +277,8 @@ KeyValueEntry::make('meta')
 
 ## HtmlEntry
 
-Uložený obsah z editoru vytištěný jako **markup**, ne jako escapovaný text, se
-všemi zmínkami v něm dohledanými při vykreslení.
+Uložený obsah z editoru vytištěný jako **markup**, ne jako escapovaný text —
+nejdřív sanitizovaný, potom se všemi zmínkami v něm dohledanými při vykreslení.
 
 ```php
 use NyonCode\WireCore\Infolists\Components\HtmlEntry;
@@ -318,9 +318,29 @@ odkazu. `zone()` je to, co předá stránka, která si v `mount()` přečetla
 přes výchozí zónu. Zapisovací polovinu popisuje
 [TiptapEditor → Zmínky](../../forms/fields/tiptap-editor.md).
 
+**Markup se před vytištěním sanitizuje** podle
+[`HtmlPolicy::richContent()`](../foundation/html-policy.md) — všeho, co umí napsat
+editor, a žádného skriptu, event handleru, `javascript:` odkazu ani vloženého
+dokumentu. Sloupec zapsaný dřív, než jeho editor začal sanitizovat při ukládání,
+nebo zapsaný něčím, co editor není, tu jde ukázat bezpečně. Stránka, která
+povoluje víc (nebo míň), to řekne, a obsah, který píšou jen důvěryhodní autoři,
+ji může přeskočit:
+
+```php
+use NyonCode\WireCore\Foundation\Html\HtmlPolicy;
+
+HtmlEntry::make('body')
+    ->sanitizeUsing(fn (HtmlPolicy $policy) => $policy->allowElement('iframe', ['src']))
+
+HtmlEntry::make('terms')
+    ->dangerouslySkipSanitization()   // jen důvěryhodní autoři
+```
+
 ```php
 ->zone(?string $zone)             // zóna, ve které se odkazy zmínek dohledávají
-->getRenderedHtml(): string       // dokument se všemi dohledanými zmínkami
+->sanitizeUsing(HtmlPolicy|Closure|null $policy) // fn (HtmlPolicy $default): HtmlPolicy
+->dangerouslySkipSanitization(bool $condition = true) // vytiskne uložené — jen důvěryhodný obsah
+->getRenderedHtml(): string       // dokument sanitizovaný, se všemi dohledanými zmínkami
 ```
 
 ## RepeatableEntry

@@ -88,8 +88,8 @@ TextColumn::make('quote')
 
 ## Rich Content with Mentions
 
-Stored editor content whose mentions are read back from the database on every
-render, so a renamed record reads renamed in the table too:
+Stored editor content, sanitised, whose mentions are read back from the
+database on every render, so a renamed record reads renamed in the table too:
 
 ```php
 TextColumn::make('body')
@@ -108,6 +108,24 @@ rather than visibly broken.
 > that only shows the first eighty characters, where `limit()` on plain text says
 > the same thing for free.
 
+**The markup is sanitised before the mentions are resolved**, against
+[`HtmlPolicy::richContent()`](../../core/foundation/html-policy.md): a value
+stored with an event handler, a `javascript:` link or a script prints without
+them. Adjust it per column, or skip it for content only trusted authors write:
+
+```php
+TextColumn::make('body')
+    ->richContent()
+    ->sanitizeUsing(fn ($policy) => $policy->withoutElements('img'))
+
+TextColumn::make('terms')
+    ->richContent()
+    ->dangerouslySkipSanitization()   // trusted authors only
+```
+
+A plain `html()` column is not sanitised: it prints what it is given, as it
+always has. For stored editor content use `richContent()`.
+
 See [TiptapEditor · Mentions](../../forms/fields/tiptap-editor.md#mentions).
 
 ## Complete TextColumn API
@@ -120,7 +138,9 @@ See [TiptapEditor · Mentions](../../forms/fields/tiptap-editor.md#mentions).
 ->numeric(int $decimals = 0, ?string $decimalSeparator = ',', ?string $thousandsSeparator = ' ')
 ->fontFamily(?string $family): static // 'sans', 'serif', 'mono'; null clears it
 ->getFontFamily(): ?string
-->richContent(bool $condition = true)  // resolve mentions; implies ->html()
+->richContent(bool $condition = true)  // sanitise, resolve mentions; implies ->html()
+->sanitizeUsing(HtmlPolicy|Closure|null $policy) // what richContent() keeps — fn (HtmlPolicy $default): HtmlPolicy
+->dangerouslySkipSanitization(bool $condition = true) // richContent() printed as stored — trusted only
 ->isRichContent(): bool
 ->isMoney(): bool
 ->getCurrency(): ?string

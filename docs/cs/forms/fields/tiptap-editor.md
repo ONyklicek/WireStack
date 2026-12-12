@@ -308,13 +308,17 @@ TextColumn::make('body')->richContent()
 ```
 
 Všechny tři vedou přes jednoho vlastníka
-(`NyonCode\WireCore\Foundation\Mentions\MentionRenderer`), kterého lze zavolat i
-přímo:
+(`NyonCode\WireCore\Foundation\Html\RichContentRenderer`): uložený markup nejdřív
+[sanitizuje](#sanitizace) a potom přes `MentionRenderer` dohledá jeho zmínky.
+Aplikace může zavolat kteréhokoli z nich i přímo — ale samotný `MentionRenderer`
+jen dohledává zmínky, nesanitizuje:
 
 ```php
+use NyonCode\WireCore\Foundation\Html\HtmlPolicy;
+use NyonCode\WireCore\Foundation\Html\RichContentRenderer;
 use NyonCode\WireCore\Foundation\Mentions\MentionRenderer;
 
-$html = app(MentionRenderer::class)->render($post->body);
+$html = app(RichContentRenderer::class)->render($post->body, HtmlPolicy::richContent());
 
 // Jen identity — třeba pro rozeslání notifikací.
 $mentioned = app(MentionRenderer::class)->extract($post->body);
@@ -358,6 +362,185 @@ TiptapEditor::make('body')->outputHtml()
 // Uložit jako TipTap JSON dokument (serializovaný jako JSON řetězec)
 TiptapEditor::make('body')->outputJson()
 ```
+
+## Sanitizace
+
+Hodnota se sanitizuje **na serveru**, když se záznam načte do pole, a znovu, když
+se formulář ukládá — i v řádku repeateru a v bloku builderu. Editor v prohlížeči
+žádnou hranicí není: Livewire property vezme jakýkoli řetězec, který jí kdokoli
+pošle, takže o tom, co dojde do sloupce, se rozhoduje tady.
+
+**Přežije to, co tento editor umí napsat**, a čte se to z jeho rozšíření, ne z
+toolbaru. StarterKit je zapnutý vždy a jeho input rules napíšou nadpis za `# `
+nebo seznam za `- `, ať tlačítko v toolbaru je, nebo ne:
+
+| Vždy | S |
+|------|---|
+| odstavce, nadpisy 1–3, tučné, kurzíva, podtržení, přeškrtnutí, inline kód, bloky kódu, seznamy, citace, odkazy, zalomení řádku, oddělovače | |
+| obrázky (`src`, `alt`, `title`, rozměry, `data-media-id`) | `withImages()` |
+| tabulky, jejich buňky a šířky sloupců | `withTables()` |
+| `mark` | `withHighlight()` |
+| `text-align` na odstavcích a nadpisech | `withTextAlign()` |
+| identita zmínky (`data-type`, `data-id`, …) | `mentions()` |
+
+Odkaz si nechá jen `http`, `https`, `mailto`, `tel` nebo relativní URL a vždy
+dostane `rel="noopener noreferrer nofollow"`; obrázek jen `http`, `https` nebo
+relativní URL. Skripty, styly, iframy ani event handlery nepřežijí nikdy. Úplná
+pravidla popisuje [HtmlPolicy](../../core/foundation/html-policy.md).
+
+**JSON dokument se kontroluje uzel po uzlu** pod `outputJson()`: neznámý typ uzlu
+zmizí i s obsahem, neznámá značka nebo atribut zmizí, odkaz s nebezpečným `href`
+a obrázek s nebezpečným `src` jdou pryč a každý další atribut musí projít svým
+pravidlem (úroveň nadpisu 1–3, zarovnání, název jazyka bloku kódu). Text v JSON
+dokumentu nikdy není HTML, takže zůstává textem.
+
+Politiku lze zúžit nebo rozšířit, nebo — pro obsah, který píšou jen důvěryhodní
+autoři — vypnout:
+
+```php
+use NyonCode\WireCore\Foundation\Html\HtmlPolicy;
+
+TiptapEditor::make('comment')
+    ->sanitizeUsing(fn (HtmlPolicy $policy) => $policy->withoutElements('blockquote'))
+
+TiptapEditor::make('landing')
+    ->dangerouslySkipSanitization()   // jen důvěryhodní autoři — nikdy uživatelský vstup
+```
+
+Closure v `sanitizeUsing()` dostane výchozí politiku tohoto editoru — už zúženou na
+jeho rozšíření — a vrátí tu, která se má použít.
+
+> **Obsah uložený před verzí 2.12 se nepřepíše**, dokud ho někdo znovu neuloží.
+> Zobrazovací povrchy sanitizují samy, takže při vytištění přes ně skript spustit
+> nemůže.
+
+## Vlastní uzly a značky
+
+Aplikace s vlastním rozšířením TipTapu — odkazem na interní dokument, odkazem na
+položku médií — musí ohlásit, co to rozšíření píše, jinak s ním sanitizér naloží
+jako s každým jiným neznámým uzlem: **pod `outputJson()` uzel při příštím uložení
+zmizí i s obsahem a v HTML se jeho element a atributy odstraní**. Ohlaste ho
+jednou a platí pro něj stejná pravidla jako pro vestavěné uzly.
+
+**Jak se ohlášení uplatní.** Schéma editoru se staví ve třech krocích, každý nad
+tím předchozím:
+
+1. co píšou jeho rozšíření (StarterKit, `withImages()`, `mentions()`, …);
+2. každý uzel a značka, které aplikace zaregistrovala v `RichContentExtensions`;
+3. vlastní callback pole `schemaUsing()`.
+
+Schéma je neměnná hodnota, takže callback musí výsledek svého řetězu **vrátit** —
+ten, který nevrátí nic, vyhodí výjimku, místo aby potichu odstranil každý vlastní
+uzel. Pozdější krok vyhrává: pole může zúžit, co aplikace zaregistrovala
+(`withoutNodes()`), a znovu ohlášený atribut dostane nové pravidlo.
+
+**Co ohlášení obsahuje:**
+
+- `attributes` — co smí JSON dokument na uzlu uložit, každý atribut držený svým
+  `AttributeRule`. Neohlášený atribut zmizí; hodnota, která pravidlem neprojde,
+  zmizí; atribut `required()`, který chybí nebo neprojde, odstraní celý uzel.
+- `content` — zda uzel smí obsahovat podřízené uzly. Ty se procházejí jako každý
+  jiný uzel: neznámý potomek, nebezpečná značka odkazu uvnitř, neohlášený atribut
+  — všechno zmizí. `content: false` z něj udělá list, který si žádné potomky
+  nenechá.
+- `renderedAs` — HTML, do kterého se uzel vykreslí, `tag => atributy`, přesně tak,
+  jak to bere [`HtmlPolicy::allowElement()`](../../core/foundation/html-policy.md#pravidla-atributu).
+  To si nechá editor v režimu HTML a to vytiskne každý zobrazovací povrch. Bez
+  něj si HTML z uzlu nenechá nic.
+
+Pravidla pocházejí z `AttributeRule` — stejný slovník pro JSON atribut i pro HTML
+atribut:
+
+```php
+use NyonCode\WireCore\Foundation\Html\AttributeRule;
+
+AttributeRule::pattern('/^[0-9a-hjkmnp-tv-z]{26}$/i')   // regex, kterému hodnota musí odpovídat
+AttributeRule::oneOf(['inline', 'card'])     // jedna z těchto hodnot
+AttributeRule::url()                          // odkaz: http, https, mailto, tel, relativní
+AttributeRule::mediaUrl()                     // zdroj: http, https, relativní
+AttributeRule::integer(1)                     // celé číslo, volitelně s mezemi
+AttributeRule::using(fn (mixed $value): bool => is_array($value) && count($value) <= 10)
+```
+
+Jako zkrácené zápisy se přijímá regex v řetězci, seznam hodnot a Closure. Atribut
+`url()` prochází stejnou kontrolou schématu jako `href` odkazu, takže
+`javascript:` — ani `java\tscript:` — jím nikdy neprojde.
+
+### Pro každý editor
+
+Rozšíření zaregistrujte jednou, v `boot()` service provideru. Platí pro každý
+`TiptapEditor` i pro `<x-wire::rich-content>`, `HtmlEntry` a
+`TextColumn::richContent()`, takže zobrazení nikdy neodstraní, co uložení
+ponechalo:
+
+```php
+use Illuminate\Support\ServiceProvider;
+use NyonCode\WireCore\Foundation\Html\AttributeRule;
+use NyonCode\WireCore\Foundation\Html\RichContentExtensions;
+
+class AppServiceProvider extends ServiceProvider
+{
+    public function boot(RichContentExtensions $richContent): void
+    {
+        $ulid = '/^[0-9a-hjkmnp-tv-z]{26}$/i';
+
+        $richContent->allowNode( // [tl! focus:start]
+            'nexusLink',
+            attributes: ['documentId' => AttributeRule::pattern($ulid)->required()],
+            content: true,
+            renderedAs: ['a' => ['data-type' => ['nexus-link'], 'data-document-id' => $ulid]],
+        );
+
+        $richContent->allowNode(
+            'mediaReference',
+            attributes: [
+                'mediaId' => AttributeRule::integer(1)->required(),
+                'src' => AttributeRule::mediaUrl(),
+            ],
+            content: false,
+            renderedAs: [
+                'figure' => ['data-media-id' => '/^\d+$/'],
+                'img' => ['src', 'alt'],
+            ],
+        ); // [tl! focus:end]
+    }
+}
+```
+
+Registr je singleton, který každá sanitizace čte a žádná nemění, takže je pod
+Octane bezpečný — zapisujte do něj z `boot()`, nikdy během požadavku.
+
+### Pro jedno pole
+
+```php
+use NyonCode\WireForms\Support\TiptapSchema;
+
+TiptapEditor::make('body')
+    ->outputJson()
+    ->schemaUsing(fn (TiptapSchema $schema) => $schema
+        ->allowMark('comment', ['commentId' => '/^\d+$/'], renderedAs: ['span' => ['data-comment-id' => '/^\d+$/']])
+        ->withoutNodes('mediaReference'))   // zaregistrováno pro aplikaci, tady nechtěné
+```
+
+Ohlášení pro jedno pole zobrazovací povrchy nevidí — nemohou vědět, které pole
+sloupec napsalo. Co se tiskne jinde, zaregistrujte v `RichContentExtensions`.
+
+### TiptapSchema v kostce
+
+| Metoda | Typ | Popis |
+|--------|-----|-------|
+| `allowNode(string $type, array $attributes = [], bool $content = true, array $renderedAs = [])` | `TiptapSchema` | Povolí uzel; u existujícího typu přidá atributy k jeho vlastním |
+| `allowMark(string $type, array $attributes = [], array $renderedAs = [])` | `TiptapSchema` | Povolí značku; u existujícího typu přidá atributy k jejím vlastním |
+| `withoutNodes(string ...$types)` | `TiptapSchema` | Odebere uzly — i vše v nich a jejich HTML |
+| `withoutMarks(string ...$types)` | `TiptapSchema` | Odebere značky a jejich HTML; text zůstane |
+| `nodeAttributes(string $type)` | `?array` | Pravidla atributů uzlu, nebo null, když povolený není |
+| `markAttributes(string $type)` | `?array` | Pravidla atributů značky, nebo null, když povolená není |
+| `allowsContent(string $type)` | `bool` | Zda uzel smí obsahovat podřízené uzly |
+| `htmlPolicy()` | `HtmlPolicy` | Politika, se kterou se sanitizuje HTML, odvozená ze schématu |
+
+`RichContentExtensions` bere stejné `allowNode()` a `allowMark()` a
+`htmlPolicy(?HtmlPolicy $base = null)` vrací politiku, kterou používají
+zobrazovací povrchy.
 
 ## Limit znaků
 
@@ -461,6 +644,9 @@ symboly, ne slova; překládá se tooltip.
 | `withTextAlign(bool)` | bool | Zapnout rozšíření text-align + tlačítka |
 | `withHighlight(bool)` | bool | Zapnout rozšíření zvýraznění + tlačítko |
 | `mentions(Mention\|array ...)` | Mention | Triggery zmínek, které editor nabízí |
+| `sanitizeUsing(HtmlPolicy\|Closure\|null)` | HtmlPolicy | Nahradí nebo upraví, co přežije [sanitizaci](#sanitizace) |
+| `schemaUsing(Closure\|null)` | `fn (TiptapSchema $schema) => TiptapSchema` | Povolí nebo odebere [vlastní uzly a značky](#vlastni-uzly-a-znacky) pro toto pole |
+| `dangerouslySkipSanitization(bool)` | bool | Ukládá a načítá HTML tak, jak je — jen důvěryhodní autoři |
 | `minHeight(int)` | int | Minimální výška editoru v pixelech (výchozí `240`) |
 | `maxLength(int\|null)` | int | Limit znaků s živým počítadlem |
 | `disabled(bool\|Closure)` | bool | Znepřístupnit editor |

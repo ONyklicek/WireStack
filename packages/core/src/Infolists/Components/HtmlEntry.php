@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace NyonCode\WireCore\Infolists\Components;
 
+use NyonCode\WireCore\Foundation\Concerns\InteractsWithHtmlSanitization;
+use NyonCode\WireCore\Foundation\Html\HtmlPolicy;
+use NyonCode\WireCore\Foundation\Html\RichContentRenderer;
 use NyonCode\WireCore\Foundation\Mentions\MentionRenderer;
 
 /**
@@ -19,9 +22,16 @@ use NyonCode\WireCore\Foundation\Mentions\MentionRenderer;
  * Mentions are resolved on every render ({@see MentionRenderer}): a renamed
  * record reads renamed here too, and a mention whose record is gone degrades to
  * plain text instead of a dead link.
+ *
+ * The markup is sanitised before it is printed — against
+ * {@see HtmlPolicy::richContent()} plus the registered `RichContentExtensions`,
+ * unless {@see sanitizeUsing()} says otherwise — so a value stored before its editor sanitised on write cannot run
+ * script here. {@see dangerouslySkipSanitization()} prints it as stored.
  */
 class HtmlEntry extends Entry
 {
+    use InteractsWithHtmlSanitization;
+
     protected ?string $zone = null;
 
     /**
@@ -41,7 +51,7 @@ class HtmlEntry extends Entry
         return $this->zone;
     }
 
-    /** The stored document with every mention resolved, ready to print. */
+    /** The stored document sanitised, with every mention resolved, ready to print. */
     public function getRenderedHtml(): string
     {
         $state = $this->getState();
@@ -50,7 +60,11 @@ class HtmlEntry extends Entry
             return '';
         }
 
-        return app(MentionRenderer::class)->render((string) $state, $this->zone);
+        $renderer = app(RichContentRenderer::class);
+
+        return $this->isHtmlSanitized()
+            ? $renderer->render((string) $state, $this->getHtmlPolicy(), $this->zone)
+            : $renderer->renderTrusted((string) $state, $this->zone);
     }
 
     /**

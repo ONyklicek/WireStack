@@ -4,6 +4,89 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+### Security
+
+- **Rich text is sanitised on the server, on the way in and on the way out.** `TiptapEditor` and `RichEditor`
+  stored whatever string was posted to their Livewire property, and `<x-wire::rich-content>`, `HtmlEntry` and
+  `TextColumn::richContent()` printed what was stored as it was: an `<img src=x onerror=…>`, a
+  `javascript:` link, a `<script>`, an `iframe srcdoc`, a `data:` URL or a TipTap JSON link mark with a
+  `javascript:` `href` ran in the browser of everybody who opened the record — and, in a `RichEditor`, the
+  moment its edit form opened, because the stored value is written into a `contenteditable` through
+  `innerHTML`. Every one of those surfaces now goes through one owner, the `SanitizesHtml` contract
+  (`symfony/html-sanitizer` underneath, a new dependency of `wire-core`), against an `HtmlPolicy`:
+  - the editors sanitise when a record is loaded into the form and when it is saved, in repeater rows and
+    builder blocks too, against what their extensions can write (`withImages()` keeps `img`,
+    `withTables()` tables and column widths, `withTextAlign()` the alignment, `mentions()` the mention
+    identity). A TipTap JSON document (`outputJson()`) is checked node by node: unknown nodes, marks and
+    attributes are dropped, a link with an unsafe `href` and an image with an unsafe `src` go, a heading
+    level, alignment or code language must be one the editor can write;
+  - the display surfaces sanitise before they print, against `HtmlPolicy::richContent()` — everything any
+    WireStack editor writes — so content stored before this release is safe to show without a migration;
+  - links keep `http`, `https`, `mailto`, `tel` and relative URLs and always carry
+    `rel="noopener noreferrer nofollow"`; images keep `http`, `https` and relative URLs; `style` keeps only
+    `text-align` and table widths; `class` keeps only the classes the editors write. Scripts, styles,
+    embedded documents, form controls, SVG and MathML are removed with their content; any other unknown
+    element is unwrapped and its text kept.
+
+  New API: `HtmlPolicy` (`Foundation\Html`), `SanitizesHtml` (`Foundation\Contracts`, bound to
+  `SymfonyHtmlSanitizer`, replaceable), `RichContentRenderer`, and on `TiptapEditor`, `RichEditor`,
+  `HtmlEntry` and `TextColumn` the shared `->sanitizeUsing(HtmlPolicy|Closure)` and
+  `->dangerouslySkipSanitization()` switches; `<x-wire::rich-content>` takes `:policy` and
+  `dangerously-skip-sanitization`. See [HtmlPolicy](docs/core/foundation/html-policy.md).
+
+  **Behaviour change.** Markup that was accepted before and falls outside the policy is now stripped: event
+  handlers, unsafe URLs, `iframe`/`script`/`style`, arbitrary classes and inline styles, and — on an editor —
+  elements its extensions cannot write (an `img` on a `TiptapEditor` without `withImages()`, a table on a
+  `RichEditor`). Stored values are not rewritten until they are saved again; saving re-serialises them, so a
+  `"` in text is stored as `&#34;` and a void tag as `<img />`. Content only trusted authors write can keep
+  the old behaviour with `dangerouslySkipSanitization()`. A plain `TextColumn::html()` column is unchanged
+  and still prints what it is given.
+
+  **Custom TipTap extensions.** An application whose editor loads its own TipTap extension declares what
+  that extension writes, or its content is dropped like any other unknown node on the next save. Register
+  it once in a service provider — `app(RichContentExtensions::class)->allowNode('nexusLink', attributes:
+  ['documentId' => AttributeRule::pattern('/^[0-9A-Z]{26}$/')->required()], renderedAs: ['a' =>
+  ['data-document-id' => '/^[0-9A-Z]{26}$/']])` — and every `TiptapEditor` and every display surface keeps
+  it; or per field with `->schemaUsing(fn (TiptapSchema $schema) => $schema->allowNode(…))`, applied after
+  the registry. Each attribute is held to an `AttributeRule` (`pattern()`, `oneOf()`, `url()`/`mediaUrl()`
+  through the same scheme checks as `href`/`src`, `integer()`, `using()`); a custom node's children are
+  still walked one by one. See [TiptapEditor → Custom Nodes and Marks](docs/forms/fields/tiptap-editor.md#custom-nodes-and-marks).
+
+### Added
+
+- **`AttributeRule`, `RichContentExtensions` and `TiptapEditor::schemaUsing()`** — the extension point for
+  custom rich-text nodes and marks described above. `HtmlPolicy::allowElement()` accepts a rule per
+  attribute (`['data-document-id' => '/^[0-9A-Z]{26}$/']`) next to a bare name, and `allowElements()` takes
+  several elements at once; `TiptapSchema` gains `allowNode()`, `allowMark()`, `withoutNodes()` and
+  `withoutMarks()`. A rule that cannot work throws `HtmlPolicyException` where it is declared.
+
+### Fixed
+
+- **A builder keeps its items' data through a save.** A builder item's `type` carried no validation rule,
+  so `validate()` left it out of the validated data, and the save — which keeps nothing of an item whose
+  type names no block — wrote every block back empty. The type is now validated: required, and one of the
+  declared blocks.
+
+- **A field inside a builder block is dehydrated on save.** `Builder` items were written exactly as the
+  browser sent them, because the dehydrator asked the builder for a schema it does not have — each item
+  picks its block. A block's fields now get the same treatment as a repeater row's: a `TiptapEditor` or
+  `RichEditor` is sanitised, a `FileUpload` moves its upload to its disk (and drops a path the browser
+  made up), a cleared `Select` or numeric input writes `null`, a `DateTimePicker` applies its storage
+  format, and a field's `dehydrateStateUsing()` runs. An item whose type names no declared
+  block — unknown, missing or not a string — keeps no data, so naming a type nobody declared is not a way
+  past the fields' transforms.
+- **A field inside a repeater row or a builder block is hydrated on load.** The form's own load pass treats
+  a repeater as a leaf, so a nested field that shapes a stored value before the form shows it — the rich-text
+  editors sanitising it — received it exactly as the database held it. Loading now walks repeater rows and
+  builder blocks the way saving does, at any depth. A stored item whose block is no longer declared is left
+  as stored on load.
+- **wire-boost requires `laravel/mcp` `^1.2.1`.** The `^0.8` constraint allowed only releases with published
+  security advisories (among them an SSRF through followed redirects), and Composer now refuses to install
+  those, so wire-boost could not be resolved at all. 1.2.1 is the first release clear of every one of them.
+  The MCP server, its tools and its resources are unchanged: clients that still open with `initialize` keep
+  working, and clients on the 2026-07-28 protocol revision are served too. The monorepo's development
+  `laravel/boost` moves to `^2.9`, the first line that accepts `laravel/mcp` 1.x.
+
 ## [2.11.13]
 
 ### Changed

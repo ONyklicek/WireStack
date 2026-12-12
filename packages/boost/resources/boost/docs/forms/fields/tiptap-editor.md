@@ -310,13 +310,17 @@ TextColumn::make('body')->richContent()
 ```
 
 All three go through the same owner
-(`NyonCode\WireCore\Foundation\Mentions\MentionRenderer`), which an application
-can also call directly:
+(`NyonCode\WireCore\Foundation\Html\RichContentRenderer`): it
+[sanitises](#sanitisation) the stored markup first, then resolves its mentions
+through `MentionRenderer`. An application can call either directly — but
+`MentionRenderer` on its own only resolves mentions, it does not sanitise:
 
 ```php
+use NyonCode\WireCore\Foundation\Html\HtmlPolicy;
+use NyonCode\WireCore\Foundation\Html\RichContentRenderer;
 use NyonCode\WireCore\Foundation\Mentions\MentionRenderer;
 
-$html = app(MentionRenderer::class)->render($post->body);
+$html = app(RichContentRenderer::class)->render($post->body, HtmlPolicy::richContent());
 
 // Just the identities — for a notification sweep, say.
 $mentioned = app(MentionRenderer::class)->extract($post->body);
@@ -362,6 +366,185 @@ TiptapEditor::make('body')->outputHtml()
 // Store as TipTap JSON document (serialised as a JSON string)
 TiptapEditor::make('body')->outputJson()
 ```
+
+## Sanitisation
+
+The value is sanitised **on the server**, when a record is loaded into the field
+and again when the form is saved — in a repeater row and a builder block too. The
+editor in the browser is no boundary: a Livewire property takes any string anybody
+posts to it, so what reaches the column is decided here.
+
+**What survives is what this editor can write**, read from its extensions rather
+than its toolbar. StarterKit is always on, and its input rules write a heading for
+`# ` or a list for `- ` whether a toolbar button exists or not:
+
+| Always | With |
+|--------|------|
+| paragraphs, headings 1–3, bold, italic, underline, strike, inline code, code blocks, lists, blockquote, links, hard breaks, rules | |
+| images (`src`, `alt`, `title`, size, `data-media-id`) | `withImages()` |
+| tables, their cells and column widths | `withTables()` |
+| `mark` | `withHighlight()` |
+| `text-align` on paragraphs and headings | `withTextAlign()` |
+| the mention identity (`data-type`, `data-id`, …) | `mentions()` |
+
+A link keeps only `http`, `https`, `mailto`, `tel` or a relative URL and always
+gets `rel="noopener noreferrer nofollow"`; an image only `http`, `https` or a
+relative URL. Scripts, styles, iframes and event handlers never survive. The
+complete rules are [HtmlPolicy](../../core/foundation/html-policy.md).
+
+**A JSON document is checked node by node** under `outputJson()`: an unknown node
+type is dropped with its content, an unknown mark or attribute is dropped, a link
+mark with an unsafe `href` and an image with an unsafe `src` go, and every other
+attribute must pass its rule (a heading level 1–3, an alignment, a code language
+name). Text is never HTML in a JSON document, so it is left as text.
+
+Narrow or widen the policy, or — for content only trusted authors write — switch
+it off:
+
+```php
+use NyonCode\WireCore\Foundation\Html\HtmlPolicy;
+
+TiptapEditor::make('comment')
+    ->sanitizeUsing(fn (HtmlPolicy $policy) => $policy->withoutElements('blockquote'))
+
+TiptapEditor::make('landing')
+    ->dangerouslySkipSanitization()   // trusted authors only — never user input
+```
+
+Under `sanitizeUsing()` the closure receives this editor's default — already
+narrowed to its extensions — and returns the policy to use.
+
+> **Content saved before 2.12 is not rewritten** until somebody saves it again.
+> The display surfaces sanitise on their own, so it cannot run script when it is
+> printed through them.
+
+## Custom Nodes and Marks
+
+An application with its own TipTap extension — a link to an internal document, a
+reference to a media item — has to declare what that extension writes, or the
+sanitiser treats it like any other unknown node: **under `outputJson()` the node
+is dropped with its content on the next save, and in HTML its element and
+attributes are stripped**. Declare it once and it is held to the same rules as
+the built-in nodes.
+
+**How a declaration is applied.** An editor's schema is built in three steps,
+each on top of the last:
+
+1. what its extensions write (StarterKit, `withImages()`, `mentions()`, …);
+2. every node and mark the application registered in `RichContentExtensions`;
+3. the field's own `schemaUsing()` callback.
+
+The schema is an immutable value, so the callback must **return** the result of
+its chain — one that returns nothing throws rather than quietly stripping every
+custom node. A later step wins: a field can narrow what the application
+registered (`withoutNodes()`), and a redeclared attribute takes the new rule.
+
+**What a declaration holds:**
+
+- `attributes` — what a JSON document may store on the node, each held to an
+  `AttributeRule`. An undeclared attribute is dropped; a value that fails its
+  rule is dropped; a `required()` attribute that is missing or fails drops the
+  whole node.
+- `content` — whether the node may hold child nodes. The children are walked like
+  any other node: an unknown child, an unsafe link mark inside, an undeclared
+  attribute — all go. `content: false` makes it a leaf that keeps no children.
+- `renderedAs` — the HTML the node renders to, `tag => attributes`, exactly as
+  [`HtmlPolicy::allowElement()`](../../core/foundation/html-policy.md#attribute-rules)
+  takes it. This is what an HTML-mode editor keeps, and what every display
+  surface prints. Without it, HTML keeps nothing of the node.
+
+Rules come from `AttributeRule`, the same vocabulary on a JSON attribute and on
+an HTML one:
+
+```php
+use NyonCode\WireCore\Foundation\Html\AttributeRule;
+
+AttributeRule::pattern('/^[0-9a-hjkmnp-tv-z]{26}$/i')   // a regex the value must match
+AttributeRule::oneOf(['inline', 'card'])     // one of these values
+AttributeRule::url()                          // a link: http, https, mailto, tel, relative
+AttributeRule::mediaUrl()                     // a source: http, https, relative
+AttributeRule::integer(1)                     // a whole number, optionally bounded
+AttributeRule::using(fn (mixed $value): bool => is_array($value) && count($value) <= 10)
+```
+
+A regex string, a list of values and a Closure are accepted as short forms. A
+`url()` attribute goes through the same scheme check as a link's `href`, so
+`javascript:` — or `java\tscript:` — never survives it.
+
+### For every editor
+
+Register the extension once, in a service provider's `boot()`. It applies to
+every `TiptapEditor` and to `<x-wire::rich-content>`, `HtmlEntry` and
+`TextColumn::richContent()`, so a display never strips what a save kept:
+
+```php
+use Illuminate\Support\ServiceProvider;
+use NyonCode\WireCore\Foundation\Html\AttributeRule;
+use NyonCode\WireCore\Foundation\Html\RichContentExtensions;
+
+class AppServiceProvider extends ServiceProvider
+{
+    public function boot(RichContentExtensions $richContent): void
+    {
+        $ulid = '/^[0-9a-hjkmnp-tv-z]{26}$/i';
+
+        $richContent->allowNode( // [tl! focus:start]
+            'nexusLink',
+            attributes: ['documentId' => AttributeRule::pattern($ulid)->required()],
+            content: true,
+            renderedAs: ['a' => ['data-type' => ['nexus-link'], 'data-document-id' => $ulid]],
+        );
+
+        $richContent->allowNode(
+            'mediaReference',
+            attributes: [
+                'mediaId' => AttributeRule::integer(1)->required(),
+                'src' => AttributeRule::mediaUrl(),
+            ],
+            content: false,
+            renderedAs: [
+                'figure' => ['data-media-id' => '/^\d+$/'],
+                'img' => ['src', 'alt'],
+            ],
+        ); // [tl! focus:end]
+    }
+}
+```
+
+The registry is a singleton read on every sanitisation and changed by none, so
+it is safe under Octane — write to it from `boot()`, never per request.
+
+### For one field
+
+```php
+use NyonCode\WireForms\Support\TiptapSchema;
+
+TiptapEditor::make('body')
+    ->outputJson()
+    ->schemaUsing(fn (TiptapSchema $schema) => $schema
+        ->allowMark('comment', ['commentId' => '/^\d+$/'], renderedAs: ['span' => ['data-comment-id' => '/^\d+$/']])
+        ->withoutNodes('mediaReference'))   // registered for the app, not wanted here
+```
+
+A per-field declaration is invisible to the display surfaces, which cannot know
+which field wrote a column — register what is printed elsewhere in
+`RichContentExtensions`.
+
+### TiptapSchema at a glance
+
+| Method | Type | Description |
+|--------|------|-------------|
+| `allowNode(string $type, array $attributes = [], bool $content = true, array $renderedAs = [])` | `TiptapSchema` | Allow a node; on an existing type, add attributes to its own |
+| `allowMark(string $type, array $attributes = [], array $renderedAs = [])` | `TiptapSchema` | Allow a mark; on an existing type, add attributes to its own |
+| `withoutNodes(string ...$types)` | `TiptapSchema` | Take the nodes away — everything in them and their HTML too |
+| `withoutMarks(string ...$types)` | `TiptapSchema` | Take the marks and their HTML away; the text stays |
+| `nodeAttributes(string $type)` | `?array` | A node's attribute rules, or null when it is not allowed |
+| `markAttributes(string $type)` | `?array` | A mark's attribute rules, or null when it is not allowed |
+| `allowsContent(string $type)` | `bool` | Whether the node may hold child nodes |
+| `htmlPolicy()` | `HtmlPolicy` | The policy HTML is sanitised with, derived from the schema |
+
+`RichContentExtensions` takes the same `allowNode()` and `allowMark()`, and
+`htmlPolicy(?HtmlPolicy $base = null)` gives the policy the display surfaces use.
 
 ## Character Limit
 
@@ -464,6 +647,9 @@ not words; the tooltip is what gets translated.
 | `withTextAlign(bool)` | bool | Enable text-align extension + buttons |
 | `withHighlight(bool)` | bool | Enable highlight extension + button |
 | `mentions(Mention\|array ...)` | Mention | Mention triggers offered by the editor |
+| `sanitizeUsing(HtmlPolicy\|Closure\|null)` | HtmlPolicy | Replace or adjust what survives [sanitisation](#sanitisation) |
+| `schemaUsing(Closure\|null)` | `fn (TiptapSchema $schema) => TiptapSchema` | Allow or take away [custom nodes and marks](#custom-nodes-and-marks) for this field |
+| `dangerouslySkipSanitization(bool)` | bool | Store and load the HTML as written — trusted authors only |
 | `minHeight(int)` | int | Minimum editor height in pixels (default `240`) |
 | `maxLength(int\|null)` | int | Character limit with live counter |
 | `disabled(bool\|Closure)` | bool | Disable the editor |

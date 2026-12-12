@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace NyonCode\WireForms\Components;
 
+use Illuminate\Validation\Rule;
 use NyonCode\WireCore\Foundation\Components\Component;
 use NyonCode\WireCore\Foundation\Components\LayoutComponent;
 use NyonCode\WireForms\Contracts\HasValidation;
@@ -118,8 +119,9 @@ class Builder extends Repeater
     }
 
     /**
-     * Per-item child rules across every block, keyed under the item's `data`
-     * envelope so the resolver mounts them at `<path>.*.data.<field>`.
+     * Per-item rules: the item's `type`, which must name a declared block, and
+     * the child rules of every block, keyed under the item's `data` envelope so
+     * the resolver mounts them at `<path>.*.data.<field>`.
      *
      * Blocks sharing a field name share its rules — the resolver validates by
      * wildcard path, which cannot tell one block's `text` from another's. The
@@ -131,7 +133,11 @@ class Builder extends Repeater
      */
     public function getItemValidationRules(): array
     {
-        $rules = [];
+        // The discriminator needs a rule of its own: validate() returns only the
+        // keys that have one, and an item that reaches the save without its
+        // type names no block — so nothing could dehydrate its data, and the
+        // save keeps none of it.
+        $rules = ['type' => ['required', 'string', Rule::in(array_map(fn (Block $block): string => $block->getName(), $this->blocks))]];
 
         foreach ($this->blocks as $block) {
             foreach ($this->collectBlockRules($block->getSchema()) as $field => $fieldRules) {

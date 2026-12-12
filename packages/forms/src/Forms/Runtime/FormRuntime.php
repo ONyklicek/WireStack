@@ -507,7 +507,10 @@ final class FormRuntime
             $data[$name] = $component->applyStateFormatter($value, $record);
         }
 
-        return $data;
+        // Fields inside repeater rows and builder blocks: the flat pass above
+        // treats a repeater as a leaf, so their own hydration needs the walk the
+        // save path already takes.
+        return (new StateDehydrator)->hydrateNested($data, $this->config->schema, $record);
     }
 
     /**

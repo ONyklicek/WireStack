@@ -7,6 +7,8 @@ namespace NyonCode\WireForms\Forms\Runtime;
 use Illuminate\Database\Eloquent\Model;
 use NyonCode\WireCore\Foundation\Components\LayoutComponent;
 use NyonCode\WireCore\Foundation\Contracts\DehydratesState;
+use NyonCode\WireCore\Foundation\Contracts\HydratesState;
+use NyonCode\WireForms\Components\Builder;
 use NyonCode\WireForms\Components\Field;
 use NyonCode\WireForms\Components\Repeater;
 use NyonCode\WireForms\Contracts\SavesAfterRecord;
@@ -15,7 +17,9 @@ use NyonCode\WireForms\Support\StateAccess;
 
 /**
  * A form's state on its way out: every field's own dehydration, then its
- * owner's `dehydrateStateUsing()`.
+ * owner's `dehydrateStateUsing()`. Also the walk into repeater rows and
+ * builder blocks on the way in ({@see hydrateNested()}), so both directions
+ * reach a nested field by the same path.
  *
  * The canonical owner of the write-path transform, because a form's state
  * leaves through more than one door. {@see SaveHandler} writes it to a record;
@@ -66,11 +70,46 @@ final class StateDehydrator
         // of items, so the top-level pass never reaches it. Without this a nested
         // file is never moved to permanent storage and a nested date keeps its raw
         // wire value.
+        return $this->walkRepeaters($data, $schema, $record, hydrate: false);
+    }
+
+    /**
+     * The load-side counterpart for what the top-level pass cannot see: every
+     * {@see HydratesState} field inside a repeater row or a builder block, over
+     * the same walk {@see dehydrate()} takes.
+     *
+     * The form's own hydration only reaches top-level fields — a repeater is a
+     * leaf there — so without this a rich-text editor in a row received the
+     * stored value exactly as the database held it, written before the editor
+     * sanitised anything.
+     *
+     * A builder item whose type names no declared block is left as stored:
+     * nothing renders its data, and deleting stored content on load is not this
+     * pass's call (the save path keeps none of it).
+     *
+     * @param  array<string, mixed>  $data
+     * @param  array<int, mixed>  $schema
+     * @return array<string, mixed>
+     */
+    public function hydrateNested(array $data, array $schema, ?Model $record = null): array
+    {
+        return $this->walkRepeaters($data, $schema, $record, hydrate: true);
+    }
+
+    /**
+     * Every repeater's rows in a state bag, dehydrated or hydrated.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  array<int, mixed>  $schema
+     * @return array<string, mixed>
+     */
+    private function walkRepeaters(array $data, array $schema, ?Model $record, bool $hydrate): array
+    {
         foreach ($this->payloadRepeaters($schema) as $repeater) {
             $name = $repeater->getName();
 
             if (isset($data[$name]) && is_array($data[$name])) {
-                $data[$name] = $this->dehydrateRows($repeater, $data[$name], $record);
+                $data[$name] = $this->walkRows($repeater, $data[$name], $record, $hydrate);
             }
         }
 
@@ -79,21 +118,81 @@ final class StateDehydrator
 
     /**
      * Every row of one repeater: its fields, then any repeater nested in the
-     * row — however deep, since a nested row's file is as unsaved as a
-     * top-level one until it is stored.
+     * row — however deep, since a nested row's file is as unsaved (and its
+     * stored HTML as unchecked) as a top-level one.
      *
      * @param  array<int|string, mixed>  $rows
      * @return array<int|string, mixed>
      */
-    private function dehydrateRows(Repeater $repeater, array $rows, ?Model $record): array
+    private function walkRows(Repeater $repeater, array $rows, ?Model $record, bool $hydrate): array
     {
         foreach ($rows as $index => $row) {
-            if (is_array($row)) {
-                $rows[$index] = $this->dehydrate($row, $repeater->getSchema(), $record);
+            if (! is_array($row)) {
+                continue;
             }
+
+            $rows[$index] = $repeater instanceof Builder
+                ? $this->walkBlock($repeater, $row, $record, $hydrate)
+                : $this->walkRow($row, $repeater->getSchema(), $record, $hydrate);
         }
 
         return $rows;
+    }
+
+    /**
+     * One builder item: its `data` against the schema of the block its `type`
+     * names. A builder declares no schema of its own — each item picks one — so
+     * without this a rich-text field inside a block was written exactly as the
+     * browser sent it.
+     *
+     * Dehydrating fails closed: an item whose type names no declared block —
+     * unknown, missing, or not a string — keeps no data. Nothing in it could be
+     * dehydrated (or sanitised) by a schema, and keeping it would let a client
+     * write past every field's transform by naming a type nobody declared.
+     *
+     * @param  array<int|string, mixed>  $row
+     * @return array<int|string, mixed>
+     */
+    private function walkBlock(Builder $builder, array $row, ?Model $record, bool $hydrate): array
+    {
+        $type = $builder->getItemType($row);
+        $block = $type !== null ? $builder->getBlock($type) : null;
+
+        if ($block === null || ! is_array($row['data'] ?? null)) {
+            if (! $hydrate) {
+                $row['data'] = [];
+            }
+
+            return $row;
+        }
+
+        $row['data'] = $this->walkRow($row['data'], $block->getSchema(), $record, $hydrate);
+
+        return $row;
+    }
+
+    /**
+     * One row's state against its schema.
+     *
+     * @param  array<string, mixed>  $row
+     * @param  array<int, mixed>  $schema
+     * @return array<string, mixed>
+     */
+    private function walkRow(array $row, array $schema, ?Model $record, bool $hydrate): array
+    {
+        if (! $hydrate) {
+            return $this->dehydrate($row, $schema, $record);
+        }
+
+        foreach ($this->payloadComponents($schema) as $component) {
+            $name = $component->getName();
+
+            if ($component instanceof HydratesState && array_key_exists($name, $row)) {
+                $row[$name] = $component->hydrateState($row[$name], $record);
+            }
+        }
+
+        return $this->walkRepeaters($row, $schema, $record, hydrate: true);
     }
 
     /**

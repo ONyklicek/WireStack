@@ -7,11 +7,13 @@ namespace NyonCode\WireTable\Columns;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
 use NyonCode\WireCore\Foundation\Concerns\FormatsState;
-use NyonCode\WireCore\Foundation\Mentions\MentionRenderer;
+use NyonCode\WireCore\Foundation\Concerns\InteractsWithHtmlSanitization;
+use NyonCode\WireCore\Foundation\Html\RichContentRenderer;
 
 class TextColumn extends Column
 {
     use FormatsState;
+    use InteractsWithHtmlSanitization;
 
     protected ?string $fontFamily = null;
 
@@ -80,6 +82,10 @@ class TextColumn extends Column
      * articles are twenty-five lookups. Worth it on a narrow table of documents;
      * not worth it on a listing that only shows the first eighty characters,
      * where `limit()` on plain text says the same thing for free.
+     *
+     * The markup is sanitised before the mentions are resolved — see
+     * {@see sanitizeUsing()} and {@see dangerouslySkipSanitization()}. A plain
+     * `html()` column is not: it prints what it is given, as it always has.
      */
     public function richContent(bool $condition = true): static
     {
@@ -107,8 +113,14 @@ class TextColumn extends Column
 
         $formatted = parent::formatValue($value, $record);
 
-        return $this->richContent
-            ? app(MentionRenderer::class)->render($formatted)
-            : $formatted;
+        if (! $this->richContent) {
+            return $formatted;
+        }
+
+        $renderer = app(RichContentRenderer::class);
+
+        return $this->isHtmlSanitized()
+            ? $renderer->render($formatted, $this->getHtmlPolicy())
+            : $renderer->renderTrusted($formatted);
     }
 }
