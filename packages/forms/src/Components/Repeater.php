@@ -21,6 +21,7 @@ use NyonCode\WireForms\Concerns\HasItemLimits;
 use NyonCode\WireForms\Contracts\HasValidation;
 use NyonCode\WireForms\Contracts\ProvidesItemValidationRules;
 use NyonCode\WireForms\Forms\Runtime\RelationshipSaveHandler;
+use NyonCode\WireForms\Validation\RepeaterRowRules;
 
 /**
  * Repeater field for HasMany / array data with inline add/remove/reorder.
@@ -435,6 +436,17 @@ class Repeater extends LayoutComponent implements CanBeDehydratedContract, HasVa
     }
 
     /**
+     * The schema of the row stored under `$key` — an index, or whatever key the
+     * submitted rows carry — bound to that row's state path.
+     *
+     * @return array<int, Component|LayoutComponent>
+     */
+    public function getRowSchema(int|string $key): array
+    {
+        return $this->cloneSchemaForItem($this->schema, "{$this->getStatePath()}.{$key}");
+    }
+
+    /**
      * The repeater binds a whole subtree: report its own path plus a wildcard
      * covering every per-item child, so error-bag keys like
      * `data.contacts.0.email` map back to this layout.
@@ -495,6 +507,37 @@ class Repeater extends LayoutComponent implements CanBeDehydratedContract, HasVa
     public function getItemValidationRules(): array
     {
         return $this->collectItemValidationRules($this->schema);
+    }
+
+    /**
+     * Child rules for every row the repeater holds, keyed by absolute path and
+     * built in each row's own context ({@see RepeaterRowRules}) — what the form
+     * validates. `$shown` false: the repeater is hidden, its rows' values are
+     * kept but nothing is required of them.
+     *
+     * @return array<string, array<int, mixed>>
+     */
+    public function getRowValidationRules(bool $shown = true): array
+    {
+        return app(RepeaterRowRules::class)->for($this, $shown);
+    }
+
+    /**
+     * The template's child rules at the wildcard path (`items.*.child`) — for a
+     * repeater whose rows cannot be read one by one.
+     *
+     * @return array<string, array<int, mixed>>
+     */
+    public function getTemplateValidationRules(bool $shown = true): array
+    {
+        $rules = [];
+        $path = $this->getStatePath();
+
+        foreach ($this->getItemValidationRules() as $childName => $childRules) {
+            $rules["{$path}.*.{$childName}"] = $shown ? $childRules : ['nullable'];
+        }
+
+        return $rules;
     }
 
     /**

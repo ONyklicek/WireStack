@@ -30,6 +30,32 @@ The command is **idempotent** — re-run it any time. You can also target agents
 php artisan wire-boost:install --agent=claude --agent=cursor
 ```
 
+## Where the files go
+
+The installer writes into the project the agents work in, and prints which
+directory that is before it writes anything. It decides in this order:
+
+1. `--path`, when given — relative to the directory you run the command in. A
+   path that is not a directory is refused, rather than created.
+2. The directory you run the command in, when it holds a `testbench.yaml` (or
+   `testbench.yaml.dist`) and is not the application's base path. That is a
+   package developed under Testbench: its base path is the skeleton in
+   `vendor/orchestra/testbench-core/laravel`, where no agent looks and the next
+   `composer update` deletes everything written.
+3. The application's base path — every ordinary application, unchanged.
+
+In a package, run it through Testbench and the files land in the package root:
+
+```bash
+vendor/bin/testbench wire-boost:install --agent=claude
+vendor/bin/testbench wire-boost:install --agent=claude --path=../my-app
+```
+
+There the MCP entry starts the server with `php vendor/bin/testbench wire-boost:mcp`
+instead of `php artisan wire-boost:mcp`, and the project's own guidelines and
+skills are read from the package's `.ai/` directory. `wire-boost:update` takes
+the same `--path` and finds the same root.
+
 ## Supported agents
 
 | Agent | MCP | Guidelines | Skills |
