@@ -7,7 +7,6 @@ namespace NyonCode\WireTable;
 use Closure;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Model as EloquentModel;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
@@ -22,6 +21,7 @@ use NyonCode\WireCore\Core\Support\Trans;
 use NyonCode\WireCore\Foundation\Concerns\HasColor;
 use NyonCode\WireCore\Foundation\Concerns\HasEmptyStateHeading;
 use NyonCode\WireCore\Foundation\Concerns\HasSheetOnMobile;
+use NyonCode\WireCore\Foundation\Contracts\AuthorizesRecordAbilities;
 use NyonCode\WireCore\Foundation\Contracts\Polls;
 use NyonCode\WireCore\Foundation\Icons\Icon;
 use NyonCode\WireCore\Foundation\Icons\IconManager;
@@ -54,8 +54,9 @@ use Throwable;
 
 /** @phpstan-consistent-constructor */
 #[\AllowDynamicProperties]
-class Table implements Htmlable, Polls
+class Table implements AuthorizesRecordAbilities, Htmlable, Polls
 {
+    use Concerns\AuthorizesTableRecords;
     use Concerns\CollapsesActionsOnMobile;
     use Concerns\HasColumnFilterLayout;
     use Concerns\HasColumnLayout;
@@ -148,17 +149,6 @@ class Table implements Htmlable, Polls
      * @var array<string, Skeleton>
      */
     protected array $groupHeaderSkeletons = [];
-
-    // Policy-based authorization
-    protected bool $usePolicy = false;
-
-    protected bool|Closure|null $authorizeCreate = null;
-
-    protected bool|Closure|null $authorizeUpdate = null;
-
-    protected bool|Closure|null $authorizeDelete = null;
-
-    protected bool|Closure|null $authorizeView = null;
 
     protected ?string $defaultSort = null;
 
@@ -266,6 +256,8 @@ class Table implements Htmlable, Polls
     // out-of-memory error, so past this the action refuses out loud instead.
     // null lifts the cap for a table whose actions are known to stream.
     protected ?int $bulkMaxRecords = 1000;
+
+    protected bool|Closure $exportable = false;
 
     public static function make(): static
     {
@@ -917,136 +909,6 @@ class Table implements Htmlable, Polls
         );
     }
 
-    /**
-     * Enable model policy auto-resolution.
-     *
-     * When enabled, create/update/delete/view permissions are resolved
-     * automatically from the model's Laravel Policy.
-     */
-    public function authorize(bool $usePolicy = true): static
-    {
-        $this->usePolicy = $usePolicy;
-
-        return $this;
-    }
-
-    public function usesPolicy(): bool
-    {
-        return $this->usePolicy;
-    }
-
-    /**
-     * Override create authorization (hides "New" button when denied).
-     */
-    public function authorizeCreate(bool|Closure $authorize = true): static
-    {
-        $this->authorizeCreate = $authorize;
-
-        return $this;
-    }
-
-    /**
-     * Override update authorization (per-row, hides edit action when denied).
-     */
-    public function authorizeUpdate(bool|Closure $authorize = true): static
-    {
-        $this->authorizeUpdate = $authorize;
-
-        return $this;
-    }
-
-    /**
-     * Override delete authorization (per-row, hides delete action when denied).
-     */
-    public function authorizeDelete(bool|Closure $authorize = true): static
-    {
-        $this->authorizeDelete = $authorize;
-
-        return $this;
-    }
-
-    /**
-     * Override view authorization (per-row, hides view action when denied).
-     */
-    public function authorizeView(bool|Closure $authorize = true): static
-    {
-        $this->authorizeView = $authorize;
-
-        return $this;
-    }
-
-    /**
-     * Check if the current user can create a new record.
-     */
-    public function canCreate(): bool
-    {
-        if ($this->authorizeCreate !== null) {
-            return $this->authorizeCreate instanceof Closure
-                ? (bool) ($this->authorizeCreate)()
-                : $this->authorizeCreate;
-        }
-
-        if ($this->usePolicy && $this->model) {
-            return Gate::allows('create', $this->model);
-        }
-
-        return true;
-    }
-
-    /**
-     * Check if the current user can update the given record.
-     */
-    public function canUpdate(EloquentModel $record): bool
-    {
-        if ($this->authorizeUpdate !== null) {
-            return $this->authorizeUpdate instanceof Closure
-                ? (bool) ($this->authorizeUpdate)($record)
-                : $this->authorizeUpdate;
-        }
-
-        if ($this->usePolicy) {
-            return Gate::allows('update', $record);
-        }
-
-        return true;
-    }
-
-    /**
-     * Check if the current user can delete the given record.
-     */
-    public function canDelete(EloquentModel $record): bool
-    {
-        if ($this->authorizeDelete !== null) {
-            return $this->authorizeDelete instanceof Closure
-                ? (bool) ($this->authorizeDelete)($record)
-                : $this->authorizeDelete;
-        }
-
-        if ($this->usePolicy) {
-            return Gate::allows('delete', $record);
-        }
-
-        return true;
-    }
-
-    /**
-     * Check if the current user can view the given record.
-     */
-    public function canView(EloquentModel $record): bool
-    {
-        if ($this->authorizeView !== null) {
-            return $this->authorizeView instanceof Closure
-                ? (bool) ($this->authorizeView)($record)
-                : $this->authorizeView;
-        }
-
-        if ($this->usePolicy) {
-            return Gate::allows('view', $record);
-        }
-
-        return true;
-    }
-
     public function defaultSort(?string $column, string $direction = 'asc'): static
     {
         $this->defaultSort = $column;
@@ -1313,6 +1175,26 @@ class Table implements Htmlable, Polls
     public function getBulkMaxRecords(): ?int
     {
         return $this->bulkMaxRecords;
+    }
+
+    /**
+     * Let the browser export this table without an `ExportAction`.
+     *
+     * `exportTable()` is a method the browser calls. A table that declares an
+     * `ExportAction` is guarded by it; one that declares none refuses the call
+     * (403) unless it says so here — for hand-wired export buttons. Every
+     * format is then allowed, so put the condition in the closure.
+     */
+    public function exportable(bool|Closure $condition = true): static
+    {
+        $this->exportable = $condition;
+
+        return $this;
+    }
+
+    public function isExportable(): bool
+    {
+        return (bool) $this->evaluate($this->exportable);
     }
 
     /**

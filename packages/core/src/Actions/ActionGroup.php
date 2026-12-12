@@ -40,7 +40,7 @@ use NyonCode\WireCore\Foundation\View\Skeleton;
  *       EditAction::make(),
  *       ViewAction::make(),
  *       Action::divider(),              // manual divider
- *       DeleteAction::make(),
+ *       DeleteAction::make()->action(fn ($record) => $record->delete()),
  *   ])
  *   ->divided(true)                     // auto-insert dividers between each action
  *   ->badge(fn () => 3)                 // badge count on trigger

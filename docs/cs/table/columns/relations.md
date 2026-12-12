@@ -118,15 +118,21 @@ pojmenované tečkovou cestou sloupce se odvozují automaticky.
 
 ## Řazení a filtrování podle singulární relace
 
-Singulární relace — `belongsTo`, `hasOne` nebo `hasOneThrough` — se řeší `LEFT
-JOINem`, takže řazení i filtrování proběhne v SQL proti přijoinované tabulce: žádná
-`whereHas` podotázka, žádné filtrování v paměti. Vnořené singulární řetězce se
-joinují segment po segmentu (`company.country.name` → dva zřetězené joiny) a
-`hasOneThrough` se sám rozpadne na dva joiny (base → mezitabulka → cíl).
+Singulární relace — `belongsTo`, `hasOne` (včetně `latestOfMany()` / `ofMany()`)
+nebo `hasOneThrough` — se dá řadit i filtrovat v SQL. Každá z těch operací to
+dělá tak, aby nezměnila, které řádky tabulka vypíše:
+
+- **Řazení čte jednu hodnotu na řádek** korelovanou podotázkou sestavenou ze
+  samotné relace, takže řadí podle toho, co relace znamená: její vlastní
+  `where()`, global scopes related modelu i volbu „jeden z mnoha“. Vnořené
+  řetězce se vnořují (`company.country.name` → podotázka v podotázce).
+- **Filtr je kontrola existence** — `whereHas()`, stejná podmínka, jakou by
+  napsal Eloquent.
 
 ```php
 // Řazení: označ relační sloupec jako sortable.
 TextColumn::make('company.name')->sortable();
+TextColumn::make('latestPayment.amount')->sortable();   // hasOne ->latestOfMany() [tl! focus]
 
 // Filtrování: SelectFilter podporuje tečkovou cestu přímo ve jméně.
 SelectFilter::make('company.name')
@@ -139,25 +145,34 @@ SelectFilter::make('company')
     ->options(['Acme' => 'Acme', 'Globex' => 'Globex']);
 ```
 
-Obojí se přeloží na stejný join:
+Obojí dohromady se přeloží na:
 
 ```sql
 select "users".*
 from "users"
-left join "companies" as "users_company" on "users"."company_id" = "users_company"."id"
-where "users_company"."name" = ?          -- filtr
-order by "users_company"."name" asc       -- řazení
+where exists (select * from "companies"
+              where "users"."company_id" = "companies"."id" and "companies"."name" = ?)  -- filtr
+order by (select "companies"."name" from "companies"
+          where "users"."company_id" = "companies"."id" limit 1) asc                      -- řazení
 ```
 
-Takto se joinují jen singulární relace (`belongsTo`, `hasOne`, `hasOneThrough`).
+Řazení nic nejoinuje, a o to jde. Join se vezl v každém `COUNT` a agregaci nad
+stejnou query — v celkovém počtu stránkování i v součtech patičky — a u `hasOne`,
+který je ve skutečnosti jedním z mnoha (`latestOfMany()` nebo víc řádků na cizím
+klíči), vypsal rodiče jednou za každý related řádek, tolikrát ho započítal
+a tolikrát sečetl. Podotázka čte právě jednu hodnotu a `COUNT` ji zahodí spolu
+se zbytkem `ORDER BY`.
+
 To-many relace — `hasMany`, `belongsToMany`, `hasManyThrough`, `morphMany` — a morph
-cíle se pro zobrazení načítají eager loadem a přes join se řadit ani filtrovat **nedají**
-(join by násobil řádky rodiče). Filtr na ně se místo toho uplatní jako kontrola existence
+cíle se pro zobrazení načítají eager loadem a řadit se podle nich **nedá** (jeden
+řádek má hodnot mnoho). Filtr na ně se uplatní jako kontrola existence
 (`whereHas()`, u `MorphTo` `whereHasMorph()`).
 
 ### Scopes a constraints relace (vč. soft delete)
 
-Přijoinovaná strana odpovídá tomu, co vrátí Eloquentova relační query. Relace
+Řazení a filtr jdou přes samotnou relaci, takže vidí totéž co Eloquentova
+relační query. **Hledání** v relačním sloupci je jediné místo, kde se singulární
+relace pořád joinuje, a přijoinovaná strana odpovídá témuž. Relace
 nesoucí jakýkoli constraint — **global scopes** modelu (`SoftDeletes`, tenancy,
 published/active flag, cokoli přes `addGlobalScope()`) **nebo** constraints
 deklarované přímo na metodě relace (`belongsTo(...)->where('active', true)`) — se
@@ -186,7 +201,7 @@ a constraints si drží prostý přímý join na tabulku.
 
 1. `RelationPath::parse('author.country.name')` vyprodukuje `[RelationSegment('author'), RelationSegment('country'), ColumnSegment('name')]`
 2. `QueryPlanner` postaví `RelationGraph` určující optimální strategii přístupu
-3. Singulární `belongsTo` / `hasOne` / `hasOneThrough` relace → LEFT JOIN (umožňuje řazení **i filtrování**; `hasOneThrough` přes dva joiny s mezitabulkou)
+3. Singulární `belongsTo` / `hasOne` / `hasOneThrough` relace → řazení korelovanou podotázkou, filtr přes `whereHas()`, hledání přes LEFT JOIN (`hasOneThrough` joinuje přes mezitabulku)
 4. HasMany/belongsToMany/hasManyThrough/morphMany → eager load (jen zobrazení)
 5. Agregáty → `withCount()` / `withSum()` podotázky
 6. Pivot → JOIN mezitabulky

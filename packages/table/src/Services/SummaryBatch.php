@@ -21,6 +21,12 @@ use NyonCode\WireTable\Columns\SummaryType;
  *  2. rollup columns     — aggregates over the query wrapped as a derived
  *                          table, so withSum/withCount aliases are addressable
  *
+ * A query whose rows are its result set rather than its base table's — GROUP
+ * BY, HAVING, DISTINCT, UNION, LIMIT, OFFSET — sends every column down the
+ * second route: an aggregate added to that query would run once per group (or
+ * ignore the limit) instead of over the rows the table lists. See
+ * {@see SummaryCalculator::needsResultSet()}.
+ *
  * Summaries that cannot be expressed this way fall back to the existing
  * per-summary path in {@see SummaryCalculator::compute()}: closure
  * types, non-SQL-native types (median, stddev, …), summaries with a when()
@@ -73,6 +79,7 @@ final class SummaryBatch
     private function run(array $columns, Builder $query, array $scopes, bool $withCount): array
     {
         $grammar = $query->getQuery()->getGrammar();
+        $overResultSet = $this->calculator->needsResultSet($query);
 
         // Each entry: ['column' => Column, 'index' => int, 'type' => SummaryType,
         //              'aliases' => array<int, string>]
@@ -86,7 +93,7 @@ final class SummaryBatch
                 continue;
             }
 
-            $isAggregate = $column->isAggregate();
+            $isAggregate = $column->isAggregate() || $overResultSet;
             $columnName = $column->getSummaryColumnName();
 
             // Relation-path columns can't be aggregated on the base table.
@@ -182,7 +189,7 @@ final class SummaryBatch
 
         if ($rollupSelects !== []) {
             $row = $this->runRollup($query, $rollupSelects);
-            $this->collect($results, $rollupTargets, $row);
+            $this->collect($results, $rollupTargets, $row, $overResultSet);
         }
 
         return [$results, $count];
@@ -238,8 +245,9 @@ final class SummaryBatch
      *
      * @param  array<string, array<int, mixed>>  $results
      * @param  array<int, array{column: Column, index: int, type: SummaryType, aliases: array<int, string>}>  $targets
+     * @param  bool  $overResultSet  The row was read off the query's result set.
      */
-    private function collect(array &$results, array $targets, ?object $row): void
+    private function collect(array &$results, array $targets, ?object $row, bool $overResultSet = false): void
     {
         foreach ($targets as $target) {
             /** @var Column $column */
@@ -256,7 +264,7 @@ final class SummaryBatch
                 $raw = $row?->{$target['aliases'][0]};
             }
 
-            $results[$column->getName()][$target['index']] = $column->normalizeBatchedSummaryValue($type, $raw);
+            $results[$column->getName()][$target['index']] = $column->normalizeBatchedSummaryValue($type, $raw, $overResultSet);
         }
     }
 }

@@ -72,7 +72,9 @@ it('learns a model and its relations once, into the shared registry', function (
     expect(app(MetadataRegistry::class)->hasModel(QmrRow::class))->toBeTrue()
         ->and(app(MetadataRegistry::class)->getRelation(QmrRow::class, 'owner'))->not->toBeNull()
         ->and($learned)->toBeGreaterThan(0)
-        ->and(QmrRow::$probes)->toBe($learned);
+        // Not learned again: the one call is the sort building its subquery from
+        // the relation, as whereHas() does on every query.
+        ->and(QmrRow::$probes - $learned)->toBe(1);
 });
 
 it('still joins the relation on a later query', function () {

@@ -853,6 +853,15 @@ const wireEditableCell = (config = {}) => ({
         input.addEventListener('input', () => { this.value = input.value })
         input.addEventListener('focus', () => this.onFocus())
         input.addEventListener('blur', () => this.onBlur())
+        // A focused number input steps its value under the mouse wheel, so
+        // scrolling the grid past the cell the user had clicked into edited it —
+        // and the blur after saved it. Let go of it instead: the page scrolls,
+        // the value stays.
+        if (input.type === 'number') {
+            input.addEventListener('wheel', () => {
+                if (document.activeElement === input) input.blur()
+            }, { passive: true })
+        }
         // A cell that starts on the focus that brought the user here (Tab from
         // the previous cell, editable/deferred.js) is bound after that `focus`
         // went by: say so now, or a sync arriving while the user types would be

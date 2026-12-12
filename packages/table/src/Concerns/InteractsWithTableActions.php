@@ -9,10 +9,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\LazyCollection;
 use Illuminate\Support\Str;
 use Livewire\Attributes\On;
 use NyonCode\WireCore\Actions\Action;
 use NyonCode\WireCore\Actions\ActionGroup;
+use NyonCode\WireCore\Actions\BaseAction;
 use NyonCode\WireCore\Actions\BulkAction;
 use NyonCode\WireCore\Actions\Concerns\InteractsWithActions;
 use NyonCode\WireCore\Actions\Support\ModalIslandHook;
@@ -24,6 +26,8 @@ use NyonCode\WireCore\Notifications\Notification;
 use NyonCode\WireCore\Notifications\NotificationAction;
 use NyonCode\WireCore\Notifications\NotificationManager;
 use NyonCode\WireTable\Columns\SelectColumn;
+use NyonCode\WireTable\Data\OrderedChunks;
+use NyonCode\WireTable\Support\PageShape;
 use NyonCode\WireTable\Support\SubRowKey;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -205,6 +209,12 @@ trait InteractsWithTableActions
     {
         $pk = $this->getTable()->getPrimaryKey();
 
+        // A set frozen into its keys says them itself; plucking them off a lazy
+        // set would read every record to learn what is already known.
+        if (isset($payload['recordKeys']) && is_array($payload['recordKeys'])) {
+            return array_values($payload['recordKeys']);
+        }
+
         if (isset($payload['record'])) {
             return [$payload['record']->{$pk}];
         }
@@ -219,15 +229,64 @@ trait InteractsWithTableActions
     /**
      * The action a queued job named, looked up the way the host does.
      *
-     * A public seam over the protected {@see findAction()} rather than widening
-     * that one: the job needs exactly this question answered and nothing else,
-     * and delegating means grouped actions and behaviour-only record actions
-     * stay findable without a second copy of the search drifting from the first.
+     * A public seam over the protected finders rather than widening them: the
+     * job needs exactly this question answered and nothing else, and delegating
+     * means grouped actions, behaviour-only record actions, bulk actions and
+     * the empty state's actions stay findable without a second copy of the
+     * search drifting from the first. The kind is the job's, because a row
+     * action and a bulk action may share a name.
+     *
+     * @param  string  $kind  'row', 'bulk' or 'header'
      */
     #[ServerOnly]
-    public function resolveActionByName(string $name): ?Action
+    public function resolveActionByName(string $name, string $kind = 'row'): ?BaseAction
     {
-        return $this->findAction($name);
+        return match ($kind) {
+            'bulk' => $this->findBulkAction($name),
+            'header' => $this->findHeaderAction($name),
+            default => $this->findAction($name),
+        };
+    }
+
+    /**
+     * Whether a queued action may still run, asked on the worker as the user
+     * who queued it.
+     *
+     * The same questions the request asked, again, because time has passed: a
+     * row action against the record as it is now — its row lock, `disabled()`,
+     * `visible()` and `authorize()` — and a bulk or header action against its
+     * own record-less rules. A record that is gone, or that the table's query
+     * no longer reaches, refuses a row action.
+     *
+     * @param  string  $kind  'row', 'bulk' or 'header'
+     */
+    #[ServerOnly]
+    public function authorizeQueuedAction(BaseAction $action, string $kind, ?Model $record = null): bool
+    {
+        if ($kind !== 'row') {
+            return ! $action->isDisabled() && $action->canExecute();
+        }
+
+        return $record !== null
+            && ! $this->isRowActionLocked((string) $record->getAttribute($this->getTable()->getPrimaryKey()), $record)
+            && ! $action->isDisabled($record)
+            && $action->canExecute($record);
+    }
+
+    /**
+     * Records for a set of keys, read a chunk of keys at a time — what a queued
+     * bulk action walks on the worker. Through the table's own query, so a key
+     * the user may no longer see is skipped rather than acted on.
+     *
+     * @param  array<int, mixed>  $keys
+     * @return LazyCollection<int, Model>
+     */
+    #[ServerOnly]
+    public function lazyRecordsByKey(array $keys, int $chunk = 500): LazyCollection
+    {
+        $table = $this->getTable();
+
+        return app(OrderedChunks::class)->lazyByKeys($table->getQuery(), $keys, $chunk, $table->getPrimaryKey());
     }
 
     /**
@@ -251,13 +310,7 @@ trait InteractsWithTableActions
             return [];
         }
 
-        $table = $this->getTable();
-        $query = $table->getQuery();
-
-        return $query
-            ->whereIn($query->getModel()->qualifyColumn($table->getPrimaryKey()), $keys)
-            ->get()
-            ->all();
+        return $this->lazyRecordsByKey($keys, max(1, count($keys)))->all();
     }
 
     /**
@@ -603,11 +656,20 @@ trait InteractsWithTableActions
      */
     public function executeTableAction(string $recordKey, string $actionName, bool $confirmed = false)
     {
-        // With row partials, answered with this row when nothing else moved.
-        return $this->runScopedAction(
+        // A row button sits in the data region and is answered with that island
+        // alone; when the action moved the page, the markup around it has to move
+        // too. See answerMovedPageInFull(). With row partials, answered with this
+        // row when nothing else moved.
+        $shape = $this->pageShapeBeforeIslandAnswer();
+
+        $result = $this->runScopedAction(
             fn () => $this->runTableAction($recordKey, $actionName),
             fn (): array => [$recordKey],
         );
+
+        $this->answerMovedPageInFull($shape);
+
+        return $result;
     }
 
     /**
@@ -638,6 +700,54 @@ trait InteractsWithTableActions
             'record' => $record,
             'data' => [],
         ], $recordKey, 'row');
+    }
+
+    /**
+     * The page's shape before a row action, when its answer may be the data
+     * region alone and something outside the region is drawn from the page.
+     *
+     * Only a selectable table draws the page outside the region — the wrapper's
+     * `data-page-keys` / `data-matching` and the "select all N matching" strip —
+     * and only a page that has rendered the island can be answered with it.
+     * Anything else renders in full anyway, and is spared the read.
+     */
+    private function pageShapeBeforeIslandAnswer(): ?string
+    {
+        if (! $this->getTable()->isSelectable() || ! method_exists($this, 'getIslands')) {
+            return null;
+        }
+
+        foreach ($this->getIslands() as $island) {
+            if (($island['name'] ?? null) === 'data-region' && ! empty($island['token'])) {
+                return $this->currentPageShape();
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Take the full render when the action moved the page.
+     *
+     * A delete, or a write that takes a row out of the filter or the sort,
+     * changes the page's keys and the matching count. The island answer would
+     * redraw the rows and leave the wrapper's copies and the selection strip as
+     * they were, so select-all would act on keys that are gone. `forceRender()`
+     * outranks the `skipRender()` Livewire's island targeting takes; an action
+     * that only changed a row's contents keeps the island answer.
+     */
+    private function answerMovedPageInFull(?string $before): void
+    {
+        if ($before === null || $before === $this->currentPageShape()) {
+            return;
+        }
+
+        $this->forceRender();
+    }
+
+    private function currentPageShape(): string
+    {
+        return PageShape::of($this->getSelectablePageRecordKeys(), $this->getTableRecords());
     }
 
     /**
@@ -695,8 +805,16 @@ trait InteractsWithTableActions
             return;
         }
 
-        // Get selected records for dynamic form fields/defaults
-        $selectedRecords = $this->getSelectedRecords();
+        // The records the action may run on, for dynamic form fields/defaults —
+        // never the raw selection. A modal that could only end in a refusal
+        // because every record is refused is not opened.
+        [$selectedRecords, $skipped] = $this->allowedSelectedRecords($action);
+
+        if ($skipped > 0 && $selectedRecords->isEmpty()) {
+            $this->sendNotification(Notification::error(__('wire-table::messages.bulk_no_records_allowed')));
+
+            return;
+        }
 
         // Stack a new live frame on top instead of replacing the current modal
         // (refused only at the runaway safety depth cap).

@@ -5,8 +5,12 @@ declare(strict_types=1);
 namespace NyonCode\WireCore\Actions\Support;
 
 use Closure;
+use Illuminate\Support\LazyCollection;
 use NyonCode\WireCore\Foundation\Support\EvaluatesClosures;
 use ReflectionFunction;
+use ReflectionNamedType;
+use ReflectionParameter;
+use ReflectionUnionType;
 
 /**
  * Calls an action callback with the arguments it actually asked for.
@@ -51,5 +55,54 @@ final class ActionCallbackInvoker
         }
 
         return $reflection->invokeArgs($arguments);
+    }
+
+    /** Whether the callback asks for a parameter of this name. */
+    public function declares(callable $callback, string $name): bool
+    {
+        return $this->parameter($callback, $name) !== null;
+    }
+
+    /**
+     * Whether a {@see LazyCollection} may be passed as this parameter — what
+     * decides if records read in chunks reach the callback as they are, or are
+     * gathered into the collection its type asks for first. An untyped,
+     * `iterable`, `mixed`, `Enumerable` or `LazyCollection` parameter takes it;
+     * a `Collection` or an `array` does not.
+     */
+    public function acceptsLazy(callable $callback, string $name): bool
+    {
+        $type = $this->parameter($callback, $name)?->getType();
+
+        if ($type === null) {
+            return true;
+        }
+
+        $types = $type instanceof ReflectionUnionType ? $type->getTypes() : [$type];
+
+        foreach ($types as $candidate) {
+            if (! $candidate instanceof ReflectionNamedType) {
+                continue;
+            }
+
+            $typeName = $candidate->getName();
+
+            if (in_array($typeName, ['mixed', 'iterable', 'object'], true) || is_a(LazyCollection::class, $typeName, true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function parameter(callable $callback, string $name): ?ReflectionParameter
+    {
+        foreach ((new ReflectionFunction(Closure::fromCallable($callback)))->getParameters() as $parameter) {
+            if ($parameter->getName() === $name) {
+                return $parameter;
+            }
+        }
+
+        return null;
     }
 }
