@@ -366,6 +366,11 @@ TiptapEditor::make('summary')
     ->maxLength(2000)    // zobrazí živé počítadlo, vynuceno rozšířením CharacterCount
 ```
 
+Server vynucuje tentýž limit (a spodní mez `minLength()`). Počítá text obsahu —
+text HTML, nebo s `outputJson()` `text` každého uzlu — stejně jako počítadlo,
+nikdy délku uložených značek. Viz
+[Limity pole jsou pravidla](../validation.md#limity-pole-jsou-pravidla).
+
 ## Výška
 
 ```php
@@ -462,7 +467,8 @@ symboly, ne slova; překládá se tooltip.
 | `withHighlight(bool)` | bool | Zapnout rozšíření zvýraznění + tlačítko |
 | `mentions(Mention\|array ...)` | Mention | Triggery zmínek, které editor nabízí |
 | `minHeight(int)` | int | Minimální výška editoru v pixelech (výchozí `240`) |
-| `maxLength(int\|null)` | int | Limit znaků s živým počítadlem |
+| `maxLength(int\|Closure\|null)` | int | Limit znaků s živým počítadlem, vynucený na serveru |
+| `minLength(int\|Closure\|null)` | int | Nejméně znaků textu, vynuceno na serveru |
 | `disabled(bool\|Closure)` | bool | Znepřístupnit editor |
 | `readOnly(bool\|Closure)` | bool | Read-only režim |
 | `required()` | — | Označit jako povinné |
