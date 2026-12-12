@@ -24,6 +24,7 @@ use Workbench\App\Livewire\Previews\InfolistPreview;
 use Workbench\App\Livewire\Previews\LayoutPreview;
 use Workbench\App\Livewire\Previews\ModalStackingPreview;
 use Workbench\App\Livewire\Previews\PanelPreview;
+use Workbench\App\Livewire\Previews\PerformanceGridPreview;
 use Workbench\App\Livewire\Previews\SalesDashboardPreview;
 use Workbench\App\Livewire\Previews\SchemaPreview;
 use Workbench\App\Livewire\Previews\SortablePreview;
@@ -137,6 +138,8 @@ $screens = [
     'table-editable-fill' => ['title' => 'Wire Table Editable + Fill', 'subtitle' => 'Inline-editable text, select and toggle cells with the Excel-style fill handle. Email opts out via ->fillable(false).', 'component' => TablePreview::class, 'variant' => 'editable-fill'],
     'table-editable-fill-selectable' => ['title' => 'Wire Table Editable + Fill + Selection', 'subtitle' => 'The editable/fill table with selectable() on: the fill root nests inside the selection root and both gestures drag over the same rows.', 'component' => TablePreview::class, 'variant' => 'editable-fill-selectable'],
     'table-editable-fill-paged' => ['title' => 'Wire Table Editable + Fill + Pagination', 'subtitle' => 'Inline editing next to a page-size select: one Livewire commit carries both a cell edit (which skips the render) and the per-page change (which needs one).', 'component' => TablePreview::class, 'variant' => 'editable-fill-paged'],
+    'table-performance-grid' => ['title' => 'Wire Table Wide Editable Grid', 'subtitle' => 'Twenty editable cells a row with keyboard navigation, the fill handle, selection, a sticky header and a pinned actions column. ?rows= sets the page size (100 by default, up to 500).', 'component' => PerformanceGridPreview::class, 'variant' => 'off'],
+    'table-performance-grid-on' => ['title' => 'Wire Table Wide Editable Grid (performance mode)', 'subtitle' => 'The same grid with Table::performanceMode(): no transitions inside the table and every row painted on its own layer, so a focus change repaints one row instead of the whole table.', 'component' => PerformanceGridPreview::class, 'variant' => 'on'],
     'table-editable-row-partials' => ['title' => 'Wire Table Row Partials', 'subtitle' => 'Table::rowPartials(): a cell save answers with that row alone, not the data region — the win islands cannot reach, since an island cannot be named per record.', 'component' => TablePreview::class, 'variant' => 'editable-row-partials'],
     'table-scoped-answers' => ['title' => 'Wire Table Scoped Answers', 'subtitle' => 'rowPartials() beyond the cell: a selection tick answers with the footer, an action with the rows it acted on.', 'component' => TablePreview::class, 'variant' => 'scoped-answers'],
     'table-lean-rows' => ['title' => 'Wire Table Lean Rows', 'subtitle' => 'leanRows(): a row carries no Livewire attribute but its key — its buttons, menu items and links carry their calls as data, and one listener on the page makes them.', 'component' => TablePreview::class, 'variant' => 'lean-rows'],

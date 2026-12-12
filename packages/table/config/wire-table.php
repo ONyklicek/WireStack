@@ -21,6 +21,14 @@ return [
         'striped' => false,
 
         /*
+        | Table::performanceMode() for every table: no transitions inside the
+        | table, and each body row painted on its own compositing layer, so a
+        | focus change on a wide editable grid repaints one row instead of the
+        | whole table. Off by default. A per-table performanceMode() wins.
+        */
+        'performance_mode' => false,
+
+        /*
         | The desktop gesture layer: keyboard grid navigation, Shift-ranges, the
         | drag sweep down the checkbox column, the right-click row menu, the `?`
         | shortcut help and the fill handle.
