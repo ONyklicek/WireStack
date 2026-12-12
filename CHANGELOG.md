@@ -66,6 +66,22 @@ All notable changes to the Wire ecosystem will be documented in this file.
   so `validate()` left it out of the validated data, and the save — which keeps nothing of an item whose
   type names no block — wrote every block back empty. The type is now validated: required, and one of the
   declared blocks.
+- **A builder or repeater inside a builder block keeps its items through a save.** The block's rules
+  stopped at the nested container's own rules, so its items carried none: `validate()` left their `type`
+  and fields out of the validated data, and `using()` and the save received the nested items empty. A
+  repeater or builder in a block, a builder in a repeater row, and any deeper nesting now have their items
+  validated at every level, by one rule collector the repeater and the builder share. An item whose type
+  names no declared block fails its `in:` rule at any depth.
+- **A builder item is validated by its own block's rules only.** Block field rules were mounted at one
+  wildcard path per field name, `<path>.*.data.<field>`, whatever the item's type, and the first block
+  declaring a name won. A `required()` `text` on a heading block failed every section item without one,
+  and two `Select`s named `style` with different options held every item to the first one's `in:`. Each
+  item now gets one rule that the validator resolves against the item itself: its `type`, and the rules
+  of the block that type names — in a nested builder too. Error keys are unchanged (`<path>.<index>.data.<field>`),
+  so messages still show next to their field. Fields no longer need distinct names across blocks.
+  `Builder::getItemValidationRules()` now returns only the `type` rule every item shares; the rules of one
+  item are `getItemValidationRulesFor($item)`. `Form::getValidationRules()` returns a `Rule::forEach()`
+  at `<path>.*` for a builder in place of the per-field wildcard keys.
 
 - **A field inside a builder block is dehydrated on save.** `Builder` items were written exactly as the
   browser sent them, because the dehydrator asked the builder for a schema it does not have — each item

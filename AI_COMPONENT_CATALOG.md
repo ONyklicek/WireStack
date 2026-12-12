@@ -427,6 +427,7 @@ Config/runtime:
 - `Runtime\StateDehydrator` — what a field's state becomes on the way out, for every host (a save, and an action modal via `dehydrateMountedActionFormData()`)
 - `Runtime\RelationshipSaveHandler`
 - `Validation\FormValidationResolver`
+- `Validation\NestedValidationRules` — the one walk over what sits below a repeater or builder, at any depth; each container answers its own items through `getNestedValidationRules()`
 - `Rendering\FormRenderer`
 
 Integration seam:
