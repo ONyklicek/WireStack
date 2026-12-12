@@ -678,9 +678,9 @@ const wireEditableCell = (config = {}) => ({
     // none (an editable panel entry). See support/island.js: a $wire call from
     // Alpine has no DOM origin, so Livewire cannot work this out for itself.
     //
-    // Dropped in init() when the server is going to answer with a partial
-    // instead — the two are alternative answers to the same write, and asking
-    // for both gets both.
+    // Kept inside a row partial too: where the server answers with the row, it
+    // declines the island itself (WithTable::queueRowPartial()), and where it
+    // cannot — the write took the row off the page — the island is the answer.
     island: config.island ?? null,
     validateMethod: config.validateMethod ?? 'validateTableCell',
     recordKey: null,
@@ -938,16 +938,6 @@ const wireEditableCell = (config = {}) => ({
         this.recordKey = this.$el.dataset.recordKey
         this.columnName = this.$el.dataset.columnName
 
-        // A row that carries a partial anchor is one the server will answer with
-        // that row alone, which is cheaper than the island this cell would
-        // otherwise target — 26 kB against 42 kB on the measured grid — and the
-        // two are not additive: a call targeting an island gets the island
-        // fragment *and* the partials, because the server can no longer decline
-        // the island on the cell's behalf. Livewire had a switch for that
-        // (`skipIslandsRender()`, which `WithTable::queueChangedRowPartials()`
-        // called) and removed it in v4.4.1 with no replacement. So the choice
-        // moves here, where the anchor says which answer is coming.
-        if (this.island && this.$el.closest('[wire\\:partial]')) this.island = null
         // Off the DOM, not off `this.messages` — reading the property back into
         // itself left all three undefined, so a save that failed without a server
         // reply (offline, a 500) set `error` to undefined and the cell reported
@@ -1183,6 +1173,21 @@ const wireEditableCell = (config = {}) => ({
     },
 
     /**
+     * Where this cell's row is drawn on the page, for a write answered by that
+     * row alone (`rowPartials()`): the server redraws the row where it stands,
+     * not where the new value would sort it — its stripe, the grid's tab stop
+     * and its ARIA row index are counted from it. Read when the write leaves,
+     * from the row's own anchor, and only from the row this cell's record owns:
+     * a sub-row's cell sits inside its parent's row. Nothing on a surface with
+     * no such row, so a host whose method takes four arguments gets four.
+     */
+    drawnAt() {
+        const row = (this._root ?? this.$el).closest('tr[data-row-index]')
+
+        return row && row.dataset.rowKey === this.recordKey ? [Number(row.dataset.rowIndex)] : []
+    },
+
+    /**
      * One write, queued behind the record's other writes. True when it landed.
      *
      * The version is read inside the lane — when the write actually leaves —
@@ -1199,6 +1204,7 @@ const wireEditableCell = (config = {}) => ({
                         this.columnName,
                         next,
                         this.recordVersion,
+                        ...this.drawnAt(),
                     )
                 } finally {
                     this.inFlight = false

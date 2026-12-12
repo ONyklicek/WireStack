@@ -2811,9 +2811,10 @@ trait WithTable
      * @param  string  $columnName  The name of the column
      * @param  mixed  $value  The new value
      * @param  string|null  $recordVersion  The updated_at timestamp when the client loaded the value (optimistic lock)
+     * @param  mixed  $drawnAt  The position the row is drawn at on the page, which a row-partial answer is drawn at too
      * @return array{success: bool, message?: string, errors?: array, conflict?: bool, currentValue?: mixed, currentVersion?: string, version?: string}
      */
-    public function updateTableCell(mixed $recordKey, string $columnName, mixed $value, ?string $recordVersion = null): array
+    public function updateTableCell(mixed $recordKey, string $columnName, mixed $value, ?string $recordVersion = null, mixed $drawnAt = null): array
     {
         // A write that reached the server finishes here, whatever the browser
         // does next: closing the tab mid-request must not leave half of an edit
@@ -2821,15 +2822,13 @@ trait WithTable
         // that never left the browser.
         ignore_user_abort(true);
 
-        $result = $this->writeTableCell($recordKey, $columnName, $value, $recordVersion);
+        $result = $this->writeTableCell($recordKey, $columnName, $value, $recordVersion, $drawnAt);
 
         // A refused write changed nothing — a guard, a rule, a permission, a
         // record gone, a failed transaction — so nothing on the page is stale
         // and the cell rolls itself back from this answer. Rendering anyway cost
-        // the whole data region, and on a `rowPartials()` table, where the cell
-        // calls the component rather than the island and no row was queued,
-        // the whole component. A conflict is the exception: the record moved
-        // under the user, so the rest of its row is stale too.
+        // the whole data region the cell aimed at. A conflict is the exception:
+        // the record moved under the user, so the rest of its row is stale too.
         if (! $result['success'] && ! ($result['conflict'] ?? false)) {
             $this->skipTableRender();
         }
@@ -2843,7 +2842,7 @@ trait WithTable
      *
      * @return array{success: bool, message?: string, errors?: array, conflict?: bool, currentValue?: mixed, currentVersion?: string, version?: string}
      */
-    private function writeTableCell(mixed $recordKey, string $columnName, mixed $value, ?string $recordVersion): array
+    private function writeTableCell(mixed $recordKey, string $columnName, mixed $value, ?string $recordVersion, mixed $drawnAt = null): array
     {
         // Render unless the table opted out: everything derived from this value
         // — summaries, rollups, a badge two columns over — is stale the instant
@@ -2896,7 +2895,7 @@ trait WithTable
 
             if ($outcome->success) {
                 $this->announceTableWrite();
-                $this->queueRowPartial($recordKey, $columnName);
+                $this->queueRowPartial($recordKey, $columnName, $drawnAt);
             }
 
             // The conflict is always shown inline on the cell; a table can opt in
@@ -2922,21 +2921,30 @@ trait WithTable
     /**
      * Answer a successful write with the row it changed, if the table asked.
      *
-     * Opt-in through {@see Table::rowPartials()}, and refused for the three
-     * shapes that keep numbers outside a row — see
-     * {@see Table::usesRowPartials()}. Without it this is a no-op and the write
-     * renders whatever it rendered before.
+     * Opt-in through {@see Table::rowPartials()}. Without it this is a no-op and
+     * the write renders whatever it rendered before.
      *
      * Two things have to happen together. The row goes into the partial queue
-     * ({@see InteractsWithPartials}),
-     * and the island render is declined: an editable cell targets the
-     * `data-region` island, and letting both answer would render the region AND
-     * the row — the region would win the morph and the row would be wasted work.
+     * ({@see InteractsWithPartials}), and the island render is declined: an
+     * editable cell targets the `data-region` island, and letting both answer
+     * would render the region AND the row — the region would win the morph and
+     * the row would be wasted work.
      *
-     * A record that is no longer on the page renders nothing, which is correct:
-     * the client finds no anchor for it and leaves the page alone.
+     * A record the write took off the page — out of the filter, or past the
+     * page's end under the sort — queues nothing and declines nothing, so the
+     * request renders the region as it would without row partials, and the row
+     * leaves. Anything else that moved (a group, the expander column) takes the
+     * same way out.
+     *
+     * The row is drawn at `$drawnAt`, the position the browser shows it at,
+     * when the browser said so: the answer is morphed into the row's anchor
+     * where it stands, and a write that moved the record under the sort but
+     * kept it on the page would otherwise be drawn at its new position — the
+     * stripe of another row, and the grid's tab stop and ARIA row index of
+     * another place. Only the drawing takes it; which record, and whether it is
+     * still on the page, is the query's answer.
      */
-    protected function queueRowPartial(mixed $recordKey, ?string $columnName = null): void
+    protected function queueRowPartial(mixed $recordKey, ?string $columnName = null, mixed $drawnAt = null): void
     {
         $table = $this->getTable();
 
@@ -2950,6 +2958,11 @@ trait WithTable
             return;
         }
 
+        // The page as it stands after THIS write. A request carrying several
+        // saves reaches here once per save, and the page read for the first one
+        // still holds the values every later row had before its own write — the
+        // second row went back with its old value and the cell showed it.
+        $this->cachedRecords = null;
         $records = $this->getTableRecords();
         $key = $table->getPrimaryKey();
 
@@ -2965,28 +2978,19 @@ trait WithTable
             }
 
             $renderer = RowRenderer::for($table, $this, $this->tableRenderPlan());
+            // A position is only how the row is drawn, so a value that is not
+            // one falls back to the query's rather than refusing the write.
+            $position = filter_var($drawnAt, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+            $position = $position === false ? (int) $index : $position;
+            $queued = false;
 
-            // This used to call `skipIslandsRender()` so the partials answered the
-            // write instead of the island the cell's own `$wire.$island('data-region')`
-            // targets. Livewire removed that switch in v4.4.1 and left no
-            // replacement: `#[Renderless]` is the only remaining way to stop an
-            // implicit island render, and it skips the whole render with it —
-            // which this path cannot have, because a write that moves a record
-            // between groups needs one.
-            //
-            // Nothing is put in its place here. `forceRender()` looks like the
-            // port and is not: it would only un-skip a render `PartialRenderHook`
-            // skips again by writing the store key directly, while blocking the
-            // deliberate skip in `skipTableRenderAfterWrite()` above. The cost of
-            // the loss is real but is not this method's to pay — the island a
-            // cell targets is chosen in the cell's own view, which is where the
-            // table already knows whether partials will answer instead.
             // A response that carried only the cards has no row to morph into.
             if ($table->getClientLayout() !== 'cards') {
                 $this->renderPartial(
                     'row-'.$recordKey,
-                    fn (): string => $renderer->render($record, (int) $index),
+                    fn (): string => $renderer->render($record, $position),
                 );
+                $queued = true;
             }
 
             // The one row is rendered here rather than through TablePartials
@@ -2997,6 +3001,15 @@ trait WithTable
 
             foreach ($satellites as $name => $html) {
                 $this->renderPartial($name, $html);
+                $queued = true;
+            }
+
+            // The partials are the answer, so the island the cell aimed at is
+            // not. Declined rather than skipped: whether the component renders
+            // is PartialRenderHook's call, and a second call in the same request
+            // that queued nothing still gets its island (IslandRenderSkip).
+            if ($queued) {
+                IslandRenderSkip::decline($this, 'data-region');
             }
 
             return;

@@ -4,6 +4,31 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- **With `rowPartials()` on, the server answers a cell save with the row, whatever the cell aimed at.** An
+  editable cell sits inside the table's data region and aims its writes there, and Livewire renders the
+  region a call is aimed at whatever the call decided — so the row-only answer depended on the cell's own
+  script taking the region off the call first. The server now declines the region itself once the row is
+  queued, and the cell keeps aiming at it: where the row cannot answer (the write took the record off the
+  page, or regrouped it) the region is the answer, as on a table without the flag, instead of the whole
+  component. On an editable grid with 20 editable cells a row, a text, select, toggle or checkbox save
+  answers in 41 kB and 42 ms at 100 rows and 60 ms at 500, against 3.7 MB / 0.25 s and 18 MB / 1.1 s for the
+  data region a table without the flag still sends. What a save shows with the flag on is now set out case
+  by case in the table docs (Row Partials, "What you trade").
+
+### Fixed
+
+- **Several cell saves in one request each come back with their own value.** With `rowPartials()` on, a
+  request carrying more than one save — five rows committed back to back are sent together — answered
+  every row after the first with the value it had before its own write: the page read for the first row was
+  reused for the others, so those cells were told the server still held the old value. Each row is now read
+  after its own write.
+- **A row a save would move under the sort is drawn for the place it stays at.** With `rowPartials()` on, the
+  row was drawn for the position the new value sorts it to while it was morphed into the place it stood: on
+  a striped table it took another row's stripe, and on a keyboard grid the first row could lose the grid's
+  only tab stop until the next full render. The cell now sends the position its row is drawn at, and the
+  row is drawn there.
 ### Security
 
 - **wire-boost requires `laravel/mcp` `^1.2.1`.** The `^0.8` constraint allowed only releases with published

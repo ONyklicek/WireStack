@@ -466,7 +466,14 @@ already gives you:
   `wirePartials` effect; the client morphs it into the `wire:partial="row-{key}"` anchor. A table
   without the flag emits no anchor and pays nothing.
   **What you trade:** a row re-rendered on its own keeps its position, so an edit that would move
-  the record under the current sort leaves it where it is until the next full render.
+  the record under the current sort leaves it where it is until the next full render. A write that
+  takes the record OFF the page (out of the filter, past the page's end under the sort) renders the
+  data region as without the flag; a refused value renders nothing; several saves in one request
+  each answer with their own row; a row some listener changed shows on the next full render.
+  **The server decides, not the cell:** every editable cell aims its write at the `data-region`
+  island, and `queueRowPartial()` declines that island (`IslandRenderSkip`) once the row is queued.
+  Do not strip the island off a cell's call to get the row-only answer — a cell without it falls
+  back to a whole-component render when the row cannot answer.
 A write answers with **everything it moved**, not just the row: the record's card where the table
   is `stackedOnMobile()` (the same record rendered again for the width that hides the table), and
   the totals where it has any (`wire:partial="summary"`, computed over the whole filtered set, so
