@@ -569,6 +569,7 @@ záznamem ve `wire-core.routes`, který zaregistruje jediný route soubor framew
         'admin' => ['uses' => 'panel', 'prefix' => 'admin', 'middleware' => ['web', 'auth', 'can:admin']],
         'business' => ['uses' => 'panel', 'prefix' => 'business', 'only' => ['orders']],
     ],                                 // [tl! focus:end]
+    'authenticate_after' => [],        // vlastní přihlašovací middleware, spuštěný před stráží
 ],
 ```
 
@@ -576,8 +577,10 @@ Záznam bere atributy skupiny Laravelu (`prefix`, `domain`, `middleware`,
 `without_middleware`, `as`, `where`, `namespace`, `scope_bindings`), `can`, vlastní
 volby skupiny a `routes` pro jednotlivé routy. Záznam pojmenovaný jinak než jeho
 skupina je zóna té skupiny. Ve výchozím stavu se neregistruje nic, panel začíná
-od `['web', 'auth']`, takže záznam bez middlewaru je hlídaný, a skupiny z configu
-se matchují před `routes/web.php`.
+od `['web', 'auth']` a `auth` si nechá, ať záznam jmenuje cokoli, a skupiny
+z configu se matchují před `routes/web.php`. `authenticate_after` vyjmenuje
+vlastní middleware, který někoho přihlašuje — viz
+[vlastní přihlašovací middleware](../panels/routing.md#vlastni-prihlasovaci-middleware).
 
 `wire-panels` si nechává jen to, kam vedou dvě adresy — `routes.zone_entry.primary`
 a `.view` pro adresu nad zónami, `routes.tenant_entry.view` pro holou adresu

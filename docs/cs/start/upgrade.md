@@ -83,6 +83,16 @@ Route::middleware('web')->group(fn () => Route::wire('panel', zone: 'kiosk'));  
 Route::middleware('web')->group(fn () => Route::wire('panel', zone: 'kiosk', without_middleware: ['auth']));       // [tl! ++]
 ```
 
+Váš vlastní middleware, který někoho přihlašuje — automatické přihlášení, SSO,
+impersonace — teď potká `auth` panelu a Laravel spustí `Authenticate` jako první:
+člověk, kterého by přihlásil, skončí na `/login`. Vyjmenujte ho ve
+`wire-core.routes.authenticate_after` ([vlastní přihlašovací middleware](../panels/routing.md#vlastni-prihlasovaci-middleware)):
+
+```php
+// config/wire-core.php
+'routes' => ['authenticate_after' => [SignInFromSso::class]],   // [tl! ++]
+```
+
 ---
 
 ## Jména zastaralá ve 2.11, odstraněná ve 3.0 (2.11)

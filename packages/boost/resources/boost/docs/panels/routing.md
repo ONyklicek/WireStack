@@ -418,6 +418,34 @@ final class BillingRoutes implements GuardsRoutes, ProvidesRoutes
 }
 ```
 
+### Your own sign-in middleware
+
+**A middleware of yours that signs somebody in has to be named.** An auto-login,
+an SSO handshake, impersonation: anything that signs the visitor in on the way to
+the page. Laravel sorts every route's middleware by a priority list it keeps, and
+`Authenticate` is on that list while your middleware is not — so `Authenticate`
+is moved ahead of the `web` group's own entries, and with them ahead of yours.
+The guard runs first, finds nobody, and the person your middleware was about to
+sign in lands on `/login`. It looks like the guard is wrong; it is the order.
+
+Name the middleware in `wire-core.routes.authenticate_after` — a class or the
+alias the router knows it by — and it is put on that list just before the guard,
+after the session it writes to:
+
+```php
+// config/wire-core.php
+'routes' => [
+    'authenticate_after' => [SignInFromSso::class],   // [tl! focus]
+],
+
+// routes/web.php
+Route::middleware(['web', SignInFromSso::class])->prefix('admin')
+    ->group(fn () => Route::wire('panel'));
+```
+
+A name that is neither a class nor an alias is refused at boot, rather than
+leaving everybody at the sign-in screen.
+
 **The rest of `defaults()` is the config path's.** In 2.x `Route::wire()` reads
 nothing else of what a group starts from: not its prefix, not its domain. Those
 come from the group you write around the call, so a bare call sits at the root —

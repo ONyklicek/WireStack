@@ -413,6 +413,34 @@ final class BillingRoutes implements GuardsRoutes, ProvidesRoutes
 }
 ```
 
+### Vlastní přihlašovací middleware
+
+**Váš middleware, který někoho přihlašuje, musí být vyjmenovaný.** Automatické
+přihlášení, SSO, impersonace: cokoli, co návštěvníka přihlásí cestou na stránku.
+Laravel řadí middleware každé routy podle seznamu priorit, který si drží, a
+`Authenticate` na něm je, kdežto váš middleware ne — takže se `Authenticate`
+posune před položky skupiny `web` a s nimi i před ten váš. Stráž proběhne první,
+nikoho nenajde a člověk, kterého se váš middleware chystal přihlásit, skončí na
+`/login`. Vypadá to, že je špatně stráž; je to pořadí.
+
+Vyjmenujte middleware ve `wire-core.routes.authenticate_after` — třídu, nebo alias,
+pod kterým ho router zná — a na ten seznam se zařadí těsně před stráž, za session,
+do které zapisuje:
+
+```php
+// config/wire-core.php
+'routes' => [
+    'authenticate_after' => [SignInFromSso::class],   // [tl! focus]
+],
+
+// routes/web.php
+Route::middleware(['web', SignInFromSso::class])->prefix('admin')
+    ->group(fn () => Route::wire('panel'));
+```
+
+Jméno, které není ani třída, ani alias, se odmítne už při bootu, místo aby
+nechalo všechny na přihlašovací obrazovce.
+
 **Zbytek `defaults()` patří cestě přes config.** Ve 2.x `Route::wire()` z toho,
 z čeho skupina vychází, nečte nic dalšího: ani prefix, ani doménu. Ty přicházejí
 ze skupiny, kterou kolem volání napíšete vy, takže holé volání sedí v kořeni —

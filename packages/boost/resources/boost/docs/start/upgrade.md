@@ -83,6 +83,16 @@ Route::middleware('web')->group(fn () => Route::wire('panel', zone: 'kiosk'));  
 Route::middleware('web')->group(fn () => Route::wire('panel', zone: 'kiosk', without_middleware: ['auth']));       // [tl! ++]
 ```
 
+A middleware of your own that signs somebody in — auto-login, SSO,
+impersonation — now meets the panel's `auth`, and Laravel runs `Authenticate`
+first: the person it would sign in is sent to `/login`. Name it in
+`wire-core.routes.authenticate_after` ([your own sign-in middleware](../panels/routing.md#your-own-sign-in-middleware)):
+
+```php
+// config/wire-core.php
+'routes' => ['authenticate_after' => [SignInFromSso::class]],   // [tl! ++]
+```
+
 ---
 
 ## Names deprecated in 2.11, removed in 3.0 (2.11)

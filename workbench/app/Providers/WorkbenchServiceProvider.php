@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace Workbench\App\Providers;
 
-use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
-use Illuminate\Contracts\Http\Kernel as KernelContract;
-use Illuminate\Foundation\Http\Kernel as HttpKernel;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -100,6 +97,10 @@ class WorkbenchServiceProvider extends ServiceProvider
         // A cluster and its two members, for verify-clusters. Registered like
         // any page; the admin zone routes them, the business zone does not.
         config()->set('wire-panels.pages', [Setup::class, General::class, Appearance::class]);
+
+        // The demo signs its visitor in by middleware, which must run before the
+        // `auth` Route::wire() puts on every panel, media and tenant route.
+        config()->set('wire-core.routes.authenticate_after', [SignInDemoUser::class]);
 
         // Companies as tenants, for verify-tenants and verify-tenant-onboarding.
         // The model, the membership pivot and the no-company page are
@@ -252,18 +253,6 @@ class WorkbenchServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // The demo signs its visitor in by middleware, and the panel's own `auth`
-        // (which Route::wire() puts on every page route) must run after that, not
-        // before it. Laravel sorts Authenticate ahead of anything in its priority
-        // list that a group named earlier — SubstituteBindings, part of `web` —
-        // so a demo sign-in outside the list ends up behind the guard. In the
-        // list, just before the guard: after the session it writes to.
-        $kernel = $this->app->make(KernelContract::class);
-
-        if ($kernel instanceof HttpKernel) {
-            $kernel->addToMiddlewarePriorityBefore(AuthenticatesRequests::class, SignInDemoUser::class);
-        }
-
         // A slow inline write, on demand, for the drivers that leave a page
         // while a write is on the server (verify-cell-write-leave.mjs). A file
         // rather than a header or a cookie: the cell's request is Livewire's,

@@ -23,6 +23,11 @@ All notable changes to the Wire ecosystem will be documented in this file.
   gets `auth` added; add `'without_middleware' => ['auth']` if the group is meant to be public. A group of your
   own that implements only `ProvidesRoutes` is unchanged. `Route::wire()` still does not apply a group's prefix
   or domain from `defaults()` — write them in the group around the call.
+  **Upgrade note — your own sign-in middleware.** A middleware that signs somebody in on the way to a page
+  (auto-login, SSO, impersonation) now meets the group's `auth`, and Laravel sorts `Authenticate` ahead of it:
+  the person it would sign in lands on `/login`. Name it in the new `wire-core.routes.authenticate_after`
+  (class names or router aliases, default `[]`); it is put in the middleware priority just before the guard,
+  after the session. A name that is neither a class nor an alias throws at boot.
 - **wire-boost requires `laravel/mcp` `^1.2.1`.** The `^0.8` constraint allowed only releases with published
   security advisories (among them an SSRF through followed redirects), and Composer now refuses to install
   those, so wire-boost could not be resolved at all. 1.2.1 is the first release clear of every one of them.
