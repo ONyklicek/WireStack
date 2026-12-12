@@ -1925,24 +1925,21 @@ class Table implements Htmlable, Polls
      * The table's listener acts on an element only when this matches the seal
      * the table registered for its component, so HTML that reaches the page
      * from elsewhere with the same `data-*` attributes — rich content, an HTML
-     * column — does nothing: whoever wrote it could not know the seal.
+     * column — does nothing.
      *
-     * A keyed hash (`app.key`) of the visitor's session and the component's
-     * name: secret from anyone who is not that visitor, and the same across a
-     * reload and every update, so a row rendered on its own is the row a fresh
-     * page draws. Without a session it falls back to the component's id, which
-     * is new with every mount.
+     * A keyed hash (`app.key`) of the component's id and, when there is one,
+     * the visitor's session. The id is new with every mount, so a seal copied
+     * off one page is dead on the next: content stored or shown later cannot
+     * carry the seal of the table that draws it. Within one mount it holds,
+     * across every update and pagination.
      */
     public function getLeanRowSeal(): string
     {
         $component = $this->getLivewireComponent();
-        $session = app()->bound('session.store') && app('session.store')->isStarted() ? app('session.store')->getId() : null;
+        $id = is_object($component) && method_exists($component, 'getId') ? (string) $component->getId() : '';
+        $session = app()->bound('session.store') && app('session.store')->isStarted() ? (string) app('session.store')->getId() : '';
 
-        $scope = $session !== null
-            ? 'session|'.$session.'|'.(is_object($component) && method_exists($component, 'getName') ? (string) $component->getName() : '')
-            : 'mount|'.(is_object($component) && method_exists($component, 'getId') ? (string) $component->getId() : '');
-
-        return substr(hash_hmac('sha256', 'wire-table.lean-rows|'.$scope, (string) config('app.key')), 0, 20);
+        return substr(hash_hmac('sha256', 'wire-table.lean-rows|'.$session.'|'.$id, (string) config('app.key')), 0, 20);
     }
 
     /**

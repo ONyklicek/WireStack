@@ -851,13 +851,17 @@ o jeden resolver říkají tabulce.
 
 Metodu si posluchač volí sám, z té dvojice: název metody ani seznam argumentů
 se ze stránky nikdy nečte. A jedná jen u prvku, který nese **pečeť** své
-tabulky — hash session návštěvníka a názvu komponenty tabulky, klíčovaný
-klíčem aplikace, který si tabulka při startu zaregistruje. HTML, které se na
-stránku dostane odjinud se stejnými atributy — sloupec s `html()`, bohatý obsah
-uložený v záznamu — napsal někdo, kdo tu pečeť znát nemohl, a po kliknutí nedělá
-nic. Pečeť zůstává stejná přes reload i každý update, takže řádek vykreslený
-samostatně odpovídá řádku z čerstvé stránky; bez session se váže na id
-komponenty.
+tabulky — hash session návštěvníka a id komponenty, klíčovaný klíčem
+aplikace, který si tabulka při startu zaregistruje. Id je nové s každým
+připojením, takže pečeť opsaná z dřívější stránky, i ve stejné session, na této
+neplatí. HTML, které se na stránku dostane odjinud se stejnými atributy —
+sloupec s `html()`, bohatý obsah uložený v záznamu — pečeť tabulky, která ho
+vykresluje, nést nemůže a po kliknutí nedělá nic.
+
+Za pečetí server odpoví na volání řádku štíhlé tabulky z prohlížeče jen pro
+záznam na stránce, kterou právě ukazuje; vlastní kontroly každého záznamu —
+viditelnost, oprávnění, zámek neaktivního řádku — platí i nadále. Volání, které
+na serveru udělá váš vlastní kód, se to netýká.
 
 Vzhled se nemění; markup ano, a proto je to vypnuté, dokud o to nepožádáte.
 

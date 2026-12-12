@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Component;
+use Livewire\Exceptions\MethodNotFoundException;
 use Livewire\Livewire;
 use NyonCode\WireCore\Actions\Action;
 use NyonCode\WireCore\Actions\ActionGroup;
@@ -43,9 +44,12 @@ class LrHost extends Component
 
     public ?bool $lean = null;
 
+    public int $perPage = 10;
+
     public function table(Table $table): Table
     {
         $table->model(LrRow::class)
+            ->perPage($this->perPage)
             ->selectable()
             ->columns([TextColumn::make('name'), TextColumn::make('amount'), TextColumn::make('note')->html()])
             ->recordUrl(fn (LrRow $r) => '/rows/'.$r->getKey())
@@ -214,9 +218,7 @@ it('names no method and no argument list in a lean row', function () {
         ->not->toMatch('/data-wire-[a-z]+="[^"]*(executeTableAction|openActionModal|\$wire|\$set|call\()/');
 });
 
-it('seals its rows per mount without a session, with nothing a stored cell could know', function () {
-    expect(app('session.store')->isStarted())->toBeFalse();
-
+it('seals its rows per mount, with nothing a stored cell could know', function () {
     $one = Livewire::test(LrHost::class, ['lean' => true]);
     $two = Livewire::test(LrHost::class, ['lean' => true]);
 
@@ -224,7 +226,7 @@ it('seals its rows per mount without a session, with nothing a stored cell could
     $sealTwo = $two->instance()->getTable()->getLeanRowSeal();
 
     expect($sealOne)->not->toBe($sealTwo)
-        ->and($sealOne)->toBe(substr(hash_hmac('sha256', 'wire-table.lean-rows|mount|'.$one->id(), (string) config('app.key')), 0, 20))
+        ->and($sealOne)->toBe(substr(hash_hmac('sha256', 'wire-table.lean-rows||'.$one->id(), (string) config('app.key')), 0, 20))
         // The table registers its seal from an x-init of its own, which no
         // sanitized HTML carries; its rows carry the same one.
         ->and($one->html())->toMatch('/x-init="\(window\.__wireLeanRowSeals \?\?= \{\}\)\[\$wire\.\$id\] = [^"]*'.$sealOne.'/')
@@ -234,22 +236,75 @@ it('seals its rows per mount without a session, with nothing a stored cell could
         ->toContain('data-wire-seal="0000000000"');
 });
 
-it('seals its rows per session: the same across mounts, another for another visitor', function () {
+it('refuses a seal from another mount of the same table in the same session', function () {
     $session = app('session.store');
     $session->setId(str_repeat('a', 40));
     $session->start();
 
-    $one = Livewire::test(LrHost::class, ['lean' => true]);
-    $two = Livewire::test(LrHost::class, ['lean' => true]);
-    $seal = $one->instance()->getTable()->getLeanRowSeal();
+    $earlier = Livewire::test(LrHost::class, ['lean' => true]);
+    $now = Livewire::test(LrHost::class, ['lean' => true]);
+    $seal = $now->instance()->getTable()->getLeanRowSeal();
 
-    // A reload draws the row a partial left: the seal does not move with the mount.
-    expect($two->instance()->getTable()->getLeanRowSeal())->toBe($seal)
-        ->and($seal)->toBe(substr(hash_hmac('sha256', 'wire-table.lean-rows|session|'.$session->getId().'|'.$one->instance()->getName(), (string) config('app.key')), 0, 20));
+    // A seal copied off an earlier page in this session is not this page's.
+    expect($earlier->instance()->getTable()->getLeanRowSeal())->not->toBe($seal)
+        ->and($seal)->toBe(substr(hash_hmac('sha256', 'wire-table.lean-rows|'.$session->getId().'|'.$now->id(), (string) config('app.key')), 0, 20))
+        // Within one mount it holds: an update and a page change keep it.
+        ->and($now->call('setPage', 1)->instance()->getTable()->getLeanRowSeal())->toBe($seal);
 
+    // The same mount id under another visitor's session is sealed differently.
     $session->setId(str_repeat('b', 40));
 
-    expect(Livewire::test(LrHost::class, ['lean' => true])->instance()->getTable()->getLeanRowSeal())->not->toBe($seal);
+    expect($now->instance()->getTable()->getLeanRowSeal())->not->toBe($seal);
+});
+
+it('refuses a lean row call for a record that is not on the page', function () {
+    $host = Livewire::test(LrHost::class, ['lean' => true, 'perPage' => 2]);
+
+    // Row 3 exists and may be bumped, but the page shows rows 1 and 2.
+    $host->call('executeTableAction', '3', 'bump');
+    $host->call('openActionModal', '3', 'rename');
+
+    expect(LrRow::find(3)->amount)->toBe(30)
+        ->and($host->instance()->tableState->get('modal.actions', []))->toBe([]);
+
+    // On its own page it runs as it always did.
+    $host->call('setPage', 2)->call('executeTableAction', '3', 'bump');
+
+    expect(LrRow::find(3)->amount)->toBe(31);
+});
+
+it('leaves a classic table and an action\'s own server calls alone', function () {
+    // The classic table answers an off-page key as before: the record's own
+    // checks decide, not the page.
+    Livewire::test(LrHost::class, ['lean' => false, 'perPage' => 2])
+        ->call('executeTableAction', '3', 'bump');
+
+    expect(LrRow::find(3)->amount)->toBe(31);
+
+    // Code on the server is not a browser call, and the hook does not see it.
+    $host = Livewire::test(LrHost::class, ['lean' => true, 'perPage' => 2]);
+    $host->instance()->executeTableAction('4', 'bump');
+
+    expect(LrRow::find(4)->amount)->toBe(41);
+});
+
+it('answers a sub-row key by the page its parent is on', function () {
+    $host = Livewire::test(LrHost::class, ['lean' => true, 'perPage' => 2])->instance();
+    $refused = false;
+
+    $host->callInteractsWithTableActions('executeTableAction', ['3~sub~x', 'bump'], function () use (&$refused) {
+        $refused = true;
+    });
+    expect($refused)->toBeTrue();
+
+    $refused = false;
+    $host->callInteractsWithTableActions('executeTableAction', ['1~sub~x', 'bump'], function () use (&$refused) {
+        $refused = true;
+    });
+    $host->callInteractsWithTableActions('sortTable', ['3'], function () use (&$refused) {
+        $refused = true;
+    });
+    expect($refused)->toBeFalse();
 });
 
 it('keeps classic rows free of the seal and its listener', function () {
@@ -272,3 +327,8 @@ it('leaves an action without a row to wire:click', function () {
     expect($resolver->delegatedAttributes(Action::make('bump'), null))->toBeNull()
         ->and(Action::make('bump')->label('Bump')->render(null, $resolver))->toContain('wire:click="executeTableAction(&#039;&#039;, &#039;bump&#039;)"');
 });
+
+it('keeps its call hook out of the browser\'s reach', function () {
+    Livewire::test(LrHost::class, ['lean' => true])
+        ->call('callInteractsWithTableActions', 'executeTableAction', ['1', 'bump'], null);
+})->throws(MethodNotFoundException::class);

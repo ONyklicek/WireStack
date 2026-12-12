@@ -202,7 +202,58 @@ async function run(variant) {
     check(name('a row link navigates'), (await eval_('location.search')).includes('opened=6'), await eval_('location.search'));
     check(name('…without a page load'), (await eval_(`window.__marker ?? 'reloaded'`)) === 'same-document');
 
-    return { calls: JSON.parse(await eval_('JSON.stringify(window.__lw.calls)')), p };
+    // 7. Back to the table through history: the restored page registers its
+    //    seal again, and a row button still makes its call.
+    await eval_('history.back()');
+    await waitFor(`! location.search.includes('opened=6') && !! $row('1')`, { timeout: 10000 });
+    await waitFor(`!! window.Livewire.all().find((c) => c.el.contains($row('1')))`, { timeout: 10000 });
+    await eval_('new Promise((r) => setTimeout(() => r(true), 300))');
+    const backBefore = Number((await eval_(`$cell('1', 'amount')`))?.replace(/[^\d]/g, ''));
+    before = await sent();
+    await eval_(`$row('1').querySelector('[data-testid=action-bump]').click()`);
+    await settle(before);
+    await waitFor(`Number($cell('1', 'amount')?.replace(/[^\\d]/g, '')) === ${backBefore + 10}`, { timeout: 5000 }).catch(() => {});
+    const backAfter = Number((await eval_(`$cell('1', 'amount')`))?.replace(/[^\d]/g, ''));
+    check(name('after a navigation back, a row button makes its call'), backAfter === backBefore + 10, `${backBefore} → ${backAfter}`);
+
+    // 8. The next page: its rows carry the same seal and make their calls.
+    before = await sent();
+    await eval_(`document.querySelector('[data-testid=table-page-next]').click()`);
+    await settle(before);
+    await waitFor(`!! $row('11')`, { timeout: 10000 });
+    const elevenBefore = Number((await eval_(`$cell('11', 'amount')`))?.replace(/[^\d]/g, ''));
+    before = await sent();
+    await eval_(`$row('11').querySelector('[data-testid=action-bump]').click()`);
+    await settle(before);
+    const elevenAfter = Number((await eval_(`$cell('11', 'amount')`))?.replace(/[^\d]/g, ''));
+    check(name('after a page change, a row button makes its call'), elevenAfter === elevenBefore + 10, `${elevenBefore} → ${elevenAfter}`);
+
+    // The calls both pages make; step 9 is the lean page's alone.
+    const shared = JSON.parse(await eval_('JSON.stringify(window.__lw.calls)'));
+
+    // 9. Lean only: a real, sealed button re-aimed at a row that is not on the
+    //    page reaches the server and is refused there — row 1 is on page 1.
+    if (variant === 'lean-rows') {
+      before = await sent();
+      await eval_(`(() => {
+        const real = $row('11').querySelector('[data-testid=action-bump]');
+        const copy = real.cloneNode(true);
+        copy.setAttribute('data-wire-record', '1');
+        copy.setAttribute('data-testid', 'off-page-copy');
+        real.parentNode.appendChild(copy);
+        copy.click();
+        return true;
+      })()`);
+      await settle(before);
+      before = await sent();
+      await eval_(`document.querySelector('[data-testid=table-page-prev]')?.click() ?? window.Livewire.all().find((c) => c.el.contains($row('11'))).$wire.call('previousPage')`);
+      await settle(before);
+      await waitFor(`!! $row('1')`, { timeout: 10000 });
+      const oneAfter = Number((await eval_(`$cell('1', 'amount')`))?.replace(/[^\d]/g, ''));
+      check(name('a sealed call for a row on another page changes nothing'), oneAfter === backAfter, `${backAfter} → ${oneAfter}`);
+    }
+
+    return { calls: shared, p };
   } catch (error) {
     check(name('driver ran without error'), false, error.message);
     return { calls: [], p };
