@@ -380,8 +380,8 @@
                                 class="flex items-center justify-between gap-2 w-full px-3 py-2 text-left text-sm dark:text-white transition-colors duration-150 disabled:opacity-40 disabled:cursor-not-allowed"
                                 :class="{
                                     'bg-primary-50 dark:bg-primary-900/20 text-primary-600 dark:text-primary-400': $data.isSelected?.(row.value),
-                                    'bg-gray-100 dark:bg-gray-700': $data.activeIndex === row.index && ! $data.isSelected?.(row.value),
-                                    'hover:bg-gray-100 dark:hover:bg-gray-700': $data.activeIndex !== row.index && ! $data.isSelected?.(row.value) && ! $data.isOptionDisabled?.(row.value),
+                                    'bg-gray-100 dark:bg-gray-700': $data.isActiveRow?.(row.index) && ! $data.isSelected?.(row.value),
+                                    'hover:bg-gray-100 dark:hover:bg-gray-700': ! $data.isActiveRow?.(row.index) && ! $data.isSelected?.(row.value) && ! $data.isOptionDisabled?.(row.value),
                                 }"
                             >
                                 <span class="min-w-0 break-words">

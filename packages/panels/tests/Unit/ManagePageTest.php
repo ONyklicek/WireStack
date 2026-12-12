@@ -236,3 +236,40 @@ it('saves only what the form writes, never a key the browser added', function (s
 
     expect($tag->getAttribute('owner_id'))->toBeNull();
 })->with(['create', 'edit']);
+
+/** No $fillable: Laravel's default `$guarded = ['*']`, which fill() refuses wholesale. */
+class MpGuardedTag extends MpTag
+{
+    protected $guarded = ['*'];
+}
+
+class MpGuardedTagResource extends MpTagResource
+{
+    public static function modelClass(): ?string
+    {
+        return MpGuardedTag::class;
+    }
+}
+
+class MpManageGuardedTags extends ManagePage
+{
+    protected static ?string $resource = MpGuardedTagResource::class;
+}
+
+it('writes the declared fields whatever the model\'s mass-assignment guard says, as a form page does', function (string $modal) {
+    $component = Livewire::test(MpManageGuardedTags::class);
+
+    $modal === 'create'
+        ? $component->call('openHeaderActionModal', 'create')
+        : $component->call('openActionModal', '1', 'edit');
+
+    $component
+        ->set('tableState.modal.actions.0.data.name', 'billing')
+        ->set('tableState.modal.actions.0.data.owner_id', 99)
+        ->call('submitActionModal')
+        ->assertHasNoErrors();
+
+    // The form is the allow-list: its field is written, the key the browser
+    // added is not.
+    expect(MpTag::query()->where('name', 'billing')->sole()->getAttribute('owner_id'))->toBeNull();
+})->with(['create', 'edit']);

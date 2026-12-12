@@ -4,21 +4,21 @@ declare(strict_types=1);
 
 namespace NyonCode\WireForms\Components;
 
-use NyonCode\WireForms\Exceptions\FormConfigurationException;
-use NyonCode\WireForms\Support\FieldBounds;
+use NyonCode\WireForms\Concerns\HasCharacterLimits;
+use NyonCode\WireForms\Contracts\ProvidesConstraintValidationRules;
 
 /**
  * Code editor — monospace textarea with line numbers and Tab-key support.
  */
-class CodeEditor extends Field
+class CodeEditor extends Field implements ProvidesConstraintValidationRules
 {
+    use HasCharacterLimits;
+
     protected string $language = 'plaintext';
 
     protected int $minHeight = 200;
 
     protected bool $withLineNumbers = true;
-
-    protected ?int $maxLength = null;
 
     /** Syntax language hint shown in the header (display only, no highlighting). */
     public function language(string $language): static
@@ -44,21 +44,6 @@ class CodeEditor extends Field
         return $this;
     }
 
-    /** Allow at most this many characters. */
-    /**
-     * Cap the character count (adds the `max` validation rule).
-     *
-     * @throws FormConfigurationException When negative.
-     */
-    public function maxLength(?int $length): static
-    {
-        FieldBounds::assertNotNegative(static::class, 'maxLength', $length);
-
-        $this->maxLength = $length;
-
-        return $this;
-    }
-
     // ─── Getters ───────────────────────────────────────────────────
 
     public function getLanguage(): string
@@ -74,11 +59,6 @@ class CodeEditor extends Field
     public function hasLineNumbers(): bool
     {
         return $this->withLineNumbers;
-    }
-
-    public function getMaxLength(): ?int
-    {
-        return $this->maxLength;
     }
 
     protected function viewName(): string

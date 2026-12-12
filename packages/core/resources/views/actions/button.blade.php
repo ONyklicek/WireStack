@@ -10,6 +10,13 @@
     // resolver ($click). Core never hardcodes a table/form Livewire method.
     $data = $action->toButtonRenderArray($record ?? null, $click ?? null);
 
+    // A compiled skeleton hands the url in as a slot ($urlSlot), for the reason
+    // it hands the morph key in: the markup is shared by every row of a shape.
+    // Everything decided FROM the url (navigate, target) is already in $data.
+    if (isset($urlSlot) && $data['url']) {
+        $data['url'] = $urlSlot;
+    }
+
     // An explicit wireClick prop (a custom host handler) overrides the
     // resolver-derived expression; the same expression is reused as the
     // wire:loading target so the spinner gates on the exact click.
@@ -25,9 +32,25 @@
     //
     // Record-less surfaces (a header action, a bulk action, an empty state) render
     // exactly the same set every time and are left alone.
-    $recordKeyForMorph = isset($record) && $record instanceof Model
+    //
+    // A compiled skeleton hands the key in as a slot ($morphKey), because the
+    // markup it compiles is shared by every row of the same shape — a key
+    // computed here would be the first row's, on every row.
+    $recordKeyForMorph = $morphKey ?? (isset($record) && $record instanceof Model
         ? 'act-'.$record->getKey().'-'.$action->getName()
-        : null;
+        : null);
+
+    // A host that makes the call itself (Contracts\DelegatesActionClick) hands
+    // in its attributes, already escaped ($delegated, a skeleton slot): the
+    // button carries those instead of `wire:click`, a link navigates through
+    // Alpine's own `x-navigate` (what `wire:navigate` binds anyway), and nothing
+    // carries a `wire:` attribute — each one costs Livewire a sibling walk at
+    // start-up. Without the key the morph pairs these by position, which is all
+    // a button with no state of its own needs.
+    $delegated ??= null;
+    if ($delegated !== null) {
+        $recordKeyForMorph = null;
+    }
 @endphp
 
 @if($action->isHidden($record ?? null))
@@ -38,7 +61,7 @@
             @if($recordKeyForMorph) wire:key="{{ $recordKeyForMorph }}" @endif
             href="{{ $data['url'] }}"
             @if($data['target']) target="{{ $data['target'] }}" @endif
-            @if($data['navigate'] ?? false) wire:navigate @endif
+            @if($data['navigate'] ?? false) {{ $delegated !== null ? 'x-navigate' : 'wire:navigate' }} @endif
             class="{{ $data['classes'] }}"
             data-testid="action-{{ $action->getName() }}"
             @if($action->getLabel($record ?? null)) aria-label="{{ $action->getLabel($record ?? null) }}" @endif
@@ -54,12 +77,16 @@
     <button
             @if($recordKeyForMorph) wire:key="{{ $recordKeyForMorph }}" @endif
             type="button"
+            @if($delegated !== null)
+            {!! $delegated !!}
+            @else
             wire:click{{ $wireModifiers }}="{{ $wireClickAction }}"
             {{-- Targets the host's modal island, so opening this action returns the
                  modal instead of the whole table. Only for actions that open one:
                  a targeted call makes Livewire skipRender() everything else, which
                  would be wrong for an action that mutates rows. --}}
             @if($action->hasModal()) wire:island="action-modals" @endif
+            @endif
             class="{{ $data['classes'] }}@if($data['disabled']) opacity-50 cursor-not-allowed @endif"
             data-testid="action-{{ $action->getName() }}"
             @if($action->getLabel($record ?? null)) aria-label="{{ $action->getLabel($record ?? null) }}" @endif

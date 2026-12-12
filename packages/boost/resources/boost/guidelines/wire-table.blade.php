@@ -21,9 +21,9 @@ Build a data table inside a Livewire component using the `WithTable` trait and a
                 ->filters([
                     SelectFilter::make('status')->options(Status::class),
                 ])
-                ->actions([EditAction::make(), DeleteAction::make()])
+                ->actions([EditAction::make(), DeleteAction::make()->action(fn ($record) => $record->delete())])
                 ->headerActions([HeaderAction::make('create')])
-                ->bulkActions([DeleteBulkAction::make()]);
+                ->bulkActions([DeleteBulkAction::make()->action(fn ($records) => $records->each->delete())]);
         }
     }
 
@@ -92,8 +92,10 @@ Column visibility has three meanings, and only one of them is authorization:
 Dot-notation relation columns (`TextColumn::make('company.name')`) resolve by mechanism, not one JOIN for
 everything. **Display** always eager-loads the relation (`with()`) — every relation type, including nested chains
 like `company.country.name` — so a shown relation value never triggers an N+1 and never depends on a join.
-**Sorting** by a singular relation (`belongsTo`/`hasOne`/`hasOneThrough`) uses a real `LEFT JOIN`; the joined
-side is a scoped subquery that honours the related model's global scopes and any `->where()` on the relation.
+**Sorting** by a singular relation (`belongsTo`/`hasOne` incl. `latestOfMany()`/`hasOneThrough`) orders by a
+correlated subquery built from the relation (one value per row: no duplicate rows, nothing joined into
+`COUNT`/aggregates); it honours the related model's global scopes and any `->where()` on the relation.
+**Searching** a relation column still LEFT JOINs it (a scoped subquery when the relation has constraints).
 **Filtering** by a relation column uses Eloquent's native `whereHas()` (an `EXISTS` subquery), so it works for
 any relation type — including `hasMany`/`belongsToMany` — and honours the relation's keys, scopes, and
 constraints automatically.
@@ -161,8 +163,9 @@ funnel per column (config `wire-table.defaults.column_filter_layout`, default `r
 name, resolved per query in `->timezone()`), `Table::cellFilterMenu()` ("Only / Exclude this value", value
 read from the record), and `QueryBuilderFilter::make()->constraints([...filters])` for AND/OR conditions
 (state `{combinator, rules}`, one level of groups, at most `QueryBuilderState::MAX_RULES` (50) conditions, not in the URL).
-Text operators escape `%`/`_` through `LikePattern`; a `DateFilter` with `->timezone()` other than `app.timezone`
-compares a timestamp column by that day's moments, not `DATE()`.
+Text operators escape `%`/`_` through `LikePattern`. A `DateFilter` compares a day as `col >= day AND col < next day`
+(a month likewise; index-friendly, same rows as `DATE()`); with `->timezone()` other than `app.timezone` a
+timestamp column is bounded by that day's moments.
 
 ### Search syntax
 
@@ -288,6 +291,16 @@ firing with `gestures(false)`. The exception is `->onKey()`, which needs the key
 Selection is likewise untouched — checkboxes, both select-all controls and the bulk bar work with every
 gesture off; you lose the shortcuts to them, not the feature.
 
+**`Table::lazyRowMenus()` — row menus mounted on first open (opt-in, off by default).** By default every
+row's right-click menu is an `x-teleport` template, so Alpine starts one live panel per row in `<body>` as
+the page starts. With `->lazyRowMenus()` the row ships the same panel markup in an inert
+`<template data-record-menu-template>` and the record-actions controller mounts it the first time that
+row's menu opens (right click, long press, the `⋯`, Shift+F10); items, calls, keyboard and touch items are
+unchanged. Trade-off: an unopened menu is not in the DOM (a browser test must open it before looking for
+`[data-record-menu]`), and each row's first open pays for the mount. Worth it on long pages with a row
+menu (hundreds of rows); `usesLazyRowMenus()` reads it. It is not a gesture permission — `contextMenu(false)`
+still removes the menu.
+
 **It is off on the server, not just ignored on the client.** The delegated Alpine controllers are not
 rendered (a table with nothing but the gestures off renders no controller at all and requests no bundle),
 `role="grid"`/`role="row"`/roving tabindex go away, rows stop being focusable so a click steals no focus,
@@ -367,12 +380,29 @@ browser sends:
   form fields and visibility flags.
 - `exportTable($format)` answers only a format the table's `ExportAction` offers the current user (403;
   400 for no format at all). Put `authorize()` / `permission()` on the `ExportAction`, not on a Blade button.
+  A table with no `ExportAction` refuses `exportTable()` (403) unless `Table::exportable(bool|Closure)` opts
+  in. The call renders nothing; with the `exports` route group placed (automatic while
+  `wire-table.export.route.automatic`) it redirects to a one-use, user-bound streamed download link. Past
+  `wire-table.export.max_rows` (10 000, null = off) it queues the export, or refuses with the count when
+  the host's `mount()` takes parameters. `RunExportJob`: `$tries = 1`, timeout, `failed()`, encrypted,
+  re-checks `allowsTableExport()` on the worker.
 - Search, sort and column filters ignore a column the user is not authorized to view; a sort the header does
-  not offer falls back to `defaultSort()`, and the direction is normalised to `asc`/`desc`. The search term
+  not offer falls back to `defaultSort()` (which itself may name any attribute or relation path, sortable or not), and the direction is normalised to `asc`/`desc`. The search term
   is cut to `wire-core.search.max_terms` words (16; `SearchConfig::maxTerms()` per table).
 - Changing the filters in any way (clear, remove, cell filter, saved view) drops an "all matching" selection
   back to an explicit one.
-- Inline writes: a plain `->editable()` column honours `rowInactive()` too; `ToggleColumn`/`CheckboxColumn`
+- `Table::authorize()` (the model's policy) and `authorizeCreate|Update|Delete|View()` are enforced and fail
+  closed: an inline write or fill asks `update` (the editor is drawn read-only), an action asks the ability it
+  exercises — `DeleteAction` `delete`, `EditAction` `update`, `ViewAction` `view`, an action of your own via
+  `->recordAbility('delete')`, a header action via `->recordAbility('create')`. It never filters rows; scope
+  the query for that.
+- Bulk actions are authorized per record: `->authorize('delete')` / `permission()` / `authorizeUsing()` on a
+  `BulkAction`, the table's rule for its record ability, and the inactive-row locks (`selectable(false)`, and
+  the edit lock for an `update` action such as `BulkEditAction`) are asked of each selected record — "select
+  all matching" included. Refused records are left out and counted; a run with none left is refused.
+- Inline writes: `authorizeInline($ability)` is asked with the record (a policy's `update` works) for every
+  editable column, and a cell `visibleForRecord()` hides is not writable for that record. A plain
+  `->editable()` column honours `rowInactive()` too; `ToggleColumn`/`CheckboxColumn`
   store booleans only; a failed write is reported and the browser sees a generic "Save failed".
 
 **Queued exports, imports and actions run as the user who started them** (`QueuedInitiator`): signed in on
@@ -389,13 +419,14 @@ summary totals into one query.
 - Summaries: per-column `->summarize(...)` with footer scope toggles; grand totals computed in SQL. A column's `numeric()` / `money()` formats its totals too, so do not repeat it as `summaryDecimals()` — reach for that only when the total should read differently from the cells.
 - **Resources are not this package.** An entity's owner layer lives in `wire-core` (identity + `ResourceRegistry`) and `wire-panels` (surfaces + pages); a table is *given* to a resource, it does not own one. `packages/table/tests/Unit/Architecture/TableOwnsTablesTest.php` enforces that — no owner-layer namespace, no owner-layer import, no page view. See the wire-panels guidelines.
 - Sub-rows: expandable child records via `->subRows('relation')` + `->subRowColumns([...])`, with per-parent subtotals, `->subRowsLimit()` ("show more"), and an interactive filter bar (`->subRowsFilterable()`, filters the **children**). Expansion is one baseline, not a per-row list: `->subRowsDefaultExpanded()` sets where rows start, the master chevron in the expander column header (or `toggleAllRowExpansion()`) moves it, and it survives pagination + is stored per user with `rememberColumns()`. `flattenSubRows()`/`toggleFlattenMode()` were removed in 2.0 — they never flattened anything, they were a second name for this baseline. `subRows()` is table-wide, so **every** row gets a chevron unless `->subRowsVisible(fn ($record) => ...)` says which records can have children at all — rejected records lose the chevron, the panel and their share of the eager load, but keep an empty expander cell so the columns stay aligned (the result is memoized per record, so the callback may query — prefer a `withCount` attribute). It is not "has none right now" — that case is `->subRowsHideWhenEmpty()`, which is **not** the same closure written by hand: it makes the table's own query carry a constrained presence count (its own alias, so a rollup count column keeps `{relation}_count`), so the per-row check is an attribute read rather than a `COUNT` per row. That count honours `subRowQuery()` and `Filter::subRows()` but deliberately **not** the interactive `subRowsFilterable()` bar, whose values change per parent. Both conditions compose, cheap one first. With either condition, a page where no record gets sub-rows drops the whole expander column (header, filter cell, row cells, footer/subtotal spacers, colspans — one answer, `ShellRenderPlan::$hasExpanderColumn` from `Table::showsExpanderColumnFor()`); custom views that draw a cell for that column must read the same flag, never `hasSubRows()`. `->subRowsExpandable(false)` means always open: every panel with something to show is expanded, no chevrons, toggle calls are ignored. `->subRowActions([...])` run against the **child**, found through its parent (table query → that parent's `subRowQuery()`); the parent's `rowInactive()` lock and a parent rejected by `subRowsVisible()`/`subRowsHideWhenEmpty()` refuse them, and a name shared with a row action runs the surface that was clicked. `subRowQuery()` may mutate the builder without returning it. `DeleteAction::make()` is only a confirming preset — give it `->action(fn ($record) => $record->delete())`.
-- **`Actions\BulkEditAction::make()->fields([...])`** sets fields on every selected record: each field behind a "Change …" toggle, only switched-on fields written, saved per record through Eloquent, a policy `update` refusal skipped and counted.
+- **`Actions\BulkEditAction::make()->fields([...])`** sets fields on every selected record: each field behind a "Change …" toggle, only switched-on fields written — and only those a form save would write (not hidden/disabled/read-only/`dehydrated(false)`; the field's own visibility is kept next to the switch) — saved per record through Eloquent, a policy `update` refusal or a model guarding a changed attribute skipped and counted.
 - **The bulk bar sits above the rows on a phone too.** `Table::bulkBarAtBottomOnMobile()` (or `wire-table.defaults.bulk_bar_at_bottom_on_mobile`) pins it to the bottom edge below `sm` instead; it then floats over the rows and over an app's own bottom navigation, which the app clears with the `--wire-table-bulk-bar-offset` CSS variable.
-- **A large selection is a query, not a `Collection`.** Besides the keyed selection, the user can "select all matching the filter" (`selectAllMatchingRecords()` / the bulk-bar escalation), stored as a mode whose list holds the *exclusions* — a filter/search change drops it back to explicit keys. A bulk-action callback still receives a `Collection`, but `Table::bulkMaxRecords()` (default 1000) caps what one action loads and the action **refuses out loud** past it. For an action that must handle any size, walk it: `->eachSelectedRecord(fn (Model $r) => ..., chunk: 500)` or `selectedRecordsQuery()` — never expand it into keys.
+- **A large selection is a query, not a `Collection`.** Besides the keyed selection, the user can "select all matching the filter" (`selectAllMatchingRecords()` / the bulk-bar escalation), stored as a mode whose list holds the *exclusions* — a filter/search change drops it back to explicit keys. A bulk-action callback still receives a `Collection`, but `Table::bulkMaxRecords()` (default 1000) caps what one action loads and the action **refuses out loud** past it. For an action that must handle any size, walk it: `->eachSelectedRecord(fn (Model $r) => ..., chunk: 500)` or `selectedRecordsQuery()` — never expand it into keys yourself. Under `bulkMaxRecords(null)` a callback that does not name `$records` gets a lazy set over keys frozen at run time, nothing preloaded. A `->queue()` bulk action is not held to `bulkMaxRecords()` but to `wire-core.actions.queue.max_keys` (10 000, refused before listing): it carries the keys (`freezeSelectedRecordKeys()`, one query, no models), and the worker reads them in chunks as a `LazyCollection` (a `Collection`-typed `$records` gets it gathered).
 - Grouping with subtotals, and exports (`withSummaries`).
 - **A queued export is a different delivery, not the same one moved.** A download is a `StreamedResponse` and a job has none to return, so every exporter writes through `Exporter::writeTo(string $path, …)` and `export()` is that method inside a response wrapper — `php://output` is a path like any other, which is what keeps a download and a stored file the same rows, columns and summaries (a custom exporter must implement `writeTo()`). `$this->queueTableExport(format, disk, directory)` dispatches `RunExportJob`, which carries a **component class and the table state**, never a query: a query is closures and a builder that do not survive serialization, so the host is rebuilt and re-asked — and without the state travelling with it the worker mounts fresh, so a user who filtered to twenty rows would receive all ten thousand. The file lands via `TableExport::store()` (temp file → `Storage::disk()->put()`, so S3 works) and the user is told where by notification, because a large export finishes with no request left to flash into.
 - **A queued import needed nothing new in the import pipeline** — `TableImport::import(string $path)` was already path-in, result-out. `$this->queueTableImport($path, $disk)` takes a **disk path, not the temp upload's real path**: store the upload first (`$file->store('imports')`) and pass what that returns, because the worker may be another machine and `CsvImporter` opens with `fopen()`, which does not speak S3 — the job pulls the file down to a temp path itself and deletes it after. Counts arrive as a notification (**warning**, not success, when rows were rejected), since a queued run has no return value. A **missing file throws** `ImportException::fileNotFound()` rather than importing nothing: the CSV reader treats an unreadable path as "no rows", which is right when the user is watching and a lie on a queue, where "imported 0 row(s), 0 failed" is indistinguishable from an empty file.
-- Inline editing via `TextInputColumn` / `ToggleColumn` / `SelectColumn`. All three share one canonical Alpine component (`wireEditableCell`): the cell updates **optimistically**, rolls back on failure, and carries the row version for **optimistic-lock** conflict detection (conflict shown inline on the cell; opt-in toast via `Table::notifyEditConflicts()`). The version is `RecordVersion` — the model's own `updated_at` column, so `const UPDATED_AT` is honoured; do not hand-roll the stamp, a literal `->updated_at` read renders the `'0'` sentinel for such a model and `conflicts()` reads `'0'` as "the client never had a version", leaving every edit on it unguarded. Edits the **same request** made are not a conflict: Livewire bundles calls issued in one tick into one request, so tabbing out of one cell straight into another on the same row sends both holding the version from their shared render — `RecordVersion` remembers the stamp each record carried when the request opened and accepts it however many times that request has written since, while a version matching neither the current stamp nor that baseline is still refused. The save (`updateTableCell`) **renders**, and the cell reconciles from a sync node rather than being reset by the morph (see gotchas). Server-side `canEdit(Model $record)` enforces per-record `disabled()`/permission — client `disabled()` is cosmetic only.
+- Inline editing via `TextInputColumn` / `ToggleColumn` / `SelectColumn`. All three share one canonical Alpine component (`wireEditableCell`): the cell updates **optimistically**, rolls back on failure, and carries the row version for **optimistic-lock** conflict detection (conflict shown inline on the cell; opt-in toast via `Table::notifyEditConflicts()`). The version is `RecordVersion` — the model's own `updated_at` column, so `const UPDATED_AT` is honoured; do not hand-roll the stamp, a literal `->updated_at` read renders the `'0'` sentinel for such a model and `conflicts()` reads `'0'` as "the client never had a version", leaving every edit on it unguarded. Edits the **same request** made are not a conflict: Livewire bundles calls issued in one tick into one request, so tabbing out of one cell straight into another on the same row sends both holding the version from their shared render — `RecordVersion` remembers the stamp each record carried when the request opened and accepts it however many times that request has written since, while a version matching neither the current stamp nor that baseline is still refused. The save (`updateTableCell`) **renders**, and the cell reconciles from a sync node rather than being reset by the morph (see gotchas). Server-side `canEdit(Model $record)` enforces per-record `disabled()`/permission — client `disabled()` is cosmetic only. A **relation cell** (`customer.name`) writes the related row, so its version is `Support\CellVersion`'s composite `{record}~{relation}={related}` and the commit locks and checks the related row too; treat the token as opaque and never build it by hand — send back the version a cell rendered or a commit returned.
+- `TextInputColumn::maxLength()`/`minLength()` and, on a `numeric()`/`integer()`/`decimal()` input, `min()`/`max()` are server rules too (the forms `Support\ConstraintRules`): an over-limit cell save, live check or fill is refused with the cell's validation message. A bound in `->rules()` wins; don't restate `max:` beside `maxLength()`. `step()` and `pattern()` stay browser-side.
 - `SelectColumn` is the shared combobox (`wire-core::partials.select-control` with `part: 'trigger'`), bound to the cell's `wireEditableCell` value — never entangled. Options live in ONE `<template data-select-panel>` per column per table (`RendersCellPanel`, drawn by the data region), cloned on first open; the cell is a skeleton filled per row (0 view renders per row). Use `->searchableOptions()` (NOT `->searchable()`, which is table search), `->multiple()` (cast the attribute to `array`; written on close), `->createOptionForm()` + `->createOptionUsing(fn (array $data) => key|Model)`, `->selectablePlaceholder()` (else null is refused), and `->native()` / `->nativeOnMobile()` / `->touchOnMobile()`. `validate()` refuses any value outside the options — do not rely on the list the browser shows.
 - **Column layout.** `Table::resizableColumns()` (header grip → `resizeTableColumn(name, px|null)`, state `columns.widths`, 48–1200px) and `Column::pinned()` / `Table::pinnableColumns()` (`toggleColumnPin(name)`, state `columns.pinned`): pinned columns are drawn first and sticky, offsets measured by `wire-table-columns.js`; both persist with `rememberColumns()` and saved views, read through `Support\ColumnLayout`.
 - **Paste and copy.** With `fillHandle()`, a tab-separated block pasted into an editable cell goes down/right over the fillable columns as one `fillTableCells()` call with one `{column, value, records}` entry per cell (same server rules as a fill); in a grid table Ctrl/⌘+C copies the selected rows (or the focused one) as TSV.
@@ -466,7 +497,14 @@ already gives you:
   `wirePartials` effect; the client morphs it into the `wire:partial="row-{key}"` anchor. A table
   without the flag emits no anchor and pays nothing.
   **What you trade:** a row re-rendered on its own keeps its position, so an edit that would move
-  the record under the current sort leaves it where it is until the next full render.
+  the record under the current sort leaves it where it is until the next full render. A write that
+  takes the record OFF the page (out of the filter, past the page's end under the sort) renders the
+  data region as without the flag; a refused value renders nothing; several saves in one request
+  each answer with their own row; a row some listener changed shows on the next full render.
+  **The server decides, not the cell:** every editable cell aims its write at the `data-region`
+  island, and `queueRowPartial()` declines that island (`IslandRenderSkip`) once the row is queued.
+  Do not strip the island off a cell's call to get the row-only answer — a cell without it falls
+  back to a whole-component render when the row cannot answer.
 A write answers with **everything it moved**, not just the row: the record's card where the table
   is `stackedOnMobile()` (the same record rendered again for the width that hides the table), and
   the totals where it has any (`wire:partial="summary"`, computed over the whole filtered set, so
@@ -495,6 +533,19 @@ A write answers with **everything it moved**, not just the row: the record's car
   spot: a change that never touches the parent row (a child-table rollup, a computed column) is
   invisible to it, and a table that renders one should say so with a `pollChangeDetection()`
   closure.
+- **`Table::performanceMode()` makes moving around a wide editable grid cheap to paint.** Opt-in,
+  for a page of 100–500 rows of inputs, where `Tab` to the next cell cost a repaint of the whole
+  table: about 1.2 s per step at 500 rows of twenty inputs, under 0.1 s with the mode. The time is
+  the browser re-recording the scroll region's one layer, not JavaScript. It changes CSS only:
+  each body row gets `will-change: opacity` (its own layer), and nothing inside the table
+  transitions. `opacity`, not `transform` — a transformed row is a containing block and changed
+  how the collapsed row rules paint under a pinned column. The `<table>` carries
+  `data-wire-performance-mode`; without the mode the markup is byte-identical to before.
+  **What you trade:** no animations inside the table (hover, focus ring, toggle knob, checkbox
+  tick switch instantly; what is teleported out — select lists, dropdowns, the row menu, modals —
+  still animates), one layer per row, and every row is a stacking context, so a custom cell view
+  must teleport an overlay that hangs over the next row. Combine with `rowPartials()`, which is
+  about what a *write* sends back. Project default: `wire-table.defaults.performance_mode`.
 - **A partial is morphed by Wire's applier, not by Livewire's morph — so client-side row markup
   has to be put back.** `partials.js` drives `Alpine.morph()` itself and reaches neither
   `morph.updating` nor `morph.updated`, so anything the browser added to a row that the server

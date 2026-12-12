@@ -19,9 +19,13 @@
 @elseif($actionCount > 1)
     {{-- Scaffolding is identical for every dropdown; emit it once per request
          instead of once per row-group (and per desktop/mobile layout). --}}
-    @once
+    {{-- A compiled shell ($itemsSlot set) leaves this to ActionGroup::render(),
+         under the same once-key, so it is not spliced into every row. --}}
+    @if(! isset($itemsSlot))
+    @once(\NyonCode\WireCore\Actions\ActionGroup::FLOATING_ASSETS_ONCE)
         @include('wire-core::partials.floating-assets')
     @endonce
+    @endif
 
     @php $lazyMenuItems = $group->isLazyMenu() ? $group->getDropdownItemSpecs($record, $click ?? null) : null; @endphp
     <div
@@ -158,7 +162,7 @@
                                 </div>
                             </template>
                         @else
-                            {{ $group->getDropdownItemsHtml($record, $click ?? null) }}
+                            {{ $itemsSlot ?? $group->getDropdownItemsHtml($record, $click ?? null) }}
                         @endif
                     </div>
                 </div>

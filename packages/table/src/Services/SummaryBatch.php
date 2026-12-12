@@ -21,6 +21,12 @@ use NyonCode\WireTable\Columns\SummaryType;
  *  2. rollup columns     — aggregates over the query wrapped as a derived
  *                          table, so withSum/withCount aliases are addressable
  *
+ * A query whose rows are its result set rather than its base table's — GROUP
+ * BY, HAVING, DISTINCT, UNION, LIMIT, OFFSET — sends every column down the
+ * second route: an aggregate added to that query would run once per group (or
+ * ignore the limit) instead of over the rows the table lists. See
+ * {@see SummaryCalculator::needsResultSet()}.
+ *
  * Summaries that cannot be expressed this way fall back to the existing
  * per-summary path in {@see SummaryCalculator::compute()}: closure
  * types, non-SQL-native types (median, stddev, …), summaries with a when()
@@ -43,7 +49,37 @@ final class SummaryBatch
      */
     public function compute(array $columns, Builder $query, array $scopes = ['query']): array
     {
+        return $this->run($columns, $query, $scopes, withCount: false)[0];
+    }
+
+    /**
+     * {@see compute()}, with the number of rows the query matches read in the
+     * same statement as the plain aggregates — `COUNT(*)` over the same FROM
+     * and WHERE. Only for a query whose COUNT(*) is the paginator's count: see
+     * {@see ResultSetStats::countsInOneStatement()}, which is the caller's to
+     * ask.
+     *
+     * @param  array<int, Column>  $columns
+     * @param  Builder<Model>  $query
+     * @return array{0: array<string, array<int, mixed>>, 1: int}
+     */
+    public function computeWithCount(array $columns, Builder $query): array
+    {
+        [$results, $count] = $this->run($columns, $query, ['query'], withCount: true);
+
+        return [$results, (int) $count];
+    }
+
+    /**
+     * @param  array<int, Column>  $columns
+     * @param  Builder<Model>  $query
+     * @param  array<int, string>  $scopes
+     * @return array{0: array<string, array<int, mixed>>, 1: int|null}
+     */
+    private function run(array $columns, Builder $query, array $scopes, bool $withCount): array
+    {
         $grammar = $query->getQuery()->getGrammar();
+        $overResultSet = $this->calculator->needsResultSet($query);
 
         // Each entry: ['column' => Column, 'index' => int, 'type' => SummaryType,
         //              'aliases' => array<int, string>]
@@ -57,7 +93,7 @@ final class SummaryBatch
                 continue;
             }
 
-            $isAggregate = $column->isAggregate();
+            $isAggregate = $column->isAggregate() || $overResultSet;
             $columnName = $column->getSummaryColumnName();
 
             // Relation-path columns can't be aggregated on the base table.
@@ -138,18 +174,25 @@ final class SummaryBatch
         }
 
         $results = [];
+        $count = null;
+
+        // The alias cannot collide: every aggregate alias is `wt_agg_<n>`.
+        if ($withCount) {
+            $plainSelects['wt_rows'] = 'COUNT(*)';
+        }
 
         if ($plainSelects !== []) {
             $row = $this->runPlain($query, $plainSelects);
             $this->collect($results, $plainTargets, $row);
+            $count = $withCount ? (int) (((array) $row)['wt_rows'] ?? 0) : null;
         }
 
         if ($rollupSelects !== []) {
             $row = $this->runRollup($query, $rollupSelects);
-            $this->collect($results, $rollupTargets, $row);
+            $this->collect($results, $rollupTargets, $row, $overResultSet);
         }
 
-        return $results;
+        return [$results, $count];
     }
 
     /**
@@ -202,8 +245,9 @@ final class SummaryBatch
      *
      * @param  array<string, array<int, mixed>>  $results
      * @param  array<int, array{column: Column, index: int, type: SummaryType, aliases: array<int, string>}>  $targets
+     * @param  bool  $overResultSet  The row was read off the query's result set.
      */
-    private function collect(array &$results, array $targets, ?object $row): void
+    private function collect(array &$results, array $targets, ?object $row, bool $overResultSet = false): void
     {
         foreach ($targets as $target) {
             /** @var Column $column */
@@ -220,7 +264,7 @@ final class SummaryBatch
                 $raw = $row?->{$target['aliases'][0]};
             }
 
-            $results[$column->getName()][$target['index']] = $column->normalizeBatchedSummaryValue($type, $raw);
+            $results[$column->getName()][$target['index']] = $column->normalizeBatchedSummaryValue($type, $raw, $overResultSet);
         }
     }
 }

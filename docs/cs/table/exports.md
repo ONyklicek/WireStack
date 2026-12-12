@@ -10,6 +10,9 @@ Wire Table umí exportovat aktuální dotaz tabulky jako CSV, Excel nebo PDF. Ex
 ## Základní tlačítka exportu
 
 Přidejte tlačítka nebo položky menu, které volají `exportTable()` z Livewire komponenty používající `WithTable`.
+Tabulka na ně odpoví, jen když export nabízí: deklaruje `ExportAction` (níže),
+nebo pro vlastní tlačítka řekne `->exportable()` —
+[Kdo smí exportovat](#kdo-smi-exportovat).
 
 ```blade
 <button type="button" wire:click="exportTable('csv')">
@@ -91,10 +94,43 @@ prohlížeče, ne tlačítko, které jste vykreslili. Když tabulka deklaruje
 `ExportAction`, je branou ona: formát musí být jedním z jejích `formats()` a akce
 musí být pro aktuálního uživatele viditelná, autorizovaná a ne zakázaná. Formát,
 který akce nenabízí, odpoví **403**; hodnota, která žádným formátem není
-(`exportTable('json')`), odpoví **400**. Tabulka bez `ExportAction` nechává
-rozhodnutí na hostiteli, který tlačítka zapojuje, jako dřív — dejte
-`authorize()` na `ExportAction`, ne na tlačítko v Blade, jinak endpoint odpoví
-komukoli, kdo ho zavolá.
+(`exportTable('json')`), odpoví **400**.
+
+**Tabulka bez `ExportAction` export odmítne (403)**, pokud neřekne jinak přes
+`Table::exportable()`. Dřív odpověděla na `$wire.exportTable('csv')` z konzole
+prohlížeče každá tabulka, ať export ukazovala, nebo ne. Tabulka s vlastními
+tlačítky se přihlásí, povolené jsou pak všechny formáty — podmínku proto dejte
+sem, ne na tlačítko v Blade, které prohlížeč může obejít:
+
+```php
+$table->exportable(fn () => auth()->user()->can('export', Order::class));
+```
+
+Export spuštěný z vlastní akce prochází stejnou branou; místo toho deklarujte
+`ExportAction` s oprávněním (`ExportAction::makeExport()->permission('orders.export')`).
+
+### Co se vrátí a kolik
+
+Přímé volání nic nevykreslí: odpovědí je soubor, nikdy znovu tabulka.
+
+**Soubor se streamuje z vlastní routy.** Livewire metoda umí prohlížeči předat
+soubor jen uvnitř své JSON odpovědi, zakódovaný v base64 — 35–52 MB za jeden
+export velké tabulky, dekódovaných na hlavním vlákně. Když je skupina rout
+`exports` umístěná, `exportTable()` odpoví přesměrováním na jednorázový odkaz
+(náhodný token, platný pět minut, pro uživatele, který o export požádal) a soubor
+se odtud streamuje, zapisovaný tak, jak se čte; tabulka se postaví znovu ze své
+třídy, stavu, ve kterém byl export vyžádán, a vlastností z `mount()`, a znovu se
+zeptá, zda tento uživatel smí exportovat. Skupina se umístí sama, dokud je
+zapnuté `wire-table.export.route.automatic` (prefix `wire-exports`, middleware
+`web`); umístěte ji sami přes `Route::wire('exports')`, nebo ji vypněte a soubor
+pojede v odpovědi jako dřív.
+
+**Jedno stažení zapíše nejvýš `wire-table.export.max_rows` řádků** (10 000;
+`null` limit zruší). Větší export se zařadí do fronty — soubor skončí na disku a
+notifikace řekne kde, viz [Export na frontě](#export-na-fronte) — a uživatel se
+to dozví; z hostitele, kterého worker nedokáže postavit znovu (jeho `mount()`
+bere parametry), se odmítne s počtem a limitem. 100 000 řádků trvalo v požadavku
+60 s a za časovým limitem PHP se soubor po odpovědi `200` usekl uprostřed řádku.
 
 ## Exportované sloupce
 
@@ -328,6 +364,13 @@ to, co vrátí dotaz anonymního návštěvníka. Job veze klíč a guard uživa
 přihlásí ho na dobu běhu bez session a odhlásí ho, ať skončí jakkoli, takže další
 job na workeru už neběží jako on. Když účet mezitím zmizel, export se odmítne
 výjimkou `ExportException`, místo aby běžel jako nikdo.
+
+Než worker zapíše první řádek, znovu se zeptá, zda uživatel smí exportovat v tomto
+formátu, a pokud ne, odmítne to s oznámením. Job se zkouší jednou, s limitem
+`wire-core.actions.queue.timeout`, ve frontě je šifrovaný (stav, který veze,
+obsahuje, co uživatel hledal) a `failed()` uživateli řekne, že selhal. Jeho
+oznámení se uloží pro zvonek, když by je nastavený driver předal stránce, kterou
+nikdo nevykresluje.
 
 `queueTableExport()` se kontroluje v requestu, kde se to uživatel ještě dozví:
 

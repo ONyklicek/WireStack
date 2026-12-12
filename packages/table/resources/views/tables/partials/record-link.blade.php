@@ -19,4 +19,4 @@
     whitespace between two tags is a DOM text node the morph walks — here it would
     also put a space inside the link text.
 --}}
-<a href="{!! $url !!}" data-record-link{!! $navigate ? ' wire:navigate' : '' !!} class="hover:text-primary-600 dark:hover:text-primary-400">{!! $content !!}</a>
+<a href="{!! $url !!}" data-record-link{!! $navigate ? (($lean ?? false) ? ' x-navigate' : ' wire:navigate') : '' !!} class="hover:text-primary-600 dark:hover:text-primary-400">{!! $content !!}</a>

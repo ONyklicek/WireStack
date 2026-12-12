@@ -7,6 +7,7 @@ namespace NyonCode\WireTable\Concerns;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
 use NyonCode\WireCore\Foundation\Concerns\CanBeDisabled;
+use NyonCode\WireTable\Columns\Column;
 use NyonCode\WireTable\Table;
 
 /**
@@ -25,6 +26,11 @@ use NyonCode\WireTable\Table;
  * declared after the other, and a column whose `disabled()` overwrote the
  * table's rule would silently reopen a record the table has locked. Both are
  * consulted, and either one disables the cell.
+ *
+ * The column's `authorizeInline()` ability, asked with the record, disables the
+ * cell as well: an editor the write would refuse is drawn read-only.
+ *
+ * @phpstan-require-extends Column
  */
 trait InteractsWithRecordDisabledState
 {
@@ -63,6 +69,10 @@ trait InteractsWithRecordDisabledState
     public function isDisabled(Model $record): bool
     {
         if ($this->inheritedDisabledCallback !== null && ($this->inheritedDisabledCallback)($record)) {
+            return true;
+        }
+
+        if (! $this->canInlineEdit($record)) {
             return true;
         }
 

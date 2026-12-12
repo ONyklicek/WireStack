@@ -136,6 +136,9 @@ return [
     'import_result' => 'Imported :imported row(s), :failed failed.',
 
     'bulk_too_many' => 'Selection of :count records is over the :max limit for one action. Narrow the filter or raise bulkMaxRecords().',
+    'bulk_records_skipped' => '{1} :count selected record was left out: you may not do this to it.|[2,*] :count selected records were left out: you may not do this to them.',
+    'bulk_no_records_allowed' => 'None of the selected records can be changed this way.',
+    'bulk_queue_too_many' => ':count records are selected; a queued action carries at most :max. Narrow the selection, or run it in parts.',
 
     // Selection
     'select_all' => 'Select all',
@@ -218,6 +221,10 @@ return [
     // Queued exports ({@see Export\Jobs\RunExportJob}).
     'export_queued' => 'The export is being prepared in the background.',
     'export_ready' => 'Your export is ready: :file',
+    'export_failed' => 'The export failed; the error has been reported.',
+    'export_refused' => 'The export was not written: you may no longer export this table.',
+    'export_too_large' => ':count rows are more than one download writes (:max). Narrow the filter to export them.',
+    'export_queued_large' => ':count rows are more than one download writes (:max), so the export is being prepared in the background. You will be told when it is ready.',
     'unsaved_edits' => 'Some changes have not been saved yet. Leave anyway?',
 
     // BulkEditAction

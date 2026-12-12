@@ -13,6 +13,7 @@ use NyonCode\WireCore\Foundation\Contracts\HydratesState;
 use NyonCode\WireCore\Foundation\Schema\Step;
 use NyonCode\WireCore\Foundation\Schema\Wizard;
 use NyonCode\WireCore\Foundation\Support\EnumResolver;
+use NyonCode\WireCore\Foundation\Support\ReadPass;
 use NyonCode\WireForms\Components\Field;
 use NyonCode\WireForms\Components\Repeater;
 use NyonCode\WireForms\Contracts\LoadsStateFromRecord;
@@ -61,12 +62,15 @@ final class FormRuntime
         // Shown layouts only: a field inside a hidden section or tab is as
         // unseen as a hidden field, so its rules must not block the submit and
         // its value must not reach the validated data the save writes.
-        return $this->runValidation(new FormValidationResolver(
+        //
+        // One read pass: validating writes no state, so what a field works out
+        // while its rules are gathered still holds while they are checked.
+        return ReadPass::run(fn (): array => $this->runValidation(new FormValidationResolver(
             $this->flattenComponents($this->config->schema, shownOnly: true),
             $this->config->statePath,
             $this->config->validationMessages,
             $this->collectRepeaters($this->config->schema, shownOnly: true),
-        ));
+        )));
     }
 
     /**
@@ -86,12 +90,12 @@ final class FormRuntime
             return [];
         }
 
-        return $this->runValidation(new FormValidationResolver(
+        return ReadPass::run(fn (): array => $this->runValidation(new FormValidationResolver(
             $this->flattenComponents($step->getSchema(), shownOnly: true),
             $this->config->statePath,
             $this->config->validationMessages,
             $this->collectRepeaters($step->getSchema(), shownOnly: true),
-        ));
+        )));
     }
 
     /**
@@ -254,7 +258,75 @@ final class FormRuntime
 
         $data = $this->captureOptimisticLockBaseline($data);
 
+        $model = $this->config->model;
+
+        if ($model instanceof Model && $model->exists) {
+            $baseline = $this->relationshipBaseline($model, $data);
+
+            if ($baseline !== null) {
+                $data[RelationshipBaseline::STATE_KEY] = $baseline;
+            }
+        }
+
         $this->stateManager->fill($data);
+    }
+
+    /**
+     * Take the lock column's baseline again from the database, after a save
+     * that moved it — so the next save of the same form compares with what this
+     * one wrote, not with what the form was opened with. Only where a baseline
+     * was captured: a form that had none stays unlocked, as documented.
+     */
+    public function refreshOptimisticLockBaseline(Model $record): void
+    {
+        $column = $this->config->optimisticLockColumn;
+
+        if ($column === null || ! array_key_exists($column, $this->stateManager->getState())) {
+            return;
+        }
+
+        // The raw column, as fill() took it ({@see captureOptimisticLockBaseline()})
+        // and as the save's check reads it — not the model's cast value.
+        $this->stateManager->set(
+            $column,
+            $record->newQueryWithoutScopes()->whereKey($record->getKey())->toBase()->value($column),
+        );
+    }
+
+    /**
+     * Take the relationship baseline again from the state the form holds now —
+     * after a save, which wrote exactly that.
+     */
+    public function captureRelationshipBaseline(Model $record): void
+    {
+        $baseline = $this->relationshipBaseline($record, $this->stateManager->getState());
+
+        if ($baseline !== null) {
+            $this->stateManager->set(RelationshipBaseline::STATE_KEY, $baseline);
+        }
+    }
+
+    /**
+     * The rows each relationship repeater holds in `$state`, or null for a form
+     * without one — it then carries no baseline at all.
+     *
+     * @param  array<string, mixed>  $state
+     * @return array<string, array<int|string, string|null>>|null
+     */
+    private function relationshipBaseline(Model $record, array $state): ?array
+    {
+        $repeaters = (new RelationshipSaveHandler)->relationshipRepeaters($this->config->schema);
+
+        if ($repeaters === []) {
+            return null;
+        }
+
+        return app(RelationshipBaseline::class)->capture(
+            $record,
+            $repeaters,
+            $state,
+            withVersions: $this->config->optimisticLockColumn !== null,
+        );
     }
 
     /**
@@ -507,7 +579,10 @@ final class FormRuntime
             $data[$name] = $component->applyStateFormatter($value, $record);
         }
 
-        return $data;
+        // Fields inside repeater rows and builder blocks: the flat pass above
+        // treats a repeater as a leaf, so their own hydration needs the walk the
+        // save path already takes.
+        return (new StateDehydrator)->hydrateNested($data, $this->config->schema, $record);
     }
 
     /**

@@ -68,11 +68,12 @@ final class RenderHook
      * all. See {@see PluginManager::runRenderHook()} for why a bare string is
      * escaped rather than trusted.
      *
-     * `for:` narrows a callback to one resource, exactly as it does for a
-     * lifecycle hook.
+     * `for:` narrows a callback to one resource, and `owner:` names whose it
+     * is, exactly as they do for a lifecycle hook — and the returned
+     * {@see HookRegistration} takes it off the page again.
      */
-    public static function add(string $name, Closure $render, int $priority = 0, ?string $for = null): void
+    public static function add(string $name, Closure $render, int $priority = 0, ?string $for = null, ?string $owner = null): HookRegistration
     {
-        app(PluginManager::class)->hook($name, $render, $priority, $for);
+        return app(PluginManager::class)->hook($name, $render, $priority, $for, $owner);
     }
 }

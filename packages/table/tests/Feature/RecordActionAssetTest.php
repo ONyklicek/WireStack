@@ -45,8 +45,8 @@ test('the shipped record-actions bundle carries the SPA-proof registration', fun
     //   g=()=>{y||!window.Alpine||(y=!0, …)}
     // Fails if the dist drifts from source (needs `npm run build:table-assets`).
     expect(file_get_contents($bundle))
-        ->toMatch('/window\.Alpine\?\w+\(\):document\.addEventListener\("alpine:init",\w+\)/')
-        ->toMatch('/\w+\|\|!window\.Alpine\|\|\(\w+=!0,/');
+        ->toMatch('/window\.Alpine\?[\w$]+\(\):document\.addEventListener\("alpine:init",[\w$]+\)/')
+        ->toMatch('/[\w$]+\|\|!window\.Alpine\|\|\([\w$]+=!0,/');
 });
 
 test('the shipped bundle carries the delegated pointer and context-menu layer', function () {

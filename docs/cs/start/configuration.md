@@ -40,6 +40,9 @@ si konfiguraci nastavují ručně.
 |----------|---------|---------|
 | `WIRE_NAVIGATE` | `true` | Odkazy mezi stránkami aplikace jdou přes `wire:navigate` |
 | `WIRE_NOTIFICATIONS_DRIVER` | `session` | Core notifikace |
+| `WIRE_ACTIONS_QUEUE_TIMEOUT` | `900` | Kolik sekund smí akce ve frontě běžet na workeru |
+| `WIRE_ACTIONS_QUEUE_CHUNK` | `500` | Kolik klíčů čte hromadná akce ve frontě jedním dotazem |
+| `WIRE_ACTIONS_QUEUE_MAX_KEYS` | `10000` | Nejvíc klíčů, které hromadná akce ve frontě unese |
 | `WIRE_AUDIT_ENABLED` | `true` | Core audit log |
 | `WIRE_AUDIT_USER_MODEL` | `App\Models\User` | Core audit log |
 | `WIRE_FORMS_UPLOAD_DISK` | `public` | Forms upload souborů |
@@ -52,6 +55,8 @@ si konfiguraci nastavují ručně.
 | `WIRE_TOURS_DRIVER` | `session` | Kde se přihlášenému uživateli ukládá postup a dokončení průvodců |
 | `WIRE_TOURS_GUEST_DRIVER` | `session` | Totéž pro hosta |
 | `WIRE_TOURS_POSTPONE` | `3` | Kolikrát smí být welcome blok průvodce odbyt „Odložit“, než se ptát přestane |
+| `WIRE_HOOKS_STRICT` | `null` (řídí se `APP_DEBUG`) | Typovaný hook listener se špatnou návratovou hodnotou vyhodí výjimku (`true`) nebo se zaloguje (`false`) |
+| `WIRE_HOOKS_SLOW_LISTENER_MS` | `null` (vypnuto) | Zaloguje varování pro každý hook listener pomalejší než tolik milisekund |
 | `WIRE_AUTH_CODE_LOGIN` | `false` | Přihlášení kódem z e-mailu, bez hesla |
 | `WIRE_AUTH_CODE_SECOND_FACTOR` | `false` | Kód e-mailem po správném heslu |
 | `WIRE_AUTH_CODE_VERIFY_EMAIL` | `false` | Potvrzení adresy kódem |
@@ -248,6 +253,25 @@ Sady se používají společně s deterministickým, kolizím-odolným vyhodnoce
 Kompletní API, model `prefix:name`, vlastní sady a přístupnost viz
 [Core → Foundation → Ikony](../core/foundation/icons.md#ikony).
 
+### Akce ve frontě
+
+`actions.queue` určuje, jak běží akce poslaná na worker přes `->queue()`.
+Zkouší se jednou — hromadnou akci, která umřela v půlce, není bezpečné spustit
+znovu — a zastaví se po `timeout` sekundách, které musí zůstat pod
+`retry_after` spojení fronty. Hromadná akce čte své záznamy po `chunk` klíčích a unese nejvýš `max_keys`
+klíčů — větší výběr se odmítne s počtem a limitem.
+Viz [Běh na frontě](../core/actions/lifecycle.md#beh-na-fronte).
+
+```php
+'actions' => [
+    'queue' => [
+        'timeout' => (int) env('WIRE_ACTIONS_QUEUE_TIMEOUT', 900),
+        'chunk' => (int) env('WIRE_ACTIONS_QUEUE_CHUNK', 500),
+        'max_keys' => (int) env('WIRE_ACTIONS_QUEUE_MAX_KEYS', 10000),
+    ],
+],
+```
+
 ### Pluginy
 
 Zaregistrujte aplikační nebo balíčkové pluginy v poli `plugins`:
@@ -269,6 +293,18 @@ Pluginy implementující `HasConfiguration` mohou také číst sloučené volby 
             'format' => 'xlsx',
         ],
     ],
+],
+```
+
+`hooks.strict` rozhoduje, co udělá typovaný hook listener, který vrátí něco jiného než svůj payload nebo `null`: `true` vyhodí `HookContractException` se jménem listeneru, `false` zaloguje varování a výchozí `null` se řídí `app.debug`. Viz [Hooky](../core/plugins/hooks.md#kdyz-callback-vrati-neco-jineho).
+
+`hooks.isolate` vyjmenuje hooky, jejichž listenery se izolují: ten, který vyhodí výjimku, se nahlásí a přeskočí, místo aby shodil stránku — kromě doby, kdy je zapnutý `hooks.strict`. Každý nevyjmenovaný hook propaguje. `hooks.slow_listener_ms` zaloguje každý listener pomalejší než tolik milisekund; `null` neměří nic. Viz [Když listener vyhodí výjimku](../core/plugins/hooks.md#kdyz-listener-vyhodi-vyjimku).
+
+```php
+'hooks' => [
+    'strict' => env('WIRE_HOOKS_STRICT'),
+    'isolate' => [],                                                // např. ['admin.topbar.end']
+    'slow_listener_ms' => env('WIRE_HOOKS_SLOW_LISTENER_MS'),
 ],
 ```
 
@@ -465,6 +501,7 @@ Jde o nejdůležitější klíče:
     'sortable' => true,
     'hoverable' => true,
     'striped' => false,
+    'performance_mode' => false,
     'gestures' => null,              // [tl! focus:start]
     'visible_layout_only' => true,
     'inactive_rows' => null,         // [tl! focus:end]
@@ -499,6 +536,12 @@ výběr rozsahu i výběr tažením zůstávají vypnuté, dokud je výslovně n
 šířce obrazovky; pokud cookie chybí, vykreslí obě rozvržení. Nastavte `false`,
 pokud potřebuje klientský kód pracovat i se skrytým rozvržením. Viz
 [Pokročilé funkce](../table/advanced.md).
+
+`performance_mode` je ve výchozím stavu `false`. Nastavte `true`, aby se každá
+tabulka vykreslovala ve výkonovém režimu: žádné přechody uvnitř tabulky a každý
+řádek těla ve vlastní vrstvě, takže přesun fokusu na široké editovatelné mřížce
+překreslí řádek místo celé tabulky. Volání `performanceMode()` na konkrétní
+tabulce má přednost. Viz [Pokročilé funkce](../table/advanced.md#vykonovy-rezim).
 
 `inactive_rows` určuje vzhled a oprávnění řádků označených metodou
 `rowInactive()` v celém projektu. Hodnota `null` zachová vestavěné výchozí
@@ -556,7 +599,8 @@ Viz [Instalace Sortable](../sortable/installation.md).
 ## Routy a panely
 
 Routy každého balíčku jsou skupina — `panel` (stránky resource), `zones`,
-`tenant-entry` a to, co přinesou nainstalované moduly (`tenants`, `auth-codes`) —
+`tenant-entry`, `exports` (streamované stažení exportu tabulky) a to, co
+přinesou nainstalované moduly (`tenants`, `auth-codes`, `media`) —
 a žádný provider žádnou neregistruje. Každou umisťuje aplikace:
 voláním `Route::wire('panel')` v `routes/web.php` uvnitř vlastní skupiny, nebo
 záznamem ve `wire-core.routes`, který zaregistruje jediný route soubor frameworku.

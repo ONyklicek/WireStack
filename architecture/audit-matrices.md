@@ -57,7 +57,7 @@ Axes: `statePath`, `live`, `livewire` binding, `disabled`, visibility, validatio
 | `FormRuntime::prepare` → `LayoutComponent::prepareChildren` | yes | statePath, live, livewire, disabled | `disabled` added 2026-06-30; layout binds livewire to **itself** too (2026-07-01) |
 | `FormRuntime::flattenComponents` (→ `getFlatComponents`) | yes; **`Repeater` = leaf by design** | validation, save | lookup no longer relies on flattening alone — `findComponentByStatePath()` (2026-07-02) adds per-item resolution over the leaf rule |
 | `Repeater::getItemSchema` | yes (2026-07-02: `LayoutComponent::__clone` deep-clones schema; layout clones re-prepared via `prepareChildren($itemPath)`) | statePath (+ inherited live/livewire/disabled on clones) | was the shallow-clone / stale-`resolvedStatePath` bug |
-| `Repeater::collectItemValidationRules` | yes (2026-06-30) | validation | |
+| `Validation\NestedValidationRules` (was `Repeater::collectItemValidationRules`) | yes (2026-06-30) | validation | |
 | `SaveHandler::collectRelationshipRepeaterNames` | yes | save | |
 | `RelationshipSaveHandler::findRepeaters` | yes | save | |
 | `Wizard::getSteps` / `Tabs::getTabs` | one level (filters own children) | visibility | re-indexes so hidden steps/tabs keep indicator aligned |
