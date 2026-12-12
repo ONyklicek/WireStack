@@ -82,6 +82,16 @@ Every value a save reads came back from the browser, so the server decides what 
       TextInput::make('total')->disabled()->dehydrated(),
 
 - A hidden or disabled relationship `Repeater` leaves its child rows untouched (an empty array no longer deletes them).
+- A relationship `Repeater` filled from its record (`->model($record)` **before** `->fill()`) removes only the rows it
+  was filled with — rows another user added since are kept — and a submitted row key the relation no longer has throws
+  `StaleModelException` (`$e->relation`) instead of re-creating the row. With `optimisticLock()` a row edited elsewhere
+  since is refused too. Fill the item keys (`id`) from the relation; never invent keys for new rows.
+- **The declared fields are the allow-list, not `$fillable`.** A form save and the `ManagePage` modals write every
+  declared, writable field whatever `$fillable` / `$guarded` say, and never a key the browser added; what
+  `mutateDataBeforeSave()` / `form.saving` add is written as given. `BulkEditAction` writes only what
+  `StateDehydrator::writesBrowserValue()` allows and additionally skips (and counts) a record that guards a change.
+  To add a visibility condition to a component you were handed, use `andVisible()` — `visible()` replaces the
+  author's.
 - Writing form data yourself (an action modal, `Model::create($data)`) goes through
   `$form->writableData($data)` — declared, writable keys only — and **`writableData($data, creating: true)` for a new
   record**, so a locked field gets its default instead of being left out (and saved as `null`).
@@ -89,7 +99,11 @@ Every value a save reads came back from the browser, so the server decides what 
   transaction** on the record's connection; a throw anywhere rolls the record back and deletes the files the save
   stored. Do slow side effects (mail, HTTP) after `save()` returns or in a queued job, not in `afterSave()`.
   `optimisticLock()` re-reads the row under `lockForUpdate()` inside that transaction — no `DB::transaction()` wrapper
-  is needed around `save()`.
+  is needed around `save()`. A successful save becomes the next baseline (an edit page can save twice), and in a
+  `WithForms` component a conflict lands as a validation error on the form's state path (`assertHasErrors(['data'])`)
+  instead of an exception. The lock is opt-in everywhere, panel `EditPage` included — turn it on in the resource's
+  `form()` for records people edit concurrently; use `HasLockVersion` + `optimisticLock('lock_version')` where two
+  saves can land in the same second.
 - **Choice fields hold to what they offer.** A `Select`/`Radio`/`CheckboxList` accepts only an offered value, on every
   item for a multiple select or checkbox list (`tags.*`): literal or enum options become `in:`, closure options are
   evaluated again on submit. A remote-search or create-option `Select` accepts a value its `getOptionLabelUsing()` /
@@ -113,7 +127,13 @@ Every value a save reads came back from the browser, so the server decides what 
   hidden/disabled/unauthorized action (a disabled `Button` runs nothing); remote search and option modals need a
   shown, editable select; repeater add/clone/remove/move obey `addable()`/`maxItems()`/`deletable()`/
   `reorderable()`/`cloneable()` and a Builder adds only declared block types.
-- A nested `Repeater` validates at its own depth (`contacts.*.phones.*.number`) and dehydrates its rows, uploads included.
+- A `Repeater` validates **each row in its own context**: child rules are built on the row's copy of the field and
+  mounted at the row's path (`items.0.product`), so `options(fn ($get) …)`, `required(fn ($get) …)` and
+  `visible(fn ($get) …)` see that row's siblings. A child hidden in a row has no rules and is **not written**; in a
+  relationship row a disabled/read-only child is not written either (new row: its `default()`). Row keys must be
+  ints or `[A-Za-z0-9_-]+` — anything else is refused on the repeater path. Only a form without a Livewire
+  component, and a `Builder`, use the template's wildcard rules (`items.*.product`).
+- A nested `Repeater` validates at its own depth (`contacts.0.phones.1.number`) and dehydrates its rows, uploads included.
 
 ### Browser-testing hooks
 
