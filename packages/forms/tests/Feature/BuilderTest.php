@@ -126,12 +126,20 @@ it('mounts block rules under the item data envelope', function () {
         Block::make('paragraph')->schema([Textarea::make('body')]),
     ]);
 
-    expect($builder->getItemValidationRules())->toBe([
-        'data.text' => ['required'],
+    // The type is validated too: an item saved without it would name no block.
+    expect(array_map(strval(...), $builder->getItemValidationRules()['type']))
+        ->toBe(['required', 'string', 'in:"heading","paragraph"']);
+
+    $heading = $builder->getItemValidationRulesFor(['type' => 'heading', 'data' => []]);
+    $paragraph = $builder->getItemValidationRulesFor(['type' => 'paragraph', 'data' => []]);
+
+    unset($heading['type'], $paragraph['type']);
+
+    // Each item gets the rules of its own block only.
+    expect($heading)->toBe(['data.text' => ['required']])
         // A field with no rules still needs an entry, or its value is dropped
         // from the validated data before it is saved.
-        'data.body' => ['nullable'],
-    ]);
+        ->and($paragraph)->toBe(['data.body' => ['nullable']]);
 });
 
 it('reports its own path plus a wildcard so item errors map back to it', function () {

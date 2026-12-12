@@ -90,7 +90,16 @@
         </ul>
     @endif
 
-    @unless ($field->isDisabled())
+    @if ($field->isMissingTenant())
+        {{-- Nothing to choose from and nowhere to store a new file: the page is
+             in no tenant and the library belongs to one. Said here rather than
+             in a picker that opens empty. --}}
+        <div data-testid="media-field-no-tenant" @wireEl('media-field-no-tenant')>
+            <x-wire::callout color="warning" icon="outline:building-office-2" :heading="__('wire-module-media::messages.no_tenant_heading')">
+                {{ __('wire-module-media::messages.no_tenant') }}
+            </x-wire::callout>
+        </div>
+    @elseif (! $field->isDisabled())
         <button
             type="button"
             x-on:click="open()"
@@ -102,7 +111,7 @@
                 ? __('wire-module-media::messages.replace')
                 : __('wire-module-media::messages.choose') }}
         </button>
-    @endunless
+    @endif
 </div>
 
 @include('wire-forms::partials.field-wrapper-end')

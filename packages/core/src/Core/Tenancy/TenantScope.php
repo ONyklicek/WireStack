@@ -45,7 +45,7 @@ final class TenantScope implements Scope
         // the first on a worker, and wrong for the test that caught it.
         $tenancy = app(Tenancy::class);
 
-        if (! $tenancy->enabled()) {
+        if (! $tenancy->scopes($model)) {
             return;
         }
 

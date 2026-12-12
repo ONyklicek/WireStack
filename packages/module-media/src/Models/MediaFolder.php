@@ -8,7 +8,10 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use NyonCode\WireCore\Core\Tenancy\Concerns\BelongsToTenant;
+use NyonCode\WireCore\Core\Tenancy\Contracts\TogglesTenantScope;
 use NyonCode\WireModuleMedia\Exceptions\MediaException;
+use NyonCode\WireModuleMedia\Support\MediaTenancy;
 
 /**
  * One folder in the library.
@@ -30,9 +33,17 @@ use NyonCode\WireModuleMedia\Exceptions\MediaException;
  * @property string $name
  * @property string $path
  */
-class MediaFolder extends Model
+class MediaFolder extends Model implements TogglesTenantScope
 {
+    use BelongsToTenant;
+
     protected $guarded = [];
+
+    /** Folders follow the files: one switch, {@see MediaTenancy}, answers for both. */
+    public function isTenantScoped(): bool
+    {
+        return app(MediaTenancy::class)->scoped();
+    }
 
     public function getTable(): string
     {

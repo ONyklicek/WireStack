@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use NyonCode\WireCore\Core\Tenancy\Concerns\BelongsToTenant;
 use NyonCode\WireCore\Core\Tenancy\Contracts\TenantResolver;
+use NyonCode\WireCore\Core\Tenancy\Contracts\TogglesTenantScope;
 use NyonCode\WireCore\Core\Tenancy\CurrentTenantResolver;
 use NyonCode\WireCore\Core\Tenancy\NullTenantResolver;
 use NyonCode\WireCore\Core\Tenancy\Tenancy;
@@ -32,6 +33,17 @@ class TnInvoice extends Model
     protected $guarded = [];
 
     public $timestamps = false;
+}
+
+/** A tenant-owned model that answers for itself whether it is scoped right now. */
+class TnToggledInvoice extends TnInvoice implements TogglesTenantScope
+{
+    public static bool $scoped = true;
+
+    public function isTenantScoped(): bool
+    {
+        return self::$scoped;
+    }
 }
 
 /** Whatever the test says the current tenant is. */
@@ -196,6 +208,38 @@ it('does nothing at all when tenancy is off', function () {
 
     expect(TnInvoice::query()->count())->toBe(4)
         ->and(TnInvoice::create(['number' => 'NEW'])->tenant_id)->toBeNull();
+});
+
+it('lets a model switch its own scope off — reads and attribution together', function () {
+    // A package's model: the package cannot know whether the application has
+    // migrated the column, or wants one table shared by every tenant.
+    TnToggledInvoice::$scoped = false;
+
+    try {
+        expect(TnToggledInvoice::query()->count())->toBe(4)
+            ->and(TnToggledInvoice::create(['number' => 'SHARED'])->tenant_id)->toBeNull()
+            ->and(app(Tenancy::class)->scopes(new TnToggledInvoice))->toBeFalse();
+    } finally {
+        TnToggledInvoice::$scoped = true;
+    }
+
+    expect(TnToggledInvoice::query()->count())->toBe(2)
+        ->and(TnToggledInvoice::create(['number' => 'OWNED'])->tenant_id)->toBe('acme')
+        ->and(app(Tenancy::class)->scopes(new TnToggledInvoice))->toBeTrue();
+});
+
+it('never asks the model when tenancy is off', function () {
+    config()->set('wire-core.tenancy.enabled', false);
+
+    $model = new class extends Model implements TogglesTenantScope
+    {
+        public function isTenantScoped(): bool
+        {
+            throw new LogicException('asked');
+        }
+    };
+
+    expect(app(Tenancy::class)->scopes($model))->toBeFalse();
 });
 
 it('can be stepped past deliberately, and that reads as deliberate', function () {

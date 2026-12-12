@@ -6,6 +6,7 @@ namespace NyonCode\WireModuleMedia\Console;
 
 use Illuminate\Console\Command;
 use NyonCode\WireModuleMedia\Actions\MakeThumbnail;
+use NyonCode\WireModuleMedia\Console\Concerns\RunsInEachTenant;
 use NyonCode\WireModuleMedia\Models\Media;
 
 /**
@@ -23,9 +24,12 @@ use NyonCode\WireModuleMedia\Models\Media;
  */
 class MakeThumbnailsCommand extends Command
 {
+    use RunsInEachTenant;
+
     protected $signature = 'wire-module-media:thumbnails
         {--force : Remake thumbnails that already exist}
-        {--size= : Fill in one named size only, leaving the others alone}';
+        {--size= : Fill in one named size only, leaving the others alone}
+        {--tenant=* : Under tenancy, only these tenants (key or route key); every one by default}';
 
     protected $description = 'Make the missing thumbnails for files already in the library';
 
@@ -41,6 +45,11 @@ class MakeThumbnailsCommand extends Command
             return self::FAILURE;
         }
 
+        return $this->inEachTenant(fn (): int => $this->makeAll($make, $force, $size));
+    }
+
+    private function makeAll(MakeThumbnail $make, bool $force, ?string $size): int
+    {
         // A named size is asked of every row, because the rows that need it are
         // exactly the ones that already have a thumbnail — they were made before
         // the size existed.

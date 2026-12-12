@@ -7,6 +7,7 @@ namespace NyonCode\WireForms\Validation;
 use Closure;
 use NyonCode\WireCore\Core\Support\Trans;
 use NyonCode\WireCore\Foundation\Components\LayoutComponent;
+use NyonCode\WireForms\Components\Builder;
 use NyonCode\WireForms\Components\Repeater;
 use NyonCode\WireForms\Contracts\HasValidation;
 use NyonCode\WireForms\Contracts\ProvidesItemValidationRules;
@@ -65,7 +66,7 @@ final class RepeaterRowRules
             $rowKey = $keyName !== null && is_array($row) ? RelationshipBaseline::rowKey($row[$keyName] ?? null) : null;
 
             if (! self::isRowKey($key) || $rowKey === false) {
-                return [$repeater->getStatePath() => [self::refuse(...)]];
+                return [$repeater->getStatePath() => self::refusal()];
             }
 
             $rules = array_merge($rules, $this->collect($repeater->getRowSchema($key), $shown));
@@ -87,11 +88,88 @@ final class RepeaterRowRules
 
         foreach (array_keys(is_array($items) ? $items : []) as $key) {
             if (! self::isRowKey($key)) {
-                return [$repeater->getStatePath() => [self::refuse(...)]];
+                return [$repeater->getStatePath() => self::refusal()];
             }
         }
 
         return $repeater->getTemplateValidationRules($shown);
+    }
+
+    /**
+     * The same key check for the containers inside one builder item's block,
+     * which the builder's per-item rule validates rather than this class: the
+     * path, relative to `$data`, of the first repeater or builder whose rows
+     * arrive under a key no repeater makes, or null when every key is one.
+     *
+     * Descends through layouts and through a nested repeater's rows. A nested
+     * builder's own keys are checked here; what lies inside its items is
+     * checked by its own per-item rule, against the block each item names.
+     *
+     * @param  array<int, mixed>  $components
+     */
+    public static function refusedContainer(array $components, mixed $data): ?string
+    {
+        foreach ($components as $component) {
+            if ($component instanceof Repeater) {
+                $name = $component->getName();
+                $rows = is_array($data) ? ($data[$name] ?? null) : null;
+
+                if (! is_array($rows)) {
+                    continue;
+                }
+
+                foreach (array_keys($rows) as $key) {
+                    if (! self::isRowKey($key) || self::isEscapedKey($key)) {
+                        return $name;
+                    }
+                }
+
+                if ($component instanceof Builder) {
+                    continue;
+                }
+
+                foreach ($rows as $key => $row) {
+                    $inner = self::refusedContainer($component->getSchema(), $row);
+
+                    if ($inner !== null) {
+                        return "{$name}.{$key}.{$inner}";
+                    }
+                }
+
+                continue;
+            }
+
+            if ($component instanceof LayoutComponent) {
+                $inner = self::refusedContainer($component->getSchema(), $data);
+
+                if ($inner !== null) {
+                    return $inner;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The validator hands a per-item rule its data with every `.` and `*` in a
+     * key replaced by a placeholder (`__dot__<hash>`, `__asterisk__<hash>`),
+     * which reads as a plain segment. Such a key was not one when it arrived.
+     */
+    private static function isEscapedKey(int|string $key): bool
+    {
+        return is_string($key) && (str_contains($key, '__dot__') || str_contains($key, '__asterisk__'));
+    }
+
+    /**
+     * The rule a container's path gets in place of every other when its rows
+     * arrive under a key no repeater makes.
+     *
+     * @return array<int, Closure>
+     */
+    public static function refusal(): array
+    {
+        return [self::refuse(...)];
     }
 
     /**

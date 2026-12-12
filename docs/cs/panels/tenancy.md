@@ -169,3 +169,4 @@ implementuje tři metody samo:
 - [Routování](routing.md) — zóny, jména rout a `url()`
 - [Navigace](navigation.md) — menu, jehož odkazy teď nesou tenanta
 - [Firmy](../modules/tenants.md) — registrace firmy, pozvánky a správa jejích členů
+- [Média § Tenancy](../modules/media.md#tenancy) — knihovna médií scopovaná po firmách a její routa souborů mimo zónu

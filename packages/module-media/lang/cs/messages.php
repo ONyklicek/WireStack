@@ -79,6 +79,11 @@ return [
     'no_picker' => 'Knihovna médií na téhle stránce není, takže není z čeho vybírat.',
     'not_allowed' => 'K téhle operaci v knihovně nemáte oprávnění.',
 
+    // Knihovna oddělená po tenantech, otevřená mimo zónu tenanta.
+    'no_tenant_heading' => 'Tahle knihovna patří tenantovi',
+    'no_tenant' => 'Knihovna médií se vede zvlášť pro každého tenanta a tahle stránka v žádném není, takže tu nejsou soubory k zobrazení ani kam uložit nový. Otevřete knihovnu v zóně tenanta, nebo nastavte WIRE_MEDIA_TENANCY=false pro jednu knihovnu sdílenou všemi tenanty.',
+    'no_tenant_upload' => 'Tenhle soubor nemá kterému tenantovi patřit: knihovna médií se vede zvlášť pro každého tenanta a tahle stránka v žádném není. Nahrajte ho v zóně tenanta.',
+
     // Editor obrázků (ADR 0035). Dva výsledky, dvě tlačítka: ořez, ze kterého je
     // vlastní soubor, a přepis, který zapíše nové bajty pod řádek, na který už
     // publikovaná stránka odkazuje.

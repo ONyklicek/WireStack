@@ -44,7 +44,8 @@
         "nyoncode/wire-sortable": "@dev",
         "nyoncode/wire-boost": "@dev",
         "illuminate/support": "^12.0|^13.0",
-        "symfony/yaml": "^7.0|^8.0"
+        "symfony/yaml": "^7.0|^8.0",
+        "symfony/html-sanitizer": "^7.2|^8.0"
     },
     "require-dev": {
         "orchestra/testbench": "^10.0|^11.0",

@@ -6,6 +6,58 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ### Added
 
+- **The media library is tenant-owned under tenancy.** With `wire-core.tenancy` on, one company could list,
+  open, rename, move, delete, pick, attach and download another company's files — the library, the picker,
+  `MediaField`, `HasMedia`, the upload de-duplication (which handed back the other company's row for the same
+  bytes) and the `/wire-media/{id}` route all read `wire_media` unscoped, and two companies could not both have a
+  folder of the same name. `Media` and `MediaFolder` now use core's `BelongsToTenant`: every query answers for the
+  current tenant and a new file or folder is attributed to it. The file route stays where it was, outside the
+  tenant zone: it finds the file in its own company and streams it (original, download or thumbnail) only to a
+  member of that company (`HasTenants::canAccessTenant()`), and answers 404 to anybody else. `attachMedia()` and
+  `syncMedia()` skip a key the current tenant cannot see. A queued thumbnail runs in the upload's company, and
+  `wire-module-media:thumbnails` / `:usage` run once per company, or for those named with `--tenant=`; `:usage`
+  scans only the company's own records (through `BelongsToTenant`, else the model's tenant column) and refuses a
+  model with neither.
+  - **Migration**: `update_wire_media_tables_add_tenant` adds a nullable, indexed tenant column (named by
+    `wire-core.tenancy.column`, typed after the tenant model's key) to `wire_media` and `wire_media_folders`, and
+    makes a folder path unique per tenant. Publish it (`vendor:publish --tag=wire-module-media-migrations`) and
+    migrate; files already in the library have no tenant
+    and stay hidden from every company until assigned one: run `php artisan wire-module-media:assign-tenant`
+    (`--dry-run` first to see the plan).
+  - **`wire-module-media:assign-tenant`** gives those rows a tenant. A file goes to the tenant of the records it is
+    attached to (`wire_mediables`, each owner's tenant column) when they all belong to one; `--tenant=<key>` takes
+    the rest, or every row in a library nothing is attached in. A file used by records of several tenants is never
+    assigned: it is listed with the tenants using it and what to do (a copy per tenant, or decide by hand). A folder
+    gets the tenant every file in its subtree has; an empty one follows its parent. Folders spanning tenants, under
+    another tenant's folder, or at a path the tenant already has (the per-tenant unique index) are reported, not
+    written. Idempotent, chunked, one transaction per chunk, leaves `updated_at` alone; refuses to run while tenancy
+    is off or the library is shared.
+  - **Outside a tenant zone** a scoped library said nothing and uploads failed with a 500 (`TenancyException` from
+    the attribution). The library screen, the picker and `MediaField` now show a translated notice — the library
+    belongs to a tenant, there is none on this page; open it in a tenant zone or set `WIRE_MEDIA_TENANCY=false` —
+    and an upload there (drop zone, picker, create page) is refused as a validation error
+    (`messages.no_tenant_upload`, under `file`, or the create page's field) before anything is stored. New hook names `media-no-tenant`,
+    `media-field-no-tenant`; `MediaField::isMissingTenant()`. The file route is unchanged (404).
+  - **Switch**: `wire-module-media.tenancy` (`WIRE_MEDIA_TENANCY`) — `auto` (default) scopes once the column is
+    migrated, `true` always, `false` keeps one library shared by every tenant. Read only while tenancy is on: an
+    application without tenancy reads no column, asks the schema nothing and behaves exactly as before.
+- **A package's model can switch its tenant scope off** (`Core\Tenancy\Contracts\TogglesTenantScope`).
+  `BelongsToTenant` asks `Tenancy::scopes($model)`, which is tenancy on and the model not answering
+  `isTenantScoped() === false`; the read scope and the attribution on create follow it together.
+- **`Foundation\Support\AutoSwitch`** — the `true` / `false` / `'auto'` reading the users module had, moved to
+  wire-core so the media switch reads `1`, `on` and `yes` the same way. `WireModuleUsers\Support\AutoSwitch`
+  delegates to it.
+### Security
+
+- **The media library deleted, or registered, whatever path the create page's form state named.** The path the
+  create page hands to `StoreUpload::record()` comes from Livewire state, which the client writes. A refused type
+  (`UploadLimits::checkStored()`), a duplicate (the de-duplication) and a failed insert each deleted that path from
+  the media disk, so a forged value could delete another tenant's file, a file the library keeps, or anything else on
+  the disk; and a path that was not refused became a new row over a file the user never uploaded. This predates the
+  tenancy work and is in 2.11.13. The create page now accepts exactly one fresh upload and refuses anything else in
+  its state — a path, a path beside an upload, two uploads — with a validation error under its field; `checkStored()` no longer deletes; `record()` deletes only when its caller says
+  it stored the file in the same request (`owned: true`, which the drop zone and the create page's fresh upload
+  pass), and leaves every other path alone. A `record()` call of your own keeps its file on refusal.
 - **`Table::performanceMode()` — a wide editable grid that is cheap to move around in.** Pressing Tab to the
   next cell repainted the whole table: the scroll region is one layer, a focus ring moving inside it makes the
   browser re-record every input on every row, and the cells' transitions repeat that once per animation
@@ -330,6 +382,96 @@ All notable changes to the Wire ecosystem will be documented in this file.
   model guards it.
 ### Security
 
+- **Rich text is sanitised on the server, on the way in and on the way out.** `TiptapEditor` and `RichEditor`
+  stored whatever string was posted to their Livewire property, and `<x-wire::rich-content>`, `HtmlEntry` and
+  `TextColumn::richContent()` printed what was stored as it was: an `<img src=x onerror=…>`, a
+  `javascript:` link, a `<script>`, an `iframe srcdoc`, a `data:` URL or a TipTap JSON link mark with a
+  `javascript:` `href` ran in the browser of everybody who opened the record — and, in a `RichEditor`, the
+  moment its edit form opened, because the stored value is written into a `contenteditable` through
+  `innerHTML`. Every one of those surfaces now goes through one owner, the `SanitizesHtml` contract
+  (`symfony/html-sanitizer` underneath, a new dependency of `wire-core`), against an `HtmlPolicy`:
+  - the editors sanitise when a record is loaded into the form and when it is saved, in repeater rows and
+    builder blocks too, against what their extensions can write (`withImages()` keeps `img`,
+    `withTables()` tables and column widths, `withTextAlign()` the alignment, `mentions()` the mention
+    identity). A TipTap JSON document (`outputJson()`) is checked node by node: unknown nodes, marks and
+    attributes are dropped, a link with an unsafe `href` and an image with an unsafe `src` go, a heading
+    level, alignment or code language must be one the editor can write;
+  - the display surfaces sanitise before they print, against `HtmlPolicy::richContent()` — everything any
+    WireStack editor writes — so content stored before this release is safe to show without a migration;
+  - links keep `http`, `https`, `mailto`, `tel` and relative URLs and always carry
+    `rel="noopener noreferrer nofollow"`; images keep `http`, `https` and relative URLs; `style` keeps only
+    `text-align` and table widths; `class` keeps only the classes the editors write. Scripts, styles,
+    embedded documents, form controls, SVG and MathML are removed with their content; any other unknown
+    element is unwrapped and its text kept.
+
+  New API: `HtmlPolicy` (`Foundation\Html`), `SanitizesHtml` (`Foundation\Contracts`, bound to
+  `SymfonyHtmlSanitizer`, replaceable), `RichContentRenderer`, and on `TiptapEditor`, `RichEditor`,
+  `HtmlEntry` and `TextColumn` the shared `->sanitizeUsing(HtmlPolicy|Closure)` and
+  `->dangerouslySkipSanitization()` switches; `<x-wire::rich-content>` takes `:policy` and
+  `dangerously-skip-sanitization`. See [HtmlPolicy](docs/core/foundation/html-policy.md).
+
+  **Behaviour change.** Markup that was accepted before and falls outside the policy is now stripped: event
+  handlers, unsafe URLs, `iframe`/`script`/`style`, arbitrary classes and inline styles, and — on an editor —
+  elements its extensions cannot write (an `img` on a `TiptapEditor` without `withImages()`, a table on a
+  `RichEditor`). Stored values are not rewritten until they are saved again; saving re-serialises them, so a
+  `"` in text is stored as `&#34;` and a void tag as `<img />`. Content only trusted authors write can keep
+  the old behaviour with `dangerouslySkipSanitization()`. A plain `TextColumn::html()` column is unchanged
+  and still prints what it is given.
+
+  **Custom TipTap extensions.** An application whose editor loads its own TipTap extension declares what
+  that extension writes, or its content is dropped like any other unknown node on the next save. Register
+  it once in a service provider — `app(RichContentExtensions::class)->allowNode('nexusLink', attributes:
+  ['documentId' => AttributeRule::pattern('/^[0-9A-Z]{26}$/')->required()], renderedAs: ['a' =>
+  ['data-document-id' => '/^[0-9A-Z]{26}$/']])` — and every `TiptapEditor` and every display surface keeps
+  it; or per field with `->schemaUsing(fn (TiptapSchema $schema) => $schema->allowNode(…))`, applied after
+  the registry. Each attribute is held to an `AttributeRule` (`pattern()`, `oneOf()`, `url()`/`mediaUrl()`
+  through the same scheme checks as `href`/`src`, `integer()`, `using()`); a custom node's children are
+  still walked one by one. See [TiptapEditor → Custom Nodes and Marks](docs/forms/fields/tiptap-editor.md#custom-nodes-and-marks).
+
+### Added
+
+- **`AttributeRule`, `RichContentExtensions` and `TiptapEditor::schemaUsing()`** — the extension point for
+  custom rich-text nodes and marks described above. `HtmlPolicy::allowElement()` accepts a rule per
+  attribute (`['data-document-id' => '/^[0-9A-Z]{26}$/']`) next to a bare name, and `allowElements()` takes
+  several elements at once; `TiptapSchema` gains `allowNode()`, `allowMark()`, `withoutNodes()` and
+  `withoutMarks()`. A rule that cannot work throws `HtmlPolicyException` where it is declared.
+
+### Fixed
+
+- **A builder keeps its items' data through a save.** A builder item's `type` carried no validation rule,
+  so `validate()` left it out of the validated data, and the save — which keeps nothing of an item whose
+  type names no block — wrote every block back empty. The type is now validated: required, and one of the
+  declared blocks.
+- **A builder or repeater inside a builder block keeps its items through a save.** The block's rules
+  stopped at the nested container's own rules, so its items carried none: `validate()` left their `type`
+  and fields out of the validated data, and `using()` and the save received the nested items empty. A
+  repeater or builder in a block, a builder in a repeater row, and any deeper nesting now have their items
+  validated at every level, by one rule collector the repeater and the builder share. An item whose type
+  names no declared block fails its `in:` rule at any depth.
+- **A builder item is validated by its own block's rules only.** Block field rules were mounted at one
+  wildcard path per field name, `<path>.*.data.<field>`, whatever the item's type, and the first block
+  declaring a name won. A `required()` `text` on a heading block failed every section item without one,
+  and two `Select`s named `style` with different options held every item to the first one's `in:`. Each
+  item now gets one rule that the validator resolves against the item itself: its `type`, and the rules
+  of the block that type names — in a nested builder too. Error keys are unchanged (`<path>.<index>.data.<field>`),
+  so messages still show next to their field. Fields no longer need distinct names across blocks.
+  `Builder::getItemValidationRules()` now returns only the `type` rule every item shares; the rules of one
+  item are `getItemValidationRulesFor($item)`. `Form::getValidationRules()` returns a `Rule::forEach()`
+  at `<path>.*` for a builder in place of the per-field wildcard keys.
+
+- **A field inside a builder block is dehydrated on save.** `Builder` items were written exactly as the
+  browser sent them, because the dehydrator asked the builder for a schema it does not have — each item
+  picks its block. A block's fields now get the same treatment as a repeater row's: a `TiptapEditor` or
+  `RichEditor` is sanitised, a `FileUpload` moves its upload to its disk (and drops a path the browser
+  made up), a cleared `Select` or numeric input writes `null`, a `DateTimePicker` applies its storage
+  format, and a field's `dehydrateStateUsing()` runs. An item whose type names no declared
+  block — unknown, missing or not a string — keeps no data, so naming a type nobody declared is not a way
+  past the fields' transforms.
+- **A field inside a repeater row or a builder block is hydrated on load.** The form's own load pass treats
+  a repeater as a leaf, so a nested field that shapes a stored value before the form shows it — the rich-text
+  editors sanitising it — received it exactly as the database held it. Loading now walks repeater rows and
+  builder blocks the way saving does, at any depth. A stored item whose block is no longer declared is left
+  as stored on load.
 - **`Route::wire()` keeps a route group's guard, wherever the group is placed.** The `panel`, `zones`,
   `tenant-entry`, `tenants` and `media` groups start from `auth` in their defaults, but only a
   `wire-core.routes.groups` entry read those. `Route::wire('panel')` (and `wireResources()`, `wireResource()`,
