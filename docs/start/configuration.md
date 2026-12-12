@@ -568,6 +568,7 @@ entry in `wire-core.routes`, which the framework's one route file registers.
         'admin' => ['uses' => 'panel', 'prefix' => 'admin', 'middleware' => ['web', 'auth', 'can:admin']],
         'business' => ['uses' => 'panel', 'prefix' => 'business', 'only' => ['orders']],
     ],                                 // [tl! focus:end]
+    'authenticate_after' => [],        // your own sign-in middleware, run before the guard
 ],
 ```
 
@@ -575,8 +576,10 @@ An entry takes Laravel's group attributes (`prefix`, `domain`, `middleware`,
 `without_middleware`, `as`, `where`, `namespace`, `scope_bindings`), `can`, the
 group's own options, and `routes` for single routes. An entry named otherwise
 than its group is that group's zone. Nothing is registered by default, the panel
-starts from `['web', 'auth']` so an entry naming no middleware is guarded, and
-groups from config are matched before `routes/web.php`.
+starts from `['web', 'auth']` and keeps `auth` whatever an entry names, and
+groups from config are matched before `routes/web.php`. `authenticate_after` lists
+middleware of your own that signs somebody in — see
+[your own sign-in middleware](../panels/routing.md#your-own-sign-in-middleware).
 
 `wire-panels` keeps only where two addresses lead — `routes.zone_entry.primary`
 and `.view` for the address above the zones, `routes.tenant_entry.view` for a

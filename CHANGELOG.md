@@ -67,6 +67,28 @@ All notable changes to the Wire ecosystem will be documented in this file.
   model guards it.
 ### Security
 
+- **`Route::wire()` keeps a route group's guard, wherever the group is placed.** The `panel`, `zones`,
+  `tenant-entry`, `tenants` and `media` groups start from `auth` in their defaults, but only a
+  `wire-core.routes.groups` entry read those. `Route::wire('panel')` (and `wireResources()`, `wireResource()`,
+  `wireZoneEntry()`) placed outside a group with `auth` served the create, edit and delete screens, the zone
+  and tenant entries, company registration and private media files to guests. A group now declares what it
+  must never run without (`Foundation\Routing\Contracts\GuardsRoutes::requiredMiddleware()`), and
+  `Route::wire()` puts it on every route the group registers, on both paths and inside any group. The shipped
+  groups require `auth`; `media` requires `wire-module-media.route.middleware` without `web`, so `['web']`
+  still serves files publicly. What is already on a route is not added again: `auth` runs once, `auth:admin`
+  around the call counts as the guard, and so does a middleware group of the application's own that contains
+  `auth`. Dropping the guard is explicit: `without_middleware: ['auth']` on the call (a new option of every
+  group), `'without_middleware' => ['auth']` on a config entry, `Route::withoutMiddleware('auth')` around the
+  call, or under `routes` for one route.
+  **Check your routes:** a config entry that lists middleware without `auth` (`'middleware' => ['web']`) now
+  gets `auth` added; add `'without_middleware' => ['auth']` if the group is meant to be public. A group of your
+  own that implements only `ProvidesRoutes` is unchanged. `Route::wire()` still does not apply a group's prefix
+  or domain from `defaults()` — write them in the group around the call.
+  **Upgrade note — your own sign-in middleware.** A middleware that signs somebody in on the way to a page
+  (auto-login, SSO, impersonation) now meets the group's `auth`, and Laravel sorts `Authenticate` ahead of it:
+  the person it would sign in lands on `/login`. Name it in the new `wire-core.routes.authenticate_after`
+  (class names or router aliases, default `[]`); it is put in the middleware priority just before the guard,
+  after the session. A name that is neither a class nor an alias throws at boot.
 - **`Table::authorize()` and the `authorizeCreate|Update|Delete|View()` overrides are enforced.** They were
   documented as the table's policy checks and nothing asked them: an inline edit, a delete or a view went
   through whatever the policy said. The table now asks them on the server wherever it acts on a record. An
