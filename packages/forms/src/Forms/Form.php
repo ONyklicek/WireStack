@@ -171,6 +171,12 @@ class Form implements Htmlable, ModalForm
         return $this;
     }
 
+    /** The Livewire property the form's state is bound under, if any. */
+    public function getStatePath(): ?string
+    {
+        return $this->getConfig()->statePath;
+    }
+
     /**
      * Bind values to the fields, after anything installed has had its say.
      *

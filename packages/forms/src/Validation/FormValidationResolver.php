@@ -89,16 +89,22 @@ final class FormValidationResolver
             }
         }
 
-        // Repeaters and builders: container rules at their path, and everything
-        // below it, however deeply containers nest (e.g. "data.contacts.*.label").
+        // Repeaters and builders: container rules at their path; a repeater's
+        // child rules per row at the row's own path (e.g. "data.contacts.0.label"),
+        // each built in that row — see RepeaterRowRules — and a builder's one
+        // rule per item, resolved against the block its type names, however
+        // deeply containers nest.
         foreach ($this->repeaters as $repeater) {
             if (! $this->isComponentVisible($repeater)) {
                 continue;
             }
 
-            foreach (NestedValidationRules::forContainer($repeater, $repeater->getStatePath()) as $path => $pathRules) {
-                $rules[$path] = $pathRules;
+            $containerRules = $repeater->getContainerValidationRules();
+            if ($containerRules !== []) {
+                $rules[$repeater->getStatePath()] = $containerRules;
             }
+
+            $rules = array_merge($rules, $repeater->getRowValidationRules());
         }
 
         return $rules;
