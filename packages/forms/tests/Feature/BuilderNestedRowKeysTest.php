@@ -122,3 +122,15 @@ it('saves nested rows and items under keys a repeater could have made', function
 
     expect(BnrkHost::$saved['content'])->toBe($content);
 });
+
+it('passes an item whose nested containers hold no rows at all', function () {
+    Livewire::test(BnrkHost::class)
+        ->set('data.content', [
+            ['type' => 'list', 'data' => []],
+            ['type' => 'list', 'data' => ['entries' => [['label' => 'one', 'tags' => null]]]],
+        ])
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect(BnrkHost::$saved)->not->toBeNull();
+});
