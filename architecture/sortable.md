@@ -229,6 +229,47 @@ handle go missing.
 The bundle is committed: any change here needs `npm run build:sortable-assets`,
 which `SortableAssetTest` and `MorphGuardTest` will fail without.
 
+### Trees — `Tree/`, `Concerns/WithTree.php`, `resources/js/tree.js`
+
+A tree is a surface beside the board, not a table mode: `Tree` declares, `WithTree`
+hosts, and the view is `tree/tree.blade.php`. It is not a table mode because the
+row is compiled by wire-table's `RowRenderer`, which has no seam for per-row
+indentation or a leading cell from another package (the same reason the flat drag
+handle is client-side). What it shares with the rest of the package is the
+machinery: the SortableJS bundle (`wireSortableTree` registers beside
+`wireSortable`), `OrderWriter::writeSiblings()` (extracted from the board, which
+now delegates to it), `RowLock`, the grip icon and the handle CSS.
+
+- **Shape.** `Tree\Support\TreeStructure` is the one reading of "who is whose
+  parent": built from one `pluck(parent, key)`, keys compared as strings, a parent
+  outside the scope or a loop already in the column drawn at the root
+  (`rootUnreachable()`), heights memoised. The view rows (`Support\TreeRows`), the
+  keyboard steps (`TreeStep::target()`) and the move checks all ask it.
+- **Moves.** `Actions\MoveTreeNode` reads the whole scoped tree under
+  `RowLock::forUpdate()` inside one transaction, then refuses: outside the scope,
+  stale (`$seenParent` no longer the parent), cycle (`contains()`), depth
+  (`depthOf(parent) + 1 + heightOf(node) >= maxDepth`). Locking every row is
+  deliberate — A-under-B and B-under-A are each valid alone and a loop together.
+  A no-op returns false and writes nothing. The write is `Contracts\MovesTreeNodes`:
+  `Stores\AdjacencyList` renumbers the joined and the left sibling lists `1..n`
+  and `save()`s the node; a nested set implements the contract instead.
+- **Host.** `WithTree` validates browser keys like `reorderPayloadKeys()` does,
+  reads `reorderable()` again on every move, asks `canMoveTreeNode()`, catches
+  `TreeMoveException` into `$treeStatus` (the `role="status"` line) and opens the
+  parent a node was moved into. Open/closed is `$treeToggled` (XOR against
+  `expandedDepth()`), so a closed node's children are never rendered.
+- **Browser.** One flat `<ul role="tree">`, so one Sortable moves a node across
+  levels and a morph matches every node by `wire:key`. The sideways offset is the
+  level (`project()`), clamped between the row below and one under the row above,
+  and by `maxDepth - height`; `dropTarget()` turns the level into a parent and a
+  position. A dragged node's open children are hidden on start and put back after
+  it on drop; a drop past the loop's closing morph marker is repaired
+  (`keepWithinMorphMarkers()`, Livewire's own wire:sort repair). Shift+arrows send
+  only a step. The controller keeps its own page-wide morph hooks (skip mid-drag;
+  after a render re-bind the list, restore the roving tab stop and the focus).
+  `workbench/scripts/verify-sortable-tree.mjs` drives all of it on
+  `/previews/menu-tree`; `tests/Feature/TreeTest.php` the server half.
+
 ## Typical Changes
 
 - sortable feature wiring:
