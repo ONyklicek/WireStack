@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace NyonCode\WireCore\Core\Plugin;
 
+use Closure;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Contracts\View\View;
 use NyonCode\WireCore\Core\Plugin\Contracts\HasConfiguration;
 use NyonCode\WireCore\Core\Plugin\Contracts\HasDependencies;
 use NyonCode\WireCore\Core\Plugin\Contracts\HasHookTarget;
 use NyonCode\WireCore\Core\Plugin\Contracts\Plugin;
+use NyonCode\WireCore\Core\Plugin\Support\CallableName;
+use NyonCode\WireCore\Core\Plugin\Support\HookContractGuard;
 use NyonCode\WireCore\Core\Query\Contracts\QueryPipe;
 use NyonCode\WireCore\Exceptions\PluginRegistrationException;
 use NyonCode\WireCore\Foundation\Enums\Hook;
@@ -36,8 +39,22 @@ final class PluginManager
     /** @var array<string, class-string> */
     private array $filterTypes = [];
 
-    /** @var array<string, array<int, array{callback: callable, priority: int, expectsArray: bool, for: string|null, requestScoped: bool}>> */
+    /** @var array<string, list<array{id: int, callback: callable, priority: int, expectsArray: bool, for: string|null, requestScoped: bool, owner: string|null}>> */
     private array $hooks = [];
+
+    /** The id the next registered hook gets — what a {@see HookRegistration} removes it by. */
+    private int $nextHookId = 0;
+
+    /**
+     * The plugin whose register() or boot() is running, if one is.
+     *
+     * A hook registered meanwhile belongs to it unless it says otherwise, which
+     * is what lets {@see forgetHooksOf()} drop a plugin's listeners without the
+     * plugin having kept a handle for each.
+     */
+    private ?string $currentOwner = null;
+
+    private ?HookContractGuard $contract = null;
 
     /**
      * Whether a hook registered now belongs to the request being served
@@ -102,7 +119,7 @@ final class PluginManager
             $this->pluginConfigs[$id] = array_merge($plugin->defaultConfig(), $userConfig);
         }
 
-        $plugin->register($this);
+        $this->asOwner($id, static fn (PluginManager $manager) => $plugin->register($manager));
     }
 
     /**
@@ -126,11 +143,28 @@ final class PluginManager
             return;
         }
 
-        foreach ($this->plugins as $plugin) {
-            $plugin->boot($this);
+        foreach ($this->plugins as $id => $plugin) {
+            $this->asOwner($id, static fn (PluginManager $manager) => $plugin->boot($manager));
         }
 
         $this->booted = true;
+    }
+
+    /**
+     * Run a plugin's lifecycle step with the plugin as the default hook owner.
+     *
+     * @param  Closure(PluginManager): mixed  $step
+     */
+    private function asOwner(string $id, Closure $step): void
+    {
+        $previous = $this->currentOwner;
+        $this->currentOwner = $id;
+
+        try {
+            $step($this);
+        } finally {
+            $this->currentOwner = $previous;
+        }
     }
 
     /**
@@ -266,10 +300,19 @@ final class PluginManager
      *
      * A scoped callback is skipped where the dispatch carries no target at all;
      * see `outOfScope()` for why that direction is the safe one.
+     *
+     * `$owner` says whose callback this is — a plugin id, a package name. Left
+     * null it is the plugin whose `register()` or `boot()` is running, and null
+     * outside one. It is what {@see listeners()} reports and what
+     * {@see forgetHooksOf()} removes by.
+     *
+     * The returned {@see HookRegistration} removes this one callback again.
      */
-    public function hook(Hook|string $name, callable $callback, int $priority = 0, ?string $for = null): void
+    public function hook(Hook|string $name, callable $callback, int $priority = 0, ?string $for = null, ?string $owner = null): HookRegistration
     {
         $name = Hook::name($name);
+        $id = $this->nextHookId++;
+        $owner ??= $this->currentOwner;
 
         // Which dispatcher owns this callback is a property of the callback, so
         // it is decided once, here. Deciding it at dispatch meant a
@@ -277,11 +320,13 @@ final class PluginManager
         // point of every request — for an answer that cannot change after
         // registration.
         $this->hooks[$name][] = [
+            'id' => $id,
             'callback' => $callback,
             'priority' => $priority,
             'expectsArray' => $this->callbackExpectsArray($callback),
             'for' => $for,
             'requestScoped' => $this->requestScoped,
+            'owner' => $owner,
         ];
 
         // Keep the list sorted by priority so runHook/runTypedHook never need to sort.
@@ -289,6 +334,92 @@ final class PluginManager
             $this->hooks[$name],
             static fn (array $a, array $b): int => $a['priority'] <=> $b['priority'],
         );
+
+        return new HookRegistration(
+            hook: $name,
+            owner: $owner,
+            priority: $priority,
+            for: $for,
+            remover: fn (): bool => $this->removeHooks($name, static fn (array $hook): bool => $hook['id'] === $id) > 0,
+        );
+    }
+
+    /**
+     * Remove every hook an owner registered, across every hook name.
+     *
+     * Boot-time and request-scoped hooks alike: this is how a plugin switched
+     * off inside a long-lived worker stops being called, rather than staying in
+     * the list as a no-op until the process restarts.
+     *
+     * @return int How many callbacks were removed.
+     */
+    public function forgetHooksOf(string $owner): int
+    {
+        $removed = 0;
+
+        foreach (array_keys($this->hooks) as $name) {
+            $removed += $this->removeHooks($name, static fn (array $hook): bool => $hook['owner'] === $owner);
+        }
+
+        return $removed;
+    }
+
+    /**
+     * The callbacks registered for a hook, in the order a dispatch runs them.
+     *
+     * A description of each rather than the callbacks themselves: this exists
+     * so diagnostics can answer "who changes this payload, and in what order",
+     * not so a caller can run a listener around its own scoping.
+     *
+     * `expectsArray` says which dispatcher the callback belongs to —
+     * `runHook()` when true, `runTypedHook()` (and render hooks) when false.
+     *
+     * @return list<array{priority: int, for: string|null, owner: string|null, requestScoped: bool, expectsArray: bool, description: string}>
+     */
+    public function listeners(Hook|string $name): array
+    {
+        return array_map(static fn (array $hook): array => [
+            'priority' => $hook['priority'],
+            'for' => $hook['for'],
+            'owner' => $hook['owner'],
+            'requestScoped' => $hook['requestScoped'],
+            'expectsArray' => $hook['expectsArray'],
+            'description' => CallableName::of($hook['callback']),
+        ], $this->hooks[Hook::name($name)] ?? []);
+    }
+
+    /**
+     * Every hook name with at least one callback registered, sorted.
+     *
+     * @return list<string>
+     */
+    public function hookNames(): array
+    {
+        $names = array_map('strval', array_keys($this->hooks));
+        sort($names);
+
+        return $names;
+    }
+
+    /**
+     * Drop the callbacks of one hook that match, and the name with them once
+     * none is left — so {@see hasHook()} answers false again and the dispatch
+     * sites go back to building no payload.
+     *
+     * @param  Closure(array{id: int, callback: callable, priority: int, expectsArray: bool, for: string|null, requestScoped: bool, owner: string|null}): bool  $matches
+     */
+    private function removeHooks(string $name, Closure $matches): int
+    {
+        $hooks = $this->hooks[$name] ?? [];
+        $kept = array_values(array_filter($hooks, static fn (array $hook): bool => ! $matches($hook)));
+
+        if ($kept === []) {
+            unset($this->hooks[$name]);
+        } else {
+            $this->hooks[$name] = $kept;
+        }
+
+        return count($hooks) - count($kept);
     }
 
     /**
@@ -311,14 +442,8 @@ final class PluginManager
      */
     public function flushRequestHooks(): void
     {
-        foreach ($this->hooks as $name => $hooks) {
-            $kept = array_values(array_filter($hooks, static fn (array $hook): bool => ! $hook['requestScoped']));
-
-            if ($kept === []) {
-                unset($this->hooks[$name]);
-            } else {
-                $this->hooks[$name] = $kept;
-            }
+        foreach (array_keys($this->hooks) as $name) {
+            $this->removeHooks($name, static fn (array $hook): bool => $hook['requestScoped']);
         }
     }
 
@@ -419,8 +544,11 @@ final class PluginManager
     /**
      * Run a typed hook with a payload DTO.
      *
-     * Each callback receives the payload object and may return a modified instance.
-     * If a callback returns null or a non-object, the original payload continues.
+     * Each callback receives the payload object and returns it, or another
+     * instance of the same class, to pass on — or null (no return at all) to leave
+     * it unchanged. Anything else breaks the hook's contract: the payload passes
+     * on unchanged either way, and {@see HookContractGuard} decides whether that
+     * throws (`wire-core.hooks.strict`, default `app.debug`) or is logged.
      * Callbacks that type-hint an array parameter are skipped (they belong to runHook).
      *
      * @template T of object
@@ -457,6 +585,8 @@ final class PluginManager
             $result = ($hook['callback'])($payload);
             if ($result instanceof $payload) {
                 $payload = $result;
+            } elseif ($result !== null) {
+                ($this->contract ??= new HookContractGuard)->wrongReturn($name, $hook['callback'], $payload, $result);
             }
         }
 
@@ -474,19 +604,11 @@ final class PluginManager
             return;
         }
 
-        try {
-            $ref = new ReflectionFunction($callback(...));
-            $location = $ref->getFileName().':'.$ref->getStartLine();
-        } catch (\ReflectionException) {
-            // This whole method builds a debug log line. A callback reflection
-            // cannot see is worth saying "unknown" about; it is not worth
-            // turning a warning into a failure.
-            $location = 'unknown';
-        }
+        $listener = CallableName::of($callback);
 
         if (function_exists('logger')) {
-            logger()->debug("[WireCore] Hook '{$hook}' callback skipped in {$calledVia}(). "
-                ."Use {$correctMethod}() for this type hint. Registered at {$location}.");
+            logger()->debug("[WireCore] Hook '{$hook}' callback {$listener} skipped in {$calledVia}(). "
+                ."Use {$correctMethod}() for this type hint.");
         }
     }
 

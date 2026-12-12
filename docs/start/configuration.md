@@ -50,6 +50,7 @@ you, so the lines above are for an application setting one up by hand.
 | `WIRE_TOURS_DRIVER` | `session` | Where a signed-in user's tour progress and finished tours are kept |
 | `WIRE_TOURS_GUEST_DRIVER` | `session` | The same, for a guest |
 | `WIRE_TOURS_POSTPONE` | `3` | How many times a tour's welcome block may be answered with "Later" before it stops asking |
+| `WIRE_HOOKS_STRICT` | `null` (follows `APP_DEBUG`) | A typed hook listener returning the wrong type throws (`true`) or is logged (`false`) |
 | `WIRE_AUTH_CODE_LOGIN` | `false` | Signing in with a mailed code, no password |
 | `WIRE_AUTH_CODE_SECOND_FACTOR` | `false` | A mailed code after a correct password |
 | `WIRE_AUTH_CODE_VERIFY_EMAIL` | `false` | Confirming an address by code |
@@ -266,6 +267,14 @@ Plugins that implement `HasConfiguration` can also read merged options from `wir
             'format' => 'xlsx',
         ],
     ],
+],
+```
+
+`hooks.strict` decides what a typed hook listener returning something other than its payload or `null` does: `true` throws a `HookContractException` naming the listener, `false` logs a warning, and the default `null` follows `app.debug`. See [Hooks](../core/plugins/hooks.md#when-a-callback-returns-something-else).
+
+```php
+'hooks' => [
+    'strict' => env('WIRE_HOOKS_STRICT'),
 ],
 ```
 
