@@ -8,22 +8,20 @@ use NyonCode\WireCore\Actions\ActionGroup;
 use NyonCode\WireCore\Actions\BaseAction;
 use NyonCode\WireCore\Actions\Contracts\DelegatesActionClick;
 use NyonCode\WireCore\Actions\Contracts\ResolvesActionClick;
-use NyonCode\WireCore\Actions\Support\ClickExpression;
 
 /**
- * A host that makes the call itself gets the same button with the call as data.
+ * A host that makes the call itself gets the same button with its own data.
  *
  * `DelegatesActionClick` is only safe if a delegated button is the classic one
- * with exactly three things renamed — `wire:click` → `data-wire-click`,
- * `wire:island` → `data-wire-island`, `wire:navigate` → `x-navigate` — and its
- * `wire:key` dropped. Everything else (classes, labels, icons, tooltips, the
- * disabled state, shortcuts, extra attributes) has to come out the same, or the
- * look changed. So every shape is rendered both ways, the classic one is mapped,
- * and the two are compared as DOM.
+ * with `wire:click` / `wire:island` replaced by the host's attributes,
+ * `wire:navigate` by `x-navigate`, and its `wire:key` dropped. Everything else
+ * (classes, labels, icons, tooltips, the disabled state, shortcuts, extra
+ * attributes) has to come out the same, or the look changed. So every shape is
+ * rendered both ways and the two are compared as DOM.
  *
- * And it is only exact where the client can reproduce the call: a loading
- * indicator, click modifiers or an expression that is not a plain
- * `method('a', 'b')` keeps Livewire's own attributes.
+ * And the attributes are the host's data, escaped — never a call: an action
+ * with a loading indicator or click modifiers keeps Livewire's own attributes,
+ * and so does one the host answers null for.
  */
 function dacRecord(int|string $id = 1): Model
 {
@@ -32,6 +30,10 @@ function dacRecord(int|string $id = 1): Model
         protected $guarded = [];
 
         protected $table = 'dac_records';
+
+        protected $keyType = 'string';
+
+        public $incrementing = false;
     };
     $record->forceFill(['id' => $id, 'name' => 'Row '.$id]);
 
@@ -49,16 +51,22 @@ function dacClassic(): ResolvesActionClick
     };
 }
 
-function dacDelegated(?string $expression = null): DelegatesActionClick
+function dacDelegated(): DelegatesActionClick
 {
-    return new class($expression) implements DelegatesActionClick
+    return new class implements DelegatesActionClick
     {
-        public function __construct(private readonly ?string $expression) {}
-
         public function clickHandler(BaseAction $action, ?Model $record): string
         {
-            return $this->expression
-                ?? sprintf("openActionModal('%s', '%s')", $record?->getKey() ?? '', $action->getName());
+            return sprintf("openActionModal('%s', '%s')", $record?->getKey() ?? '', $action->getName());
+        }
+
+        public function delegatedAttributes(BaseAction $action, ?Model $record): ?array
+        {
+            if ($record === null || $action->getName() === 'keep') {
+                return null;
+            }
+
+            return ['data-act' => $action->getName(), 'data-row' => (string) $record->getKey(), 'data-bare' => ''];
         }
     };
 }
@@ -71,7 +79,7 @@ function dacDelegated(?string $expression = null): DelegatesActionClick
  * @param  array<string, string>  $rename
  * @return list<string>
  */
-function dacDom(string $html, array $rename = [], bool $dropActionKeys = false): array
+function dacDom(string $html, array $rename = [], bool $dropActionKeys = false, array $drop = [], array $add = []): array
 {
     $doc = new DOMDocument;
     libxml_use_internal_errors(true);
@@ -79,7 +87,7 @@ function dacDom(string $html, array $rename = [], bool $dropActionKeys = false):
     libxml_clear_errors();
 
     $out = [];
-    $walk = function (DOMNode $node) use (&$walk, &$out, $rename, $dropActionKeys): void {
+    $walk = function (DOMNode $node) use (&$walk, &$out, $rename, $dropActionKeys, $drop, $add): void {
         foreach ($node->childNodes as $child) {
             if ($child instanceof DOMText) {
                 $text = trim(preg_replace('/\s+/', ' ', $child->textContent) ?? '');
@@ -95,10 +103,21 @@ function dacDom(string $html, array $rename = [], bool $dropActionKeys = false):
             }
 
             $attributes = [];
+            $added = false;
             foreach ($child->attributes as $attribute) {
                 $name = $rename[$attribute->name] ?? $attribute->name;
 
                 if ($dropActionKeys && $name === 'wire:key' && str_starts_with($attribute->value, 'act-')) {
+                    continue;
+                }
+
+                if (in_array($name, $drop, true) || in_array(preg_replace('/\..*$/', '', $name), $drop, true)) {
+                    // The host's attributes take the call's place, on the element that had it.
+                    foreach ($added ? [] : $add as $addName => $addValue) {
+                        $attributes[] = $addName.'='.$addValue;
+                    }
+                    $added = true;
+
                     continue;
                 }
 
@@ -116,14 +135,16 @@ function dacDom(string $html, array $rename = [], bool $dropActionKeys = false):
     return $out;
 }
 
-/** The classic markup, renamed the way a delegated render should read. */
-function dacAsDelegated(string $classic): array
+/** The classic markup, as a delegated render of record $key should read. */
+function dacAsDelegated(string $classic, string $name, string $key): array
 {
-    return dacDom($classic, [
-        'wire:click' => 'data-wire-click',
-        'wire:island' => 'data-wire-island',
-        'wire:navigate' => 'x-navigate',
-    ], dropActionKeys: true);
+    return dacDom(
+        $classic,
+        ['wire:navigate' => 'x-navigate'],
+        dropActionKeys: true,
+        drop: ['wire:click', 'wire:island'],
+        add: ['data-act' => $name, 'data-row' => $key, 'data-bare' => ''],
+    );
 }
 
 /** @return array<string, Closure(): Action> */
@@ -146,26 +167,15 @@ function dacShapes(): array
     ];
 }
 
-it('reads a plain call and refuses anything the client could not', function () {
-    expect(ClickExpression::isPlainCall("openActionModal('2', 'edit')"))->toBeTrue()
-        ->and(ClickExpression::isPlainCall('refresh()'))->toBeTrue()
-        ->and(ClickExpression::isPlainCall("go( 'a' ,'b' )"))->toBeTrue()
-        ->and(ClickExpression::isPlainCall("run(1, 'a')"))->toBeFalse()
-        ->and(ClickExpression::isPlainCall("run('a\\'b')"))->toBeFalse()
-        ->and(ClickExpression::isPlainCall("\$dispatch('x')"))->toBeFalse()
-        ->and(ClickExpression::isPlainCall("a('x'); b('y')"))->toBeFalse()
-        ->and(ClickExpression::split("openActionModal('2', 'edit')"))->toBe(['openActionModal', ['2', 'edit']])
-        ->and(ClickExpression::split('not a call'))->toBe(['not a call', []]);
-});
-
-it('renders a delegated button as the classic one with the call as data', function () {
+it('renders a delegated button as the classic one with the host\'s data', function () {
     $mismatches = [];
 
     foreach (dacShapes() as $name => $make) {
         foreach ([1, 42, 'a&b', 'ěšč'] as $key) {
             $record = dacRecord($key);
-            $delegated = dacDom($make()->render($record, dacDelegated()));
-            $classic = dacAsDelegated($make()->render($record, dacClassic()));
+            $action = $make();
+            $delegated = dacDom($action->render($record, dacDelegated()));
+            $classic = dacAsDelegated($make()->render($record, dacClassic()), $action->getName(), (string) $key);
 
             if ($delegated !== $classic) {
                 $mismatches[] = $name.' / '.$key;
@@ -181,8 +191,7 @@ it('carries no wire attribute on a delegated button or link', function () {
         .Action::make('open')->label('Open')->url('/r/3')->render(dacRecord(3), dacDelegated());
 
     expect($html)->not->toContain('wire:')
-        ->toContain('data-wire-click="openActionModal(&#039;3&#039;, &#039;rename&#039;)"')
-        ->toContain('data-wire-island="action-modals"')
+        ->toContain('data-act="rename" data-row="3" data-bare')
         ->toContain('x-navigate');
 });
 
@@ -192,7 +201,7 @@ it('keeps Livewire attributes where the client could not reproduce them', functi
     $cases = [
         'loading indicator' => [Action::make('save')->label('Save')->loadingIndicator(), dacDelegated()],
         'click modifiers' => [Action::make('save')->label('Save')->debounce(300), dacDelegated()],
-        'not a plain call' => [Action::make('save')->label('Save'), dacDelegated("\$dispatch('saved')")],
+        'host declines' => [Action::make('keep')->label('Keep'), dacDelegated()],
     ];
 
     $delegated = [];
@@ -200,7 +209,7 @@ it('keeps Livewire attributes where the client could not reproduce them', functi
     foreach ($cases as $name => [$action, $click]) {
         $html = $action->render($record, $click);
 
-        if (! str_contains($html, 'wire:click') || str_contains($html, 'data-wire-click')) {
+        if (! str_contains($html, 'wire:click') || str_contains($html, 'data-act')) {
             $delegated[] = $name;
         }
     }
@@ -208,13 +217,14 @@ it('keeps Livewire attributes where the client could not reproduce them', functi
     expect($delegated)->toBe([]);
 });
 
-it('renders a delegated menu item as the classic one with the call as data', function () {
+it('renders a delegated menu item as the classic one with the host\'s data', function () {
     $mismatches = [];
 
     foreach (dacShapes() as $name => $make) {
         $record = dacRecord(9);
-        $delegated = dacDom($make()->renderForDropdown($record, dacDelegated()));
-        $classic = dacAsDelegated($make()->renderForDropdown($record, dacClassic()));
+        $action = $make();
+        $delegated = dacDom($action->renderForDropdown($record, dacDelegated()));
+        $classic = dacAsDelegated($make()->renderForDropdown($record, dacClassic()), $action->getName(), '9');
 
         if ($delegated !== $classic) {
             $mismatches[] = $name;
@@ -234,7 +244,7 @@ it('hands a group the delegation for every item it renders', function () {
 
     expect($html)->not->toContain('wire:click')
         ->not->toContain('wire:navigate')
-        ->toContain('data-wire-click="openActionModal(&#039;4&#039;, &#039;one&#039;)"')
+        ->toContain('data-act="one" data-row="4"')
         ->toContain('x-navigate');
 });
 
@@ -248,4 +258,12 @@ it('compiles a delegated shape apart from the classic one', function () {
     expect($classic)->toContain('wire:click')
         ->and($delegated)->not->toContain('wire:click')
         ->and($action->render($record, dacClassic()))->toBe($classic);
+});
+
+it('escapes what the host hands in, and carries no call of its own', function () {
+    $html = Action::make('edit')->label('Edit')->render(dacRecord('a"b<x>'), dacDelegated());
+
+    expect($html)->toContain('data-row="a&quot;b&lt;x&gt;"')
+        ->not->toContain('openActionModal')
+        ->not->toContain('data-wire-click');
 });

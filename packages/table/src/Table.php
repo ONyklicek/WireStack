@@ -1883,10 +1883,11 @@ class Table implements Htmlable, Polls
      * when it starts, and walks back over the element's previous siblings at
      * every level on the way — so a button in row 400 walks over the 399 rows
      * before it, and start-up grows with the square of the rows. With this on,
-     * a row's action buttons, menu items and record link carry their call as
-     * data and the page makes it from one listener; the `<tr>` keeps
-     * `wire:key` and its partial anchor, and nothing else in the row has a
-     * `wire:` attribute. Measured on a 500-row, 40-column table: Livewire's
+     * a row's action buttons, menu items and record link carry what their
+     * call is about as data ({@see DelegatedTableActionClickResolver}), sealed
+     * for this component ({@see getLeanRowSeal()}), and the table's listener
+     * makes the call; the row keeps its own morph keys and partial anchor, and
+     * nothing else in it has a `wire:` attribute. Measured on a 500-row, 40-column table: Livewire's
      * start-up from 6.7 s to about 4 s.
      *
      * Opt-in because the markup changes, not the behaviour: the same requests
@@ -1913,7 +1914,26 @@ class Table implements Htmlable, Polls
      */
     public function getRowActionClick(): ResolvesActionClick
     {
-        return $this->usesLeanRows() ? new DelegatedTableActionClickResolver : new TableActionClickResolver;
+        return $this->usesLeanRows()
+            ? new DelegatedTableActionClickResolver($this->getLeanRowSeal())
+            : new TableActionClickResolver;
+    }
+
+    /**
+     * What a lean row's elements carry to prove the table rendered them.
+     *
+     * The table's listener acts on an element only when this matches the seal
+     * the table registered for its component, so HTML that reaches the page
+     * from elsewhere with the same `data-*` attributes — rich content, an HTML
+     * column — does nothing: it was stored before the component existed, and
+     * the seal is a keyed hash of the component's id, new with every mount.
+     */
+    public function getLeanRowSeal(): string
+    {
+        $component = $this->getLivewireComponent();
+        $id = is_object($component) && method_exists($component, 'getId') ? (string) $component->getId() : '';
+
+        return substr(hash_hmac('sha256', 'wire-table.lean-rows|'.$id, (string) config('app.key')), 0, 20);
     }
 
     /**

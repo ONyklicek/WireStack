@@ -1415,6 +1415,9 @@ class TablePreview extends Component
                 TextColumn::make('name')->label('Name')->searchable(),
                 TextColumn::make('amount')->label('Amount')->sortable()->summarizeSum('Total'),
                 TextColumn::make('status')->label('Status'),
+                // HTML content that copies what a lean row's buttons carry, with a
+                // guessed seal: the driver clicks it and expects nothing.
+                TextColumn::make('note')->label('Note')->html()->state(fn (GridLine $record) => '<span data-testid="forged-call" data-wire-action="bump" data-wire-record="'.$record->getKey().'" data-wire-seal="00000000000000000000">note</span>'),
             ])
             ->actions([
                 Action::make('open')->label('Open')->icon('outline:eye')->iconButton()

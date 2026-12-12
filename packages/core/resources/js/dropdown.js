@@ -11,7 +11,6 @@ import { registerErrorRoom, syncErrorRoom } from './editable/error-room'
 import { laneKey, runInLane } from './editable/lanes'
 import { guardCell } from './editable/leave-guard'
 import { targeting } from './support/island'
-import { registerDelegatedClicks } from './support/delegated-click'
 import './support/partials'
 import './support/island-scope'
 import './support/island-coordination'
@@ -1368,10 +1367,6 @@ const registerWireCoreDropdown = () => {
     // Alpine's own cancelled-transition rejection, caught a tick too late.
     registerCancelledTransitionGuard(window)
 }
-
-// A document listener, not an Alpine registration: installed when the script
-// runs, so it cannot miss a one-shot event (support/delegated-click.js).
-registerDelegatedClicks()
 
 if (window.Alpine) {
     // Alpine already started (e.g. the script loaded after a Livewire navigation).

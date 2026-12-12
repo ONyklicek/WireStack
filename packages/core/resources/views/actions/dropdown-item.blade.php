@@ -33,7 +33,7 @@
 @endphp
 
 @if($url && !$disabled)
-    <a href="{{ $url }}" @if($action->shouldOpenUrlInNewTab()) target="_blank" @elseif($action->shouldNavigateTo($url)) {{ ($delegated ?? false) ? 'x-navigate' : 'wire:navigate' }} @endif class="{{ $classes }}"
+    <a href="{{ $url }}" @if($action->shouldOpenUrlInNewTab()) target="_blank" @elseif($action->shouldNavigateTo($url)) {{ ($delegated ?? null) !== null ? 'x-navigate' : 'wire:navigate' }} @endif class="{{ $classes }}"
        role="menuitem" data-testid="menu-action-{{ $action->getName() }}">
         @if($icon)
             {!! $action->renderIconSvg($icon, \NyonCode\WireCore\Foundation\View\CoreClasses::get('wc-menu-icon')) !!}
@@ -60,8 +60,9 @@
     <button
             type="button"
             {{-- A host that makes the call itself (Contracts\DelegatesActionClick)
-                 gets the expression as data and no `wire:` attribute. --}}
-            @if($delegated ?? false) data-wire-click="{{ $wireClick }}" @else wire:click{{ $wireModifiers }}="{{ $wireClick }}" @endif
+                 hands in its own attributes, already escaped, and gets no `wire:`
+                 attribute. --}}
+            @if(($delegated ?? null) !== null) {!! $delegated !!} @else wire:click{{ $wireModifiers }}="{{ $wireClick }}" @endif
             {{-- The host's close(), never the window's: in a host without one the
                  name resolves to window.close(), and Safari closes the tab. --}}
             @click="close !== window.close && close()"

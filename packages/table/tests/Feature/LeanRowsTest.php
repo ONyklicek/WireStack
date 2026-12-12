@@ -25,6 +25,9 @@ use NyonCode\WireTable\Table;
  * classic one with the call attributes renamed and the per-action morph keys
  * gone, and nothing inside a row but the row keeps a `wire:` attribute.
  */
+/** What HTML stored in a record could carry: the attributes, a guessed seal. */
+const LR_FORGED = '<span data-testid="forged" data-wire-action="bump" data-wire-record="1" data-wire-seal="0000000000" data-wire-modal>x</span>';
+
 class LrRow extends Model
 {
     protected $table = 'lr_rows';
@@ -44,7 +47,7 @@ class LrHost extends Component
     {
         $table->model(LrRow::class)
             ->selectable()
-            ->columns([TextColumn::make('name'), TextColumn::make('amount')])
+            ->columns([TextColumn::make('name'), TextColumn::make('amount'), TextColumn::make('note')->html()])
             ->recordUrl(fn (LrRow $r) => '/rows/'.$r->getKey())
             ->actions([
                 Action::make('open')->label('Open')->url(fn (LrRow $r) => '/rows/'.$r->getKey().'/open'),
@@ -78,10 +81,11 @@ beforeEach(function () {
         $t->id();
         $t->string('name');
         $t->integer('amount')->default(0);
+        $t->string('note')->nullable();
     });
 
     foreach (range(1, 4) as $i) {
-        LrRow::create(['name' => "Row {$i}", 'amount' => $i * 10]);
+        LrRow::create(['name' => "Row {$i}", 'amount' => $i * 10, 'note' => LR_FORGED]);
     }
 });
 
@@ -100,11 +104,15 @@ function lrRows(string $html, bool $asLean = false): array
     $doc->loadHTML('<?xml encoding="utf-8"?>'.$html, LIBXML_HTML_NODEFDTD);
     libxml_clear_errors();
 
-    $rename = $asLean ? ['wire:click' => 'data-wire-click', 'wire:island' => 'data-wire-island', 'wire:navigate' => 'x-navigate'] : [];
+    // What carries the call — `wire:click`/`wire:island` on a classic row, the
+    // table's data on a lean one — is compared apart; the rest must match.
+    $rename = $asLean ? ['wire:navigate' => 'x-navigate'] : [];
+    $isCall = fn (string $name): bool => str_starts_with($name, 'wire:click') || $name === 'wire:island'
+        || in_array($name, ['data-wire-action', 'data-wire-record', 'data-wire-seal', 'data-wire-modal'], true);
     $out = [];
 
     foreach ((new DOMXPath($doc))->query('//tbody/tr[@data-row-key]') as $row) {
-        $walk = function (DOMNode $node) use (&$walk, &$out, $rename, $asLean): void {
+        $walk = function (DOMNode $node) use (&$walk, &$out, $rename, $asLean, $isCall): void {
             if ($node instanceof DOMText) {
                 $text = trim(preg_replace('/\s+/', ' ', $node->textContent) ?? '');
                 if ($text !== '') {
@@ -119,14 +127,21 @@ function lrRows(string $html, bool $asLean = false): array
             }
 
             $attributes = [];
+            $call = false;
             foreach ($node->attributes as $a) {
                 if ($asLean && $a->name === 'wire:key' && str_starts_with($a->value, 'act-')) {
+                    continue;
+                }
+                // A forged copy in a cell keeps its attributes: it is content.
+                if ($isCall($a->name) && $node->getAttribute('data-testid') !== 'forged') {
+                    $call = true;
+
                     continue;
                 }
                 $attributes[] = ($rename[$a->name] ?? $a->name).'='.trim(preg_replace('/\s+/', ' ', $a->value) ?? '');
             }
             sort($attributes);
-            $out[] = '<'.$node->tagName.' '.implode(' ', $attributes);
+            $out[] = '<'.$node->tagName.' '.implode(' ', $attributes).($call ? ' @call' : '');
 
             foreach ($node->childNodes as $child) {
                 $walk($child);
@@ -183,10 +198,45 @@ it('leaves no wire attribute inside a lean row but its own morph keys', function
         }
     }
 
+    $seal = Livewire::test(LrHost::class, ['lean' => true])->instance()->getTable()->getLeanRowSeal();
+
     expect($inside)->toBe([])
-        ->and($lean)->toContain('data-wire-click="executeTableAction(&#039;1&#039;, &#039;bump&#039;)"')
-        ->toContain('data-wire-click="openActionModal(&#039;2&#039;, &#039;rename&#039;)"')
-        ->toContain('data-wire-island="action-modals"');
+        ->and($lean)->toMatch('/data-wire-action="bump" data-wire-record="1" data-wire-seal="[0-9a-f]{20}"/')
+        ->toMatch('/data-wire-action="rename" data-wire-record="2" data-wire-seal="[0-9a-f]{20}" data-wire-modal/');
+});
+
+it('names no method and no argument list in a lean row', function () {
+    $lean = Livewire::test(LrHost::class, ['lean' => true])->html();
+
+    // The listener picks the method from a fixed pair; the page only says which
+    // action, which row, and whether it opens a modal.
+    expect($lean)->not->toContain('data-wire-click')
+        ->not->toMatch('/data-wire-[a-z]+="[^"]*(executeTableAction|openActionModal|\$wire|\$set|call\()/');
+});
+
+it('seals its rows per mount, with nothing a stored cell could know', function () {
+    $one = Livewire::test(LrHost::class, ['lean' => true]);
+    $two = Livewire::test(LrHost::class, ['lean' => true]);
+
+    $sealOne = $one->instance()->getTable()->getLeanRowSeal();
+    $sealTwo = $two->instance()->getTable()->getLeanRowSeal();
+
+    expect($sealOne)->not->toBe($sealTwo)
+        ->and($sealOne)->toBe(substr(hash_hmac('sha256', 'wire-table.lean-rows|'.$one->id(), (string) config('app.key')), 0, 20))
+        // The table registers its seal from an x-init of its own, which no
+        // sanitized HTML carries; its rows carry the same one.
+        ->and($one->html())->toMatch('/x-init="\(window\.__wireLeanRowSeals \?\?= \{\}\)\[\$wire\.\$id\] = [^"]*'.$sealOne.'/')
+        ->toContain('data-wire-seal="'.$sealOne.'"')
+        // The forged copy in the note column is drawn as content, with its guess.
+        ->toContain('data-testid="forged"')
+        ->toContain('data-wire-seal="0000000000"');
+});
+
+it('keeps classic rows free of the seal and its listener', function () {
+    $classic = Livewire::test(LrHost::class, ['lean' => false])->html();
+
+    expect($classic)->not->toContain('__wireLeanRowSeals')
+        ->not->toMatch('/data-wire-seal="[0-9a-f]{20}"/');
 });
 
 it('makes the same call from a lean row', function () {

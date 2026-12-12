@@ -5,11 +5,15 @@ import { openPage, checker } from './lib/cdp.mjs';
  * /previews/table-lean-rows-classic — one table, `leanRows()` on and off).
  *
  * Under `Table::leanRows()` a row's buttons, menu items and record link carry
- * their call as data (`data-wire-click`, `data-wire-island`, `x-navigate`) and
- * one listener on the page makes it. Pest sees that markup; only a browser can
- * say the calls still go out. So the same script runs on both pages:
+ * what they stand for as data (`data-wire-action`, `data-wire-record`,
+ * `data-wire-modal`, the table's `data-wire-seal`; `x-navigate` on a link) and
+ * the table's listener makes the call. Pest sees that markup; only a browser
+ * can say the calls still go out — and that nothing else gets one. So the same
+ * script runs on both pages:
  *
- *   - with the dropdown bundle loaded twice, as the admin shell does: a plain
+ *   - HTML in a cell that copies a lean button's attributes with a guessed
+ *     seal, and then with another method's name: no call, the row unchanged;
+ *   - with the table's bundle loaded twice, as a layout may load it: a plain
  *     action button, an action with a modal (and the modal's island),
  *     a group's item, a group's disabled item (no call), a context-menu item,
  *     a double click on the row, a navigating icon link (a SPA visit, not a
@@ -101,17 +105,40 @@ async function run(variant) {
       check(name('the classic rows carry their wire: attributes'), wires > 0, `${wires} found`);
     }
 
-    // An application layout and the table may each load the dropdown bundle —
-    // the admin shell does. A second copy must not add a second listener, or
-    // every call goes out twice (the call list below would show it).
-    await eval_(`new Promise((resolve) => {
-      const src = [...document.scripts].find((s) => s.src.includes('wire-core-dropdown'))?.src;
+    // An application layout and the table may each load the table's bundle. A
+    // second copy must not add a second listener, or every call goes out twice
+    // (the call list below would show it).
+    const loadedTwice = await eval_(`new Promise((resolve) => {
+      const src = [...document.scripts].find((s) => s.src.includes('wire-table-records'))?.src;
       if (! src) return resolve(false);
       const again = document.createElement('script');
       again.src = src + '&again=1';
       again.onload = () => resolve(true);
       document.head.appendChild(again);
     })`);
+    check(name('the table bundle loads a second time'), loadedTwice === true);
+
+    // 0. HTML in a cell that copies a lean button's attributes, with a guessed
+    //    seal, makes no call — on either page.
+    const forgedBefore = Number((await eval_(`$cell('7', 'amount')`))?.replace(/[^\d]/g, ''));
+    let quiet = await sent();
+    await eval_(`$row('7').querySelector('[data-testid=forged-call]').click()`);
+    await new Promise((r) => setTimeout(r, 600));
+    check(name('a forged copy of a lean button in a cell makes no call'), (await sent()) === quiet, `${(await sent()) - quiet} sent`);
+    // …nor one that copies a real button's seal onto another action name it
+    // does not offer, the closest stored content could come without the seal.
+    if (variant === 'lean-rows') {
+      quiet = await sent();
+      await eval_(`(() => {
+        const span = $row('7').querySelector('[data-testid=forged-call]');
+        span.setAttribute('data-wire-action', 'call');
+        span.click();
+      })()`);
+      await new Promise((r) => setTimeout(r, 600));
+      check(name('…nor with another name in it'), (await sent()) === quiet, `${(await sent()) - quiet} sent`);
+    }
+    const forgedAfter = Number((await eval_(`$cell('7', 'amount')`))?.replace(/[^\d]/g, ''));
+    check(name('…and the row is as it was'), forgedAfter === forgedBefore, `${forgedBefore} → ${forgedAfter}`);
 
     // 1. A plain action button.
     const amount = Number((await eval_(`$cell('1', 'amount')`))?.replace(/[^\d]/g, ''));

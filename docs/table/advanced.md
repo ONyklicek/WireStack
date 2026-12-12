@@ -834,21 +834,31 @@ $table->leanRows()
 
 The row's own `<tr>` keeps `wire:key` and, with [row partials](#row-partials),
 its `wire:partial` anchor — the morph needs both — and so do the keys of its
-selection cell and context menu. Every call inside it moves into data:
+selection cell and context menu. Inside it, a button no longer carries its call
+— it carries what the call is about:
 
 | classic | lean |
 |---|---|
-| `wire:click="executeTableAction('7', 'approve')"` | `data-wire-click="executeTableAction('7', 'approve')"` |
-| `wire:island="action-modals"` | `data-wire-island="action-modals"` |
+| `wire:click="executeTableAction('7', 'approve')"` | `data-wire-action="approve" data-wire-record="7" data-wire-seal="…"` |
+| `wire:click="openActionModal('7', 'edit')" wire:island="action-modals"` | `data-wire-action="edit" data-wire-record="7" data-wire-seal="…" data-wire-modal` |
 | `wire:navigate` on an action link or the record link | `x-navigate` |
 | `wire:key="act-7-approve"` on each button | — |
 
-One click listener on the page reads `data-wire-click`, finds the component the
-row belongs to — through a teleported menu as well — and makes the same call
-with the clicked element as its origin, aimed at the island the attribute names.
-`x-navigate` is what `wire:navigate` binds anyway. The same requests go out; the
-row action column, the action-group menu and the row's context and touch menus
-all switch together, because they ask the table for one resolver.
+The table's click listener reads those, finds the component the row belongs to
+— through a teleported menu as well — and makes the call `wire:click` would
+have made: `openActionModal()` aimed at the modal island when the button opens
+a modal, `executeTableAction()` otherwise, with the clicked element as its
+origin. `x-navigate` is what `wire:navigate` binds anyway. The same requests go
+out; the row action column, the action-group menu and the row's context and
+touch menus all switch together, because they ask the table for one resolver.
+
+The listener chooses the method itself, from that pair: no method name and no
+argument list is ever read from the page. And it acts only on an element that
+carries its table's **seal** — a keyed hash of the component's id, new with
+every mount, which the table registers when it starts. HTML that reaches the
+page from elsewhere with the same attributes — an `html()` column, rich content
+stored in a record — was written before that component existed, cannot carry
+its seal, and does nothing when clicked.
 
 The look does not change; the markup does, which is why it is off unless asked
 for.
@@ -860,8 +870,7 @@ Livewire's attributes, on that action alone:
 
 - an action with `loadingIndicator()` — its spinner is `wire:loading`;
 - an action with `debounce()` — a `wire:click` modifier;
-- a click expression that is not a plain `method('a', 'b')`, from a resolver of
-  your own.
+- an action on a surface without a record.
 
 Columns are not touched: an editable cell already starts without Livewire
 attributes, and a `TextColumn` with `url()` keeps its `wire:navigate`.

@@ -47,9 +47,9 @@ return [
         'visible_layout_only' => true,
 
         /*
-        | Rows that carry no Livewire attribute but their own key: a row's
-        | action buttons, menu items and record link carry their call as data,
-        | and one listener on the page makes it. Livewire's start-up no longer
+        | Rows that carry no Livewire attribute but their own keys: a row's
+        | action buttons, menu items and record link carry what their call is
+        | about as data, sealed for the table, and the table's listener makes it. Livewire's start-up no longer
         | grows with the square of the rows. The requests are the same; the
         | markup is not, so it is off unless asked for. Per table:
         | Table::leanRows().

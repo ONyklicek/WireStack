@@ -831,21 +831,30 @@ $table->leanRows()
 
 Samotné `<tr>` řádku si nechá `wire:key` a s [řádkovými partials](#radkove-partials)
 i kotvu `wire:partial` — morph potřebuje obojí — a stejně tak klíče buňky
-výběru a kontextového menu. Každé volání uvnitř se přesune do dat:
+výběru a kontextového menu. Tlačítko uvnitř už nenese své volání — nese to,
+čeho se volání týká:
 
 | klasicky | štíhle |
 |---|---|
-| `wire:click="executeTableAction('7', 'approve')"` | `data-wire-click="executeTableAction('7', 'approve')"` |
-| `wire:island="action-modals"` | `data-wire-island="action-modals"` |
+| `wire:click="executeTableAction('7', 'approve')"` | `data-wire-action="approve" data-wire-record="7" data-wire-seal="…"` |
+| `wire:click="openActionModal('7', 'edit')" wire:island="action-modals"` | `data-wire-action="edit" data-wire-record="7" data-wire-seal="…" data-wire-modal` |
 | `wire:navigate` na odkazu akce nebo záznamu | `x-navigate` |
 | `wire:key="act-7-approve"` na každém tlačítku | — |
 
-Jeden posluchač kliknutí na stránce přečte `data-wire-click`, najde komponentu,
-ke které řádek patří — i přes teleportované menu — a udělá totéž volání
-s kliknutým prvkem jako původcem, mířené na island, který atribut jmenuje.
-`x-navigate` je to, na co se `wire:navigate` stejně váže. Odchází tytéž
-requesty; sloupec akcí, menu skupiny akcí i kontextové a dotykové menu řádku se
-přepnou spolu, protože si o jeden resolver říkají tabulce.
+Posluchač kliknutí tabulky je přečte, najde komponentu, ke které řádek patří —
+i přes teleportované menu — a udělá volání, které by udělal `wire:click`:
+`openActionModal()` mířené na island modalu, když tlačítko modal otevírá, jinak
+`executeTableAction()`, s kliknutým prvkem jako původcem. `x-navigate` je to, na
+co se `wire:navigate` stejně váže. Odchází tytéž requesty; sloupec akcí, menu
+skupiny akcí i kontextové a dotykové menu řádku se přepnou spolu, protože si
+o jeden resolver říkají tabulce.
+
+Metodu si posluchač volí sám, z té dvojice: název metody ani seznam argumentů
+se ze stránky nikdy nečte. A jedná jen u prvku, který nese **pečeť** své
+tabulky — klíčovaný hash id komponenty, nový s každým připojením, který si
+tabulka při startu zaregistruje. HTML, které se na stránku dostane odjinud se
+stejnými atributy — sloupec s `html()`, bohatý obsah uložený v záznamu — vzniklo
+dřív než ta komponenta, její pečeť nést nemůže a po kliknutí nedělá nic.
 
 Vzhled se nemění; markup ano, a proto je to vypnuté, dokud o to nepožádáte.
 
@@ -856,7 +865,7 @@ Livewire nechá, a to jen u té jedné akce:
 
 - akce s `loadingIndicator()` — její spinner je `wire:loading`;
 - akce s `debounce()` — modifikátor `wire:click`;
-- výraz kliknutí, který není prosté `method('a', 'b')`, z vlastního resolveru.
+- akce na ploše bez záznamu.
 
 Sloupců se to netýká: editovatelná buňka už teď startuje bez atributů Livewire
 a `TextColumn` s `url()` si své `wire:navigate` nechává.

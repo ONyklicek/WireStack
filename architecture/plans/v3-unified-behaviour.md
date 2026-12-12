@@ -579,8 +579,10 @@ zapnou samy a přepínač zůstane jen jako únikový (`false`).
 
 - **`Table::leanRows()`** (`wire-table.defaults.lean_rows`) — řádek nenese
   žádný atribut `wire:` kromě vlastního `wire:key` / `wire:partial`; volání akcí,
-  položek menu a odkazů jsou `data-wire-click` / `data-wire-island` /
-  `x-navigate` a dělá je jeden posluchač (`delegated-click.js`). Důvod: Livewire
+  položek menu a odkazů nesou `data-wire-action` / `data-wire-record` /
+  `data-wire-modal` / `data-wire-seal` a `x-navigate`; volání dělá posluchač
+  tabulky (`lean/row-calls.js`) z pevné dvojice metod a jen pro prvky s pečetí
+  komponenty. Důvod: Livewire
   4 `findComponentByEl` prochází při startu předchozí sourozence na každé úrovni,
   start roste s druhou mocninou řádků. Ve v3: výchozí `true`; zvážit, zda
   `wire:key="act-…"` na tlačítkách nezrušit i v klasické větvi.
