@@ -21,8 +21,9 @@ use NyonCode\WireForms\Support\Autosave\AutosaveStatus;
  *
  * What a save *is* stays the host's: {@see performAutosave()} is abstract,
  * because only the host knows whether the person may save, which form, and
- * whether a save should notify or redirect (an autosave should do neither). The
- * validation and the transaction are the save's own; this adds nothing to them.
+ * whether a save should redirect (an autosave should not). The validation and
+ * the transaction are the save's own; this adds nothing to them. The only thing
+ * it changes is the "saved" notification, which an autosave does not send.
  *
  * **The lock is the form's.** A form saved this way should use
  * {@see Form::optimisticLock()}: the version check then runs inside the save's
@@ -48,6 +49,8 @@ trait InteractsWithAutosave
      */
     public function autosave(): array
     {
+        $this->silenceAutosaveNotifications();
+
         try {
             $this->performAutosave();
         } catch (ValidationException $e) {
@@ -69,6 +72,23 @@ trait InteractsWithAutosave
         $this->resetErrorBag();
 
         return ['status' => AutosaveStatus::Saved->value];
+    }
+
+    /**
+     * A save that happens every few seconds by itself is not news: the forms of
+     * this request send no "saved" notification (the indicator says it). Forms
+     * are built once per request, so the host's own save on the next request
+     * notifies as before.
+     */
+    private function silenceAutosaveNotifications(): void
+    {
+        if (! method_exists($this, 'getForms') || ! method_exists($this, 'resolveForm')) {
+            return;
+        }
+
+        foreach ($this->getForms() as $name) {
+            $this->resolveForm($name)->disableSuccessNotification();
+        }
     }
 
     /**

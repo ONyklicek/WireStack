@@ -29,8 +29,10 @@ odešle po něm.
 **Co, to rozhoduje host.** Controller volá akci hostu `autosave()`, kterou
 dodává trait `InteractsWithAutosave`. Ta spustí `performAutosave()` hostu. Metoda
 je abstraktní, protože jen host ví, zda člověk smí ukládat, který formulář
-uložit a že automatické uložení nemá posílat notifikaci ani přesměrovat.
-Validace i transakce patří uložení a automatické ukládání do nich nic nepřidává.
+uložit a že automatické uložení nemá přesměrovat. Validace i transakce patří
+uložení a automatické ukládání do nich nic nepřidává. Mění jedinou věc,
+notifikaci „uloženo“: formuláře hostu ji při automatickém uložení neposílají,
+protože to už říká indikátor. Uložení tlačítkem notifikuje dál.
 
 **Odpovědí je stav, ne výjimka.** `autosave()` vrací `['status' => …]` a
 controller ho zobrazí:

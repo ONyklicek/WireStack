@@ -187,6 +187,18 @@ it('writes last-wins on a form without the lock, as its own save would', functio
     expect(AutosaveArticle::query()->value('title'))->toBe('Mine');
 });
 
+it('sends no "saved" notification for an autosave, and still does for the button', function () {
+    $article = autosaveArticle();
+    $page = Livewire::test(AutosaveHost::class, ['id' => $article->id]);
+
+    $page->set('data.title', 'Quiet')->call('autosave');
+    expect(json_encode($page->effects))->not->toContain(__('wire-forms::messages.updated'));
+
+    $this->travel(5)->seconds();
+    $page->set('data.title', 'Loud')->call('save');
+    expect(json_encode($page->effects))->toContain(__('wire-forms::messages.updated'));
+});
+
 it('renders the controller and the indicator', function () {
     $article = autosaveArticle();
 

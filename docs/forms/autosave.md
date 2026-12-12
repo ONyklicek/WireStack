@@ -29,9 +29,11 @@ one is in flight is sent after it.
 **What is the host's.** The controller calls the host's `autosave()` action, which
 the `InteractsWithAutosave` trait provides. It runs the host's
 `performAutosave()` — abstract, because only the host knows whether this person
-may save, which form to save, and that an autosave should neither notify nor
-redirect. Validation and the transaction are the save's own; autosave adds
-nothing to them.
+may save, which form to save, and that an autosave should not redirect.
+Validation and the transaction are the save's own; autosave adds nothing to them.
+The one thing it changes is the "saved" notification: the host's forms send none
+during an autosave, because the indicator already says it — the button's save
+still notifies.
 
 **The answer is a status, not an exception.** `autosave()` returns
 `['status' => …]`, and the controller shows it:
