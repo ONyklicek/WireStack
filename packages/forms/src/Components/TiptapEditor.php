@@ -60,6 +60,17 @@ class TiptapEditor extends Field implements DehydratesState, HydratesState, Prov
 
     protected ?Closure $schemaCallback = null;
 
+    /** @var list<string> Names of the application's own extensions, as registered in the browser. */
+    protected array $extensions = [];
+
+    /** @var list<string> URLs of the scripts that register them. */
+    protected array $extensionScripts = [];
+
+    /** @var array<string, array{title: string, icon: ?string, label: ?string}> */
+    protected array $extensionButtons = [];
+
+    protected int $extensionTimeout = 5000;
+
     /** Default toolbar shown when no override is given. */
     public const DEFAULT_TOOLBAR = [
         'bold', 'italic', 'underline', 'strike',
@@ -71,6 +82,15 @@ class TiptapEditor extends Field implements DehydratesState, HydratesState, Prov
         'link', 'blockquote', 'codeBlock',
         '|',
         'undo', 'redo',
+    ];
+
+    /** The keys the view draws a built-in button for; an extension button may not reuse one. */
+    public const BUILT_IN_BUTTONS = [
+        'bold' => true, 'italic' => true, 'underline' => true, 'strike' => true, 'code' => true,
+        'highlight' => true, 'h1' => true, 'h2' => true, 'h3' => true, 'bulletList' => true,
+        'orderedList' => true, 'blockquote' => true, 'codeBlock' => true, 'link' => true,
+        'image' => true, 'table' => true, 'alignLeft' => true, 'alignCenter' => true,
+        'alignRight' => true, 'undo' => true, 'redo' => true,
     ];
 
     // ─── Toolbar ───────────────────────────────────────────────────
@@ -210,6 +230,80 @@ class TiptapEditor extends Field implements DehydratesState, HydratesState, Prov
         return $this;
     }
 
+    /**
+     * Load the application's own TipTap extensions in this editor's browser half.
+     *
+     * The server half — which nodes, marks and attributes a saved document may
+     * keep — is {@see RichContentExtensions::allowNode()} or {@see schemaUsing()}.
+     * This is the other half: the code that teaches the editor in the browser the
+     * same nodes, registered under these names with
+     * `window.WireTiptapExtensions.register(name, factory)`. The editor waits for
+     * every name it declares before it opens, so the registering script may arrive
+     * in any order — with the page, through `$scripts`, or after a `wire:navigate`.
+     *
+     * A name that never registers (the script failed, the factory threw, the wait
+     * ran out) does not open an editor that silently drops the node: the editor
+     * locks itself read-only, says why, and never writes the field's state, so a
+     * save keeps the stored value as it was.
+     *
+     * @param  array<int, string>  $names  Names the scripts register.
+     * @param  string|array<int, string>  $scripts  URLs of ES module scripts that register them, delivered with the editor.
+     */
+    public function extensions(array $names, string|array $scripts = []): static
+    {
+        foreach ($names as $name) {
+            self::assertExtensionName($this->getName(), $name);
+
+            if (! in_array($name, $this->extensions, true)) {
+                $this->extensions[] = $name;
+            }
+        }
+
+        foreach ((array) $scripts as $script) {
+            if (! in_array($script, $this->extensionScripts, true)) {
+                $this->extensionScripts[] = $script;
+            }
+        }
+
+        return $this;
+    }
+
+    /**
+     * How long the editor waits for its declared extensions to register before it
+     * gives up and locks itself. Five seconds by default.
+     */
+    public function extensionTimeout(int $milliseconds): static
+    {
+        $this->extensionTimeout = max(0, $milliseconds);
+
+        return $this;
+    }
+
+    /**
+     * A toolbar button that runs a registered extension's command — the
+     * `command` option of `WireTiptapExtensions.register(name, factory, { command })`
+     * — and reads its active state from `isActive` (or `editor.isActive(name)`).
+     * Appended to the toolbar; place it yourself with {@see toolbarButtons()}.
+     *
+     * @param  string|null  $icon  An icon name, as `icon()` takes it. Without one the button shows `$label`, or the title's first letters.
+     */
+    public function extensionButton(string $name, string $title, ?string $icon = null, ?string $label = null): static
+    {
+        self::assertExtensionName($this->getName(), $name);
+
+        if (isset(self::BUILT_IN_BUTTONS[$name])) {
+            throw FormConfigurationException::extensionButtonShadowsBuiltIn($this->getName(), $name);
+        }
+
+        $this->extensionButtons[$name] = ['title' => $title, 'icon' => $icon, 'label' => $label];
+
+        if (! in_array($name, $this->toolbarButtons, true)) {
+            $this->toolbarButtons = array_merge($this->toolbarButtons, [$name]);
+        }
+
+        return $this;
+    }
+
     /** Set the minimum editor height in pixels. */
     public function minHeight(int $pixels): static
     {
@@ -231,6 +325,24 @@ class TiptapEditor extends Field implements DehydratesState, HydratesState, Prov
                 fn (string $btn) => ! in_array($btn, $this->disabledToolbarButtons, true),
             )
         );
+    }
+
+    /** @return list<string> */
+    public function getExtensions(): array
+    {
+        return $this->extensions;
+    }
+
+    /** @return list<string> */
+    public function getExtensionScripts(): array
+    {
+        return $this->extensionScripts;
+    }
+
+    /** @return array<string, array{title: string, icon: ?string, label: ?string}> */
+    public function getExtensionButtons(): array
+    {
+        return $this->extensionButtons;
     }
 
     public function getOutputFormat(): string
@@ -363,6 +475,8 @@ class TiptapEditor extends Field implements DehydratesState, HydratesState, Prov
             'withTables' => $this->withTables,
             'withTextAlign' => $this->withTextAlign,
             'withHighlight' => $this->withHighlight,
+            'extensions' => $this->extensions,
+            'extensionTimeout' => $this->extensionTimeout,
             'mentions' => array_map(
                 static fn (Mention $mention): array => $mention->toAlpineConfig(),
                 $this->mentions,
@@ -444,6 +558,14 @@ class TiptapEditor extends Field implements DehydratesState, HydratesState, Prov
     protected function defaultHtmlPolicy(): HtmlPolicy
     {
         return $this->getDocumentSchema()->htmlPolicy();
+    }
+
+    /** A name the view writes into an Alpine expression and a data-testid: an identifier, nothing else. */
+    private static function assertExtensionName(string $field, mixed $name): void
+    {
+        if (! is_string($name) || preg_match('/^[A-Za-z][A-Za-z0-9_-]*$/', $name) !== 1) {
+            throw FormConfigurationException::invalidEditorExtensionName($field, $name);
+        }
     }
 
     protected function viewName(): string

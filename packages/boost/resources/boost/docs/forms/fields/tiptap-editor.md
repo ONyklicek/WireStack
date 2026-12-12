@@ -546,6 +546,106 @@ which field wrote a column — register what is printed elsewhere in
 `RichContentExtensions` takes the same `allowNode()` and `allowMark()`, and
 `htmlPolicy(?HtmlPolicy $base = null)` gives the policy the display surfaces use.
 
+### In the browser
+
+Everything above is the server half: what a saved document may keep. The editor
+in the browser is a separate program, and a node it was never taught is one
+ProseMirror **drops while parsing** — the stored link is gone from the editor
+before anyone touches it, and the next save writes the document without it. So
+an application node has two halves, and the browser half is code: a TipTap
+`Node` or `Mark`, registered under a name the field then declares.
+
+**How the editor finds it.** The editor bundle publishes a registry,
+`window.WireTiptapExtensions`. A script registers a factory under a name; a field
+declares the names it needs with `extensions()`. Before the editor opens, it
+waits for every declared name, builds each extension from its factory, and only
+then parses the content. The factory is handed the editor's own `@tiptap/core`
+(`Node`, `Mark`, `Extension`, `mergeAttributes`) and the field's config, so the
+application bundles no second copy of the core — two ProseMirror cores on one
+page do not recognise each other's schema objects.
+
+The order the scripts run in does not matter. The array form below works whether
+the script runs before the editor bundle, after it, or after a `wire:navigate`
+visit, because the registry adopts what was pushed before it existed and the
+editor waits for what arrives after it:
+
+```js
+// resources/js/nexus-tiptap.js — top level, never inside alpine:init
+(window.WireTiptapExtensions ??= []).push([ // [tl! focus:start]
+    'nexusLink',
+    ({ Node, mergeAttributes }) => Node.create({
+        name: 'nexusLink',
+        group: 'inline',
+        inline: true,
+        content: 'text*',
+        addAttributes() {
+            return {
+                documentId: {
+                    default: null,
+                    parseHTML: (element) => element.getAttribute('data-document-id'),
+                    renderHTML: (attributes) => ({ 'data-document-id': attributes.documentId }),
+                },
+            }
+        },
+        parseHTML: () => [{ tag: 'a[data-type="nexus-link"]' }],
+        renderHTML: ({ HTMLAttributes }) => ['a', mergeAttributes({ 'data-type': 'nexus-link' }, HTMLAttributes), 0],
+        addCommands() {
+            return {
+                insertNexusLink: (documentId, text) => ({ commands }) => commands.insertContent({
+                    type: 'nexusLink', attrs: { documentId }, content: [{ type: 'text', text }],
+                }),
+            }
+        },
+    }),
+    {
+        // What a toolbar button named after the extension runs.
+        command: ({ editor, component, config }) => component.$dispatch('pick-document', { field: config.statePath }),
+        isActive: ({ editor }) => editor.isActive('nexusLink'),
+    },
+]) // [tl! focus:end]
+```
+
+Once the editor bundle is on the page, `window.WireTiptapExtensions.register(name,
+factory, options)` does the same as the array entry; the array form is the one
+that is safe in every order.
+
+The field declares the names, and may deliver the script itself. A script passed
+to `extensions()` is an ES module, added to the page through Livewire's
+`@assets` with the editor, so it also arrives when the field renders in a modal
+or after `wire:navigate`. A script already in the layout (your `app.js`) needs no
+`scripts:` at all:
+
+```php
+TiptapEditor::make('body')
+    ->outputJson()
+    ->extensions(['nexusLink', 'mediaReference'], scripts: Vite::asset('resources/js/nexus-tiptap.js')) // [tl! focus]
+    ->extensionButton('nexusLink', __('Link a document'), icon: 'heroicon-o-link')                      // [tl! focus]
+```
+
+`extensionButton()` adds a toolbar button that runs the extension's `command`
+and reads its active state from `isActive` (by default `editor.isActive(name)`).
+It is appended to the toolbar; `toolbarButtons()` can place it like any other
+key. A name must be an identifier and may not reuse a built-in button's key.
+
+**When an extension does not load.** A declared name that never registers — the
+script failed, the factory threw, or the wait (`extensionTimeout()`, five
+seconds by default) ran out — does not open an editor that would silently drop
+the node. The editor **locks**: it is read-only, it shows a notice
+(`data-testid="form-editor-{statePath}-locked"`) naming what is missing, and it
+never writes the field's state, so a save stores the value exactly as it was
+loaded. The same lock applies under `outputJson()` when the stored document uses
+a node or mark type the editor's schema does not have — one the server allows
+but the field never declared. HTML content cannot be checked that way, so an
+HTML-mode field that holds custom nodes should declare them.
+
+| Method | Type | Description |
+|--------|------|-------------|
+| `extensions(array $names, string\|array $scripts = [])` | `static` | Names the editor waits for and loads, and module scripts delivered with it |
+| `extensionButton(string $name, string $title, ?string $icon = null, ?string $label = null)` | `static` | A toolbar button running the extension's registered `command` |
+| `extensionTimeout(int $milliseconds)` | `static` | How long the editor waits before it locks (default `5000`) |
+| `window.WireTiptapExtensions.register(name, factory, { command, isActive })` | JS | Register an extension once the editor bundle is loaded |
+| `(window.WireTiptapExtensions ??= []).push([name, factory, options])` | JS | The same, safe before or after the editor bundle |
+
 ## Character Limit
 
 ```php
@@ -654,6 +754,9 @@ not words; the tooltip is what gets translated.
 | `mentions(Mention\|array ...)` | Mention | Mention triggers offered by the editor |
 | `sanitizeUsing(HtmlPolicy\|Closure\|null)` | HtmlPolicy | Replace or adjust what survives [sanitisation](#sanitisation) |
 | `schemaUsing(Closure\|null)` | `fn (TiptapSchema $schema) => TiptapSchema` | Allow or take away [custom nodes and marks](#custom-nodes-and-marks) for this field |
+| `extensions(array, string\|array)` | string | Load the application's [own extensions in the browser](#in-the-browser), and the scripts that register them |
+| `extensionButton(string, string, ?string, ?string)` | string | A toolbar button running a registered extension's command |
+| `extensionTimeout(int)` | ms | How long the editor waits for its extensions before it locks (default `5000`) |
 | `dangerouslySkipSanitization(bool)` | bool | Store and load the HTML as written — trusted authors only |
 | `minHeight(int)` | int | Minimum editor height in pixels (default `240`) |
 | `maxLength(int\|Closure\|null)` | int | Character limit with live counter, enforced on the server |
