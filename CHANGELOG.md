@@ -6,6 +6,27 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ### Added
 
+- **`WireCore\Foundation\Setup\CommandSetupConsole` — the setup console over an Artisan command, in
+  `wire-core`.** `SetupConsole` lived in core, but its only implementation was `wire-suite`'s
+  `CommandConsole`, so a package or application that runs setup steps from its own command without
+  requiring `wire-suite` had to write its own adapter — and miss what this one knows: unattended, every
+  question returns its default without drawing anything, and before each question Laravel Prompts is
+  pointed back at this command's output and at a person, which an earlier `Artisan::call()` leaves pointing
+  elsewhere. `new CommandSetupConsole($this, $this->input->isInteractive())`; `wire:install` uses it now.
+- **`wire-boost:install --path=` and `wire-boost:update --path=`, and the right directory in a package.**
+  Both commands wrote to `base_path()`, which under Testbench is the skeleton in
+  `vendor/orchestra/testbench-core/laravel`: a package's `CLAUDE.md`, skills and `.mcp.json` landed in
+  `vendor/`, out of every agent's sight and deleted by the next `composer update`. The root is now decided
+  in one place (`Install\ProjectRootResolver`): `--path` (relative to the working directory, refused when it
+  is not a directory), then the working directory when it holds a `testbench.yaml` (or `.dist`) and is not
+  the base path, then the base path — an application is unchanged. The command prints where it writes. In a
+  package the MCP entry starts the server with `php vendor/bin/testbench wire-boost:mcp`, and `.ai/guidelines`
+  and `.ai/skills` are read from the package.
+
+### Deprecated
+
+- **`NyonCode\Wire\Install\CommandConsole`** (wire-suite) forwards to `CommandSetupConsole` and keeps its
+  constructor; it goes in 3.0.
 - **A typed hook listener that returns the wrong thing is reported.** A listener of a typed hook passes its
   payload on by returning it, or leaves it alone by returning nothing; anything else — the query an arrow
   function just narrowed, an array — used to be dropped without a trace. It now throws a
