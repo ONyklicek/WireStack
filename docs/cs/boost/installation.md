@@ -30,6 +30,32 @@ Příkaz je **idempotentní** — spusťte ho kdykoli znovu. Agenty můžete cí
 php artisan wire-boost:install --agent=claude --agent=cursor
 ```
 
+## Kam soubory jdou
+
+Instalátor zapisuje do projektu, ve kterém agenti pracují, a než cokoli zapíše,
+vypíše, který adresář to je. Rozhoduje v tomto pořadí:
+
+1. `--path`, je-li zadán — relativně k adresáři, ve kterém příkaz spouštíte.
+   Cesta, která není adresářem, je odmítnuta, ne vytvořena.
+2. Adresář, ve kterém příkaz spouštíte, když obsahuje `testbench.yaml` (nebo
+   `testbench.yaml.dist`) a není base path aplikace. To je balíček vyvíjený pod
+   Testbench: jeho base path je skeleton ve
+   `vendor/orchestra/testbench-core/laravel`, kam se žádný agent nedívá a odkud
+   příští `composer update` smaže vše zapsané.
+3. Base path aplikace — každá běžná aplikace, beze změny.
+
+V balíčku ho spusťte přes Testbench a soubory skončí v kořeni balíčku:
+
+```bash
+vendor/bin/testbench wire-boost:install --agent=claude
+vendor/bin/testbench wire-boost:install --agent=claude --path=../my-app
+```
+
+Tam MCP záznam spouští server přes `php vendor/bin/testbench wire-boost:mcp`
+místo `php artisan wire-boost:mcp` a vlastní guidelines a skills projektu se čtou
+z adresáře `.ai/` balíčku. `wire-boost:update` bere stejný `--path` a najde
+stejný kořen.
+
 ## Podporovaní agenti
 
 | Agent | MCP | Guidelines | Skills |

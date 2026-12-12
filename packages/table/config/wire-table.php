@@ -21,6 +21,14 @@ return [
         'striped' => false,
 
         /*
+        | Table::performanceMode() for every table: no transitions inside the
+        | table, and each body row painted on its own compositing layer, so a
+        | focus change on a wide editable grid repaints one row instead of the
+        | whole table. Off by default. A per-table performanceMode() wins.
+        */
+        'performance_mode' => false,
+
+        /*
         | The desktop gesture layer: keyboard grid navigation, Shift-ranges, the
         | drag sweep down the checkbox column, the right-click row menu, the `?`
         | shortcut help and the fill handle.
@@ -45,6 +53,16 @@ return [
         | off per table with Table::renderVisibleLayoutOnly(false).
         */
         'visible_layout_only' => true,
+
+        /*
+        | Rows that carry no Livewire attribute but their own keys: a row's
+        | action buttons, menu items and record link carry what their call is
+        | about as data, sealed for the table, and the table's listener makes it. Livewire's start-up no longer
+        | grows with the square of the rows. The requests are the same; the
+        | markup is not, so it is off unless asked for. Per table:
+        | Table::leanRows().
+        */
+        'lean_rows' => env('WIRE_TABLE_LEAN_ROWS', false),
 
         /*
         | What a record marked inactive with Table::rowInactive() looks like and
@@ -147,6 +165,24 @@ return [
     */
     'export' => [
         'pdf_max_rows' => env('WIRE_TABLE_PDF_MAX_ROWS', 5000),
+
+        // The most rows one download writes. Past it the export is queued —
+        // the file lands on a disk and a notification says where — or, for a
+        // host a worker cannot rebuild, refused with the count and the limit.
+        // An export of 100 000 rows took 60 s in a request; past PHP's time
+        // limit the file was cut off mid-row after a 200. null = no limit.
+        'max_rows' => env('WIRE_TABLE_EXPORT_MAX_ROWS', 10000),
+
+        // The route a browser downloads the file from, streamed, instead of
+        // the file travelling base64-encoded inside the Livewire response.
+        // Placed like every route group: `Route::wire('exports')`, or an
+        // `exports` entry of wire-core.routes.groups. While `automatic` is on,
+        // an application that places it nowhere gets it under `prefix`.
+        'route' => [
+            'automatic' => env('WIRE_TABLE_EXPORT_ROUTE', true),
+            'prefix' => 'wire-exports',
+            'middleware' => ['web'],
+        ],
     ],
 
     'notification_driver' => null, // null = the driver wire-core.notifications.default names

@@ -102,6 +102,10 @@ search palette; **never inject a registry into a new surface**):
 - `Foundation\Routing\WireRoutes` — places a group: `Route::wire('key', …)` in a
   route file, or `wire-core.routes.groups` via `packages/core/routes/web.php`;
   per-route changes, the twice-at-two-addresses refusal, `configured($key)`
+- `Foundation\Routing\Contracts\GuardsRoutes` + `RequiredMiddleware` — what a
+  group must never be served without (`auth`); `WireRoutes` puts it on every
+  route on both paths unless already there (any `auth:<guard>` counts) or
+  dropped by name with `without_middleware`
 - `Foundation\Routing\Contracts\RequiresTenant` — a page routed only in a group
   carrying `{tenant}`
 - `Foundation\Routing\FixedRouteNames` — a group whose route names are linked

@@ -22,6 +22,7 @@ use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyExceptio
 use Livewire\WithPagination;
 use NyonCode\WireCore\Actions\Action;
 use NyonCode\WireCore\Actions\Concerns\InteractsWithActions;
+use NyonCode\WireCore\Core\Data\PagingMode;
 use NyonCode\WireCore\Core\Data\PagingRequest;
 use NyonCode\WireCore\Core\Events\CellUpdating;
 use NyonCode\WireCore\Core\Plugin\HookDispatch;
@@ -37,6 +38,7 @@ use NyonCode\WireCore\Foundation\Concerns\InteractsWithPartials;
 use NyonCode\WireCore\Foundation\Enums\Hook;
 use NyonCode\WireCore\Foundation\Preferences\Contracts\PreferenceDriver;
 use NyonCode\WireCore\Foundation\Preferences\Contracts\SharesViews;
+use NyonCode\WireCore\Foundation\Support\IslandRenderSkip;
 use NyonCode\WireCore\Foundation\Support\QueuedInitiator;
 use NyonCode\WireCore\Notifications\Notification;
 use NyonCode\WireForms\Concerns\DispatchesStateUpdates;
@@ -55,6 +57,7 @@ use NyonCode\WireTable\Exceptions\CustomDataSourceException;
 use NyonCode\WireTable\Exceptions\ExportException;
 use NyonCode\WireTable\Exceptions\ImportException;
 use NyonCode\WireTable\Export\ExportAction;
+use NyonCode\WireTable\Export\ExportDownloads;
 use NyonCode\WireTable\Export\ExportFormat;
 use NyonCode\WireTable\Export\Jobs\RunExportJob;
 use NyonCode\WireTable\Export\TableExport;
@@ -72,6 +75,7 @@ use NyonCode\WireTable\Preferences\TableViewPayload;
 use NyonCode\WireTable\Services\CellEditPipeline;
 use NyonCode\WireTable\Services\EditableRecords;
 use NyonCode\WireTable\Services\FilterFacets;
+use NyonCode\WireTable\Services\ResultSetStats;
 use NyonCode\WireTable\Services\SubRowQuery;
 use NyonCode\WireTable\Services\SummaryBatch;
 use NyonCode\WireTable\Services\SummarySet;
@@ -137,6 +141,7 @@ trait WithTable
     use InteractsWithPartials;
     use InteractsWithQueryBuilderFilters;
     use InteractsWithRepeaters;
+    use InteractsWithScopedActionAnswers;
     use InteractsWithSelectCreation;
     use InteractsWithTableModals;
     use InteractsWithWizards;
@@ -198,6 +203,18 @@ trait WithTable
      * @var array<string, array<string, array<int, array<string, mixed>>>>
      */
     protected array $summaryMemo = [];
+
+    /**
+     * The filtered set's row count and footer totals, read once — see
+     * {@see ResultSetStats}. Created on first use, forgotten on every write.
+     */
+    protected ?ResultSetStats $resultSetStats = null;
+
+    /**
+     * Whether this request draws the footer's whole-set totals, so the
+     * paginator's COUNT can carry them in the same statement.
+     */
+    protected bool $drawsTableTotals = false;
 
     /**
      * Sub-row grand totals resolved so far this render, keyed by scope.
@@ -273,6 +290,9 @@ trait WithTable
         // entangle; a record the table keeps out of the selection is taken
         // back out here (InactiveRow::selectable(false)).
         $this->refuseLockedSelectionWrite();
+
+        // A tick moves the totals and nothing else the server draws.
+        $this->answerSelectionWithSummaries($path);
 
         // What the write invalidates is a decision about the path; doing the
         // resetting is this host's job. See StateInvalidation for the rules,
@@ -629,6 +649,10 @@ trait WithTable
 
         if (method_exists($this, 'skipRender')) {
             $this->skipRender();
+
+            // …and the data region, when the browser aimed the call at it —
+            // Livewire renders a targeted island whatever the call decided.
+            IslandRenderSkip::decline($this, 'data-region');
         }
     }
 
@@ -657,6 +681,7 @@ trait WithTable
         // that are not Livewire components at all.
         if (method_exists($this, 'skipRender') && function_exists('Livewire\store')) {
             store($this)->set('skipRender', false);
+            IslandRenderSkip::revoke($this);
         }
     }
 
@@ -1040,6 +1065,11 @@ trait WithTable
         $this->summaryMemo = [];
         $this->subRowGrandTotalMemo = [];
 
+        // Totals are read once per render, as they always were — the memo only
+        // lets the paginator's COUNT and the footer share one statement.
+        $this->forgetResultSetStats();
+        $this->willDrawTableTotals();
+
         return view($viewName, [
             'table' => $table,
             'records' => $this->getTableRecords(),
@@ -1244,6 +1274,13 @@ trait WithTable
         // than the table's own source, which wraps the base query. Same reason
         // the poll token is: what gets paged is this set, not the table's.
         $source = new EloquentDataSource($query);
+
+        // The COUNT, read beside the footer's totals when this render draws them.
+        if ($paging->mode === PagingMode::LengthAware) {
+            $paging = $paging->withTotal(
+                $this->resultSetStats()->total($query, $table->getColumns(), $this->drawsQueryTotals()),
+            );
+        }
 
         // The plan the query was built from, so a source that has to honour it
         // itself can. EloquentDataSource does not need it — this query is
@@ -2020,11 +2057,10 @@ trait WithTable
         // unwrapped: getTableRecords() hands back a paginator whenever the table
         // is paginated, and the summaries take a Collection, so "this page" was
         // a TypeError on every paginated table — hidden only because summaries
-        // are usually exercised unpaginated.
-        $pageRecords = $this->getTableRecords();
-
+        // are usually exercised unpaginated. Read for that scope only: the
+        // others never look at the page.
         $records = match ($scope) {
-            'page' => $pageRecords instanceof Collection ? $pageRecords : collect($pageRecords->items()),
+            'page' => $this->pageRecordsCollection(),
             'selection' => $this->getSelectedRecords(),
             default => collect(),
         };
@@ -2035,12 +2071,70 @@ trait WithTable
             return $set->build($table->getColumns(), $this->allSourceRows(), null);
         }
 
+        if ($scope !== 'query') {
+            return $set->build($table->getColumns(), $records);
+        }
+
+        // Only the query scope hands the batcher something to batch — and the
+        // batch may already have been read beside the paginator's COUNT.
+        $query = $this->buildTableQuery();
+
         return $set->build(
             $table->getColumns(),
             $records,
-            // Only the query scope hands the batcher something to batch.
-            $scope === 'query' ? $this->buildTableQuery() : null,
+            $query,
+            batched: $this->resultSetStats()->aggregates($query, $table->getColumns()),
         );
+    }
+
+    /**
+     * The page's records as a Collection, whichever paginator holds them.
+     *
+     * @return Collection<int, mixed>
+     */
+    private function pageRecordsCollection(): Collection
+    {
+        $records = $this->getTableRecords();
+
+        return $records instanceof Collection ? $records : collect($records->items());
+    }
+
+    /**
+     * The filtered set's count and totals, memoised for the request — see
+     * {@see ResultSetStats}.
+     */
+    protected function resultSetStats(): ResultSetStats
+    {
+        return $this->resultSetStats ??= app(ResultSetStats::class);
+    }
+
+    /**
+     * Drop the count and totals read so far. Called wherever the records are
+     * dropped because the set may have changed under the same query: a write,
+     * an import, a row refresh.
+     */
+    protected function forgetResultSetStats(): void
+    {
+        $this->resultSetStats?->forget();
+    }
+
+    /**
+     * Say that this request draws the footer's totals, so a COUNT read from
+     * here on carries them. Without it a COUNT runs alone: a poll tick that
+     * finds nothing changed reads the page and draws nothing, and the totals
+     * would be a pass over the set it did not need.
+     */
+    protected function willDrawTableTotals(): void
+    {
+        $this->drawsTableTotals = true;
+    }
+
+    /** Whether the totals this request draws are the whole filtered set's. */
+    private function drawsQueryTotals(): bool
+    {
+        return $this->drawsTableTotals
+            && $this->tableHasSummaries()
+            && $this->tableState->get('summary.scope', 'query') === 'query';
     }
 
     /**
@@ -2805,9 +2899,10 @@ trait WithTable
      * @param  string  $columnName  The name of the column
      * @param  mixed  $value  The new value
      * @param  string|null  $recordVersion  The updated_at timestamp when the client loaded the value (optimistic lock)
+     * @param  mixed  $drawnAt  The position the row is drawn at on the page, which a row-partial answer is drawn at too
      * @return array{success: bool, message?: string, errors?: array, conflict?: bool, currentValue?: mixed, currentVersion?: string, version?: string}
      */
-    public function updateTableCell(mixed $recordKey, string $columnName, mixed $value, ?string $recordVersion = null): array
+    public function updateTableCell(mixed $recordKey, string $columnName, mixed $value, ?string $recordVersion = null, mixed $drawnAt = null): array
     {
         // A write that reached the server finishes here, whatever the browser
         // does next: closing the tab mid-request must not leave half of an edit
@@ -2815,15 +2910,13 @@ trait WithTable
         // that never left the browser.
         ignore_user_abort(true);
 
-        $result = $this->writeTableCell($recordKey, $columnName, $value, $recordVersion);
+        $result = $this->writeTableCell($recordKey, $columnName, $value, $recordVersion, $drawnAt);
 
         // A refused write changed nothing — a guard, a rule, a permission, a
         // record gone, a failed transaction — so nothing on the page is stale
         // and the cell rolls itself back from this answer. Rendering anyway cost
-        // the whole data region, and on a `rowPartials()` table, where the cell
-        // calls the component rather than the island and no row was queued,
-        // the whole component. A conflict is the exception: the record moved
-        // under the user, so the rest of its row is stale too.
+        // the whole data region the cell aimed at. A conflict is the exception:
+        // the record moved under the user, so the rest of its row is stale too.
         if (! $result['success'] && ! ($result['conflict'] ?? false)) {
             $this->skipTableRender();
         }
@@ -2837,7 +2930,7 @@ trait WithTable
      *
      * @return array{success: bool, message?: string, errors?: array, conflict?: bool, currentValue?: mixed, currentVersion?: string, version?: string}
      */
-    private function writeTableCell(mixed $recordKey, string $columnName, mixed $value, ?string $recordVersion): array
+    private function writeTableCell(mixed $recordKey, string $columnName, mixed $value, ?string $recordVersion, mixed $drawnAt = null): array
     {
         // Render unless the table opted out: everything derived from this value
         // — summaries, rollups, a badge two columns over — is stale the instant
@@ -2906,7 +2999,7 @@ trait WithTable
 
             if ($outcome->success) {
                 $this->announceTableWrite();
-                $this->queueRowPartial($recordKey, $columnName);
+                $this->queueRowPartial($recordKey, $columnName, $drawnAt);
             }
 
             // The conflict is always shown inline on the cell; a table can opt in
@@ -2932,21 +3025,30 @@ trait WithTable
     /**
      * Answer a successful write with the row it changed, if the table asked.
      *
-     * Opt-in through {@see Table::rowPartials()}, and refused for the three
-     * shapes that keep numbers outside a row — see
-     * {@see Table::usesRowPartials()}. Without it this is a no-op and the write
-     * renders whatever it rendered before.
+     * Opt-in through {@see Table::rowPartials()}. Without it this is a no-op and
+     * the write renders whatever it rendered before.
      *
      * Two things have to happen together. The row goes into the partial queue
-     * ({@see InteractsWithPartials}),
-     * and the island render is declined: an editable cell targets the
-     * `data-region` island, and letting both answer would render the region AND
-     * the row — the region would win the morph and the row would be wasted work.
+     * ({@see InteractsWithPartials}), and the island render is declined: an
+     * editable cell targets the `data-region` island, and letting both answer
+     * would render the region AND the row — the region would win the morph and
+     * the row would be wasted work.
      *
-     * A record that is no longer on the page renders nothing, which is correct:
-     * the client finds no anchor for it and leaves the page alone.
+     * A record the write took off the page — out of the filter, or past the
+     * page's end under the sort — queues nothing and declines nothing, so the
+     * request renders the region as it would without row partials, and the row
+     * leaves. Anything else that moved (a group, the expander column) takes the
+     * same way out.
+     *
+     * The row is drawn at `$drawnAt`, the position the browser shows it at,
+     * when the browser said so: the answer is morphed into the row's anchor
+     * where it stands, and a write that moved the record under the sort but
+     * kept it on the page would otherwise be drawn at its new position — the
+     * stripe of another row, and the grid's tab stop and ARIA row index of
+     * another place. Only the drawing takes it; which record, and whether it is
+     * still on the page, is the query's answer.
      */
-    protected function queueRowPartial(mixed $recordKey, ?string $columnName = null): void
+    protected function queueRowPartial(mixed $recordKey, ?string $columnName = null, mixed $drawnAt = null): void
     {
         $table = $this->getTable();
 
@@ -2960,6 +3062,12 @@ trait WithTable
             return;
         }
 
+        // The page as it stands after THIS write. A request carrying several
+        // saves reaches here once per save, and the page read for the first one
+        // still holds the values every later row had before its own write — the
+        // second row went back with its old value and the cell showed it.
+        $this->cachedRecords = null;
+        $this->forgetResultSetStats();
         $records = $this->getTableRecords();
         $key = $table->getPrimaryKey();
 
@@ -2975,28 +3083,19 @@ trait WithTable
             }
 
             $renderer = RowRenderer::for($table, $this, $this->tableRenderPlan());
+            // A position is only how the row is drawn, so a value that is not
+            // one falls back to the query's rather than refusing the write.
+            $position = filter_var($drawnAt, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+            $position = $position === false ? (int) $index : $position;
+            $queued = false;
 
-            // This used to call `skipIslandsRender()` so the partials answered the
-            // write instead of the island the cell's own `$wire.$island('data-region')`
-            // targets. Livewire removed that switch in v4.4.1 and left no
-            // replacement: `#[Renderless]` is the only remaining way to stop an
-            // implicit island render, and it skips the whole render with it —
-            // which this path cannot have, because a write that moves a record
-            // between groups needs one.
-            //
-            // Nothing is put in its place here. `forceRender()` looks like the
-            // port and is not: it would only un-skip a render `PartialRenderHook`
-            // skips again by writing the store key directly, while blocking the
-            // deliberate skip in `skipTableRenderAfterWrite()` above. The cost of
-            // the loss is real but is not this method's to pay — the island a
-            // cell targets is chosen in the cell's own view, which is where the
-            // table already knows whether partials will answer instead.
             // A response that carried only the cards has no row to morph into.
             if ($table->getClientLayout() !== 'cards') {
                 $this->renderPartial(
                     'row-'.$recordKey,
-                    fn (): string => $renderer->render($record, (int) $index),
+                    fn (): string => $renderer->render($record, $position),
                 );
+                $queued = true;
             }
 
             // The one row is rendered here rather than through TablePartials
@@ -3007,6 +3106,15 @@ trait WithTable
 
             foreach ($satellites as $name => $html) {
                 $this->renderPartial($name, $html);
+                $queued = true;
+            }
+
+            // The partials are the answer, so the island the cell aimed at is
+            // not. Declined rather than skipped: whether the component renders
+            // is PartialRenderHook's call, and a second call in the same request
+            // that queued nothing still gets its island (IslandRenderSkip).
+            if ($queued) {
+                IslandRenderSkip::decline($this, 'data-region');
             }
 
             return;
@@ -3206,6 +3314,7 @@ trait WithTable
         // cachedQuery is intentionally kept — the query plan doesn't change,
         // only the row data; re-running the planner would be wasted work.
         $this->cachedRecords = null;
+        $this->forgetResultSetStats();
     }
 
     // ==========================================
@@ -3213,15 +3322,52 @@ trait WithTable
     // ==========================================
 
     /**
-     * Export the current table data.
+     * Export the current table data — the browser's endpoint.
      *
-     * Uses the current filtered/sorted query and visible columns.
+     * Uses the current filtered/sorted query and visible columns. The answer is
+     * a file, never the table again, so nothing is rendered for a direct call.
+     * Past `wire-table.export.max_rows` the export is queued (or, for a host a
+     * worker cannot rebuild, refused) with a message. With the `exports` route
+     * placed the browser is sent to a one-use link the file streams from;
+     * without it the file comes back inside this answer.
      */
-    public function exportTable(string $format = 'csv'): StreamedResponse
+    public function exportTable(string $format = 'csv'): ?StreamedResponse
     {
         // A browser endpoint: the format is whatever the request says, so an
         // unknown one is a bad request rather than a ValueError, and a known one
-        // still has to be one the table's ExportAction offers to this user.
+        // still has to be one this user may export in.
+        $resolved = ExportFormat::tryFrom($format);
+
+        abort_if($resolved === null, 400);
+        abort_unless($this->allowsTableExport($resolved), 403);
+
+        // Not while an action's modal is open: ExportAction submits through it,
+        // and the modal closing is what that render draws.
+        if ($this->actionFrameCount() === 0) {
+            $this->skipTableRender();
+        }
+
+        if ($this->exportExceedsDownloadLimit($resolved)) {
+            return null;
+        }
+
+        $downloads = app(ExportDownloads::class);
+
+        if ($downloads->routed()) {
+            $this->redirect($downloads->issue($this, $resolved, $this->tableState->all()), navigate: false);
+
+            return null;
+        }
+
+        return $this->streamTableExport($resolved->value);
+    }
+
+    /**
+     * The download itself, checked again — what the streamed route answers with.
+     */
+    #[ServerOnly]
+    public function streamTableExport(string $format): StreamedResponse
+    {
         $resolved = ExportFormat::tryFrom($format);
 
         abort_if($resolved === null, 400);
@@ -3233,16 +3379,59 @@ trait WithTable
     }
 
     /**
-     * Whether the table's {@see ExportAction} lets the current user export in
-     * this format: shown, authorized, enabled, and offering it. A table that
-     * declares no ExportAction leaves exports to the host that wires them.
+     * Whether the user may export this table in this format.
+     *
+     * A table that declares an {@see ExportAction} answers through it: shown,
+     * authorized, enabled, and offering the format. One that declares none
+     * refuses, unless it opted in with {@see Table::exportable()} — a public
+     * endpoint every table answered was an export of anything a user could
+     * browse, at any size, from the browser console.
      */
-    protected function allowsTableExport(ExportFormat $format): bool
+    #[ServerOnly]
+    public function allowsTableExport(ExportFormat $format): bool
     {
         $action = $this->firstTableHeaderAction(ExportAction::class);
 
-        return $action === null
-            || ($action->canExecute() && ! $action->isDisabled() && in_array($format, $action->getFormats(), true));
+        if ($action === null) {
+            return $this->getTable()->isExportable();
+        }
+
+        return $action->canExecute() && ! $action->isDisabled() && in_array($format, $action->getFormats(), true);
+    }
+
+    /**
+     * Stop a download larger than one request should write, and say what
+     * happens instead: queued when a worker can rebuild this host, refused with
+     * the count and the limit when it cannot.
+     */
+    protected function exportExceedsDownloadLimit(ExportFormat $format): bool
+    {
+        $max = config('wire-table.export.max_rows', 10000);
+
+        if ($max === null) {
+            return false;
+        }
+
+        $max = max(1, (int) $max);
+        $count = $this->getMatchingRecordsCount();
+
+        if ($count <= $max) {
+            return false;
+        }
+
+        $replace = ['count' => (string) $count, 'max' => (string) $max];
+
+        if (! QueuedTableHost::canBeRebuilt(static::class)) {
+            $this->sendNotification(Notification::error(Trans::get('wire-table::messages.export_too_large', $replace)));
+
+            return true;
+        }
+
+        $this->dispatchTableExport($format, null, 'exports');
+
+        $this->sendNotification(Notification::info(Trans::get('wire-table::messages.export_queued_large', $replace)));
+
+        return true;
     }
 
     /**
@@ -3339,14 +3528,21 @@ trait WithTable
             throw ExportException::hostCannotBeRebuilt(static::class);
         }
 
-        // The state travels with it: without that the worker mounts fresh and a
-        // user who filtered to twenty rows would receive all ten thousand. The
-        // user travels too, for every scope and gate that asks auth().
-        RunExportJob::dispatch(static::class, $format, $disk, $directory, $this->tableState->all(), QueuedInitiator::current());
+        $this->dispatchTableExport($resolved, $disk, $directory);
 
         $this->sendNotification(Notification::info(
             Trans::get('wire-table::messages.export_queued')
         ));
+    }
+
+    /**
+     * The state travels with it: without that the worker mounts fresh and a
+     * user who filtered to twenty rows would receive all ten thousand. The user
+     * travels too, for every scope and gate that asks auth().
+     */
+    protected function dispatchTableExport(ExportFormat $format, ?string $disk, string $directory): void
+    {
+        RunExportJob::dispatch(static::class, $format->value, $disk, $directory, $this->tableState->all(), QueuedInitiator::current());
     }
 
     /**
@@ -3433,6 +3629,7 @@ trait WithTable
         // New rows changed the dataset — drop cached records/partitions so the
         // next render reflects the import.
         $this->cachedRecords = null;
+        $this->forgetResultSetStats();
 
         return $result;
     }

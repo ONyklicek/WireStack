@@ -139,7 +139,7 @@ trait HasRecordActions
         }
 
         return array_values(array_filter(
-            $this->recordActionResolver()->mobileFallbackButtons(),
+            $this->recordActionResolver()->touchMenuButtons(),
             fn (Action $action): bool => ! isset($shown[$action->getName()]),
         ));
     }

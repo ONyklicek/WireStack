@@ -13,6 +13,7 @@ use NyonCode\WireCore\Foundation\Contracts\HydratesState;
 use NyonCode\WireCore\Foundation\Schema\Step;
 use NyonCode\WireCore\Foundation\Schema\Wizard;
 use NyonCode\WireCore\Foundation\Support\EnumResolver;
+use NyonCode\WireCore\Foundation\Support\ReadPass;
 use NyonCode\WireForms\Components\Field;
 use NyonCode\WireForms\Components\Repeater;
 use NyonCode\WireForms\Contracts\LoadsStateFromRecord;
@@ -61,12 +62,15 @@ final class FormRuntime
         // Shown layouts only: a field inside a hidden section or tab is as
         // unseen as a hidden field, so its rules must not block the submit and
         // its value must not reach the validated data the save writes.
-        return $this->runValidation(new FormValidationResolver(
+        //
+        // One read pass: validating writes no state, so what a field works out
+        // while its rules are gathered still holds while they are checked.
+        return ReadPass::run(fn (): array => $this->runValidation(new FormValidationResolver(
             $this->flattenComponents($this->config->schema, shownOnly: true),
             $this->config->statePath,
             $this->config->validationMessages,
             $this->collectRepeaters($this->config->schema, shownOnly: true),
-        ));
+        )));
     }
 
     /**
@@ -86,12 +90,12 @@ final class FormRuntime
             return [];
         }
 
-        return $this->runValidation(new FormValidationResolver(
+        return ReadPass::run(fn (): array => $this->runValidation(new FormValidationResolver(
             $this->flattenComponents($step->getSchema(), shownOnly: true),
             $this->config->statePath,
             $this->config->validationMessages,
             $this->collectRepeaters($step->getSchema(), shownOnly: true),
-        ));
+        )));
     }
 
     /**

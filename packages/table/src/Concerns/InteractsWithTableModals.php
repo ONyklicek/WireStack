@@ -9,6 +9,7 @@ use Illuminate\Support\Collection;
 use NyonCode\WireCore\Actions\Action;
 use NyonCode\WireCore\Actions\BaseAction;
 use NyonCode\WireCore\Actions\BulkAction;
+use NyonCode\WireCore\Actions\Support\ActionCallbackInvoker;
 use NyonCode\WireCore\Foundation\Attributes\ServerOnly;
 use NyonCode\WireCore\Foundation\Support\RecordVersion;
 use NyonCode\WireCore\Notifications\Notification;
@@ -44,7 +45,140 @@ trait InteractsWithTableModals
      */
     public function executeBulkAction(string $actionName, bool $confirmed = false)
     {
-        return $this->runBulkAction($actionName, []);
+        // With row partials, answered with the selected rows when nothing else moved.
+        return $this->runScopedAction(
+            fn () => $this->runNamedBulkAction($actionName),
+            fn (array $page): array => $this->selectedKeysOn($page),
+        );
+    }
+
+    /**
+     * The bulk action of this name, run when it may be — what the button calls.
+     *
+     * @return Response|null
+     */
+    private function runNamedBulkAction(string $actionName)
+    {
+        $action = $this->findBulkAction($actionName);
+
+        if (! $action || ! $action->canExecute()) {
+            return null;
+        }
+
+        return $this->runBulkAction($action, []);
+    }
+
+    /**
+     * Run a bulk action over the selection, in the shape its size allows.
+     *
+     * - **Queued**: the selection travels as keys, frozen now — one query for
+     *   one column, no model loaded in this request — so the in-request cap
+     *   ({@see Table::bulkMaxRecords()}) is not its: the worker reads it in
+     *   chunks. The payload has its own cap, `wire-core.actions.queue.max_keys`.
+     * - **Uncapped, and nothing asks for `$records`**: the callback walks the
+     *   selection itself (`eachSelectedRecord()`), so the set is handed over
+     *   lazily, over the same frozen keys, instead of loaded first for nobody.
+     * - **Otherwise**: the selection as a collection, refused out loud past the
+     *   cap rather than truncated or died on halfway.
+     *
+     * Every shape runs only on the records the action may run on
+     * ({@see BulkActionRecords}): the frozen keys are filtered, a chunk at a
+     * time, before they are handed on — and only when the table or the action
+     * declares a per-record rule, so a plain selection still loads no model.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    protected function runBulkAction(BulkAction $action, array $data, bool $confirmed = false): ?Response
+    {
+        if ($this->getSelectedRecordsCount() === 0) {
+            return null;
+        }
+
+        if ($action->isQueued()) {
+            if ($this->refuseOversizedQueuedSelection()) {
+                return null;
+            }
+
+            $keys = $this->authorizedBulkKeys($action);
+
+            if ($keys === null) {
+                return null;
+            }
+
+            return $this->walkingSelectionAs($action, fn () => $this->executeActionPipeline($action, [
+                'recordKeys' => $keys,
+                'data' => $data,
+            ], '__bulk__', 'bulk', $confirmed));
+        }
+
+        if ($this->getTable()->getBulkMaxRecords() === null && ! $this->bulkActionAsksForRecords($action)) {
+            $keys = $this->authorizedBulkKeys($action);
+
+            if ($keys === null) {
+                return null;
+            }
+
+            return $this->walkingSelectionAs($action, fn () => $this->executeActionPipeline($action, [
+                'records' => $this->lazySelectedRecords($keys),
+                'recordKeys' => $keys,
+                'data' => $data,
+            ], '__bulk__', 'bulk', $confirmed));
+        }
+
+        // An "all matching" selection is a query: it may be far larger than one
+        // request can turn into models. Refusing out loud beats dying halfway
+        // through the set, or acting on a silently truncated one.
+        if ($this->refuseOversizedBulkSelection()) {
+            return null;
+        }
+
+        $records = $this->authorizedBulkRecords($action);
+
+        if ($records === null) {
+            return null;
+        }
+
+        return $this->walkingSelectionAs($action, fn () => $this->executeActionPipeline($action, [
+            'records' => $records,
+            'data' => $data,
+        ], '__bulk__', 'bulk', $confirmed));
+    }
+
+    /**
+     * Stop a queued bulk action whose selection has more keys than one job may
+     * carry (`wire-core.actions.queue.max_keys`), counted before a single key
+     * is listed — the list itself is what must not be built.
+     */
+    protected function refuseOversizedQueuedSelection(): bool
+    {
+        $max = max(1, (int) config('wire-core.actions.queue.max_keys', 10000));
+        $count = $this->getSelectedRecordsCount();
+
+        if ($count <= $max) {
+            return false;
+        }
+
+        $this->sendNotification(Notification::error(__('wire-table::messages.bulk_queue_too_many', [
+            'count' => (string) $count,
+            'max' => (string) $max,
+        ])));
+
+        return true;
+    }
+
+    /** Whether the callback or a hook around it names `$records`. */
+    protected function bulkActionAsksForRecords(BulkAction $action): bool
+    {
+        $invoker = app(ActionCallbackInvoker::class);
+        $callbacks = [$action->getActionCallback(), ...$action->getBeforeCallbacks(), ...$action->getAfterCallbacks()];
+
+        foreach ($callbacks as $callback) {
+            if ($callback !== null && $invoker->declares($callback, 'records')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -54,6 +188,38 @@ trait InteractsWithTableModals
      * @return Response|null
      */
     public function submitActionModal()
+    {
+        // With row partials, a row's or a selection's modal is answered with
+        // those rows and the modal when nothing else moved. A header action
+        // names no rows.
+        return $this->runScopedAction(
+            fn () => $this->runSubmitActionModal(),
+            fn (array $page): ?array => match (true) {
+                (bool) $this->getMountedActionState('isHeaderAction') => null,
+                (bool) $this->getMountedActionState('isBulk') => $this->selectedKeysOn($page),
+                default => [(string) $this->getMountedActionState('recordKey')],
+            },
+        );
+    }
+
+    /**
+     * The keys of a page's records that are selected.
+     *
+     * @param  array<array-key, mixed>  $page
+     * @return array<int, string>
+     */
+    private function selectedKeysOn(array $page): array
+    {
+        return array_values(array_filter(
+            array_map('strval', array_keys($page)),
+            fn (string $key): bool => $this->isRecordSelected($key),
+        ));
+    }
+
+    /**
+     * @return Response|null
+     */
+    private function runSubmitActionModal()
     {
         $isHeaderAction = (bool) $this->getMountedActionState('isHeaderAction');
         $isBulkAction = (bool) $this->getMountedActionState('isBulk');
@@ -286,42 +452,13 @@ trait InteractsWithTableModals
     /** @return Response|null */
     public function executeBulkActionWithData(string $actionName, array $data = [], bool $confirmed = false)
     {
-        return $this->runBulkAction($actionName, $data, $confirmed);
-    }
-
-    /**
-     * The one path both bulk entry points take: the action, a selection that
-     * one request may load, the records the action may run on, then the run.
-     */
-    private function runBulkAction(string $actionName, array $data, bool $confirmed = false): ?Response
-    {
         $action = $this->findBulkAction($actionName);
 
         if (! $action || ! $action->canExecute()) {
             return null;
         }
 
-        if ($this->getSelectedRecordsCount() === 0) {
-            return null;
-        }
-
-        // An "all matching" selection is a query: it may be far larger than one
-        // request can turn into models. Refusing out loud beats dying halfway
-        // through the set, or acting on a silently truncated one.
-        if ($this->refuseOversizedBulkSelection()) {
-            return null;
-        }
-
-        $records = $this->authorizedBulkRecords($action);
-
-        if ($records === null) {
-            return null;
-        }
-
-        return $this->executeActionPipeline($action, [
-            'records' => $records,
-            'data' => $data,
-        ], '__bulk__', 'bulk', $confirmed);
+        return $this->runBulkAction($action, $data, $confirmed);
     }
 
     /**
@@ -350,6 +487,57 @@ trait InteractsWithTableModals
         ));
 
         return $records;
+    }
+
+    /**
+     * The frozen selection's keys the action may run on, for the shapes that
+     * never hold the whole set as models (queued, streamed). Without a
+     * per-record rule they are the frozen keys as they are; with one, the
+     * records are read a chunk at a time and asked one by one, and the ones
+     * left out are counted and refused the way {@see authorizedBulkRecords()}
+     * does it.
+     *
+     * @return list<int|string>|null
+     */
+    protected function authorizedBulkKeys(BulkAction $action): ?array
+    {
+        $keys = $this->freezeSelectedRecordKeys();
+        $table = $this->getTable();
+        $guard = app(BulkActionRecords::class);
+
+        if (! $guard->asksPerRecord($table, $action)) {
+            return $keys;
+        }
+
+        $primaryKey = $table->getPrimaryKey();
+        $allowed = [];
+        $skipped = 0;
+
+        foreach ($this->lazySelectedRecords($keys) as $record) {
+            if (! $guard->allows($table, $action, $record)) {
+                $skipped++;
+
+                continue;
+            }
+
+            $allowed[] = $record->getAttribute($primaryKey);
+        }
+
+        if ($skipped === 0) {
+            return $keys;
+        }
+
+        if ($allowed === []) {
+            $this->sendNotification(Notification::error(__('wire-table::messages.bulk_no_records_allowed')));
+
+            return null;
+        }
+
+        $this->sendNotification(Notification::warning(
+            trans_choice('wire-table::messages.bulk_records_skipped', $skipped, ['count' => $skipped]),
+        ));
+
+        return $allowed;
     }
 
     /**

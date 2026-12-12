@@ -336,10 +336,11 @@ repeat.
 | `routes` | Changes to single routes by key: `['orders' => ['can' => 'orders.export']]` — `middleware`, `without_middleware`, `can`, `where` |
 | `uses`, `enabled` | The group this entry places; `false` skips it, as does `'enabled' => false` |
 
-**An entry that names no middleware is guarded.** The panel ships `['web', 'auth']`
-as its own starting point — `defaults` goes over it, the entry over both — because
-what it registers are create, edit and delete screens, and a group without `auth`
-serves them to anybody with the URL while nothing looks wrong.
+**An entry is guarded whatever middleware it names.** The panel ships `['web', 'auth']`
+as its own starting point — `defaults` goes over it, the entry over both — and an
+entry that replaces the list without `auth` still gets it back, because what the
+panel registers are create, edit and delete screens: see
+[the group's own guard](#the-groups-own-guard).
 
 **The traps.** Groups from config are registered before `routes/web.php` is read,
 so they are matched **before** everything in it: an application with a catch-all
@@ -349,6 +350,116 @@ file both placing the unnamed panel — is refused rather than resolved; placing
 over itself changes nothing and is allowed. And a page that only exists inside a
 company is skipped in a group without `{tenant}`, so an application without
 tenancy never gets an address that could only answer 404.
+
+## The group's own guard
+
+**`Route::wire()` always puts a group's guard on its routes.** A group that
+implements `GuardsRoutes` names the middleware it must never be served without —
+`requiredMiddleware()` — and every route the group registers gets it, from a
+route file or from config, inside any group the application built or outside all
+of them. It goes on the route itself, so the group around the call still
+applies: its `web` before it, its `can:` beside it. On a Livewire round trip it is
+re-run like the rest of the page's persistent middleware.
+
+| Group | What it requires |
+| --- | --- |
+| `panel`, `zones`, `tenant-entry` | `auth` |
+| `tenants` | `auth` |
+| `media` | `wire-module-media.route.middleware` without `web` — `auth` by default, nothing when it is `['web']` |
+| `auth-codes` | nothing: each of its routes carries Fortify's own `guest:` or `auth:` |
+
+What is already there is not added again. `auth` around the call is run once;
+`auth:admin` around it counts as the guard, so a route signed in under another
+guard is never asked to sign in under the default one as well; and a middleware
+group of your own that contains `auth` counts too. A `can:` stands in only for the
+same ability.
+
+The guard is the authentication, not `web`: the route file a group is placed in
+brings the session. A group placed without it — in `routes/api.php`, say — finds
+no user and refuses everybody, which is the safe way to be wrong.
+
+**Dropping it is written out.** Leaving `auth` out of a middleware list reads the
+same as forgetting it, so it does nothing; naming it in `without_middleware` does,
+in every place a group is placed:
+
+```php
+// routes/web.php
+Route::prefix('shared')->group(fn () => Route::wire('media', without_middleware: ['auth']));   // [tl! focus]
+
+Route::withoutMiddleware('auth')->prefix('kiosk')                  // [tl! focus]
+    ->group(fn () => Route::wire('panel', zone: 'kiosk'));
+
+// or one route alone: the file open, its download still signed in
+Route::prefix('files')->group(fn () => Route::wire('media', routes: [
+    'show' => ['without_middleware' => ['auth']],
+]));
+
+// config/wire-core.php
+'groups' => [
+    'kiosk' => ['uses' => 'panel', 'middleware' => ['web'], 'without_middleware' => ['auth']],
+],
+```
+
+A group of your own gets the same protection by implementing the contract beside
+`ProvidesRoutes`; one that does not is placed exactly as it always was:
+
+```php
+use NyonCode\WireCore\Foundation\Routing\Contracts\GuardsRoutes;
+use NyonCode\WireCore\Foundation\Routing\Contracts\ProvidesRoutes;
+
+final class BillingRoutes implements GuardsRoutes, ProvidesRoutes
+{
+    public function requiredMiddleware(): array   // [tl! focus:start]
+    {
+        return ['auth'];
+    }                                             // [tl! focus:end]
+
+    // key(), defaults(), fixesNames(), register() as before
+}
+```
+
+### Your own sign-in middleware
+
+**A middleware of yours that signs somebody in has to be named.** An auto-login,
+an SSO handshake, impersonation: anything that signs the visitor in on the way to
+the page. Laravel sorts every route's middleware by a priority list it keeps, and
+`Authenticate` is on that list while your middleware is not — so `Authenticate`
+is moved ahead of the `web` group's own entries, and with them ahead of yours.
+The guard runs first, finds nobody, and the person your middleware was about to
+sign in lands on `/login`. It looks like the guard is wrong; it is the order.
+
+Name the middleware in `wire-core.routes.authenticate_after` — a class or the
+alias the router knows it by — and it is put on that list just before the guard,
+after the session it writes to:
+
+```php
+// config/wire-core.php
+'routes' => [
+    'authenticate_after' => [SignInFromSso::class],   // [tl! focus]
+],
+
+// routes/web.php
+Route::middleware(['web', SignInFromSso::class])->prefix('admin')
+    ->group(fn () => Route::wire('panel'));
+```
+
+A name that is neither a class nor an alias is refused at boot, rather than
+leaving everybody at the sign-in screen.
+
+**The rest of `defaults()` is the config path's.** In 2.x `Route::wire()` reads
+nothing else of what a group starts from: not its prefix, not its domain. Those
+come from the group you write around the call, so a bare call sits at the root —
+`Route::wire('media')` answers `/{media}`, and `Route::wire('tenants')` answers
+`/register`, beside Fortify's own. Give it the prefix yourself:
+
+```php
+// routes/web.php
+Route::prefix('wire-media')->group(fn () => Route::wire('media'));   // /wire-media/{media} [tl! focus]
+Route::prefix('tenants')->group(fn () => Route::wire('tenants'));    // /tenants/register
+```
+
+A `media` or `tenants` entry of `wire-core.routes.groups` starts from the group's
+prefix by itself.
 
 ## Linking to them
 
@@ -419,6 +530,8 @@ ResourceRoutes::uriFor(string $name, string|RoutePage $page): string       // th
 ResourceRoutes::takesRecord(string $name, string|RoutePage $page): bool    // read off that URI, not off the kind
 ResourceRoutes::zoneEntry(string $uri = '/'): Route   // `wire.zones`; the macro is Route::wireZoneEntry()
 Route::wire(string $group, mixed ...$options): array   // any package's route group, keyed; `panel` takes zone:, tenant:, only:, except: [tl! focus]
+// every group also takes routes: (changes by route key) and without_middleware: (dropped from every route, a required guard included)
+GuardsRoutes::requiredMiddleware(): array             // list<string> — put on every route of the group by Route::wire()
 ZoneDirectory::all(): array                           // zone => its shortest route, in registration order
 ZoneDirectory::reachableBy(?Authenticatable $user): array   // zone => URL, only those its `can:` lets in
 ZoneDirectory::landingFor(?Authenticatable $user): ?string  // preference, primary, the only one — or null

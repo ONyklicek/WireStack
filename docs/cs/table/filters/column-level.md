@@ -42,7 +42,7 @@ TextColumn::make('status')->filter(
 );
 ```
 
-Filtry, jejichž SQL planner nedokáže vyjádřit jednou klauzulí — datum (`whereDate`), boolean (`= false OR IS NULL`) a operátory, které ponechávají řádky s `NULL` (*neobsahuje*, *není žádným z*) — se transparentně vrátí ke sdílenému `Filter::apply()`, přesně jako v panelu.
+Filtry, jejichž SQL planner nedokáže vyjádřit jednou klauzulí — datum (rozsah dne na sloupci), boolean (`= false OR IS NULL`) a operátory, které ponechávají řádky s `NULL` (*neobsahuje*, *není žádným z*) — se transparentně vrátí ke sdílenému `Filter::apply()`, přesně jako v panelu.
 
 Hlavičkové filtry se vždy aplikují živě. `Table::deferFilters()` zdržuje jen
 [panel filtrů](index.md#panel-filtru).

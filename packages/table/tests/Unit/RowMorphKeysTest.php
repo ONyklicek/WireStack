@@ -117,3 +117,44 @@ it('keys a record-scoped action button, and leaves a record-less one alone', fun
         ->and(Action::make('open')->label('Open')->render())
         ->not->toContain('wire:key');
 });
+
+it('gives every row its own action key, though the rows share one compiled button', function () {
+    // The button is compiled once per shape and spliced per row. The key used to
+    // be read from the record inside that compiled markup, so every row of the
+    // page carried the first row's key — five rows, five `act-1-open` — and the
+    // morph paired each row's button against the first row's. Plain, modal and
+    // url buttons are three different shapes; each must key per record.
+    foreach (['Second', 'Third', 'Fourth', 'Fifth'] as $name) {
+        RmkRow::create(['name' => $name]);
+    }
+
+    $html = Livewire::test(RmkKeyShapesHost::class)->html();
+
+    foreach (['open', 'edit', 'view'] as $action) {
+        preg_match_all('/wire:key="(act-\d+-'.$action.')"/', $html, $m);
+
+        expect($m[1])->toBe(array_map(fn (int $i) => "act-{$i}-{$action}", range(1, 5)));
+    }
+});
+
+class RmkKeyShapesHost extends Component
+{
+    use WithTable;
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->model(RmkRow::class)
+            ->actions([
+                Action::make('open')->label('Open'),
+                Action::make('edit')->label('Edit')->form([])->action(fn () => null),
+                Action::make('view')->label('View')->url(fn (RmkRow $r) => '/rows/'.$r->id),
+            ])
+            ->columns([TextColumn::make('name')]);
+    }
+
+    public function render()
+    {
+        return $this->getTableProperty();
+    }
+}
