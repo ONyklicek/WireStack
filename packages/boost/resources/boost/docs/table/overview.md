@@ -897,6 +897,11 @@ $table->lazy()
 // so moving the focus on a wide editable grid repaints a row, not the table
 ->performanceMode(bool $condition = true)   // [tl! focus]
 ->usesPerformanceMode(): bool
+
+// Rows that carry their calls as data, so Livewire's start-up stops
+// growing with the square of the rows — see Advanced → Lean Rows
+->leanRows(bool $condition = true)                     // [tl! focus]
+->usesLeanRows(): bool
 ```
 
 ```php

@@ -116,7 +116,7 @@ Array hooky dostanou aktuální payload pole.
 |-----------------|--------|
 | `array` | Nahradí payload pro další callback |
 | `null` nebo jiná ne-array hodnota | Ponechá aktuální payload beze změny |
-| výjimka | Probublá k volajícímu |
+| výjimka | Probublá k volajícímu — pokud hook své listenery neizoluje, viz [Když listener vyhodí výjimku](#kdyz-listener-vyhodi-vyjimku) |
 
 ### Priorita hooku
 
@@ -274,7 +274,7 @@ $payload = app(PluginManager::class)->runTypedHook(
 );
 ```
 
-Callbacky dostanou payload objekt. Vrácení objektu nahradí payload pro další callback; vrácení `null` nebo jiného ne-objektu ponechá aktuální payload.
+Callbacky dostanou payload objekt. Když ho vrátí — nebo jinou instanci téže třídy — předají ho dalšímu callbacku; když nevrátí nic (`null` nebo `void` callback), zůstane aktuální payload. Jiné dvě odpovědi typovaný hook nebere.
 
 ```php
 $manager->hook('orders.exporting', function (ExportingOrders $payload): ExportingOrders {
@@ -283,6 +283,31 @@ $manager->hook('orders.exporting', function (ExportingOrders $payload): Exportin
     return $payload;
 });
 ```
+
+### Když callback vrátí něco jiného
+
+Cokoli jiného — query, kterou jste právě zúžili, pole, `true` — porušuje kontrakt hooku. Payload jde dál beze změny, ať se stane cokoli dalšího, přesně jako vždycky; mění se jen to, že chyba už není tichá. Obvyklá příčina je arrow funkce, jejímž tělem je poslední volání, které udělala:
+
+```php
+// Vrací Builder, který vrátilo where(), ne payload.
+$manager->hook('orders.exporting', fn (ExportingOrders $payload) => $payload->query->where('archived', false)); // [tl! --]
+// Payload změní a nic nevrací — takže zůstane změněný.
+$manager->hook('orders.exporting', function (ExportingOrders $payload): void {                                  // [tl! ++]
+    $payload->query->where('archived', false);                                                                  // [tl! ++]
+});                                                                                                              // [tl! ++]
+```
+
+Co se stane s tím prvním, rozhoduje `wire-core.hooks.strict`:
+
+| `wire-core.hooks.strict` | Špatná návratová hodnota |
+| --- | --- |
+| `true` | vyhodí `HookContractException` se jménem listeneru, hooku a vráceného typu |
+| `false` | zaloguje varování se stejným popisem a dispatch pokračuje |
+| `null` (výchozí) | řídí se `app.debug` — při vývoji vyhazuje, v produkci loguje |
+
+Listener je pojmenovaný tak, jak by ho pojmenoval stack trace: `Closure@/app/Plugins/ExportPlugin.php:42` pro closure, `App\Plugins\ExportPlugin::scope` pro metodu. Výjimka nese tytéž čtyři údaje jako readonly vlastnosti — `hook`, `listener`, `expected`, `actual` — pro handler, který je chce. `WIRE_HOOKS_STRICT=false` nechá debug prostředí logovat místo vyhazování, dokud se starý plugin opravuje.
+
+Kontroluje to jen typovaný dispatcher. `runHook()` odjakživa dokumentuje jakoukoli ne-array návratovou hodnotu jako „ponech payload“ a render hook ignoruje, co nedokáže vykreslit, záměrně — nevrátit nic je způsob, jak callback řekne, že nemá co přidat.
 
 **Jedna asymetrie, kterou je dobré znát, než si vyberete variantu:** typovaný payload `table.querying` se dispatchuje *až* po sestavení plánu, takže slouží ke čtení hotového plánu a jeho výsledek se nečte zpět. Přebití řazení patří na polní hook, který běží před plánovačem.
 
@@ -309,6 +334,161 @@ $manager->hook('form.saving', function (FormSavingPayload $payload): FormSavingP
                                                                                           // [tl! ++]
     return $payload;                                                                      // [tl! ++]
 });                                                                                       // [tl! ++]
+```
+
+## Výpis a odebírání hooků
+
+Každé volání `hook()` se zaznamená s **vlastníkem** a vrátí **`HookRegistration`**, přes kterou ho jde zase odebrat. Spolu odpovídají na dvě otázky, které si dlouho běžící aplikace dřív nebo později položí: kdo mění tenhle payload a jak pluginu zabránit, aby to dělal, bez restartu procesu.
+
+### Jak to funguje
+
+- **Vlastník je ve výchozím stavu právě instalovaný plugin.** Zatímco manager spouští `register()` nebo `boot()` pluginu, hook zaregistrovaný bez `owner:` patří id toho pluginu. Mimo ně — v service provideru, v komponentě — nepatří nikomu (`null`), pokud vlastníka neuvedete. Vlastník je libovolný řetězec: id pluginu, název balíčku.
+- **Odebírá se podle identity, ne podle callable.** Dvojí registrace téže closure dá dvě registrace a odebrání jedné nechá druhou. `remove()` odpoví `true`, když něco odebralo, a `false`, když už hook nebyl, takže dvojí volání nevadí.
+- **`forgetHooksOf()` odebírá podle vlastníka napříč všemi názvy hooků**, z bootu i z requestu, a vrátí, kolik callbacků odešlo. To je volání, které potřebuje plugin deaktivovaný uvnitř Octane nebo queue workeru — alternativou byl příznak kontrolovaný v každém listeneru, který každý z nich nechá v seznamu jako no-op až do restartu workeru.
+- **Název hooku bez callbacků zmizí.** `hasHook()` zase odpoví `false`, takže místa dispatche se vrátí k tomu, že žádný payload nestaví.
+- **Běžící dispatch se nenaruší.** Manager prochází kopii seznamu, takže listener, který odebere sebe nebo jiný, platí od dalšího dispatche, ne v půlce tohoto.
+- **Request scope platí dál.** Hook zaregistrovaný během obsluhy requestu se zahodí, když Octane request ukončí, bez ohledu na vlastníka; odebrat ho předtím jde, odebrání po flush odpoví `false`.
+
+### Odebrání listenerů pluginu za běhu
+
+```php
+use NyonCode\WireCore\Core\Plugin\Contracts\Plugin;
+use NyonCode\WireCore\Core\Plugin\Hooks\FormSavingPayload;
+use NyonCode\WireCore\Core\Plugin\PluginManager;
+use NyonCode\WireCore\Foundation\Enums\Hook;
+
+final class StampPlugin implements Plugin
+{
+    public function getId(): string
+    {
+        return 'stamp';
+    }
+
+    public function register(PluginManager $manager): void
+    {
+        // Patří 'stamp', aniž by to říkal: běží register().
+        $manager->hook(Hook::FormSaving, function (FormSavingPayload $payload): void { // [tl! focus]
+            $payload->data['stamped_at'] = now();
+        });
+    }
+
+    public function boot(PluginManager $manager): void {}
+}
+
+// Později, v tomtéž workeru, když se plugin vypne:
+app(PluginManager::class)->forgetHooksOf('stamp'); // [tl! focus]
+```
+
+Chcete-li vzít zpět jeden callback, ne všechny callbacky pluginu, nechte si registraci:
+
+```php
+$registration = $manager->hook(Hook::TableComposing, $addColumn, for: 'invoices', owner: 'crm');
+
+$registration->remove(); // true, při druhém volání false
+```
+
+### Výpis toho, co je registrované
+
+`listeners()` popíše callbacky hooku v pořadí, v jakém je dispatch spustí — podle priority, pak podle pořadí registrace:
+
+```php
+app(PluginManager::class)->listeners(Hook::FormSaving);
+
+// [
+//     ['priority' => -100, 'for' => null, 'owner' => 'tenancy', 'requestScoped' => false,
+//      'expectsArray' => false, 'description' => 'App\Plugins\TenancyPlugin::scope'],
+//     ['priority' => 0, 'for' => null, 'owner' => 'stamp', 'requestScoped' => false,
+//      'expectsArray' => false, 'description' => 'Closure@/app/Plugins/StampPlugin.php:18'],
+// ]
+```
+
+`expectsArray` říká, kterému dispatcheru callback patří — `true` pro `runHook()`, `false` pro `runTypedHook()` a render hooky — a to je první věc ke kontrole, když se zdá, že callback nikdy neběží. `hookNames()` vypíše každý hook, který má aspoň jeden callback. Nástroj [`describe-hooks`](../../boost/mcp-tools.md) ve Wire Boost dá stejný výpis agentovi.
+
+### API registru hooků
+
+```php
+// PluginManager
+->hook(Hook|string $name, callable $callback, int $priority = 0, ?string $for = null, ?string $owner = null): HookRegistration
+                                                     // owner — výchozí: plugin, jehož register()/boot() běží, jinak null
+->forgetHooksOf(string $owner): int                  // odebrané callbacky, napříč všemi názvy hooků [tl! focus:start]
+->listeners(Hook|string $name): array                // seznam ['priority', 'for', 'owner', 'requestScoped', 'expectsArray', 'description'] v pořadí dispatche
+->hookNames(): array                                 // každý název hooku s callbackem, seřazeně [tl! focus:end]
+->hasHook(Hook|string $name): bool
+
+// HookRegistration — readonly $hook, $owner, $priority, $for
+->remove(): bool                                     // true, pokud byl ještě registrovaný [tl! focus]
+
+// RenderHook
+RenderHook::add(string $name, Closure $render, int $priority = 0, ?string $for = null, ?string $owner = null): HookRegistration
+```
+
+## Když listener vyhodí výjimku
+
+Ve výchozím stavu výjimka, kterou listener vyhodí, dojde ke kódu, který hook dispatchoval, přesně jako vždycky: rozbitý listener na `form.saving` shodí uložení. Hook může své listenery místo toho **izolovat** — selhání se nahlásí, ten jeden listener se přeskočí a stránka se přesto vykreslí.
+
+### Jak to funguje
+
+- **Politika patří hooku, ne listeneru.** Jestli jde selhání přeskočit, záleží na tom, k čemu dispatch slouží, a to ví jen kód, který hook dispatchuje. `HookErrorPolicy::Propagate` je výchozí pro každý hook, dodávané nevyjímaje; `HookErrorPolicy::Isolate` deklaruje dispatchující kód přes `$manager->isolate('name')`, nebo aplikace v `wire-core.hooks.isolate`. Stačí kterýkoli z obou zdrojů a ani jeden nemůže hook, který druhý izoloval, přepnout zpět.
+- **Izolované selhání se počítá jako listener, který neměl co říct.** Jeho výsledek se zahodí a dispatch pokračuje s payloadem, jaký měl, než selhávající listener běžel. U pole to platí přesně, listener dostává jeho kopii. Objekt je ale sdílený — typovaný payload nebo query uvnitř pole — takže co s ním listener před vyhozením udělal, zůstane. U render hooku se pozice vykreslí celá kromě markupu toho callbacku.
+- **Vykreslení je součástí listeneru.** Render callback, který vrátí view, jehož šablona vyhodí výjimku, se izoluje stejně jako callback, který ji vyhodí sám — a tak se badge rozbíjí nejčastěji.
+- **Jedno hlášení, s kontextem.** Výjimka jde do exception handleru Laravelu jako `HookListenerException` se jménem hooku, listeneru (`Closure@soubor:řádek` nebo `Třída::metoda`) a jeho vlastníka — stejným zápisem, jaký používá [`listeners()`](#vypis-toho-co-je-registrovane) — a s původní výjimkou jako `previous`. Její `context()` dá ty tři údaje do záznamu v logu jako pole.
+- **Strict režim izolaci vypíná.** Dokud je zapnutý `wire-core.hooks.strict` — a jeho výchozí `null` se řídí `app.debug` — původní výjimka se znovu vyhodí bez hlášení, takže vývojář vidí skutečný trace místo řádku v logu. Izolace je pro produkci, kde by alternativou byla chybová stránka.
+- **Výjimka, která je odpovědí, se nikdy nepřeskočí.** `ValidationException`, `AuthorizationException`, `AuthenticationException`, `HttpResponseException` a cokoli, co vyhodí `abort()`, dojde k volajícímu při jakékoli politice: listener je vyhazuje, aby něco odmítl, a přeskočit odmítnutí by pustilo přesně to, co odmítl.
+- **Bez exception handleru, kterému by šlo hlásit,** mimo nabootovanou aplikaci, se výjimka vyhodí znovu. Selhání, o kterém se nikdo nedozví, je horší než takové, které vyplave.
+
+### Izolace hooku
+
+Politiku deklaruje kód, který hook dispatchuje, při bootu, vedle místa, kde hook dokumentuje:
+
+```php
+use Illuminate\Support\ServiceProvider;
+use NyonCode\WireCore\Core\Plugin\PluginManager;
+
+final class StorefrontServiceProvider extends ServiceProvider
+{
+    public function boot(PluginManager $manager): void
+    {
+        // Badge, který selže, nesmí s sebou shodit stránku produktu.
+        $manager->isolate('storefront.product.badges'); // [tl! focus]
+    }
+}
+```
+
+Aplikace izoluje hooky, které sama nedispatchuje — render pozici admin shellu, hook nainstalovaného balíčku — v konfiguraci:
+
+```php
+// config/wire-core.php
+'hooks' => [
+    'isolate' => ['admin.topbar.end', 'panels.page.header.end'],
+],
+```
+
+**Neizolujte hook, který zužuje, ukládá nebo autorizuje.** Tenancy listener na `search.querying`, který vyhodí výjimku a přeskočí se, nechá query **nezúžené** — jediné selhání horší než chybová stránka. Proto každý dodávaný case `Hook` propaguje a proto je politika opt-in, ne výchozí.
+
+### Pomalé listenery
+
+Nastavte `wire-core.hooks.slow_listener_ms` a každý listener pomalejší než tolik milisekund zaloguje varování se jménem hooku, listeneru, jeho vlastníka a s dobou běhu — v každém dispatcheru, izolované selhání nevyjímaje:
+
+```php
+'hooks' => [
+    'slow_listener_ms' => env('WIRE_HOOKS_SLOW_LISTENER_MS'), // např. 50; 0 zaloguje každý listener
+],
+```
+
+Při `null` se nic neměří. Stojí to jednu kontrolu na null na každé volání listeneru. Práh se čte jednou, když ho manager poprvé potřebuje, což pod Octane znamená jednou za worker. Manager si žádnou dobu neuchovává: žije stejně dlouho jako worker a měření per listener by tam bylo číslo jednoho requestu nahlášené dalšímu. Měřením je řádek v logu.
+
+### API politiky chyb
+
+```php
+// PluginManager
+->isolate(Hook|string ...$names): void                // deklaruje hooky, jejichž listenery se izolují [tl! focus:start]
+->errorPolicy(Hook|string $name): HookErrorPolicy     // Isolate, pokud je deklarovaný nebo nakonfigurovaný, jinak Propagate [tl! focus:end]
+
+// HookErrorPolicy — 'propagate' (výchozí) | 'isolate'
+
+// HookListenerException — hlášení; nikdy se nevyhazuje
+//   readonly $hook, $listener, $owner; getPrevious() je původní výjimka
+->context(): array                                    // ['hook' => …, 'listener' => …, 'owner' => …]
 ```
 
 ## Související

@@ -24,4 +24,15 @@ final readonly class SummaryTarget
         public bool $isAggregate = false,
         public SummaryFormat $format = new SummaryFormat,
     ) {}
+
+    /**
+     * The same column, read off the query's result set instead of its base
+     * table: a grouped, distinct, unioned or limited query lists rows the base
+     * table does not have, so a total of what the table shows has to be taken
+     * over the query wrapped as a derived table — exactly as a rollup is.
+     */
+    public function overResultSet(): self
+    {
+        return new self($this->column, true, $this->format);
+    }
 }

@@ -13,6 +13,7 @@ use NyonCode\WireCore\Tours\TourLedger;
 use Workbench\App\Http\Middleware\SignInDemoUser;
 use Workbench\App\Http\Middleware\UseBarNavigation;
 use Workbench\App\Livewire\Dashboards\ShowOverview;
+use Workbench\App\Livewire\Pages\MenuTree;
 use Workbench\App\Livewire\Pages\TaskBoard;
 use Workbench\App\Livewire\Previews\ActionPreview;
 use Workbench\App\Livewire\Previews\CorePreview;
@@ -79,6 +80,8 @@ $screens = [
     'table-record-link' => ['title' => 'Wire Table Record Link', 'subtitle' => 'Every cell links to its record — a right-click on the text still opens the row menu, not the browser\'s link menu.', 'component' => TablePreview::class, 'variant' => 'record-link'],
     'table-record-actions-dual' => ['title' => 'Wire Table Record Actions (click + double-click)', 'subtitle' => 'Both gestures bound: a double-click must run only the double-click action, never the deferred single-click one.', 'component' => TablePreview::class, 'variant' => 'record-actions-dual'],
     'table-record-actions-keyboard' => ['title' => 'Wire Table Record Actions (keyboard)', 'subtitle' => 'Arrow-key navigation: ↑/↓ move the active row, Enter / Shift+Enter run the primary and secondary action, Space and Shift+↑/↓ select, Delete fires an onKey() binding.', 'component' => TablePreview::class, 'variant' => 'record-actions-keyboard'],
+    'table-record-actions-lazy-menus' => ['title' => 'Wire Table Record Actions (lazy row menus)', 'subtitle' => 'The record-actions table with lazyRowMenus(): each row menu is put into the page the first time it opens.', 'component' => TablePreview::class, 'variant' => 'record-actions-lazy-menus'],
+    'table-record-actions-keyboard-lazy-menus' => ['title' => 'Wire Table Record Actions (keyboard, lazy row menus)', 'subtitle' => 'The keyboard table with lazyRowMenus(): no row menu is in the page until it first opens.', 'component' => TablePreview::class, 'variant' => 'record-actions-keyboard-lazy-menus'],
     'table-selection' => ['title' => 'Wire Table Selection', 'subtitle' => 'Selected-record state with bulk toolbar and active filters.', 'component' => TablePreview::class, 'variant' => 'selection'],
     'table-selection-gestures' => ['title' => 'Wire Table Selection Gestures', 'subtitle' => '40 rows on one page: checkbox anchors, Shift+arrow ranges, mod+A, keyboard-driven record actions.', 'component' => TablePreview::class, 'variant' => 'selection-gestures'],
     'table-selection-gestures-paged' => ['title' => 'Wire Table Selection Gestures (paged)', 'subtitle' => 'The same 40 rows split 20 a page: page-scoped gestures and the select-all-matching escalation.', 'component' => TablePreview::class, 'variant' => 'selection-gestures-paged'],
@@ -89,6 +92,7 @@ $screens = [
     'table-sticky-header' => ['title' => 'Wire Table Sticky Header', 'subtitle' => '40 rows in a 20rem scroll region: the header pins to the table\'s own scrollport, and the edge gradients say which side there is more table on.', 'component' => TablePreview::class, 'variant' => 'sticky-header'],
     'table-sticky-header-page' => ['title' => 'Wire Table Sticky Header (page)', 'subtitle' => '40 rows, uncapped: scroll the page and the header stays at the top of the window until the last row goes past.', 'component' => TablePreview::class, 'variant' => 'sticky-header-page'],
     'table-sticky-actions' => ['title' => 'Wire Table Sticky Actions', 'subtitle' => 'The actions column pinned to the right edge of a table three screens wide: the columns disappear behind an opaque pane, on striped, hovered and selected rows alike.', 'component' => TablePreview::class, 'variant' => 'sticky-actions'],
+    'table-selection-row-delete' => ['title' => 'Wire Table Selection · row delete', 'subtitle' => 'The paged selection fixture with a Remove row action: deleting a row moves the page, so select-all-matching and the keyboard work from the new keys.', 'component' => TablePreview::class, 'variant' => 'selection-row-delete'],
     'table-selection-only' => ['title' => 'Wire Table Selection Only', 'subtitle' => 'Selectable without any record action: the variant that proves grid semantics attach to selectable() itself.', 'component' => TablePreview::class, 'variant' => 'selection-only'],
     'table-list' => ['title' => 'Wire Table List Layout', 'subtitle' => 'layout(\'list\'): the card rendering as the only rendering, at every width — no table, no selection, row verbs behind one trigger.', 'component' => TablePreview::class, 'variant' => 'list'],
     'table-stacked-selection' => ['title' => 'Wire Table Stacked Selection', 'subtitle' => 'Card layout with the always-visible select-all strip, the select-all-matching escalation, and mobile sorting.', 'component' => TablePreview::class, 'variant' => 'stacked-selection'],
@@ -137,6 +141,9 @@ $screens = [
     'table-performance-grid' => ['title' => 'Wire Table Wide Editable Grid', 'subtitle' => 'Twenty editable cells a row with keyboard navigation, the fill handle, selection, a sticky header and a pinned actions column. ?rows= sets the page size (100 by default, up to 500).', 'component' => PerformanceGridPreview::class, 'variant' => 'off'],
     'table-performance-grid-on' => ['title' => 'Wire Table Wide Editable Grid (performance mode)', 'subtitle' => 'The same grid with Table::performanceMode(): no transitions inside the table and every row painted on its own layer, so a focus change repaints one row instead of the whole table.', 'component' => PerformanceGridPreview::class, 'variant' => 'on'],
     'table-editable-row-partials' => ['title' => 'Wire Table Row Partials', 'subtitle' => 'Table::rowPartials(): a cell save answers with that row alone, not the data region — the win islands cannot reach, since an island cannot be named per record.', 'component' => TablePreview::class, 'variant' => 'editable-row-partials'],
+    'table-scoped-answers' => ['title' => 'Wire Table Scoped Answers', 'subtitle' => 'rowPartials() beyond the cell: a selection tick answers with the footer, an action with the rows it acted on.', 'component' => TablePreview::class, 'variant' => 'scoped-answers'],
+    'table-lean-rows' => ['title' => 'Wire Table Lean Rows', 'subtitle' => 'leanRows(): a row carries no Livewire attribute but its key — its buttons, menu items and links carry their calls as data, and one listener on the page makes them.', 'component' => TablePreview::class, 'variant' => 'lean-rows'],
+    'table-lean-rows-classic' => ['title' => 'Wire Table Lean Rows (classic)', 'subtitle' => 'The lean-rows table without leanRows(), for a driver to compare against.', 'component' => TablePreview::class, 'variant' => 'lean-rows-classic'],
     'table-row-scoped-saves' => ['title' => 'Wire Table Row-Scoped Saves', 'subtitle' => 'rowPartials() over every editable cell type: a save answers with its row and the footer total, the row stays where it stands, and a refused value comes back as an error in the cell.', 'component' => TablePreview::class, 'variant' => 'row-scoped-saves'],
     'table-editable-live' => ['title' => 'Wire Table Live (multi-user)', 'subtitle' => 'live(broadcast: true): the poll keeps other sessions current, the broadcast bridge decides how soon. A stubbed window.Echo is what a driver can hold on to.', 'component' => TablePreview::class, 'variant' => 'editable-live'],
     'table-subrows-flatten' => ['title' => 'Wire Table Flatten', 'subtitle' => 'Flatten mode rendering every child as a regular row.', 'component' => TablePreview::class, 'variant' => 'subrows-flatten'],
@@ -240,6 +247,7 @@ $fieldPreviews = [
     'select-long-search' => 'Select · a long list with a search in a sheet',
     'select-floating' => 'Select · floating on mobile (opt-out)',
     'select-grouped' => 'Select · multiple, grouped, with descriptions',
+    'select-many' => 'Select · 5 000 options, searchable',
     'select-bp-lg' => 'Select · per-component breakpoint lg',
     'native-on-mobile' => 'Native control on a phone only',
     'time-wheel' => 'Wheel picker on a phone',
@@ -327,6 +335,7 @@ $resourcePages = [
     'resource-view' => ['Invoice (view)', 'ViewPage: a read-only infolist plus the same relation manager.', ViewInvoice::class, ['record' => 1]],
     'resource-manage' => ['Teams (manage)', 'ManagePage: the list, with create and edit in modals over it.', ManageTeams::class, []],
     'task-board' => ['Tasks (board)', 'A Page composing WithBoard: the tasks in lanes by status, dragged between them.', TaskBoard::class, []],
+    'menu-tree' => ['Site menu (tree)', 'A Page composing WithTree: a three-level menu, dragged up, down, in and out, with the keyboard moves and open/close.', MenuTree::class, []],
 ];
 
 // The workspace shell: one sidebar built from Workspace::navigation() over every
@@ -666,8 +675,10 @@ $zoneMembership = [
     'admin' => ['overview', 'invoices', 'tasks', 'setup', 'general', 'appearance'],
 ];
 
+// Open to a guest on purpose — the drivers here read the menu, not the sign-in —
+// so the panel's own `auth` is dropped by name, the one way to drop it.
 foreach ($zoneMembership as $zone => $only) {
-    Route::name($zone.'.')->prefix('previews/zoned/'.$zone)->group(function () use ($only): void {
+    Route::name($zone.'.')->prefix('previews/zoned/'.$zone)->withoutMiddleware('auth')->group(function () use ($only): void {
         Route::wireResources(only: $only);
     });
 }
@@ -696,7 +707,7 @@ Route::delete('previews/fixtures/unsaved-invoices', fn () => response()->json([
 // The admin zone's menu drawn as a bar under the header, for verify-topnav. Not
 // in $zoneMembership: it is the same zone's pages in the other shape, not a
 // third set of pages, and the zones preview below is about membership.
-Route::name('bar.')->prefix('previews/zoned/bar')->middleware(UseBarNavigation::class)->group(function () use ($zoneMembership): void {
+Route::name('bar.')->prefix('previews/zoned/bar')->middleware(UseBarNavigation::class)->withoutMiddleware('auth')->group(function () use ($zoneMembership): void {
     Route::wireResources(only: $zoneMembership['admin']);
 });
 

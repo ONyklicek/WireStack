@@ -27,6 +27,7 @@ use Throwable;
 use Workbench\App\Actions\Fortify\CreateNewUser;
 use Workbench\App\Actions\Fortify\ResetUserPassword;
 use Workbench\App\Clusters\Setup;
+use Workbench\App\Http\Middleware\SignInDemoUser;
 use Workbench\App\Livewire\Dashboards\ShowOverview;
 use Workbench\App\Livewire\Pages\Setup\Appearance;
 use Workbench\App\Livewire\Pages\Setup\General;
@@ -96,6 +97,10 @@ class WorkbenchServiceProvider extends ServiceProvider
         // A cluster and its two members, for verify-clusters. Registered like
         // any page; the admin zone routes them, the business zone does not.
         config()->set('wire-panels.pages', [Setup::class, General::class, Appearance::class]);
+
+        // The demo signs its visitor in by middleware, which must run before the
+        // `auth` Route::wire() puts on every panel, media and tenant route.
+        config()->set('wire-core.routes.authenticate_after', [SignInDemoUser::class]);
 
         // Companies as tenants, for verify-tenants and verify-tenant-onboarding.
         // The model, the membership pivot and the no-company page are

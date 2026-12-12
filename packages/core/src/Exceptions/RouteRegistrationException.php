@@ -21,6 +21,14 @@ final class RouteRegistrationException extends LogicException implements WireExc
         );
     }
 
+    public static function unknownSignInMiddleware(string $name): self
+    {
+        return new self(
+            "wire-core.routes.authenticate_after names [{$name}], which is neither a middleware class nor an alias "
+            .'the router knows. Name the class that signs somebody in, or the alias it is registered under.'
+        );
+    }
+
     public static function registeredTwice(string $key, string $name): self
     {
         return new self(

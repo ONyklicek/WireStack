@@ -220,8 +220,16 @@ TextColumn::make('total')
 
 1. **Rozsah page**: po načtení výsledků `CanBeSummarized` projde Collection a spočítá
    agregát v PHP.
-2. **Rozsah query**: samostatný `$query->sum('amount')` (nebo avg/count/min/max) se
-   vykoná proti filtrovanému (ale nestránkovanému) datasetu.
+2. **Rozsah query**: SQL-nativní souhrny všech sloupců (sum, avg, count, min,
+   max, range) běží jako **jeden** agregační dotaz nad filtrovaným (ale
+   nestránkovaným) datasetem; closure, omezení `when()` nebo sloupec přes relaci
+   běží zvlášť.
+3. **Jedno čtení množiny**: na stránkované tabulce je počet řádků pro stránkování
+   průchod týmiž řádky, takže ho render přečte ve stejném dotazu jako součty —
+   `COUNT(*)` vedle `SUM` — a „všechny odpovídající řádky“ ve výběru berou počet
+   odtud také. Filtr, hledání ani zápis se nikdy neodpoví počtem nebo součtem
+   přečteným před nimi. Dotaz, jehož `COUNT(*)` není počet pro stránkování —
+   s `GROUP BY`, `HAVING`, `DISTINCT` nebo `UNION` — počítá zvlášť, jako vždy.
 
 ### API souhrnů
 
@@ -657,6 +665,46 @@ Porovnává se hash vlastních atributů záznamu, takže to sdílí slepé mís
 rodičovského řádku nedotkne — souhrn z podřízené tabulky, počítaný sloupec — je
 pro ni neviditelná. Řekněte si o ni closure v `pollChangeDetection()`.
 
+#### S výběrem
+
+Na tabulce se [souhrny](#souhrnna-paticka-agregaty) je zaškrtnutí řádku cesta
+na server: přepínač rozsahu v patičce dostane volbu „výběr“ a součty výběru se
+pohnou. Bez přepínače server na takové zaškrtnutí odpoví celou tabulkou; s ním
+je odpovědí **jen patička** — obě patičky, tabulky i karet na tabulce se
+`stackedOnMobile()`. Checkbox, podbarvení řádku a lišta hromadných akcí patří
+prohlížeči a server nikdy nepotřebovaly.
+
+Na 500řádkové stránce tabulky o 60 000 záznamech s pěti sčítanými sloupci stojí
+zaškrtnutí **2,4 s a 21 MB** jako plný render a **136 ms a 13 kB** jako patička.
+
+| změna výběru | s řádkovými partials |
+|---|---|
+| zaškrtnutí nebo odškrtnutí řádku, výběr stránky, všeho, co odpovídá filtru, zpět na stránku, zrušení výběru | patičky |
+| zaškrtnutí, které jede v jednom požadavku s hledáním, filtrem, řazením nebo změnou stránky | plný render, jako bez přepínače |
+| tabulka bez souhrnů | nic, co server kreslí, na výběru nezávisí; požadavek nenese žádné zaškrtnutí, na které by se odpovídalo |
+
+#### S akcemi
+
+Akce řádku, modal řádku i hromadná akce odpoví stejně: **řádky, na kterých
+pracovaly** — a jejich karty, mezisoučty jejich skupin a součty — místo celé
+tabulky, a modalem, pokud nějaký zavřely.
+
+Na téže 500řádkové stránce stojí odeslání modalu řádku **2,1 s a 21 MB** jako
+plný render a **251 ms a 52 kB** jako řádek, součty a modal.
+
+Stránka se přečte před akcí a znovu po ní a řádky jsou odpovědí jen tehdy, když
+se na stránce nic jiného nepohnulo:
+
+| po akci | s řádkovými partials |
+|---|---|
+| akce řádku, odeslaný modal řádku | ten řádek, jeho karta, mezisoučet jeho skupiny, součty — a zavřený modal |
+| hromadná akce, potvrzená i nepotvrzená | vybrané řádky na této stránce a co pohnou; řádky mimo stránku se projeví v součtech |
+| řádek vytvořený, smazaný, posunutý pod řazením nebo do jiné skupiny; změnil se celkový počet nebo stránka | plný render — nebo datová oblast, když na ni tlačítko mířilo — jako bez přepínače |
+| akce změnila filtr, hledání, řazení nebo vlastnost stránky | plný render |
+| akce hlavičky | plný render: nejmenuje žádné řádky |
+| tabulka, jejíž filtry počítají své volby | plný render: počty leží mimo všechny řádky |
+| jiný řádek, který změnil listener nebo observer | ukáže se při příštím plném renderu |
+
 #### Příklad
 
 ```php
@@ -873,6 +921,125 @@ stránka.
 
 // Jestli je zapnutý — nastavení tabulky, jinak výchozí hodnota z configu
 ->usesPerformanceMode(): bool
+```
+
+### Štíhlé řádky
+
+Livewire při startu dohledává komponentu každého prvku, který nese atribut
+`wire:`, a to hledání cestou nahoru prochází na každé úrovni všechny dřívější
+sourozence prvku. Tlačítko v řádku 400 projde 399 řádků před sebou, takže start
+roste s druhou mocninou řádků: na stránce s 500 řádky, čtyřiceti sloupci
+a tuctem akcí na řádek strávil Livewire startem 6,7 s.
+
+`leanRows()` ty atributy z řádků odstraní:
+
+```php
+$table->leanRows()
+```
+
+#### Jak to funguje
+
+Samotné `<tr>` řádku si nechá `wire:key` a s [řádkovými partials](#radkove-partials)
+i kotvu `wire:partial` — morph potřebuje obojí — a stejně tak klíče buňky
+výběru a kontextového menu. Tlačítko uvnitř už nenese své volání — nese to,
+čeho se volání týká:
+
+| klasicky | štíhle |
+|---|---|
+| `wire:click="executeTableAction('7', 'approve')"` | `data-wire-action="approve" data-wire-record="7" data-wire-seal="…"` |
+| `wire:click="openActionModal('7', 'edit')" wire:island="action-modals"` | `data-wire-action="edit" data-wire-record="7" data-wire-seal="…" data-wire-modal` |
+| `wire:navigate` na odkazu akce nebo záznamu | `x-navigate` |
+| `wire:key="act-7-approve"` na každém tlačítku | — |
+
+Posluchač kliknutí tabulky je přečte, najde komponentu, ke které řádek patří —
+i přes teleportované menu — a udělá volání, které by udělal `wire:click`:
+`openActionModal()` mířené na island modalu, když tlačítko modal otevírá, jinak
+`executeTableAction()`, s kliknutým prvkem jako původcem. `x-navigate` je to, na
+co se `wire:navigate` stejně váže. Odchází tytéž requesty; sloupec akcí, menu
+skupiny akcí i kontextové a dotykové menu řádku se přepnou spolu, protože si
+o jeden resolver říkají tabulce.
+
+Metodu si posluchač volí sám, z té dvojice: název metody ani seznam argumentů
+se ze stránky nikdy nečte. A jedná jen u prvku, který nese **pečeť** své
+tabulky — hash session návštěvníka a id komponenty, klíčovaný klíčem
+aplikace, který si tabulka při startu zaregistruje. Id je nové s každým
+připojením, takže pečeť opsaná z dřívější stránky, i ve stejné session, na této
+neplatí. HTML, které se na stránku dostane odjinud se stejnými atributy —
+sloupec s `html()`, bohatý obsah uložený v záznamu — pečeť tabulky, která ho
+vykresluje, nést nemůže a po kliknutí nedělá nic.
+
+Za pečetí server odpoví na volání řádku štíhlé tabulky z prohlížeče jen pro
+záznam na stránce, kterou právě ukazuje; vlastní kontroly každého záznamu —
+viditelnost, oprávnění, zámek neaktivního řádku — platí i nadále. Volání, které
+na serveru udělá váš vlastní kód, se to netýká.
+
+Vzhled se nemění; markup ano, a proto je to vypnuté, dokud o to nepožádáte.
+
+#### Co zůstává, jak bylo
+
+Volání, které by posluchač nedokázal udělat přesně jako Livewire, si atributy
+Livewire nechá, a to jen u té jedné akce:
+
+- akce s `loadingIndicator()` — její spinner je `wire:loading`;
+- akce s `debounce()` — modifikátor `wire:click`;
+- akce na ploše bez záznamu.
+
+Sloupců se to netýká: editovatelná buňka už teď startuje bez atributů Livewire
+a `TextColumn` s `url()` si své `wire:navigate` nechává.
+
+#### Příklad
+
+```php
+use NyonCode\WireCore\Actions\Action;
+use NyonCode\WireCore\Actions\ActionGroup;
+use NyonCode\WireTable\Columns\TextColumn;
+use NyonCode\WireTable\Table;
+
+class Orders extends Component
+{
+    use WithTable;
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->model(Order::class)
+            ->leanRows()                                // [tl! focus]
+            ->rowPartials()
+            ->columns([
+                TextColumn::make('number'),
+                TextColumn::make('total'),
+            ])
+            ->actions([
+                Action::make('approve')->action(fn (Order $order) => $order->approve()),
+                ActionGroup::make([
+                    Action::make('refund')->requiresConfirmation(),
+                    Action::make('open')->url(fn (Order $order) => route('orders.show', $order)),
+                ]),
+            ]);
+    }
+}
+```
+
+Na stránce s 500 řádky a čtyřiceti sloupci klesl start Livewire z 6,7 s
+zhruba na 4 s; každé kliknutí posílá totéž co předtím.
+
+Pro všechny tabulky to zapnete v `config/wire-table.php`, nebo proměnnou
+prostředí `WIRE_TABLE_LEAN_ROWS`:
+
+```php
+'defaults' => [
+    'lean_rows' => true,
+],
+```
+
+#### API štíhlých řádků
+
+```php
+// Řádky nesou svá volání jako data (výchozí: wire-table.defaults.lean_rows)
+->leanRows(bool $condition = true): static
+
+// Jestli je to zapnuté
+->usesLeanRows(): bool
 ```
 
 ### Cachování dotazů

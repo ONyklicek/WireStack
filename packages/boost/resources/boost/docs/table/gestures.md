@@ -347,6 +347,73 @@ turns it off, and so does `contextMenu(false)`, since a long press is the right
 click's stand-in. The `⋯` shows only where `(pointer: coarse)` matches; a mouse
 never sees it or the extra items.
 
+## Row menus on long pages
+
+Every row's right-click menu is a panel of its own. By default each row draws
+it as an `x-teleport` template, and Alpine clones every one of them into
+`<body>` and starts it as the page starts — before anyone has right-clicked
+anything. On a page of 25 rows that is invisible. On a page of 500 it is 500
+live panels and their listeners, built at start-up, and torn down and built
+again by every sort or page change.
+
+`lazyRowMenus()` moves that work to the moment a menu is used:
+
+```php
+->lazyRowMenus()
+```
+
+The row then ships the very same panel markup in an inert
+`<template data-record-menu-template>`. Nothing reads it while the page starts.
+The first time that row's menu opens — right click, long press, the `⋯`,
+`Shift`+`F10` — the record-actions controller clones the panel into `<body>`
+with the same steps `x-teleport` takes, so the items, their calls, the
+confirmation, the keyboard and the touch items are exactly what they are
+without it. The mounted panel then stays until its row leaves the page, as a
+teleported one does. A re-render brings an open menu up to date in place.
+
+What it trades away, and why it is not the default:
+
+- **A menu that has never opened is not in the DOM.** A browser test, a
+  script or an extension that looks for `[data-record-menu]` before opening
+  the menu finds nothing. Open it first, or look for the row's template.
+- **The first open of each row's menu does more work.** It clones and starts
+  the panel before it shows it, a cost the default pays for every row up front.
+  Every later open of that row's menu costs what it always did.
+
+In return the page starts faster: on a 40-column, 500-row page Alpine's
+start-up drops by about a fifth (2.2 s to 1.7 s in a desktop Chrome), with 500
+fewer panels, 1 000 fewer listeners and 3.5 MB less heap, and a sort re-renders
+with a quarter fewer DOM changes. Reach for it on long pages
+with a row menu; leave it off where pages are short.
+
+```php
+use App\Models\Invoice;
+use Livewire\Component;
+use NyonCode\WireCore\Actions\Action;
+use NyonCode\WireTable\Concerns\WithTable;
+use NyonCode\WireTable\Table;
+
+class ListInvoices extends Component
+{
+    use WithTable;
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->model(Invoice::class)
+            ->perPage(500)
+            ->gestures()
+            ->lazyRowMenus() // [tl! focus]
+            ->recordAction(Action::make('edit')->label('Edit')->onContextMenu())
+            ->recordAction(Action::make('duplicate')->label('Duplicate')->onContextMenu());
+    }
+}
+```
+
+The switch is the table's, not a gesture permission: `contextMenu(false)`
+still removes the menu altogether, and `lazyRowMenus()` only decides when a
+menu that exists is put into the page.
+
 ## API reference
 
 Everything the layer exposes, in one place.
@@ -360,6 +427,7 @@ Everything the layer exposes, in one place.
 | `->gestures(fn (TableGestures $g) => …)` | Configure this table's capabilities in place |
 | `->gestures(TableGestures $set)` | Adopt a prepared set |
 | `->recordActionButtonsOnMobile(bool)` | Whether behaviour-only record actions render as buttons on a stacked card (default `true`) |
+| `->lazyRowMenus(bool $condition = true)` | Put each row's menu into the page on its first open instead of at start-up (default off) |
 
 Readers, useful in a custom view or a test:
 
@@ -376,6 +444,7 @@ Readers, useful in a custom view or a test:
 | `getGestureConfig(): array` | `['sweep' => bool, 'ranges' => bool]` — what the client controller consumes |
 | `getTableRole(): ?string` | `'grid'` or `null` |
 | `hasRowContextMenu(): bool` | Is there a right-click menu (permission included)? |
+| `usesLazyRowMenus(): bool` | Is each row's menu mounted on its first open? |
 | `isFillHandleEnabled(): bool` | Is the fill handle offered (permission included)? |
 
 ### On `TableGestures`
@@ -466,6 +535,7 @@ $table->gestures(fn (TableGestures $g) => $g->rangeSelection())->selectable();
 | The fill handle does not appear | It needs `->fillHandle()` **and** the permission **and** a fillable editable column | Check `isFillHandleEnabled()` and `Column::fillable()` |
 | An `->onKey()` binding never fires | Keys are read by the keyboard layer | `->gestures()` |
 | A record action is unreachable on a phone | The fallback was switched off | `->recordActionButtonsOnMobile()` |
+| A test finds no `[data-record-menu]` before right-clicking | `lazyRowMenus()` is on: an unopened menu is a template, not a panel | Open the menu first, or check `usesLazyRowMenus()` |
 
 ## Choosing
 
@@ -478,6 +548,7 @@ $table->gestures(fn (TableGestures $g) => $g->rangeSelection())->selectable();
 | Long list, keyboard useful, sweeping risky | `->gestures(fn ($g) => $g->keyboard())` |
 | Embedded in a page with its own keyboard handling | `->gestures(fn ($g) => $g->rangeSelection()->dragSelect())` |
 | Selection matters, a stray drag does not | `->gestures(fn ($g) => $g->rangeSelection())` |
+| Hundreds of rows per page, each with a right-click menu | add `->lazyRowMenus()` |
 
 ## See Also
 

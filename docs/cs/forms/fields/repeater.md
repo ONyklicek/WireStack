@@ -46,8 +46,23 @@ místo aby se synchronizovaly na cokoli, co přišlo zpátky. Disabled repeater
 navíc vypne inputy každého řádku. `->dehydrated()` disabled repeater zase zapojí,
 stejně jako pole; viz [Životní cyklus ukládání](../save-lifecycle.md#pole-ktera-uzivatel-nemohl-upravit).
 
+**Každý řádek se validuje ve vlastním kontextu.** Closures potomka — možnosti,
+`required()`, `visible()` — vidí přes `$get` sourozence svého řádku a jeho
+pravidla se připojí na vlastní cestu řádku (`contacts.0.email`); viz
+[Validace](../validation.md#pravidla-uvnitr-radku-repeateru).
+
+**Řádek zapíše jen to, co v něm uživatel mohl upravit.** Pravidlo, které
+[Pole, která uživatel nemohl upravit](../save-lifecycle.md#pole-ktera-uzivatel-nemohl-upravit)
+stanoví pro formulář, platí pro každý řádek a rozhodují o něm sourozenci toho
+řádku: potomek skrytý v řádku — i vnořený repeater — se nezapíše, ať request
+poslal cokoli, a stejně tak potomek označený `dehydrated(false)`. V řádku repeateru s relací se nezapíše ani disabled nebo read-only
+potomek: podřízený záznam si ponechá svůj sloupec a nový dostane `->default()`
+pole. V JSON repeateru si disabled potomek ponechá hodnotu, kterou řádek nese —
+řádky se při každém přesunu přeindexují, takže neexistuje uložený řádek, ze
+kterého by se dala vzít.
+
 **Repeater uvnitř řádku je repeater, ne layout.** Jeho pravidla jsou klíčovaná
-v jeho vlastní hloubce (`contacts.*.phones.*.number`) a jeho řádky se
+v jeho vlastní hloubce (`contacts.0.phones.1.number`) a jeho řádky se
 dehydratují rekurzivně, takže upload ve vnořeném řádku se uloží stejně jako ten
 na nejvyšší úrovni.
 

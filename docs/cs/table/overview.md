@@ -893,6 +893,11 @@ $table->lazy()
 // přesun fokusu na široké editovatelné mřížce překreslí řádek, ne tabulku
 ->performanceMode(bool $condition = true)   // [tl! focus]
 ->usesPerformanceMode(): bool
+
+// Řádky nesou svá volání jako data, takže start Livewire přestane růst
+// s druhou mocninou řádků — viz Pokročilé → Štíhlé řádky
+->leanRows(bool $condition = true)                     // [tl! focus]
+->usesLeanRows(): bool
 ```
 
 ```php
