@@ -4,15 +4,21 @@ declare(strict_types=1);
 
 namespace NyonCode\WireTable\Concerns;
 
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Collection;
+use Illuminate\Support\LazyCollection;
+use NyonCode\WireCore\Actions\BulkAction;
 use NyonCode\WireCore\Foundation\Attributes\ServerOnly;
 use NyonCode\WireTable\Data\CollectionRow;
 use NyonCode\WireTable\Data\OrderedChunks;
 use NyonCode\WireTable\Services\AggregateSubqueries;
+use NyonCode\WireTable\Services\BulkActionRecords;
 use NyonCode\WireTable\Support\InactiveRow;
+use NyonCode\WireTable\Support\RowRenderPlan;
+use NyonCode\WireTable\Support\TablePartials;
 use NyonCode\WireTable\Table;
 
 /**
@@ -41,6 +47,9 @@ use NyonCode\WireTable\Table;
  */
 trait CanSelectRecords
 {
+    /** The bulk action walking the selection while it runs ({@see walkingSelectionAs()}). */
+    protected ?BulkAction $selectionWalkedBy = null;
+
     /** @var Collection|null Memoized selected records — cleared when the selection mutates */
     protected ?Collection $cachedSelectedRecords = null;
 
@@ -266,7 +275,7 @@ trait CanSelectRecords
         // A custom source counts what it matches itself.
         return $this->cachedMatchingCount ??= $table->hasCustomDataSource()
             ? $table->getDataSource()->count($this->sourcePlan())
-            : $this->buildTableQuery()->toBase()->getCountForPagination();
+            : $this->resultSetStats()->total($this->buildTableQuery());
     }
 
     /**
@@ -487,6 +496,56 @@ trait CanSelectRecords
     }
 
     /**
+     * Answer a selection write with the table's totals alone.
+     *
+     * The browser commits a selection only where the server has something to
+     * draw from it — the footer's scope toggle and its selection totals
+     * ({@see RowRenderPlan::$selectionSyncLive}). Everything else a tick moves —
+     * the checkbox, the row tint, the bulk bar and its count — is the selection
+     * controller's, drawn in the browser from the entangled state. Yet the commit
+     * was a property update, and a property update renders the whole component:
+     * every row, to move one footer. On a 500-row page that was 1.7 s on the
+     * server, 21 MB and a 2.8 s freeze in the browser, per tick.
+     *
+     * So the footers are queued as partials, and the write is declared covered
+     * for the selection's own paths and no other. A request that also wrote
+     * anything else — a search, a filter, a page size — renders in full; so does
+     * one carrying a call that queued nothing (a bulk action clicked before the
+     * commit went out).
+     *
+     * Behind {@see Table::rowPartials()}, which is what puts the anchors on the
+     * page. A table without totals never commits a tick at all, and the
+     * select-all-matching escalation it does commit is left to the full render.
+     */
+    protected function answerSelectionWithSummaries(string $path): void
+    {
+        if ($path !== 'selection' && ! str_starts_with($path, 'selection.')) {
+            return;
+        }
+
+        $table = $this->getTable();
+
+        if (! $table->usesRowPartials() || ! method_exists($this, 'renderPartial')) {
+            return;
+        }
+
+        // The page is read for the plan; its COUNT can carry the totals.
+        $this->willDrawTableTotals();
+
+        $partials = TablePartials::for($table, $this, $this->tableRenderPlan())->summaries();
+
+        if ($partials === []) {
+            return;
+        }
+
+        foreach ($partials as $name => $html) {
+            $this->renderPartial($name, $html);
+        }
+
+        $this->coverUpdatesWithPartials('tableState.selection');
+    }
+
+    /**
      * Deselect all records
      */
     public function deselectAllRecords(): void
@@ -561,6 +620,20 @@ trait CanSelectRecords
             return;
         }
 
+        // While a bulk action runs, the selection it walks is the one it may act
+        // on: a record it is refused is skipped here too, not only left out of
+        // the `$records` it was handed.
+        $allows = $this->selectionWalkGuard();
+
+        if ($allows !== null) {
+            $inner = $callback;
+            $callback = function (mixed $record) use ($inner, $allows): void {
+                if ($allows($record)) {
+                    $inner($record);
+                }
+            };
+        }
+
         // A custom source's rows are already in memory; there is nothing to chunk.
         if ($this->getTable()->hasCustomDataSource()) {
             $this->selectedSourceRows()->each(fn ($record) => $callback($record));
@@ -579,6 +652,51 @@ trait CanSelectRecords
     }
 
     /**
+     * The selection frozen into its keys, in the table's order.
+     *
+     * One query for one column, however large the set: what a queued bulk action
+     * carries to its worker and what a streamed one walks. Taken when the action
+     * runs — the moment the user confirmed — so a row that joins an "all
+     * matching" filter afterwards is not acted on.
+     *
+     * @return list<int|string>
+     */
+    #[ServerOnly]
+    public function freezeSelectedRecordKeys(): array
+    {
+        if ($this->getSelectedRecordsCount() === 0) {
+            return [];
+        }
+
+        $table = $this->getTable();
+        $key = $table->getPrimaryKey();
+
+        if ($table->hasCustomDataSource()) {
+            return $this->selectedSourceRows()->map(fn ($record) => $record->getAttribute($key))->values()->all();
+        }
+
+        return app(OrderedChunks::class)->keys($this->selectedRecordsQuery(), $key);
+    }
+
+    /**
+     * The selected records for a frozen list of keys, read a chunk at a time.
+     *
+     * @param  array<int, int|string>  $keys
+     * @return LazyCollection<int, Model>
+     */
+    #[ServerOnly]
+    public function lazySelectedRecords(array $keys, int $chunk = 500): LazyCollection
+    {
+        $table = $this->getTable();
+
+        if ($table->hasCustomDataSource()) {
+            return LazyCollection::make(fn () => yield from $this->selectedSourceRows());
+        }
+
+        return app(OrderedChunks::class)->lazyByKeys($this->selectedRecordsQuery(), $keys, $chunk, $table->getPrimaryKey());
+    }
+
+    /**
      * Get Collection of selected records (fetched from database).
      *
      * Memoized per request — selection-scope summaries, grand totals, and bulk
@@ -594,17 +712,67 @@ trait CanSelectRecords
     #[ServerOnly]
     public function getSelectedRecords(): Collection
     {
-        if ($this->cachedSelectedRecords !== null) {
-            return $this->cachedSelectedRecords;
-        }
-
-        if ($this->getSelectedRecordsCount() === 0 || $this->hasTooManySelectedRecords()) {
+        if ($this->cachedSelectedRecords === null
+            && ($this->getSelectedRecordsCount() === 0 || $this->hasTooManySelectedRecords())) {
             return collect();
         }
 
-        return $this->cachedSelectedRecords = $this->getTable()->hasCustomDataSource()
+        $records = $this->cachedSelectedRecords ?? ($this->cachedSelectedRecords = $this->getTable()->hasCustomDataSource()
             ? $this->selectedSourceRows()
-            : $this->selectedRecordsQuery()->get();
+            : $this->selectedRecordsQuery()->get());
+
+        // While a bulk action runs: only the records it may act on. The memo
+        // keeps the whole selection, which is what the next question needs.
+        $allows = $this->selectionWalkGuard();
+
+        return $allows === null ? $records : $records->filter($allows)->values();
+    }
+
+    /**
+     * Run `$run` with `$action` as the bulk action walking the selection, so
+     * {@see eachSelectedRecord()} and {@see getSelectedRecords()} hand a callback
+     * that walks the selection itself only the records the action may run on
+     * ({@see BulkActionRecords}) — the same ones it is handed as `$records`.
+     *
+     * @template TResult
+     *
+     * @param  Closure(): TResult  $run
+     * @return TResult
+     */
+    protected function walkingSelectionAs(BulkAction $action, Closure $run): mixed
+    {
+        $previous = $this->selectionWalkedBy;
+        $this->selectionWalkedBy = $action;
+
+        try {
+            return $run();
+        } finally {
+            $this->selectionWalkedBy = $previous;
+        }
+    }
+
+    /**
+     * The per-record check of the bulk action walking the selection now, or
+     * null when none is, or when it asks nothing of any one record.
+     *
+     * @return (Closure(mixed): bool)|null
+     */
+    private function selectionWalkGuard(): ?Closure
+    {
+        $action = $this->selectionWalkedBy;
+
+        if ($action === null) {
+            return null;
+        }
+
+        $table = $this->getTable();
+        $guard = app(BulkActionRecords::class);
+
+        if (! $guard->asksPerRecord($table, $action)) {
+            return null;
+        }
+
+        return fn (mixed $record): bool => $guard->allows($table, $action, $record);
     }
 
     /**

@@ -26,7 +26,21 @@ final readonly class PagingRequest
         public ?int $page = null,
         public ?string $cursor = null,
         public string $pageName = 'page',
+        public ?int $total = null,
     ) {}
+
+    /**
+     * The same request, with the number of rows the set holds already known.
+     *
+     * A length-aware page counts its set before it reads its slice. A caller
+     * that has the count — read beside other aggregates over the same rows, in
+     * one statement — hands it over here, and a source that can take it skips
+     * its own COUNT. A source that cannot simply counts, as it always has.
+     */
+    public function withTotal(int $total): self
+    {
+        return new self($this->mode, $this->perPage, $this->page, $this->cursor, $this->pageName, $total);
+    }
 
     public static function lengthAware(int $perPage, ?int $page = null, string $pageName = 'page'): self
     {

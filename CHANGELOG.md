@@ -4,6 +4,266 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **`Table::performanceMode()` — a wide editable grid that is cheap to move around in.** Pressing Tab to the
+  next cell repainted the whole table: the scroll region is one layer, a focus ring moving inside it makes the
+  browser re-record every input on every row, and the cells' transitions repeat that once per animation
+  frame. On a grid of twenty editable cells a row that was 1.2 s per step at 500 rows and 97 ms at
+  100. With the mode each body row is painted on a layer of its own (`will-change: opacity`) and nothing inside
+  the table transitions: 83 ms and 18 ms. Rendering only — the `<table>` gets a
+  `data-wire-performance-mode` attribute and the rules that key off it ship with the table, once per page; no
+  state, request or behaviour changes, and a table without the mode renders byte for byte as before. The
+  trade: no hover, focus, toggle or checkbox animation inside the table (what opens out of it still
+  animates), and each row is a stacking context. Off by default; `wire-table.defaults.performance_mode` sets
+  it for every table.
+- **`Table::lazyRowMenus()` — a row's right-click menu put into the page on its first open.** By default every
+  row's menu is an `x-teleport` template, so Alpine starts one live panel per row in `<body>` as the page
+  starts: 500 panels and their listeners on a 500-row page, all rebuilt by every sort or page change. With
+  the switch on, the row ships the same panel markup in an inert `<template data-record-menu-template>` and
+  the record-actions controller mounts it the first time that row's menu opens — the same items, calls,
+  keyboard and touch items. On a 40-column, 500-row page Alpine's start-up drops from 2.2 s to 1.7 s, with
+  500 fewer panels, 1 000 fewer listeners and 3.5 MB less heap. Off by default, and the default markup is
+  unchanged byte for byte: with it on, a menu that has never opened is not in the DOM, and each row's first
+  open also mounts its panel.
+- **`Table::leanRows()`: rows that Livewire does not have to walk when it starts.** Livewire looks up the
+  component of every element with a `wire:` attribute, walking back over the element's earlier siblings at
+  every level — so a button in row 400 walks over the 399 rows before it, and start-up grows with the square
+  of the rows. With `leanRows()` a row's action buttons, action-group items, context and touch menu items and
+  record link carry what the call is about — the action, the row, whether it opens a modal — and the
+  table's listener makes the same call, from the same element, aimed at the same island. It picks the
+  method from a fixed pair and acts only on elements carrying the table's seal, a keyed hash of the
+  visitor's session and the component's id (new with every mount), so HTML that copies those attributes into a cell does nothing. Behind the seal, the server answers a lean
+  table's row call from the browser only for a record on the page it shows. The row keeps
+  its `wire:key` and partial anchor. On a 500-row, 40-column page with a dozen actions a row, Livewire's
+  start-up went from 6.7 s to about 4 s, and blocking time from 7.8 s to 5.4–6.7 s. An action with a loading indicator or `debounce()` keeps its
+  `wire:click`. Off by default because the markup changes; `wire-table.defaults.lean_rows` or
+  `WIRE_TABLE_LEAN_ROWS` turns it on for every table.
+
+### Changed
+
+- **A row action's link and an action group compile once per table, not once per row.** An action whose
+  `url()` names the record (`/orders/{id}`) made every row a shape of its own, so its button — or its menu
+  item — was rendered from Blade once per row; an action group rendered its trigger and panel once per row
+  too. The url is now spliced into the compiled markup like the click, and the group's shell is compiled
+  once with its items spliced in. The page is byte for byte what it was. On a 500-row page with a link
+  button, a menu link and a group per row, a render went from 4,371 Blade views to 1,377 and from 2.7 s to
+  2.3 s on the server.
+
+- **With `rowPartials()` on, ticking a row on a table with totals answers with the footer.** On a table with
+  summaries the browser sends each selection change to the server, because the footer's scope toggle grows a
+  "selection" option and the selection's totals move. The server answered with the whole table: on a
+  500-row page of a 60,000-record table with five summed columns that was 2.4 s and 21 MB per tick, and the
+  page froze for up to 3.7 s while the browser morphed it. The answer is now the footer alone — both footers
+  on a `stackedOnMobile()` table — in 136 ms and 13 kB. A tick, a page select, "every matching row", back to
+  the page and deselect all answer this way; a tick that rides in one request with a search, a filter, a
+  sort or a page change still renders the table.
+
+- **With `rowPartials()` on, the server answers a cell save with the row, whatever the cell aimed at.** An
+  editable cell sits inside the table's data region and aims its writes there, and Livewire renders the
+  region a call is aimed at whatever the call decided — so the row-only answer depended on the cell's own
+  script taking the region off the call first. The server now declines the region itself once the row is
+  queued, and the cell keeps aiming at it: where the row cannot answer (the write took the record off the
+  page, or regrouped it) the region is the answer, as on a table without the flag, instead of the whole
+  component. On an editable grid with 20 editable cells a row, a text, select, toggle or checkbox save
+  answers in 41 kB and 42 ms at 100 rows and 60 ms at 500, against 3.7 MB / 0.25 s and 18 MB / 1.1 s for the
+  data region a table without the flag still sends. What a save shows with the flag on is now set out case
+  by case in the table docs (Row Partials, "What you trade").
+
+- **With `rowPartials()` on, a row action, a row's modal and a bulk action answer with the rows they acted
+  on.** Each answered with the whole table, to move a row or two. Now the answer is those rows, their cards,
+  their groups' subtotals and the totals — and the modal, when the action closed one: on a 500-row page of a
+  60,000-record table a row's modal submit went from 2.1 s and 21 MB to 251 ms and 52 kB. The
+  page is read before the action and after it, and anything else moving — a row created, deleted,
+  re-sorted or regrouped, a changed total or page, a filter, the search or a page property the action
+  set — keeps the full render, as does a header action, a halt and a table whose filters count their
+  options. What each case shows is in the table docs (Row Partials, "With actions").
+
+- **A paginated table with totals reads its row count and its totals in one query.** The paginator's
+  `COUNT(*)` and the footer's `SUM`/`AVG`/… batch are passes over the same filtered rows, and ran as two
+  statements on every render — three when "every matching row" was selected. They now run as one, and the
+  selection takes its count from it: one query less per render, two less for an all-matching selection. A
+  filter, a search or a write is never answered from a count or a total read before it, and a query with
+  `GROUP BY`, `HAVING`, `DISTINCT` or a `UNION` counts on its own as before. `PagingRequest::withTotal()`
+  lets a caller hand a data source a count it already holds.
+
+### Fixed
+
+- **A request that a partial covered and another call did not now renders.** When one request carried a
+  call answered with partials and a second call that wrote state of its own, the skip the first call asked
+  for stood, and the response held neither the page nor the second call's changes. The skip is taken back
+  as soon as a call it does not cover runs.
+- **Several cell saves in one request each come back with their own value.** With `rowPartials()` on, a
+  request carrying more than one save — five rows committed back to back are sent together — answered
+  every row after the first with the value it had before its own write: the page read for the first row was
+  reused for the others, so those cells were told the server still held the old value. Each row is now read
+  after its own write.
+- **A row a save would move under the sort is drawn for the place it stays at.** With `rowPartials()` on, the
+  row was drawn for the position the new value sorts it to while it was morphed into the place it stood: on
+  a striped table it took another row's stripe, and on a keyboard grid the first row could lose the grid's
+  only tab stop until the next full render. The cell now sends the position its row is drawn at, and the
+  row is drawn there.
+### Added
+
+- **`->transaction()` on every action.** The before hooks, the callback and the after hooks run in one database
+  transaction, on the connection given, else the acted-on record's, else the default one — the synchronous
+  path and a queued action on its worker alike (`Core\Actions\Stages\TransactionStage`, outermost of the
+  pipeline's default stages). Off by default: a transaction cannot take back a captured payment or a sent mail,
+  and a long bulk set held in one transaction holds its row locks for as long as it runs.
+- **`ActionFailed` event**, carrying the exception, when an action's callback or a hook around it throws.
+- **`wire-core.actions.queue.timeout` / `.chunk` / `.max_keys`** (900 s / 500 / 10 000): how long a queued
+  action may run on the worker, how many keys it reads per query, and how many keys a queued bulk selection may
+  carry — a larger one is refused with the count and the limit before its keys are listed, so neither the
+  request nor the queue payload grows with the selection (10 000 keys stay well under SQS's 256 kB).
+
+- **`Table::exportable(bool|Closure)`**: lets a table without an `ExportAction` answer `exportTable()` — for
+  export buttons of your own.
+- **The `exports` route group** (`ExportRoutes`): a one-use, user-bound link a browser downloads an export from,
+  streamed. Placed automatically while `wire-table.export.route.automatic` is on (prefix `wire-exports`);
+  `Route::wire('exports')` places it yourself.
+- **`wire-table.export.max_rows`** (10 000, `WIRE_TABLE_EXPORT_MAX_ROWS`; `null` lifts it): the most rows one
+  download writes.
+
+### Changed
+
+- **A table without an `ExportAction` refuses `exportTable()` (403).** Every table answered
+  `$wire.exportTable('csv')` from the browser console, whether it offered an export or not, at any size. A
+  table with hand-wired export buttons adds `->exportable()` — with its condition in the closure — or declares
+  an `ExportAction`.
+- **`exportTable()` returns `?StreamedResponse`.** With the `exports` route placed it redirects to the
+  streamed download and returns `null`; without it the file comes back inside the Livewire answer as before.
+- **`RunActionJob` and `RunExportJob` are encrypted in the queue** (`ShouldBeEncrypted`). After rotating
+  `APP_KEY`, keep the old key in `APP_PREVIOUS_KEYS` until the queue has drained.
+
+### Fixed
+
+- **Sorting by a `hasOne` that is one of many no longer lists a row twice.** A relation sort LEFT JOINed the
+  related table on the foreign key alone, so an order whose `latestPayment()` (`latestOfMany()`) had two
+  payments — or any `hasOne` with several rows behind it — came back once per related row, and the
+  paginator's total, the footer's sums and an "all matching" selection counted it that many times. A relation
+  sort now reads one value per row with a correlated subquery built from the relation (its `where()`s, the
+  related model's global scopes, the one-of-many choice).
+- **A relation sort no longer joins into the count and the totals.** The sort's join rode into every
+  `COUNT` and aggregate over the same query; for a `belongsTo` that was correct but slower. With the sort a
+  subquery, `COUNT` and the footer's aggregates run on the base table alone.
+- **`defaultSort()` is kept when it names no sortable column.** It was dropped without a word unless it named a
+  declared, `sortable()` column, so `defaultSort('created_at', 'desc')` on a list that shows no date column
+  listed the rows in the database's order. The developer's default now orders by a declared column that is not
+  sortable and by an attribute (or relation path) the table shows no column for; a name that is no attribute
+  fails in SQL instead of being ignored. The user's sort is still held to the header.
+- **A date filter can use an index.** `DateFilter` compared through `whereDate` / `whereYear` + `whereMonth`,
+  which wrap the column in a function, so every filtered listing read the whole table. A day is now
+  `column >= day AND column < next day` (a month: its first day to the next month's) — the same rows on a date,
+  a datetime and an ISO-string column, the timezone handling unchanged, a value that is not a calendar day still
+  left to `whereDate`.
+- **Clicking into a numeric inline cell no longer edits it.** A `TextInputColumn::numeric()` / `decimal()` cell
+  is a few dozen pixels wide in a grid, and the browser's stepper covered most of it: the click that only meant
+  to focus the cell stepped the value (7 → 6, 1200 → 1199.99) and the blur saved it — one needless
+  `updateTableCell` and a changed record per numeric cell clicked. Number cells are drawn without the stepper
+  (`wt-input-number`), and a focused one lets go of the focus under the mouse wheel instead of stepping.
+- **An export no longer travels inside the Livewire answer with the table rendered again.** A file came back
+  base64-encoded beside a full re-render — 35–52 MB and ~20 s for one export of a large table. The call now
+  renders nothing, streams from the `exports` route, and past `wire-table.export.max_rows` is queued (the user
+  is told) or, from a host a worker cannot rebuild, refused with the count and the limit — a 100 000-row
+  download used to be cut off mid-row after a `200` once PHP's time limit hit.
+- **A queued export is tried once, bounded, and says when it fails.** `RunExportJob` had no `$tries`, timeout or
+  `failed()`, so a failing export retried silently and the user waited for a file that never came. It now asks
+  again on the worker whether the user may export, and its notices are stored for the bell when the configured
+  driver would hand them to no page.
+- **Queued bulk and header actions run.** The worker looked the name up among the row actions only, so a
+  `->queue()` bulk or header action told the user it was running and then failed on the worker as "no longer
+  declared". The job now carries the action's kind (`RunActionJob::$actionType`;
+  `resolveActionByName($name, $kind)`). Around it:
+  - a queued bulk selection travels as keys listed in one query (`freezeSelectedRecordKeys()`), frozen when the
+    user confirmed, without loading a model in the request and without the in-request `bulkMaxRecords()` cap;
+    a row that joins an "all matching" filter afterwards is not acted on;
+  - the worker reads the keys back a chunk at a time through the table's query (`lazyRecordsByKey()`), handing
+    the callback a `LazyCollection` unless its `$records` is typed for a collection; a bulk action of one
+    record gets `$records`, not `$record`;
+  - the action is asked again on the worker, as the initiator — a row action against the record as it is now
+    (row lock, `disabled()`, `visible()`, `authorize()`), a bulk or header action against its own rules — and a
+    refused run is reported instead of acted through;
+  - the host is rebuilt with an allowlist of its public properties — those named like a `mount()` parameter
+    and those marked `#[QueuedState]` (`QueuedHostState`: scalars, enums, models as identifiers) — so a table
+    whose query depends on `mount()` acts on the same rows, and nothing else (a token, a draft form) reaches
+    the queue; `RunActionJob` is `ShouldBeEncrypted` (rotate `APP_KEY` with `APP_PREVIOUS_KEYS`);
+  - the job is tried once, has a `$timeout`, and `failed()` tells the user who started it;
+  - notices sent from the worker are stored for the bell (`NotificationManager::sendFromQueue()`) when the
+    notifications table exists and the configured driver would hand them to a page nobody is rendering.
+- **`bulkMaxRecords(null)` no longer loads the selection for a callback that walks it itself.** A bulk action
+  whose callback and hooks do not name `$records` is handed a `LazyCollection` over the selection's keys.
+
+- **An action that throws no longer reaches the user as an error page.** Nothing caught it: a bulk callback
+  that died at record 2 of 3 gave Livewire's error modal, never fired `ActionExecuted`, and never showed the
+  configured `failureNotification()`. The host now reports the exception to the application's handler, sends
+  the failure notification (or a generic one naming the action), refreshes the table, and fires `ActionFailed`
+  and then `ActionExecuted` with `success: false`. A `ValidationException`, an `AuthorizationException`, an
+  `abort()` and an `HttpResponseException` still go through untouched; a host overrides
+  `shouldRethrowActionException()` to let every exception through.
+- **Trees in wire-sortable: menus and page trees, rearranged by drag or keyboard.** `Tree` declares the records,
+  the parent column (`parent_id`) and the order column; `WithTree`, composed into a `Page` or any Livewire
+  component, draws them (`wire-sortable::tree.content` / `tree.tree`) and answers a move. A node is dragged up
+  and down among its siblings and sideways into or out of a level; the tree is one tab stop with the ARIA tree
+  keys (arrows move the focus, Left/Right close and open) and Shift+arrows move the focused node. Every move is
+  checked on the server in one transaction with the tree row-locked — the node and parent must be in the tree's
+  `query()`, a move over a parent the browser no longer shows is refused as stale, a move into the node's own
+  branch is refused, and `maxDepth()` counts the branch the node carries — then both sibling lists are numbered
+  `1..n` again. A refused move writes nothing and says why in the tree's status line. Gate it with
+  `reorderable(bool|Closure)` and `canMoveTreeNode()`, react in `treeNodeMoved()`. Closed nodes' children are not
+  rendered (`expandedDepth()`), which keeps a large tree cheap. The write is an adjacency list by default and a
+  `MovesTreeNodes` contract (`moveUsing()`), so a nested set such as kalnoy/nestedset can take it over.
+- **`OrderWriter::writeSiblings()`**: a moved record's siblings in one statement, or one `save()` apiece when the
+  model is observed — the rule a board already followed, now shared by the board and the tree.
+- **`WireCore\Foundation\Setup\CommandSetupConsole` — the setup console over an Artisan command, in
+  `wire-core`.** `SetupConsole` lived in core, but its only implementation was `wire-suite`'s
+  `CommandConsole`, so a package or application that runs setup steps from its own command without
+  requiring `wire-suite` had to write its own adapter — and miss what this one knows: unattended, every
+  question returns its default without drawing anything, and before each question Laravel Prompts is
+  pointed back at this command's output and at a person, which an earlier `Artisan::call()` leaves pointing
+  elsewhere. `new CommandSetupConsole($this, $this->input->isInteractive())`; `wire:install` uses it now.
+- **`wire-boost:install --path=` and `wire-boost:update --path=`, and the right directory in a package.**
+  Both commands wrote to `base_path()`, which under Testbench is the skeleton in
+  `vendor/orchestra/testbench-core/laravel`: a package's `CLAUDE.md`, skills and `.mcp.json` landed in
+  `vendor/`, out of every agent's sight and deleted by the next `composer update`. The root is now decided
+  in one place (`Install\ProjectRootResolver`): `--path` (relative to the working directory, refused when it
+  is not a directory), then the working directory when it holds a `testbench.yaml` (or `.dist`) and is not
+  the base path, then the base path — an application is unchanged. The command prints where it writes. In a
+  package the MCP entry starts the server with `php vendor/bin/testbench wire-boost:mcp`, and `.ai/guidelines`
+  and `.ai/skills` are read from the package.
+
+### Deprecated
+
+- **`NyonCode\Wire\Install\CommandConsole`** (wire-suite) forwards to `CommandSetupConsole` and keeps its
+  constructor; it goes in 3.0.
+- **A typed hook listener that returns the wrong thing is reported.** A listener of a typed hook passes its
+  payload on by returning it, or leaves it alone by returning nothing; anything else — the query an arrow
+  function just narrowed, an array — used to be dropped without a trace. It now throws a
+  `HookContractException` naming the listener (`Closure@file:line` or `Class::method`), the hook and the type
+  it returned while `wire-core.hooks.strict` is on, and logs a warning with the same description otherwise.
+  The payload passes on unchanged either way. The switch defaults to `null`, which follows `app.debug`;
+  `WIRE_HOOKS_STRICT=false` keeps a debug environment logging. Returning nothing stays allowed.
+- **Hooks can be listed, owned and removed.** `PluginManager::hook()` returns a `HookRegistration` (it
+  returned nothing before) whose `remove()` takes the callback out again, and takes an optional `owner:` that
+  defaults to the plugin whose `register()` or `boot()` is running. `forgetHooksOf($owner)` removes every
+  callback of one owner, which is how a plugin switched off inside an Octane or queue worker stops being
+  called. `listeners($hook)` describes a hook's callbacks in dispatch order — priority, scope, owner, request
+  scope, dispatcher and the callback's name — and `hookNames()` lists every hook with one.
+  `RenderHook::add()` takes `owner:` and returns the registration too.
+- **`describe-hooks` in Wire Boost.** The same listing for an agent: every hook something listens to, or one
+  hook's listeners, in the order they run — and each hook's error policy.
+- **A hook can isolate its listeners.** By default a listener that throws still fails the dispatch, as before.
+  A hook declared isolated — `PluginManager::isolate($name)` from the code that dispatches it, or
+  `wire-core.hooks.isolate` from the application — reports the exception as a `HookListenerException` naming
+  the hook, the listener and its owner (the original as `previous`), drops that listener's result and carries
+  on, so one broken badge no longer takes a page down. Render hooks count a view that fails while rendering as
+  the listener's failure. Validation, authorization and `abort()` exceptions are answers, not failures, and
+  always reach the caller. While `wire-core.hooks.strict` is on (null follows `app.debug`) the original
+  exception is rethrown, so a developer still sees it. `PluginManager::errorPolicy($name)` says which policy a
+  hook has; every shipped hook propagates.
+- **Slow hook listeners are logged.** Set `wire-core.hooks.slow_listener_ms` (`WIRE_HOOKS_SLOW_LISTENER_MS`)
+  and every listener slower than that logs a warning with the hook, the listener, its owner and the time it
+  took. Left `null`, nothing is measured.
+  hook's listeners, in the order they run.
 ### Fixed
 
 - **A relationship repeater no longer brings back rows someone else deleted, nor drops rows someone else
@@ -141,6 +401,28 @@ All notable changes to the Wire ecosystem will be documented in this file.
   editors sanitising it — received it exactly as the database held it. Loading now walks repeater rows and
   builder blocks the way saving does, at any depth. A stored item whose block is no longer declared is left
   as stored on load.
+- **`Route::wire()` keeps a route group's guard, wherever the group is placed.** The `panel`, `zones`,
+  `tenant-entry`, `tenants` and `media` groups start from `auth` in their defaults, but only a
+  `wire-core.routes.groups` entry read those. `Route::wire('panel')` (and `wireResources()`, `wireResource()`,
+  `wireZoneEntry()`) placed outside a group with `auth` served the create, edit and delete screens, the zone
+  and tenant entries, company registration and private media files to guests. A group now declares what it
+  must never run without (`Foundation\Routing\Contracts\GuardsRoutes::requiredMiddleware()`), and
+  `Route::wire()` puts it on every route the group registers, on both paths and inside any group. The shipped
+  groups require `auth`; `media` requires `wire-module-media.route.middleware` without `web`, so `['web']`
+  still serves files publicly. What is already on a route is not added again: `auth` runs once, `auth:admin`
+  around the call counts as the guard, and so does a middleware group of the application's own that contains
+  `auth`. Dropping the guard is explicit: `without_middleware: ['auth']` on the call (a new option of every
+  group), `'without_middleware' => ['auth']` on a config entry, `Route::withoutMiddleware('auth')` around the
+  call, or under `routes` for one route.
+  **Check your routes:** a config entry that lists middleware without `auth` (`'middleware' => ['web']`) now
+  gets `auth` added; add `'without_middleware' => ['auth']` if the group is meant to be public. A group of your
+  own that implements only `ProvidesRoutes` is unchanged. `Route::wire()` still does not apply a group's prefix
+  or domain from `defaults()` — write them in the group around the call.
+  **Upgrade note — your own sign-in middleware.** A middleware that signs somebody in on the way to a page
+  (auto-login, SSO, impersonation) now meets the group's `auth`, and Laravel sorts `Authenticate` ahead of it:
+  the person it would sign in lands on `/login`. Name it in the new `wire-core.routes.authenticate_after`
+  (class names or router aliases, default `[]`); it is put in the middleware priority just before the guard,
+  after the session. A name that is neither a class nor an alias throws at boot.
 - **`Table::authorize()` and the `authorizeCreate|Update|Delete|View()` overrides are enforced.** They were
   documented as the table's policy checks and nothing asked them: an inline edit, a delete or a view went
   through whatever the policy said. The table now asks them on the server wherever it acts on a record. An
@@ -192,6 +474,19 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ### Fixed
 
+- **Footer totals of a grouped table query total what the table lists.** A table whose query had `GROUP BY`
+  (or `HAVING`, `DISTINCT`, a `UNION`, `LIMIT` or `OFFSET`) had the aggregate added to that query, so it ran
+  once per group: SQLite showed the first group's sum as the total, and a limit was ignored. The footer,
+  the export's summary rows and the sub-row grand totals now aggregate over the query's result set as a
+  derived table whenever it has any of these, in the batched query and in the per-summary path alike
+  (median, `when()` restrictions, closures). A plain query keeps its single aggregate over the base table.
+- **A row action that moves the page answers with the page.** A row's button sits in the table's data region
+  and is answered with that region alone. On a selectable table the wrapper around it carries the page's
+  keys and the matching count (`data-page-keys`, `data-matching`) and the "select all N matching" strip, so
+  deleting a row — or a write that took it out of the filter — left them as they were: the strip kept
+  offering the old count. When a row action changes the page's selectable keys, the matching count or the
+  page it is on, the answer is now the full render. An action that only changes its row keeps the region
+  answer, and a table that is not selectable is not read before the action.
 - **A field's length and range limits hold on the server, not only in the browser.** `maxLength()` and
   `minLength()` rendered `maxlength` / `minlength` and added no rule, although their docblocks said they
   did, so a request the browser did not build saved text of any length: a `Textarea` capped at 500 stored
@@ -208,6 +503,15 @@ All notable changes to the Wire ecosystem will be documented in this file.
   fields inside a Repeater row and a Builder block too. **Upgrade note:** data that used to save may now be
   refused — an edit of a record that already exceeds a limit fails validation until the value is shortened
   or the limit raised. See *Field Limits Are Rules* in the forms validation docs.
+- **An editable cell's length and range limits hold on the server too.** `TextInputColumn::maxLength()` /
+  `minLength()` and, on a `numeric()` / `integer()` / `decimal()` input, `min()` / `max()` reached only the
+  `<input>`, so an inline edit, a fill-handle drag or a crafted call to the cell endpoint stored whatever it
+  was sent. The column's rules now carry the same `max:` / `min:` (and `numeric` with `min:` / `max:` for a
+  number input) that a form field's limits produce, built by the same forms owner, with the same precedence
+  (a bound in `rules()` wins) and the same character counting next to a numeric rule. Every write path asks
+  the column — the cell save, the live check and the fill handle — and a refused edit answers with the
+  cell's validation message and writes nothing. **Upgrade note:** a cell whose stored value already exceeds
+  its limit can no longer be saved unchanged in length; shorten it or raise the limit.
 
 ## [2.11.13]
 
