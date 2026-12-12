@@ -21,6 +21,14 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ### Changed
 
+- **A row action's link and an action group compile once per table, not once per row.** An action whose
+  `url()` names the record (`/orders/{id}`) made every row a shape of its own, so its button — or its menu
+  item — was rendered from Blade once per row; an action group rendered its trigger and panel once per row
+  too. The url is now spliced into the compiled markup like the click, and the group's shell is compiled
+  once with its items spliced in. The page is byte for byte what it was. On a 500-row page with a link
+  button, a menu link and a group per row, a render went from 4,371 Blade views to 1,377 and from 2.7 s to
+  2.3 s on the server.
+
 - **With `rowPartials()` on, ticking a row on a table with totals answers with the footer.** On a table with
   summaries the browser sends each selection change to the server, because the footer's scope toggle grows a
   "selection" option and the selection's totals move. The server answered with the whole table: on a

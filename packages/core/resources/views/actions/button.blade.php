@@ -10,6 +10,13 @@
     // resolver ($click). Core never hardcodes a table/form Livewire method.
     $data = $action->toButtonRenderArray($record ?? null, $click ?? null);
 
+    // A compiled skeleton hands the url in as a slot ($urlSlot), for the reason
+    // it hands the morph key in: the markup is shared by every row of a shape.
+    // Everything decided FROM the url (navigate, target) is already in $data.
+    if (isset($urlSlot) && $data['url']) {
+        $data['url'] = $urlSlot;
+    }
+
     // An explicit wireClick prop (a custom host handler) overrides the
     // resolver-derived expression; the same expression is reused as the
     // wire:loading target so the spinner gates on the exact click.

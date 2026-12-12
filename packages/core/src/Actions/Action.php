@@ -301,23 +301,26 @@ class Action extends BaseAction implements RendersAsButton, RendersAsMenuItem
                 'record' => $record,
                 'click' => new FixedClickResolver(Skeleton::slot('click')),
                 'morphKey' => $record !== null ? Skeleton::slot('morphKey') : null,
+                'urlSlot' => Skeleton::slot('url'),
                 'delegated' => $delegated !== null ? Skeleton::slot('delegated') : null,
             ])->render(),
             'click',
             'morphKey',
             'delegated',
+            'url',
         );
 
         return $skeleton->fill([
             'click' => e($click->clickHandler($this, $record)),
             'morphKey' => $record !== null ? e('act-'.$record->getKey().'-'.$this->getName()) : '',
             'delegated' => self::attributeString($delegated ?? []),
+            'url' => e((string) $this->getUrl($record)),
         ]);
     }
 
     /**
-     * Everything a rendered button depends on EXCEPT its two slots, the click
-     * expression and the morph key.
+     * Everything a rendered button depends on EXCEPT its slots: the click
+     * expression, the morph key and the url.
      *
      * The view reads the render array, and calls three methods on the action
      * directly (`isHidden`, `getLabel`, `getName`) — all four are folded in here,
@@ -332,6 +335,13 @@ class Action extends BaseAction implements RendersAsButton, RendersAsMenuItem
         // reaches the markup only through the morph-key slot. Whether there is a
         // record at all is shape: a record-less button carries no key.
         unset($data['wireClick'], $data['loadingTarget'], $data['recordKey']);
+
+        // The url is a slot too — a per-record link (`/orders/{id}`) is the
+        // common case, and folding it in made every row a shape of its own.
+        // Whether there is one is shape (a link or a button); what it says to
+        // the browser — `navigate`, `target` — stays in $data, resolved from
+        // the real url.
+        $data['url'] = (bool) $data['url'];
 
         return md5(serialize([
             $data,
@@ -378,28 +388,36 @@ class Action extends BaseAction implements RendersAsButton, RendersAsMenuItem
                 'action' => $this,
                 'record' => $record,
                 'click' => new FixedClickResolver(Skeleton::slot('click')),
+                'urlSlot' => Skeleton::slot('url'),
                 'delegated' => $delegated !== null ? Skeleton::slot('delegated') : null,
             ])->render()),
             'click',
             'delegated',
+            'url',
         );
 
         return $skeleton->fill([
             'click' => e($click->clickHandler($this, $record)),
             'delegated' => self::attributeString($delegated ?? []),
+            'url' => e((string) $this->getUrl($record)),
         ]);
     }
 
     /**
-     * Everything `dropdown-item.blade.php` reads EXCEPT the click expression.
+     * Everything `dropdown-item.blade.php` reads EXCEPT the click expression and the url.
      *
      * The view calls these on the action directly — keep the list in step with
      * it. A value missing here would let two rows share markup they should not.
      */
     private function dropdownShapeKey(?Model $record): string
     {
+        // The url itself is a slot; whether there is one, and whether it
+        // navigates (decided on the real url), are shape.
+        $url = $this->getUrl($record);
+
         return md5(serialize([
-            $this->getUrl($record),
+            (bool) $url,
+            $url ? $this->shouldNavigateTo($url) : null,
             $this->getLabel($record),
             $this->isDisabled($record),
             $this->getIcon($record),

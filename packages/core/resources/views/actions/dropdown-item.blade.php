@@ -14,6 +14,12 @@
     $click ??= new MountActionClickResolver();
 
     $url = $action->getUrl($record);
+    // Decided on the real url, before a compiled skeleton's slot ($urlSlot)
+    // stands in for it — the markup is shared by every row of a shape.
+    $navigate = $url && $action->shouldNavigateTo($url);
+    if (isset($urlSlot) && $url) {
+        $url = $urlSlot;
+    }
     $label = e($action->getLabel($record));
     $disabled = $action->isDisabled($record);
     $icon = $action->getIcon($record);
@@ -33,7 +39,7 @@
 @endphp
 
 @if($url && !$disabled)
-    <a href="{{ $url }}" @if($action->shouldOpenUrlInNewTab()) target="_blank" @elseif($action->shouldNavigateTo($url)) {{ ($delegated ?? null) !== null ? 'x-navigate' : 'wire:navigate' }} @endif class="{{ $classes }}"
+    <a href="{{ $url }}" @if($action->shouldOpenUrlInNewTab()) target="_blank" @elseif($navigate) {{ ($delegated ?? null) !== null ? 'x-navigate' : 'wire:navigate' }} @endif class="{{ $classes }}"
        role="menuitem" data-testid="menu-action-{{ $action->getName() }}">
         @if($icon)
             {!! $action->renderIconSvg($icon, \NyonCode\WireCore\Foundation\View\CoreClasses::get('wc-menu-icon')) !!}
