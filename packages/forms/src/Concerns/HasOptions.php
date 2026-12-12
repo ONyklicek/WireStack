@@ -6,7 +6,9 @@ namespace NyonCode\WireForms\Concerns;
 
 use Closure;
 use Illuminate\Validation\Rule;
+use NyonCode\WireCore\Foundation\Concerns\InteractsWithReadPass;
 use NyonCode\WireCore\Foundation\Support\EnumResolver;
+use NyonCode\WireCore\Foundation\Support\ReadPass;
 use NyonCode\WireForms\Components\Field;
 use NyonCode\WireForms\Contracts\ProvidesImplicitValidationRules;
 use NyonCode\WireForms\Support\OptionGroups;
@@ -31,6 +33,8 @@ use NyonCode\WireForms\Validation\Rules\OfferedOption;
  */
 trait HasOptions
 {
+    use InteractsWithReadPass;
+
     /** @var array<string|int, string|array<string|int, string>>|string|Closure */
     protected array|string|Closure $options = [];
 
@@ -52,6 +56,7 @@ trait HasOptions
     public function options(array|string|Closure $options): static
     {
         $this->options = $options;
+        $this->forgetForReadPass('options');
 
         return $this;
     }
@@ -65,6 +70,7 @@ trait HasOptions
     public function disabledOptions(array|Closure $values): static
     {
         $this->disabledOptionValues = $values;
+        $this->forgetForReadPass('disabled_options');
 
         return $this;
     }
@@ -120,9 +126,28 @@ trait HasOptions
      */
     protected function getOptionTree(): array
     {
-        $options = EnumResolver::normalizeOptions($this->evaluate($this->options));
+        $options = EnumResolver::normalizeOptions($this->evaluatedOptions());
 
         return is_array($options) ? $options : [];
+    }
+
+    /**
+     * The options as given, a closure called.
+     *
+     * One render asks for them more than once — the list, then its group
+     * headings — and one validation more than once again: whether the set is
+     * known up front, then the keys it allows, then each value it checks. All
+     * of those read the same state, so within one {@see ReadPass} the closure
+     * is called once; a closure that reads `$get` is called again in the next
+     * pass, after the state it reads may have changed.
+     */
+    private function evaluatedOptions(): mixed
+    {
+        if (! $this->options instanceof Closure) {
+            return $this->options;
+        }
+
+        return $this->rememberForReadPass('options', fn (): mixed => $this->evaluate($this->options));
     }
 
     /**
@@ -130,7 +155,22 @@ trait HasOptions
      */
     public function getDisabledOptionValues(): array
     {
-        $values = EnumResolver::scalarDeep($this->evaluate($this->disabledOptionValues));
+        // A list is read as it is; only a closure is worth keeping, and it is
+        // asked once per option checked.
+        if (! $this->disabledOptionValues instanceof Closure) {
+            return $this->disabledOptionValuesFrom($this->disabledOptionValues);
+        }
+
+        return $this->rememberForReadPass(
+            'disabled_options',
+            fn (): array => $this->disabledOptionValuesFrom($this->evaluate($this->disabledOptionValues)),
+        );
+    }
+
+    /** @return array<int, string|int> */
+    private function disabledOptionValuesFrom(mixed $values): array
+    {
+        $values = EnumResolver::scalarDeep($values);
 
         return is_array($values) ? array_values($values) : [];
     }
@@ -295,7 +335,7 @@ trait HasOptions
      */
     protected function hasKnownOptions(): bool
     {
-        return is_array($this->options) || EnumResolver::isEnumClass($this->evaluate($this->options));
+        return is_array($this->options) || EnumResolver::isEnumClass($this->evaluatedOptions());
     }
 
     /**

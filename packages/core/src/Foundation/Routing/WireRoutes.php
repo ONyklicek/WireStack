@@ -7,6 +7,8 @@ namespace NyonCode\WireCore\Foundation\Routing;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Route as RouteFacade;
 use NyonCode\WireCore\Exceptions\RouteRegistrationException;
+use NyonCode\WireCore\Foundation\Routing\Contracts\GuardsRoutes;
+use NyonCode\WireCore\Foundation\Routing\Contracts\ProvidesRoutes;
 
 /**
  * The one way a package's routes reach the router, from either side (ADR 0041).
@@ -21,6 +23,12 @@ use NyonCode\WireCore\Exceptions\RouteRegistrationException;
  *
  * Both end in {@see wire()}, so a group means the same whichever side placed it,
  * and a route both sides register is refused rather than silently replaced.
+ *
+ * **A group's guard is the group's.** One that implements {@see GuardsRoutes}
+ * has its required middleware put on every route it registers, on both paths
+ * and inside any group — unless already there, or dropped by name with
+ * `without_middleware`. The rest of a group's `defaults()` (its prefix, its
+ * domain) is read by the config path only.
  */
 final class WireRoutes
 {
@@ -44,11 +52,16 @@ final class WireRoutes
     /** Keys of an entry that are neither an attribute nor an option. */
     private const RESERVED = ['uses', 'enabled', 'can', 'routes'];
 
+    public function __construct(private readonly RequiredMiddleware $required) {}
+
     /**
      * Register a group's routes inside the group being built.
      *
      * `$options['routes']` changes single routes, by the key the group hands
      * them back under: `['register' => ['middleware' => [...], 'can' => '…']]`.
+     * `$options['without_middleware']` excludes middleware from every route of
+     * the group, as the config entry's key of that name does — the way to drop
+     * a guard the group requires ({@see GuardsRoutes}).
      *
      * @param  array<string, mixed>  $options
      * @return array<string, Route>
@@ -62,7 +75,8 @@ final class WireRoutes
         }
 
         $changes = (array) ($options['routes'] ?? []);
-        unset($options['routes']);
+        $dropped = array_values(array_filter((array) ($options['without_middleware'] ?? []), is_string(...)));
+        unset($options['routes'], $options['without_middleware']);
 
         $before = $this->names();
         $routes = $group->register($options);
@@ -84,7 +98,36 @@ final class WireRoutes
             }
         }
 
+        // After the changes, so a single route's `without_middleware` counts as
+        // dropping the guard for that route alone.
+        $this->guard($group, $routes, $dropped);
+
         return $routes;
+    }
+
+    /**
+     * Put what the group requires on every route still without it, and the
+     * call's own exclusions on all of them.
+     *
+     * Route-level, so the application's group around the call still applies —
+     * its `web` before this, its `can:` beside it.
+     *
+     * @param  array<string, Route>  $routes
+     * @param  list<string>  $dropped
+     */
+    private function guard(ProvidesRoutes $group, array $routes, array $dropped): void
+    {
+        $required = $group instanceof GuardsRoutes ? $group->requiredMiddleware() : [];
+
+        foreach ($routes as $route) {
+            if ($dropped !== []) {
+                $route->withoutMiddleware($dropped);
+            }
+
+            if ($required !== [] && ($missing = $this->required->missingFrom($route, $required)) !== []) {
+                $route->middleware($missing);
+            }
+        }
     }
 
     /**

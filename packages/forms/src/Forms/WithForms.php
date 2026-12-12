@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace NyonCode\WireForms\Forms;
 
+use Closure;
 use Livewire\Component;
 use NyonCode\WireCore\Foundation\Concerns\InteractsWithPartials;
 use NyonCode\WireForms\Concerns\DispatchesStateUpdates;
@@ -14,8 +15,10 @@ use NyonCode\WireForms\Concerns\InteractsWithRepeaters;
 use NyonCode\WireForms\Concerns\InteractsWithSelectCreation;
 use NyonCode\WireForms\Concerns\InteractsWithWizards;
 use NyonCode\WireForms\Exceptions\FormConfigurationException;
+use NyonCode\WireForms\Forms\Runtime\StaleModelException;
 use ReflectionMethod;
 use ReflectionNamedType;
+use Throwable;
 
 /**
  * @phpstan-require-extends Component
@@ -82,6 +85,42 @@ trait WithForms
 
         $this->dispatchAfterStateUpdated($forms, $name, $old);
         $this->dispatchLiveValidation($forms, $name);
+    }
+
+    /**
+     * Livewire trait hook: a save the optimistic lock refused is news for the
+     * user, not a server error.
+     *
+     * The save has already rolled back and sent its conflict notification; what
+     * is left is to keep the page as it is — the user's input included, to copy
+     * before reloading — and say why under the form, as a validation error on
+     * its state path. A host that catches {@see StaleModelException} itself
+     * never gets here.
+     */
+    public function exceptionWithForms(Throwable $e, Closure $stopPropagation): void
+    {
+        if (! $e instanceof StaleModelException) {
+            return;
+        }
+
+        $this->addError($this->staleFormErrorKey($e), __('wire-forms::messages.stale'));
+
+        $stopPropagation();
+    }
+
+    /**
+     * Where the conflict is reported: the state path of the form that saved the
+     * record, else that form's name, else `form`.
+     */
+    private function staleFormErrorKey(StaleModelException $e): string
+    {
+        foreach ($this->cachedForms as $name => $form) {
+            if ($form->getModel() === $e->model) {
+                return $form->getStatePath() ?? $name;
+            }
+        }
+
+        return 'form';
     }
 
     /**

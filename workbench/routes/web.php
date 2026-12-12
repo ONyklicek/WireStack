@@ -661,8 +661,10 @@ $zoneMembership = [
     'admin' => ['overview', 'invoices', 'tasks', 'setup', 'general', 'appearance'],
 ];
 
+// Open to a guest on purpose — the drivers here read the menu, not the sign-in —
+// so the panel's own `auth` is dropped by name, the one way to drop it.
 foreach ($zoneMembership as $zone => $only) {
-    Route::name($zone.'.')->prefix('previews/zoned/'.$zone)->group(function () use ($only): void {
+    Route::name($zone.'.')->prefix('previews/zoned/'.$zone)->withoutMiddleware('auth')->group(function () use ($only): void {
         Route::wireResources(only: $only);
     });
 }
@@ -691,7 +693,7 @@ Route::delete('previews/fixtures/unsaved-invoices', fn () => response()->json([
 // The admin zone's menu drawn as a bar under the header, for verify-topnav. Not
 // in $zoneMembership: it is the same zone's pages in the other shape, not a
 // third set of pages, and the zones preview below is about membership.
-Route::name('bar.')->prefix('previews/zoned/bar')->middleware(UseBarNavigation::class)->group(function () use ($zoneMembership): void {
+Route::name('bar.')->prefix('previews/zoned/bar')->middleware(UseBarNavigation::class)->withoutMiddleware('auth')->group(function () use ($zoneMembership): void {
     Route::wireResources(only: $zoneMembership['admin']);
 });
 

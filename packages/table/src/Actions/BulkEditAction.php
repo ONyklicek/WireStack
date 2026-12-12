@@ -11,9 +11,11 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use NyonCode\WireCore\Actions\BulkAction;
+use NyonCode\WireCore\Core\Hydration\Dehydrator;
 use NyonCode\WireCore\Core\Support\Trans;
 use NyonCode\WireForms\Components\Field;
 use NyonCode\WireForms\Components\Toggle;
+use NyonCode\WireForms\Forms\Runtime\StateDehydrator;
 use NyonCode\WireTable\Table;
 
 /**
@@ -27,9 +29,12 @@ use NyonCode\WireTable\Table;
  *
  * Records are saved one by one through Eloquent, so casts, observers, the audit
  * trail and optimistic locking all see an ordinary save. A record the user may
- * not update — a policy with an `update` method that says no — is skipped and
- * counted, never written; the notification says how many were changed and how
- * many were not.
+ * not update — the table's `authorize()` / `authorizeUpdate()` rule when the
+ * table asks one, else a policy with an `update` method that says no — is
+ * skipped and counted, never written; the notification says how many were changed and how
+ * many were not. Before it runs, the host has already left out what the table
+ * refuses itself — a record `rowInactive()` locks for editing, and one the
+ * table's `update` rule refuses — since its record ability is `update`.
  *
  * The selection arrives as the table's capped collection
  * ({@see Table::bulkMaxRecords()}).
@@ -44,9 +49,13 @@ class BulkEditAction extends BulkAction
     /** @var list<Field> The switches and fields the modal draws, in order. */
     protected array $formSchema = [];
 
+    /** @var list<Field> The modal's copy of each editable field, in the same order. */
+    protected array $drawnFields = [];
+
     public function __construct(string $name = 'bulkEdit')
     {
         parent::__construct($name);
+        $this->recordAbility('update');
 
         $this->label(Trans::get('wire-table::messages.bulk_edit_label'))
             ->icon('pencil-square')
@@ -69,6 +78,7 @@ class BulkEditAction extends BulkAction
     {
         $this->editableFields = array_values($fields);
         $schema = [];
+        $this->drawnFields = [];
 
         foreach ($this->editableFields as $field) {
             $switch = self::switchFor($field->getName());
@@ -76,7 +86,10 @@ class BulkEditAction extends BulkAction
             $schema[] = Toggle::make($switch)
                 ->label(Trans::get('wire-table::messages.bulk_edit_change', ['field' => (string) $field->getLabel()]))
                 ->live();
-            $schema[] = $field->visible(static fn ($get): bool => (bool) $get($switch));
+            // A copy is drawn, shown once its switch is on *and* when its own
+            // visibility says so. Bound to the modal's state, it also decides
+            // what is written ({@see changesFrom()}).
+            $schema[] = $this->drawnFields[] = (clone $field)->andVisible(static fn ($get): bool => (bool) $get($switch));
         }
 
         $this->formSchema = $schema;
@@ -97,8 +110,14 @@ class BulkEditAction extends BulkAction
     }
 
     /**
-     * The attributes the form asked to change: the switched-on fields, and
-     * nothing that was not listed.
+     * The attributes the form asked to change: the switched-on fields the form
+     * would write — not hidden, disabled, read-only or `dehydrated(false)`,
+     * the rule a form save applies ({@see StateDehydrator::writesBrowserValue()})
+     * — and nothing that was not listed.
+     *
+     * Asked of the modal's own copy of the field once the modal has bound it,
+     * so a `visible(fn ($get) …)` reads the values the user is looking at; the
+     * field as declared answers only a call made without a modal.
      *
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
@@ -107,11 +126,16 @@ class BulkEditAction extends BulkAction
     {
         $changes = [];
 
-        foreach ($this->editableFields as $field) {
-            $name = $field->getName();
+        $dehydrator = new StateDehydrator;
 
-            // A disabled field is shown, not offered: nothing is written through it.
-            if ($field->isDisabled()) {
+        foreach ($this->editableFields as $index => $field) {
+            $name = $field->getName();
+            $drawn = $this->drawnFields[$index];
+            $decides = $drawn->getLivewire() !== null ? $drawn : $field;
+
+            // A field the form would not write is not written through a bulk
+            // edit either, whatever the request switched on.
+            if (! $dehydrator->writesBrowserValue($decides)) {
                 continue;
             }
 
@@ -184,16 +208,21 @@ class BulkEditAction extends BulkAction
 
         $this->validateChanges($changes);
 
+        $dehydrator = app(Dehydrator::class);
+
         foreach ($records as $record) {
-            if (! $record instanceof Model || ! self::mayUpdate($record)) {
+            // The model has the last word too: a record that guards a listed
+            // attribute is skipped and counted, never half-written in silence.
+            if (! $record instanceof Model || ! $this->mayUpdate($record) || ! self::accepts($record, $changes)) {
                 $skipped++;
 
                 continue;
             }
 
-            // fill(), not forceFill(): the model's own $fillable / $guarded have
-            // the last word on which attributes a request may write.
-            $record->fill($changes)->save();
+            // Through the form's own Dehydrator, so a value is cast back the way
+            // a form save casts it.
+            $dehydrator->dehydrate($changes, $record);
+            $record->save();
             $updated++;
         }
 
@@ -208,9 +237,18 @@ class BulkEditAction extends BulkAction
         return ['updated' => $updated, 'skipped' => $skipped];
     }
 
-    /** Asked only where a policy answers `update`: no policy, no opinion. */
-    private static function mayUpdate(Model $record): bool
+    /**
+     * The table's `update` answer when the table asks one — its override has
+     * the last word over the policy, as everywhere else the table writes a
+     * record. Otherwise the policy's, asked only where a policy answers
+     * `update`: no policy, no opinion.
+     */
+    private function mayUpdate(Model $record): bool
     {
+        if ($this->recordAuthority?->authorizesRecordAbility('update')) {
+            return $this->recordAuthority->allowsRecordAbility('update', $record);
+        }
+
         $policy = Gate::getPolicyFor($record);
 
         if ($policy === null || ! method_exists($policy, 'update')) {
@@ -218,6 +256,22 @@ class BulkEditAction extends BulkAction
         }
 
         return Gate::allows('update', $record);
+    }
+
+    /**
+     * Whether the model lets every changed attribute be mass-assigned.
+     *
+     * @param  array<string, mixed>  $changes
+     */
+    private static function accepts(Model $record, array $changes): bool
+    {
+        foreach (array_keys($changes) as $attribute) {
+            if (! $record->isFillable($attribute)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /** The switch that says a field is to be written. */

@@ -27,14 +27,196 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 - **`NyonCode\Wire\Install\CommandConsole`** (wire-suite) forwards to `CommandSetupConsole` and keeps its
   constructor; it goes in 3.0.
+- **A typed hook listener that returns the wrong thing is reported.** A listener of a typed hook passes its
+  payload on by returning it, or leaves it alone by returning nothing; anything else — the query an arrow
+  function just narrowed, an array — used to be dropped without a trace. It now throws a
+  `HookContractException` naming the listener (`Closure@file:line` or `Class::method`), the hook and the type
+  it returned while `wire-core.hooks.strict` is on, and logs a warning with the same description otherwise.
+  The payload passes on unchanged either way. The switch defaults to `null`, which follows `app.debug`;
+  `WIRE_HOOKS_STRICT=false` keeps a debug environment logging. Returning nothing stays allowed.
+- **Hooks can be listed, owned and removed.** `PluginManager::hook()` returns a `HookRegistration` (it
+  returned nothing before) whose `remove()` takes the callback out again, and takes an optional `owner:` that
+  defaults to the plugin whose `register()` or `boot()` is running. `forgetHooksOf($owner)` removes every
+  callback of one owner, which is how a plugin switched off inside an Octane or queue worker stops being
+  called. `listeners($hook)` describes a hook's callbacks in dispatch order — priority, scope, owner, request
+  scope, dispatcher and the callback's name — and `hookNames()` lists every hook with one.
+  `RenderHook::add()` takes `owner:` and returns the registration too.
+- **`describe-hooks` in Wire Boost.** The same listing for an agent: every hook something listens to, or one
+  hook's listeners, in the order they run — and each hook's error policy.
+- **A hook can isolate its listeners.** By default a listener that throws still fails the dispatch, as before.
+  A hook declared isolated — `PluginManager::isolate($name)` from the code that dispatches it, or
+  `wire-core.hooks.isolate` from the application — reports the exception as a `HookListenerException` naming
+  the hook, the listener and its owner (the original as `previous`), drops that listener's result and carries
+  on, so one broken badge no longer takes a page down. Render hooks count a view that fails while rendering as
+  the listener's failure. Validation, authorization and `abort()` exceptions are answers, not failures, and
+  always reach the caller. While `wire-core.hooks.strict` is on (null follows `app.debug`) the original
+  exception is rethrown, so a developer still sees it. `PluginManager::errorPolicy($name)` says which policy a
+  hook has; every shipped hook propagates.
+- **Slow hook listeners are logged.** Set `wire-core.hooks.slow_listener_ms` (`WIRE_HOOKS_SLOW_LISTENER_MS`)
+  and every listener slower than that logs a warning with the hook, the listener, its owner and the time it
+  took. Left `null`, nothing is measured.
+  hook's listeners, in the order they run.
+### Fixed
+
+- **A relationship repeater no longer brings back rows someone else deleted, nor drops rows someone else
+  added.** The save matched the submitted rows against the relation as it was at save time: a submitted key
+  that no longer existed was created again under a new id, and every row the submission did not list was
+  deleted — including rows another user added after the form opened. A form filled from its record now
+  remembers each repeater's row keys (`_relationshipBaseline` in the form state). A submitted key the
+  relation no longer has aborts the save with `StaleModelException` (new `relation` property; a forged or
+  foreign key is refused the same way instead of being turned into a new row), and only rows the form was
+  filled with are removed — for a `BelongsToMany` too. With `optimisticLock()` each row's version is kept as
+  well, and a row edited elsewhere since is refused rather than overwritten. The rows are read once, under
+  `lockForUpdate()`, instead of once per row. After a save the form holds the keys of the rows it created,
+  so saving again on an edit page no longer re-creates them. A form filled before `->model()` keeps the old
+  behaviour (the submitted list is the whole relation).
+- **A locked form saves twice from the same page.** `optimisticLock()` captured its baseline once, at fill,
+  and never moved it: a panel edit page stays on its record after saving, so the second save compared with
+  the version from before the first and reported the user's own save as a conflict. The lock column is read
+  back after every successful save.
+- **An optimistic-lock conflict is a form error, not a server error.** `StaleModelException` was never
+  caught, so a conflict ended in Livewire's error modal behind the conflict notification. A component using
+  `WithForms` now turns it into a validation error on the form's state path (`data` on a panel page) and
+  keeps what the user typed; a host that catches the exception itself is unaffected. New
+  `Form::getStatePath()`.
+- **An inline relation cell no longer overwrites a related row edited elsewhere.** A cell such as
+  `customer.name` on an orders table writes the customer, but only the order's version was checked and the
+  customer row was neither locked nor versioned, so a rename made on the customer's page or from another
+  order's row was overwritten silently. The cell now carries the related row's version beside the record's
+  (`{record}~{relation}={related}`, new `Support\CellVersion`), and the commit locks the related row
+  `FOR UPDATE` and refuses a stale edit as a conflict. `CellValueWriter::relatedRow()` names the row a column
+  writes.
+- **A field in a repeater row is validated against its own row.** A repeater's child rules were taken once
+  from the field template and mounted at `items.*.child`, so a closure reading a sibling —
+  `options(fn ($get) …)` on a `Select`, `required(fn ($get) …)`, `visible(fn ($get) …)` — ran against no row:
+  a valid option failed, or one row was checked against another's list, and a field hidden in a row was still
+  required there. Each row now gets its own rules at its own path, built on the row's copy of the field
+  (`Repeater::getRowValidationRules()`, `Validation\RepeaterRowRules`). A form without a Livewire component,
+  and a `Builder`, keep the wildcard rules (`Repeater::getTemplateValidationRules()`). Rows under a key that is
+  not a plain path segment (`a.b`, `*`) are refused with an error on the repeater.
+- **A repeater row no longer writes what the user could not edit in it.** The save dropped a hidden or
+  disabled field of the form, but took every child of every row from the browser — a child hidden in its row,
+  a nested repeater hidden in its row, a disabled child of a relationship row. Each row is now cleaned by the
+  same rule, decided by that row's siblings (`StateDehydrator::withoutUnwritableRows()`): a hidden child, and one
+  marked `dehydrated(false)`, is not written (in a JSON repeater it is left out of the row; in a `Builder` row,
+  out of its `data`, decided on the row's block — `Builder::getBlockRowSchema()` — which also keeps only the
+  keys that block declares, and no data at all for a row whose type names no block), and a disabled or read-only child of a relationship row
+  keeps the child record's column, or gets its `->default()` on a new row. Whether a relationship row is new
+  is read by one helper everywhere (`RelationshipBaseline::rowKey()`): an int or non-blank string is a key,
+  `null` / `''` a new row, and any other value (`false`, an array, `' '`) is refused.
+- **One write policy for form data: the declared fields are the allow-list.** A form save writes each
+  validated field with `setAttribute()` and never consults `$fillable` / `$guarded`, while `BulkEditAction`
+  and the panel `ManagePage` modals went through `fill()` / `create()` / `update()` — so the same declared
+  field was written on an edit page, silently dropped by a bulk edit when guarded, and on a model without
+  `$fillable` threw `MassAssignmentException` from `ManagePage`. `ManagePage` now writes exactly the form's
+  writable fields (`forceCreate()` / `forceFill()` over `writableData()`), as a form page does. `BulkEditAction`
+  writes a listed field only where a form save would (`StateDehydrator::writesBrowserValue()`): a hidden,
+  disabled, read-only or `dehydrated(false)` field is no longer written through a forged switch, and a field's
+  own `visible()` is kept next to its switch (`HasVisibility::andVisible()`) instead of being replaced — and
+  decided on the modal's copy of the field, so `visible(fn ($get) …)` reads the modal's values. It still
+  honours the model's guard, but loudly: a record that refuses a changed attribute is skipped and counted
+  instead of being reported as updated. A field declared in a `ManagePage` form is now written even where the
+  model guards it.
 ### Security
 
+- **`Route::wire()` keeps a route group's guard, wherever the group is placed.** The `panel`, `zones`,
+  `tenant-entry`, `tenants` and `media` groups start from `auth` in their defaults, but only a
+  `wire-core.routes.groups` entry read those. `Route::wire('panel')` (and `wireResources()`, `wireResource()`,
+  `wireZoneEntry()`) placed outside a group with `auth` served the create, edit and delete screens, the zone
+  and tenant entries, company registration and private media files to guests. A group now declares what it
+  must never run without (`Foundation\Routing\Contracts\GuardsRoutes::requiredMiddleware()`), and
+  `Route::wire()` puts it on every route the group registers, on both paths and inside any group. The shipped
+  groups require `auth`; `media` requires `wire-module-media.route.middleware` without `web`, so `['web']`
+  still serves files publicly. What is already on a route is not added again: `auth` runs once, `auth:admin`
+  around the call counts as the guard, and so does a middleware group of the application's own that contains
+  `auth`. Dropping the guard is explicit: `without_middleware: ['auth']` on the call (a new option of every
+  group), `'without_middleware' => ['auth']` on a config entry, `Route::withoutMiddleware('auth')` around the
+  call, or under `routes` for one route.
+  **Check your routes:** a config entry that lists middleware without `auth` (`'middleware' => ['web']`) now
+  gets `auth` added; add `'without_middleware' => ['auth']` if the group is meant to be public. A group of your
+  own that implements only `ProvidesRoutes` is unchanged. `Route::wire()` still does not apply a group's prefix
+  or domain from `defaults()` — write them in the group around the call.
+  **Upgrade note — your own sign-in middleware.** A middleware that signs somebody in on the way to a page
+  (auto-login, SSO, impersonation) now meets the group's `auth`, and Laravel sorts `Authenticate` ahead of it:
+  the person it would sign in lands on `/login`. Name it in the new `wire-core.routes.authenticate_after`
+  (class names or router aliases, default `[]`); it is put in the middleware priority just before the guard,
+  after the session. A name that is neither a class nor an alias throws at boot.
+- **`Table::authorize()` and the `authorizeCreate|Update|Delete|View()` overrides are enforced.** They were
+  documented as the table's policy checks and nothing asked them: an inline edit, a delete or a view went
+  through whatever the policy said. The table now asks them on the server wherever it acts on a record. An
+  inline edit, its live validation and a fill ask `update`, and the editors are drawn read-only for a record
+  it refuses. An action asks the ability it exercises — `DeleteAction` `delete`, `EditAction` `update`,
+  `ViewAction` `view`, `RestoreAction` / `ForceDeleteAction` their own — so the button is not drawn and a
+  forged call is refused. An action of your own names its ability with the new `->recordAbility('delete')`,
+  and a header action that creates with `->recordAbility('create')`. With `authorize()` on it fails closed: a
+  model without a policy, or a policy without the ability, refuses. A table that never called either changes
+  nothing. `authorizeView()` hides the view action; it never filtered rows and still does not — the docs'
+  example that used it to keep another tenant's rows out of the list now points at the query instead.
+- **Bulk actions are authorized per record.** They were asked once, about no record: `->authorize('delete')`
+  on a bulk action refused everybody, nothing filtered the selection per record, a "select all matching"
+  selection carried inactive rows that `selectable(false)` withholds, and `BulkEditAction` wrote rows the
+  table's edit lock refuses to inline editing. Now the button is drawn without asking about a single record,
+  and the run asks every selected record: the action's own `authorize()` / `permission()` /
+  `authorizeUsing()` with the record, the table's rule for the ability it exercises (`DeleteBulkAction`
+  `delete`, `BulkEditAction` `update`), the selection lock, and the edit lock for an action that updates.
+  The callback gets only the records allowed, the user is told how many were left out, and a run with none
+  left is refused with a message. A queued bulk action carries only the allowed keys. An `authorizeUsing()`
+  callback that requires the record is not handed `null` to draw the button (`fn ($user, Order $record)`
+  threw); one that takes only the user is still asked first and still hides it. `BulkEditAction` writes what
+  the table's `update` rule allows when the table asks one, `authorizeUpdate()` over the policy included.
+- **`authorizeInline()` is asked with the record.** It asked the Gate about no record and before the record
+  was loaded, so `->authorizeInline('update')` against a model policy refused everybody but a `Gate::before`
+  super-admin, and a rule per row was impossible. It is now asked with the record being written, on the
+  write, its live validation and a fill, for every editable column (text input, select, toggle, checkbox, a
+  plain `->editable()` column), and the editors are drawn read-only on a row it refuses. A gate defined
+  without a record argument keeps working.
+- **A delete, force-delete or restore preset with no callback no longer looks like it worked.** `DeleteAction`,
+  `DeleteBulkAction`, `ForceDeleteAction`, `ForceDeleteBulkAction`, `RestoreAction` and `RestoreBulkAction`
+  ship a label, an icon and a confirmation, and leave the behaviour to `->action()`. Given none, the user
+  confirmed, the modal closed, and nothing changed. They now refuse with an error notification naming the
+  missing callback. Every example in the docs now passes one.
+- **`TextInputColumn::editPermission()` asks the Gate.** It let any user with a role literally named
+  `Super Admin` through, ignored the super-admin role an application configures for its permission package,
+  and threw `PermissionDoesNotExist` for a permission that was never created. It is now another name for
+  `authorizeInline()`: asked of the Gate with the record, so `Gate::before` (the configurable super-admin
+  included), gates and policies answer, and an unknown permission refuses instead of throwing. A role that is
+  only *called* `Super Admin`, without being the configured super-admin, no longer passes.
+- **A cell hidden for a record by `visibleForRecord()` can no longer be written for that record.** The cell
+  was not drawn, but a forged `updateTableCell()` still wrote it.
 - **wire-boost requires `laravel/mcp` `^1.2.1`.** The `^0.8` constraint allowed only releases with published
   security advisories (among them an SSRF through followed redirects), and Composer now refuses to install
   those, so wire-boost could not be resolved at all. 1.2.1 is the first release clear of every one of them.
   The MCP server, its tools and its resources are unchanged: clients that still open with `initialize` keep
   working, and clients on the 2026-07-28 protocol revision are served too. The monorepo's development
   `laravel/boost` moves to `^2.9`, the first line that accepts `laravel/mcp` 1.x.
+
+### Fixed
+
+- **A field's length and range limits hold on the server, not only in the browser.** `maxLength()` and
+  `minLength()` rendered `maxlength` / `minlength` and added no rule, although their docblocks said they
+  did, so a request the browser did not build saved text of any length: a `Textarea` capped at 500 stored
+  900 characters, a `TextInput` capped at 255 stored 400, in a page form and in an action modal alike. They
+  now add `max:` / `min:` (with `nullable` on an optional field, so an empty one is not "too short"),
+  through the one owner `HasCharacterLimits`, and every field using it gets them: `TextInput`, `Textarea`,
+  and — moved onto the same concern — `MarkdownEditor`, `CodeEditor`, `RichEditor` and `TiptapEditor`, which
+  gain `minLength()`. The rich editors count the visible text, as their counter does, not the stored HTML or
+  Tiptap JSON. Next to a `numeric` / `integer` / `decimal` rule, where Laravel's `max:` would cap the value,
+  the length is checked by a rule that counts characters (`Validation\Rules\CharacterLength`). On a
+  `numeric()` / `integer()` input, `minValue()` / `maxValue()` add `numeric` with `min:` / `max:`
+  (`MoneyInput` keeps its amount rule). A bound already written in `rules()` wins and is not added twice.
+  `maxLength()` / `minLength()` also take a Closure, resolved when the field is validated. The rules reach
+  fields inside a Repeater row and a Builder block too. **Upgrade note:** data that used to save may now be
+  refused — an edit of a record that already exceeds a limit fails validation until the value is shortened
+  or the limit raised. See *Field Limits Are Rules* in the forms validation docs.
+- **An editable cell's length and range limits hold on the server too.** `TextInputColumn::maxLength()` /
+  `minLength()` and, on a `numeric()` / `integer()` / `decimal()` input, `min()` / `max()` reached only the
+  `<input>`, so an inline edit, a fill-handle drag or a crafted call to the cell endpoint stored whatever it
+  was sent. The column's rules now carry the same `max:` / `min:` (and `numeric` with `min:` / `max:` for a
+  number input) that a form field's limits produce, built by the same forms owner, with the same precedence
+  (a bound in `rules()` wins) and the same character counting next to a numeric rule. Every write path asks
+  the column — the cell save, the live check and the fill handle — and a refused edit answers with the
+  cell's validation message and writes nothing. **Upgrade note:** a cell whose stored value already exceeds
+  its limit can no longer be saved unchanged in length; shorten it or raise the limit.
 
 ## [2.11.13]
 

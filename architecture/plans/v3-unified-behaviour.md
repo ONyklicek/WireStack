@@ -380,6 +380,26 @@ stejně jako media, `route.automatic` zmizí a zbude jen umístění, které apl
 napíše přes `Route::wire()` nebo `wire-core.routes.groups`. Upgrade guide:
 jeden řádek v `routes/web.php` na skupinu.
 
+### 8.4a `Route::wire()` čte celé `defaults()`
+
+Ve 2.x (2.12) dává `Route::wire()` na každou routu jen to, co skupina vyžaduje
+(`GuardsRoutes::requiredMiddleware()` — `auth` panelu, `zones`, `tenant-entry`,
+`tenants` a middleware `media` bez `web`), a to na obou cestách. Zbytek
+`ProvidesRoutes::defaults()` — prefix, doména, ostatní middleware — čte jen cesta
+přes config (`withDefaults()`). Holé `Route::wire('media')` proto sedí na
+`/{media}` a `Route::wire('tenants')` na `/register`, vedle Fortify.
+
+Ve v3: `Route::wire()` aplikuje celé `defaults()` (prefix, doménu, middleware)
+jako nejspodnější vrstvu a skupina kolem volání i volby volání jdou přes ně —
+stejné pořadí jako `defaults → wire-core.routes.defaults → záznam` na cestě přes
+config, takže obě cesty dají pro stejnou skupinu stejnou routu. `GuardsRoutes`
+zůstane: stráž se nepřebíjí vrstvou nad ní, jen `without_middleware`. Break:
+volání v route souboru, které spoléhá na kořenovou adresu (bez prefixu), dostane
+prefix skupiny; upgrade guide ukáže `prefix: ''`/`without_prefix` nebo vlastní
+`Route::prefix()` jako cestu zpátky. Instalátory, které dnes píšou
+`Route::prefix('tenants')->group(fn () => Route::wire('tenants'))`, můžou
+prefix vynechat.
+
 ### 8.5 Fronta nese kontext
 
 Kontrakt `Foundation\Contracts\RebuildsForQueue`: host řekne, jak se postaví
@@ -477,7 +497,7 @@ nic nenastavila — a to je přesně ta aplikace, které výchozí hodnota škod
 
 | Místo | Dnes | Proč je to past |
 |---|---|---|
-| `wire-panels.routes.middleware` | `['web', 'auth']` | do panelu vejde **každý** přihlášený, i zákazník aplikace se samoobslužnou registrací. Žádná brána „smí do administrace". |
+| stráž skupiny `panel` (`GuardsRoutes::requiredMiddleware()`) | `['auth']` | do panelu vejde **každý** přihlášený, i zákazník aplikace se samoobslužnou registrací. Žádná brána „smí do administrace". |
 | `wire-module-audit.permission` | `null` | auditní log (kdo co změnil, staré i nové hodnoty) vidí každý, kdo je v panelu. |
 | `wire-module-settings.permission` | `null` | nastavení aplikace (mail, branding…) mění každý, kdo je v panelu. |
 | `MediaAccess::allows()` bez policy | `true` | bez `Gate::policy(Media::class, …)` smí každý v panelu nahrát, přejmenovat, nahradit i smazat cokoli. |
