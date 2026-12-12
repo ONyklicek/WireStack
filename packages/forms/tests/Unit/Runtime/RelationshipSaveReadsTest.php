@@ -12,14 +12,15 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
 use NyonCode\WireForms\Components\Repeater;
 use NyonCode\WireForms\Forms\Runtime\RelationshipSaveHandler;
+use NyonCode\WireForms\Forms\Runtime\StaleModelException;
 
 /*
  * Saving a relationship repeater reads the rows it updates in one query, not
- * one each — where reading them up front cannot differ from reading each just
- * before its save. Wherever code of the application's own runs between two
- * saves (a listener, an observer, an event class, a save() override, a
- * mutator, a setter or custom cast of a filled attribute), every row is still
- * read just before its save.
+ * one each: every row the relation holds is read once, up front, and locked
+ * for the rest of the save — whatever code of the application's own runs
+ * between two saves (a listener, an observer, an event class, a save()
+ * override, a mutator, a setter or custom cast of a filled attribute). A key
+ * the relation does not hold, loosely equal or not, is refused.
  */
 
 beforeEach(function () {
@@ -100,36 +101,31 @@ it('creates, keeps and deletes exactly as before', function () {
 
     $sql = rsrSave($order, $items);
 
-    expect(rsrRowReads($sql))->toBe(2) // the update read and the delete read
+    expect(rsrRowReads($sql))->toBe(1) // the one locked read serves the updates and the delete
         ->and(RsrLine::query()->orderBy('id')->pluck('label')->all())->toBe(['L2', 'L3', 'L4', 'New']);
 });
 
-it('reads a row the items name twice again for its second save', function () {
+it('writes a row the items name twice from the one read', function () {
     [$order, $items] = rsrOrder(lines: 2);
     $items[] = ['id' => (string) $items[0]['id'], 'label' => 'Second write', 'qty' => 7];
 
     $sql = rsrSave($order, $items);
 
-    expect(rsrRowReads($sql))->toBe(2)
+    expect(rsrRowReads($sql))->toBe(1)
         ->and(RsrLine::query()->find($items[0]['id'])->label)->toBe('Second write');
 });
 
-it('leaves a key it cannot match by array key to find()', function () {
+it('refuses a key only loosely equal to one the relation holds', function () {
     [$order, $items] = rsrOrder(lines: 2);
-    // Loosely equal to the key, not the same array key. find('01') still finds
-    // row 1 and updates it — and the delete pass, comparing '01' with 1 as
-    // strings, then removes it. That was the behaviour, and it still is.
+    // '01' is not a key the relation holds: refused, and nothing is written.
     $items[0]['id'] = '0'.$items[0]['id'];
     $items[0]['label'] = 'Written';
 
-    $sql = rsrSave($order, $items);
-
-    expect(RsrLine::query()->orderBy('id')->pluck('label')->all())->toBe(['L2'])
-        ->and(array_values(array_filter($sql, fn ($q) => str_starts_with($q, 'update'))))->toHaveCount(1)
-        ->and(rsrRowReads($sql))->toBe(3); // the batch (row 2), find('01'), the delete read
+    expect(fn () => rsrSave($order, $items))->toThrow(StaleModelException::class)
+        ->and(RsrLine::query()->orderBy('id')->pluck('label')->all())->toBe(['L1', 'L2']);
 });
 
-it('reads each row just before its save when the model has a listener', function () {
+it('reads the rows once when the model has a listener', function () {
     [$order, $items] = rsrOrder(lines: 3);
     $events = [];
     Event::listen('eloquent.*', function (string $name, array $payload) use (&$events): void {
@@ -140,17 +136,16 @@ it('reads each row just before its save when the model has a listener', function
 
     $sql = rsrSave($order, $items);
 
-    expect(rsrRowReads($sql))->toBe(3)
+    expect(rsrRowReads($sql))->toBe(1)
         ->and($events)->toBe([
-            // The key pluck hydrates the rows (the key is cast), as it always has.
             'eloquent.retrieved#1', 'eloquent.retrieved#2', 'eloquent.retrieved#3',
-            'eloquent.retrieved#1', 'eloquent.saving#1', 'eloquent.saved#1',
-            'eloquent.retrieved#2', 'eloquent.saving#2', 'eloquent.saved#2',
-            'eloquent.retrieved#3', 'eloquent.saving#3', 'eloquent.saved#3',
+            'eloquent.saving#1', 'eloquent.saved#1',
+            'eloquent.saving#2', 'eloquent.saved#2',
+            'eloquent.saving#3', 'eloquent.saved#3',
         ]);
 });
 
-it('sees what a listener wrote to a later row before saving that row', function () {
+it('leaves what a listener wrote to a later row the form did not change', function () {
     [$order, $items] = rsrOrder(RsrObservedLine::class, lines: 2);
     // Saving the first row moves the second one's qty in the database.
     RsrObservedLine::saved(function (RsrObservedLine $line): void {
@@ -161,30 +156,30 @@ it('sees what a listener wrote to a later row before saving that row', function 
 
     $sql = rsrSave($order, $items);
 
-    // Read after the listener ran, the second row is dirty against 99 and the
-    // form's 2 is written back — as it always was.
-    expect(rsrRowReads($sql))->toBe(2)
-        ->and(RsrObservedLine::query()->orderBy('id')->pluck('qty')->all())->toBe([1, 2]);
+    // Read before the listener ran, the second row is not dirty — the form left
+    // its 2 as it was — so the listener's 99 stands.
+    expect(rsrRowReads($sql))->toBe(1)
+        ->and(RsrObservedLine::query()->orderBy('id')->pluck('qty')->all())->toBe([1, 99]);
 });
 
-it('reads each row just before its save under a mutator', function () {
+it('reads the rows once under a mutator', function () {
     [$order, $items] = rsrOrder(lines: 3);
     $repeater = Repeater::make('lines')->relationship('lines')
         ->mutateRelationshipDataBeforeSaveUsing(fn (array $data): array => $data);
 
-    expect(rsrRowReads(rsrSave($order, $items, $repeater)))->toBe(3);
+    expect(rsrRowReads(rsrSave($order, $items, $repeater)))->toBe(1);
 });
 
-it('reads each row just before its save when the model saves itself', function () {
+it('reads the rows once when the model saves itself', function () {
     [$order, $items] = rsrOrder(RsrSelfSavingLine::class, lines: 3);
 
-    expect(rsrRowReads(rsrSave($order, $items)))->toBe(3);
+    expect(rsrRowReads(rsrSave($order, $items)))->toBe(1);
 });
 
-it('reads each row just before its save when the model dispatches event classes', function () {
+it('reads the rows once when the model dispatches event classes', function () {
     [$order, $items] = rsrOrder(RsrEventLine::class, lines: 3);
 
-    expect(rsrRowReads(rsrSave($order, $items)))->toBe(3);
+    expect(rsrRowReads(rsrSave($order, $items)))->toBe(1);
 });
 
 class RsrOrder extends Model
@@ -245,17 +240,13 @@ class RsrEventLine extends Model
     protected $dispatchesEvents = ['saved' => RsrLineSaved::class];
 }
 
-it('leaves a key that is neither an integer nor a string to find()', function () {
+it('refuses a key that is neither an integer nor a string', function () {
     [$order, $items] = rsrOrder(lines: 2);
-    // A float key still matches the row loosely, as it always did; it is no
-    // array key of the batch, so the row is read by find() on its own.
     $items[0]['id'] = (float) $items[0]['id'];
     $items[0]['label'] = 'Float key';
 
-    $sql = rsrSave($order, $items);
-
-    expect(RsrLine::query()->orderBy('id')->pluck('label')->all())->toBe(['Float key', 'L2'])
-        ->and(rsrRowReads($sql))->toBe(2); // the batch (both rows), then find(1.0)
+    expect(fn () => rsrSave($order, $items))->toThrow(StaleModelException::class)
+        ->and(RsrLine::query()->orderBy('id')->pluck('label')->all())->toBe(['L1', 'L2']);
 });
 
 /** Saving L1 moves the next row's qty to 99 in the database, from a setter. */
@@ -319,15 +310,15 @@ class RsrCastLine extends Model
     protected $casts = ['label' => RsrMovingLabel::class];
 }
 
-it('sees what a setter wrote to a later row before saving that row', function (string $lineClass) {
+it('leaves what a setter wrote to a later row the form did not change', function (string $lineClass) {
     [$order, $items] = rsrOrder($lineClass, lines: 2);
 
     $sql = rsrSave($order, $items);
 
-    // Read after the setter ran, the second row is dirty against 99 and the
-    // form's 2 is written back — as it always was.
-    expect(RsrLine::query()->orderBy('id')->pluck('qty')->all())->toBe([1, 2])
-        ->and(rsrRowReads($sql))->toBe(2);
+    // Read before the setter ran, the second row is not dirty — the form left
+    // its 2 as it was — so the setter's 99 stands.
+    expect(RsrLine::query()->orderBy('id')->pluck('qty')->all())->toBe([1, 99])
+        ->and(rsrRowReads($sql))->toBe(1);
 })->with([
     'a set mutator' => RsrSetterLine::class,
     'an Attribute setter' => RsrAttributeSetterLine::class,
