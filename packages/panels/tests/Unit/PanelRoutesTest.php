@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use NyonCode\WireCore\Core\Resources\ResourceRegistry;
@@ -10,6 +11,8 @@ use NyonCode\WireCore\Foundation\Routing\WireRoutes;
 use NyonCode\WirePanels\Http\Middleware\RememberPage;
 use NyonCode\WirePanels\Routing\PanelRoutes;
 use NyonCode\WirePanels\Routing\ResourceRoutes;
+use NyonCode\WirePanels\Routing\TenantEntryRoutes;
+use NyonCode\WirePanels\Routing\ZoneEntryRoutes;
 
 /*
  * The panel's pages as a route group placed from config — entries of
@@ -126,17 +129,38 @@ it('guards the group it registers, by default', function () {
     expect((new PanelRoutes)->defaults())->toBe(['middleware' => ['web', 'auth']]);
 });
 
-it('lets an application that guards its panel some other way take it out', function () {
-    // A public panel, or one behind a gateway, is a real application — the
-    // default is what an application gets for saying nothing, not a rule.
+it('keeps the guard on an entry that names its middleware without it', function () {
+    // Leaving `auth` out of a list is too quiet a way to open create, edit and
+    // delete screens to anybody: it reads the same as forgetting it.
     app(ResourceRegistry::class)->register(RtOrderResource::class);
 
     crRoute(['panel' => ['middleware' => ['web']]]);
 
-    // Only what the application named, plus the page's own bookkeeping —
-    // no guard it did not ask for.
     expect(Route::getRoutes()->getByName('wire.rt-orders.index')->gatherMiddleware())
-        ->toBe(['web', RememberPage::class]);
+        ->toBe(['web', RememberPage::class, 'auth']);
+});
+
+it('lets an application that guards its panel some other way take it out', function () {
+    // A public panel, or one behind a gateway, is a real application — so the
+    // guard can go, by naming it.
+    app(ResourceRegistry::class)->register(RtOrderResource::class);
+
+    crRoute(['panel' => ['middleware' => ['web'], 'without_middleware' => ['auth']]]);
+
+    $index = Route::getRoutes()->getByName('wire.rt-orders.index');
+
+    // Only what the application named, plus the page's own bookkeeping.
+    expect($index->gatherMiddleware())->toBe(['web', RememberPage::class])
+        ->and(app('router')->gatherRouteMiddleware($index))->not->toContain(Authenticate::class);
+});
+
+it('signs in under the guard the entry names, and no other', function () {
+    app(ResourceRegistry::class)->register(RtOrderResource::class);
+
+    crRoute(['panel' => ['middleware' => ['web', 'auth:admin']]]);
+
+    expect(Route::getRoutes()->getByName('wire.rt-orders.index')->gatherMiddleware())
+        ->toBe(['web', 'auth:admin', RememberPage::class]);
 });
 
 it('puts the guard on the routes it registers, not only in the config', function () {
@@ -150,6 +174,32 @@ it('puts the guard on the routes it registers, not only in the config', function
 
     expect(Route::getRoutes()->getByName('wire.rt-orders.index')->gatherMiddleware())
         ->toContain('auth');
+});
+
+it('guards every group the panel ships, wherever it is placed', function () {
+    // `Route::wire()` outside any group of the application's — the place a
+    // forgotten `auth` used to serve every screen to anybody.
+    app(ResourceRegistry::class)->register(RtOrderResource::class);
+
+    $pages = Route::wire('panel');
+    $zones = Route::wireZoneEntry('/');
+    $tenantEntry = Route::wire('tenant-entry', uri: 'app', to: 'app/{tenant}')['entry'];
+
+    expect((new PanelRoutes)->requiredMiddleware())->toBe(['auth'])
+        ->and((new ZoneEntryRoutes)->requiredMiddleware())->toBe(['auth'])
+        ->and((new TenantEntryRoutes)->requiredMiddleware())->toBe(['auth'])
+        ->and($pages['wire.rt-orders.index']->middleware())->toContain('auth')
+        ->and($zones->middleware())->toBe(['auth'])
+        ->and($tenantEntry->middleware())->toBe(['auth']);
+});
+
+it('guards a tenant zone s bare address with its pages', function () {
+    app(ResourceRegistry::class)->register(RtOrderResource::class);
+
+    Route::prefix('app')->group(fn () => Route::wire('panel', tenant: 'path'));
+    Route::getRoutes()->refreshNameLookups();
+
+    expect(Route::getRoutes()->getByName('wire.tenants')->middleware())->toBe(['auth']);
 });
 
 it('mounts one group per zone, named after the zone key', function () {
