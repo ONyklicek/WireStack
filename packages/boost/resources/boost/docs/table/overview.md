@@ -885,6 +885,11 @@ $table->lazy()
 // its group's subtotal — instead of re-rendering the table
 ->rowPartials(bool $condition = true)
 ->usesRowPartials(): bool
+
+// Rows that carry their calls as data, so Livewire's start-up stops
+// growing with the square of the rows — see Advanced → Lean Rows
+->leanRows(bool $condition = true)                     // [tl! focus]
+->usesLeanRows(): bool
 ```
 
 ```php

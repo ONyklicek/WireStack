@@ -14,6 +14,7 @@ use Illuminate\Support\Str;
 use Illuminate\Support\Traits\Macroable;
 use NyonCode\WireCore\Actions\Action;
 use NyonCode\WireCore\Actions\ActionGroup;
+use NyonCode\WireCore\Actions\Contracts\ResolvesActionClick;
 use NyonCode\WireCore\Actions\Support\MenuDividers;
 use NyonCode\WireCore\Core\Plugin\PluginManager;
 use NyonCode\WireCore\Core\Query\Search\SearchConfig;
@@ -33,6 +34,7 @@ use NyonCode\WireCore\Foundation\View\Markup;
 use NyonCode\WireCore\Foundation\View\Palette;
 use NyonCode\WireCore\Foundation\View\Skeleton;
 use NyonCode\WireCore\Notifications\Contracts\NotificationDriver;
+use NyonCode\WireTable\Actions\DelegatedTableActionClickResolver;
 use NyonCode\WireTable\Actions\TableActionClickResolver;
 use NyonCode\WireTable\Columns\Column;
 use NyonCode\WireTable\Concerns\CanSelectRecords;
@@ -245,6 +247,9 @@ class Table implements Htmlable, Polls
 
     /** Opt-in row-granular rendering — {@see rowPartials()}. */
     protected bool $rowPartials = false;
+
+    /** Null until set: falls back to `config('wire-table.defaults.lean_rows')`. */
+    protected ?bool $leanRows = null;
 
     // Excel-style fill handle on editable cells. Opt-in: dragging it overwrites
     // rows, which would be a silent behaviour change for every existing table
@@ -902,6 +907,9 @@ class Table implements Htmlable, Polls
             view('wire-table::tables.partials.record-link', [
                 'url' => Skeleton::slot('url'),
                 'navigate' => $navigate,
+                // Lean rows: Alpine's `x-navigate`, which is what `wire:navigate`
+                // binds anyway, without the attribute Livewire starts up over.
+                'lean' => $this->usesLeanRows(),
                 'content' => Skeleton::slot('content'),
             ])->render(),
             'url',
@@ -1695,7 +1703,7 @@ class Table implements Htmlable, Polls
     public function getRowContextMenuHtml(Model $record): Htmlable
     {
         $html = '';
-        $click = new TableActionClickResolver;
+        $click = $this->getRowActionClick();
 
         // Rendered first, then settled: an item that renders nothing is hidden
         // for this record, and asking `canExecute()` up front as well would run
@@ -1869,6 +1877,46 @@ class Table implements Htmlable, Polls
     }
 
     /**
+     * Rows that carry no Livewire attribute but their own key.
+     *
+     * Livewire looks up the component of every element with a `wire:` attribute
+     * when it starts, and walks back over the element's previous siblings at
+     * every level on the way — so a button in row 400 walks over the 399 rows
+     * before it, and start-up grows with the square of the rows. With this on,
+     * a row's action buttons, menu items and record link carry their call as
+     * data and the page makes it from one listener; the `<tr>` keeps
+     * `wire:key` and its partial anchor, and nothing else in the row has a
+     * `wire:` attribute. Measured on a 500-row, 40-column table: Livewire's
+     * start-up from 6.7 s to about 4 s.
+     *
+     * Opt-in because the markup changes, not the behaviour: the same requests
+     * go out, aimed at the same islands. An action that needs Livewire's own
+     * attributes — a loading indicator, `wire:click` modifiers — keeps them.
+     * Project-wide default in `config('wire-table.defaults.lean_rows')`.
+     */
+    public function leanRows(bool $condition = true): static
+    {
+        $this->leanRows = $condition;
+
+        return $this;
+    }
+
+    /** Whether rows carry their calls as data ({@see leanRows()}). */
+    public function usesLeanRows(): bool
+    {
+        return $this->leanRows ?? (bool) config('wire-table.defaults.lean_rows', false);
+    }
+
+    /**
+     * How a row's actions reach the host — the one place that decides, so the
+     * action column, the context menu and the touch menu agree.
+     */
+    public function getRowActionClick(): ResolvesActionClick
+    {
+        return $this->usesLeanRows() ? new DelegatedTableActionClickResolver : new TableActionClickResolver;
+    }
+
+    /**
      * The teleported context-menu panel, rendered once and spliced per row.
      *
      * The panel is pure scaffolding — position, colours, `role="menu"` — and it holds
@@ -1934,7 +1982,7 @@ class Table implements Htmlable, Polls
     public function getRowTouchMenuHtml(Model $record): Htmlable
     {
         $html = '';
-        $click = new TableActionClickResolver;
+        $click = $this->getRowActionClick();
 
         foreach ($this->getTouchMenuActions() as $action) {
             $html .= $action->renderForDropdown($record, $click);

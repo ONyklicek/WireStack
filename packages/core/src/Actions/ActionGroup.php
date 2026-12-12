@@ -13,6 +13,7 @@ use NyonCode\WireCore\Actions\Concerns\HasBadge;
 use NyonCode\WireCore\Actions\Concerns\HasIcons;
 use NyonCode\WireCore\Actions\Contracts\RendersAsMenuItem;
 use NyonCode\WireCore\Actions\Contracts\ResolvesActionClick;
+use NyonCode\WireCore\Actions\Support\ClickExpression;
 use NyonCode\WireCore\Actions\Support\MenuDividers;
 use NyonCode\WireCore\Actions\Support\MountActionClickResolver;
 use NyonCode\WireCore\Actions\Support\RenderVisibility;
@@ -562,7 +563,7 @@ class ActionGroup implements Htmlable
                 continue;
             }
 
-            [$method, $args] = self::parseClickExpression($click->clickHandler($item, $record));
+            [$method, $args] = ClickExpression::split($click->clickHandler($item, $record));
             $specs[] = [...$base, 'type' => 'button', 'method' => $method, 'args' => $args, 'classes' => $this->menuItemClasses($item, $record, false)];
         }
 
@@ -580,25 +581,6 @@ class ActionGroup implements Htmlable
         return $disabled
             ? "{$base} text-gray-400 dark:text-gray-500 cursor-not-allowed"
             : "{$base} {$item->getMenuItemColorClasses($item->getColor($record))}";
-    }
-
-    /**
-     * Split a bare Livewire click expression (`method('a', 'b')`) into its method
-     * and single-quoted scalar arguments, so the client can invoke it as
-     * `$wire[method](...args)` without evaluating a string (CSP-safe). Resolvers in
-     * this project only ever emit that shape.
-     *
-     * @return array{0: string, 1: array<int, string>}
-     */
-    private static function parseClickExpression(string $expr): array
-    {
-        if (! preg_match('/^(\w+)\((.*)\)$/s', $expr, $m)) {
-            return [$expr, []];
-        }
-
-        preg_match_all("/'([^']*)'/", $m[2], $args);
-
-        return [$m[1], $args[1]];
     }
 
     public function render(?Model $record = null, ?ResolvesActionClick $click = null): string

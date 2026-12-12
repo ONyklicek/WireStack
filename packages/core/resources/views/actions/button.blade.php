@@ -32,6 +32,17 @@
     $recordKeyForMorph = $morphKey ?? (isset($record) && $record instanceof Model
         ? 'act-'.$record->getKey().'-'.$action->getName()
         : null);
+
+    // A host that makes the call itself (Contracts\DelegatesActionClick): the
+    // expression rides as data, a link navigates through Alpine's own
+    // `x-navigate` (what `wire:navigate` binds anyway), and nothing carries a
+    // `wire:` attribute — each one costs Livewire a sibling walk at start-up.
+    // Without the key the morph pairs these by position, which is all a button
+    // with no state of its own needs.
+    $delegated ??= false;
+    if ($delegated) {
+        $recordKeyForMorph = null;
+    }
 @endphp
 
 @if($action->isHidden($record ?? null))
@@ -42,7 +53,7 @@
             @if($recordKeyForMorph) wire:key="{{ $recordKeyForMorph }}" @endif
             href="{{ $data['url'] }}"
             @if($data['target']) target="{{ $data['target'] }}" @endif
-            @if($data['navigate'] ?? false) wire:navigate @endif
+            @if($data['navigate'] ?? false) {{ $delegated ? 'x-navigate' : 'wire:navigate' }} @endif
             class="{{ $data['classes'] }}"
             data-testid="action-{{ $action->getName() }}"
             @if($action->getLabel($record ?? null)) aria-label="{{ $action->getLabel($record ?? null) }}" @endif
@@ -58,12 +69,17 @@
     <button
             @if($recordKeyForMorph) wire:key="{{ $recordKeyForMorph }}" @endif
             type="button"
+            @if($delegated)
+            data-wire-click="{{ $wireClickAction }}"
+            @if($action->hasModal()) data-wire-island="action-modals" @endif
+            @else
             wire:click{{ $wireModifiers }}="{{ $wireClickAction }}"
             {{-- Targets the host's modal island, so opening this action returns the
                  modal instead of the whole table. Only for actions that open one:
                  a targeted call makes Livewire skipRender() everything else, which
                  would be wrong for an action that mutates rows. --}}
             @if($action->hasModal()) wire:island="action-modals" @endif
+            @endif
             class="{{ $data['classes'] }}@if($data['disabled']) opacity-50 cursor-not-allowed @endif"
             data-testid="action-{{ $action->getName() }}"
             @if($action->getLabel($record ?? null)) aria-label="{{ $action->getLabel($record ?? null) }}" @endif

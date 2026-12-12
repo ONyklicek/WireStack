@@ -813,6 +813,109 @@ nebo pro všechny tabulky v `config/wire-table.php`:
 ->emitsCards(): bool
 ```
 
+### Štíhlé řádky
+
+Livewire při startu dohledává komponentu každého prvku, který nese atribut
+`wire:`, a to hledání cestou nahoru prochází na každé úrovni všechny dřívější
+sourozence prvku. Tlačítko v řádku 400 projde 399 řádků před sebou, takže start
+roste s druhou mocninou řádků: na stránce s 500 řádky, čtyřiceti sloupci
+a tuctem akcí na řádek strávil Livewire startem 6,7 s.
+
+`leanRows()` ty atributy z řádků odstraní:
+
+```php
+$table->leanRows()
+```
+
+#### Jak to funguje
+
+Samotné `<tr>` řádku si nechá `wire:key` a s [řádkovými partials](#radkove-partials)
+i kotvu `wire:partial` — morph potřebuje obojí — a stejně tak klíče buňky
+výběru a kontextového menu. Každé volání uvnitř se přesune do dat:
+
+| klasicky | štíhle |
+|---|---|
+| `wire:click="executeTableAction('7', 'approve')"` | `data-wire-click="executeTableAction('7', 'approve')"` |
+| `wire:island="action-modals"` | `data-wire-island="action-modals"` |
+| `wire:navigate` na odkazu akce nebo záznamu | `x-navigate` |
+| `wire:key="act-7-approve"` na každém tlačítku | — |
+
+Jeden posluchač kliknutí na stránce přečte `data-wire-click`, najde komponentu,
+ke které řádek patří — i přes teleportované menu — a udělá totéž volání
+s kliknutým prvkem jako původcem, mířené na island, který atribut jmenuje.
+`x-navigate` je to, na co se `wire:navigate` stejně váže. Odchází tytéž
+requesty; sloupec akcí, menu skupiny akcí i kontextové a dotykové menu řádku se
+přepnou spolu, protože si o jeden resolver říkají tabulce.
+
+Vzhled se nemění; markup ano, a proto je to vypnuté, dokud o to nepožádáte.
+
+#### Co zůstává, jak bylo
+
+Volání, které by posluchač nedokázal udělat přesně jako Livewire, si atributy
+Livewire nechá, a to jen u té jedné akce:
+
+- akce s `loadingIndicator()` — její spinner je `wire:loading`;
+- akce s `debounce()` — modifikátor `wire:click`;
+- výraz kliknutí, který není prosté `method('a', 'b')`, z vlastního resolveru.
+
+Sloupců se to netýká: editovatelná buňka už teď startuje bez atributů Livewire
+a `TextColumn` s `url()` si své `wire:navigate` nechává.
+
+#### Příklad
+
+```php
+use NyonCode\WireCore\Actions\Action;
+use NyonCode\WireCore\Actions\ActionGroup;
+use NyonCode\WireTable\Columns\TextColumn;
+use NyonCode\WireTable\Table;
+
+class Orders extends Component
+{
+    use WithTable;
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->model(Order::class)
+            ->leanRows()                                // [tl! focus]
+            ->rowPartials()
+            ->columns([
+                TextColumn::make('number'),
+                TextColumn::make('total'),
+            ])
+            ->actions([
+                Action::make('approve')->action(fn (Order $order) => $order->approve()),
+                ActionGroup::make([
+                    Action::make('refund')->requiresConfirmation(),
+                    Action::make('open')->url(fn (Order $order) => route('orders.show', $order)),
+                ]),
+            ]);
+    }
+}
+```
+
+Na stránce s 500 řádky a čtyřiceti sloupci klesl start Livewire z 6,7 s
+zhruba na 4 s; každé kliknutí posílá totéž co předtím.
+
+Pro všechny tabulky to zapnete v `config/wire-table.php`, nebo proměnnou
+prostředí `WIRE_TABLE_LEAN_ROWS`:
+
+```php
+'defaults' => [
+    'lean_rows' => true,
+],
+```
+
+#### API štíhlých řádků
+
+```php
+// Řádky nesou svá volání jako data (výchozí: wire-table.defaults.lean_rows)
+->leanRows(bool $condition = true): static
+
+// Jestli je to zapnuté
+->usesLeanRows(): bool
+```
+
 ### Cachování dotazů
 
 Cachovat výsledky dotazu na nakonfigurovaný TTL:

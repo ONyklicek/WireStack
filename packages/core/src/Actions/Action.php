@@ -6,9 +6,11 @@ namespace NyonCode\WireCore\Actions;
 
 use Closure;
 use Illuminate\Database\Eloquent\Model;
+use NyonCode\WireCore\Actions\Contracts\DelegatesActionClick;
 use NyonCode\WireCore\Actions\Contracts\RendersAsButton;
 use NyonCode\WireCore\Actions\Contracts\RendersAsMenuItem;
 use NyonCode\WireCore\Actions\Contracts\ResolvesActionClick;
+use NyonCode\WireCore\Actions\Support\ClickExpression;
 use NyonCode\WireCore\Actions\Support\FixedClickResolver;
 use NyonCode\WireCore\Actions\Support\MountActionClickResolver;
 use NyonCode\WireCore\Core\Support\Deprecation;
@@ -284,7 +286,13 @@ class Action extends BaseAction implements RendersAsButton, RendersAsMenuItem
         // tooltip, url, disabled state, extra attribute — simply lands on a
         // different skeleton and is rendered for itself. Correctness does not
         // depend on guessing which of those an action uses.
-        $shape = $this->buttonShapeKey($record, $click);
+        //
+        // A host that makes the call itself ({@see DelegatesActionClick}) gets
+        // the expression as data instead of `wire:click`, and no `wire:key` —
+        // decided here, against the real resolver, because the view only ever
+        // sees the slot standing in for it.
+        $delegated = $this->delegatesClick($record, $click);
+        $shape = $this->buttonShapeKey($record, $click).($delegated ? ':d' : '');
 
         $skeleton = $this->buttonSkeletons[$shape] ??= Skeleton::compile(
             view('wire-core::actions.button', [
@@ -292,6 +300,7 @@ class Action extends BaseAction implements RendersAsButton, RendersAsMenuItem
                 'record' => $record,
                 'click' => new FixedClickResolver(Skeleton::slot('click')),
                 'morphKey' => $record !== null ? Skeleton::slot('morphKey') : null,
+                'delegated' => $delegated,
             ])->render(),
             'click',
             'morphKey',
@@ -359,11 +368,14 @@ class Action extends BaseAction implements RendersAsButton, RendersAsMenuItem
         // value in the output, a Blade `{{ }}` inside `wire:click`; everything
         // else the view reads is folded into the shape key, so an item that
         // differs in any other way lands on a skeleton of its own.
-        $skeleton = $this->dropdownSkeletons[$this->dropdownShapeKey($record)] ??= Skeleton::compile(
+        $delegated = $this->delegatesClick($record, $click);
+
+        $skeleton = $this->dropdownSkeletons[$this->dropdownShapeKey($record).($delegated ? ':d' : '')] ??= Skeleton::compile(
             Markup::squeeze(view('wire-core::actions.dropdown-item', [
                 'action' => $this,
                 'record' => $record,
                 'click' => new FixedClickResolver(Skeleton::slot('click')),
+                'delegated' => $delegated,
             ])->render()),
             'click',
         );
@@ -393,6 +405,20 @@ class Action extends BaseAction implements RendersAsButton, RendersAsMenuItem
             $this->getWireClickModifiers(),
             $this->getName(),
         ]));
+    }
+
+    /**
+     * Whether this render may carry its click as data for the host to make
+     * ({@see DelegatesActionClick}) — only where that reproduces `wire:click`
+     * exactly: no loading indicator, no click modifiers, and an expression the
+     * client reads with the same grammar ({@see ClickExpression::isPlainCall()}).
+     */
+    private function delegatesClick(?Model $record, ResolvesActionClick $click): bool
+    {
+        return $click instanceof DelegatesActionClick
+            && ! $this->hasLoadingIndicator()
+            && $this->getWireClickModifiers() === ''
+            && ClickExpression::isPlainCall($click->clickHandler($this, $record));
     }
 
     /**

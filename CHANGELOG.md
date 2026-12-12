@@ -4,6 +4,19 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **`Table::leanRows()`: rows that Livewire does not have to walk when it starts.** Livewire looks up the
+  component of every element with a `wire:` attribute, walking back over the element's earlier siblings at
+  every level — so a button in row 400 walks over the 399 rows before it, and start-up grows with the square
+  of the rows. With `leanRows()` a row's action buttons, action-group items, context and touch menu items and
+  record link carry their call as data (`data-wire-click`, `data-wire-island`, `x-navigate`), and one
+  listener on the page makes the same call, from the same element, aimed at the same island. The row keeps
+  its `wire:key` and partial anchor. On a 500-row, 40-column page with a dozen actions a row, Livewire's
+  start-up went from 6.7 s to about 4 s, and blocking time from 7.8 s to 5.4–6.7 s. An action with a loading indicator or `debounce()` keeps its
+  `wire:click`. Off by default because the markup changes; `wire-table.defaults.lean_rows` or
+  `WIRE_TABLE_LEAN_ROWS` turns it on for every table.
+
 ### Changed
 
 - **With `rowPartials()` on, ticking a row on a table with totals answers with the footer.** On a table with
