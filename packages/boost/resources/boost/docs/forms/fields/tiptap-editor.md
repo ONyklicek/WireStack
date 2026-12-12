@@ -553,6 +553,11 @@ TiptapEditor::make('summary')
     ->maxLength(2000)    // shows a live counter, enforced by CharacterCount extension
 ```
 
+The server enforces the same limit (and a `minLength()` floor). It counts the
+text of the content — the HTML's text, or the `text` of every node with
+`outputJson()` — as the counter does, never the length of the stored markup. See
+[Field Limits Are Rules](../validation.md#field-limits-are-rules).
+
 ## Height
 
 ```php
@@ -651,7 +656,8 @@ not words; the tooltip is what gets translated.
 | `schemaUsing(Closure\|null)` | `fn (TiptapSchema $schema) => TiptapSchema` | Allow or take away [custom nodes and marks](#custom-nodes-and-marks) for this field |
 | `dangerouslySkipSanitization(bool)` | bool | Store and load the HTML as written — trusted authors only |
 | `minHeight(int)` | int | Minimum editor height in pixels (default `240`) |
-| `maxLength(int\|null)` | int | Character limit with live counter |
+| `maxLength(int\|Closure\|null)` | int | Character limit with live counter, enforced on the server |
+| `minLength(int\|Closure\|null)` | int | Fewest characters of text, enforced on the server |
 | `disabled(bool\|Closure)` | bool | Disable the editor |
 | `readOnly(bool\|Closure)` | bool | Read-only mode |
 | `required()` | — | Mark as required |

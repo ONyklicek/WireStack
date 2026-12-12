@@ -60,6 +60,13 @@ TextInput::make('code')
     ->autocomplete('off')
 ```
 
+Each limit is enforced on the server as well as in the browser: `minLength()` /
+`maxLength()` add `min:` / `max:`, and on a `numeric()` or `integer()` input
+`minValue()` / `maxValue()` add `numeric` with `min:` / `max:`. `step()` and the
+mask stay browser-side. The lengths also take a Closure,
+`fn (callable $get): ?int`. Precedence and the details are in
+[Field Limits Are Rules](../validation.md#field-limits-are-rules).
+
 ### Dynamic mask
 
 A pattern that changes as the value does is written as the Alpine expression

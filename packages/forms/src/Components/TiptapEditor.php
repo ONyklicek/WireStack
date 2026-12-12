@@ -13,9 +13,10 @@ use NyonCode\WireCore\Foundation\Contracts\HydratesState;
 use NyonCode\WireCore\Foundation\Html\HtmlPolicy;
 use NyonCode\WireCore\Foundation\Html\RichContentExtensions;
 use NyonCode\WireCore\Foundation\Mentions\MentionRenderer;
+use NyonCode\WireForms\Concerns\HasCharacterLimits;
+use NyonCode\WireForms\Contracts\ProvidesConstraintValidationRules;
 use NyonCode\WireForms\Exceptions\FormConfigurationException;
 use NyonCode\WireForms\Services\TiptapContentSanitizer;
-use NyonCode\WireForms\Support\FieldBounds;
 use NyonCode\WireForms\Support\TiptapSchema;
 
 /**
@@ -31,8 +32,9 @@ use NyonCode\WireForms\Support\TiptapSchema;
  * is not a security boundary: anybody can post any value to a Livewire
  * property.
  */
-class TiptapEditor extends Field implements DehydratesState, HydratesState
+class TiptapEditor extends Field implements DehydratesState, HydratesState, ProvidesConstraintValidationRules
 {
+    use HasCharacterLimits;
     use InteractsWithHtmlSanitization;
 
     /** @var array<int, string> */
@@ -44,8 +46,6 @@ class TiptapEditor extends Field implements DehydratesState, HydratesState
     protected string $outputFormat = 'html';
 
     protected int $minHeight = 240;
-
-    protected ?int $maxLength = null;
 
     protected bool $withImages = false;
 
@@ -218,21 +218,6 @@ class TiptapEditor extends Field implements DehydratesState, HydratesState
         return $this;
     }
 
-    /** Allow at most this many characters. */
-    /**
-     * Cap the character count (adds the `max` validation rule).
-     *
-     * @throws FormConfigurationException When negative.
-     */
-    public function maxLength(?int $length): static
-    {
-        FieldBounds::assertNotNegative(static::class, 'maxLength', $length);
-
-        $this->maxLength = $length;
-
-        return $this;
-    }
-
     // ─── Getters ───────────────────────────────────────────────────
 
     /**
@@ -256,11 +241,6 @@ class TiptapEditor extends Field implements DehydratesState, HydratesState
     public function getMinHeight(): int
     {
         return $this->minHeight;
-    }
-
-    public function getMaxLength(): ?int
-    {
-        return $this->maxLength;
     }
 
     public function isWithImages(): bool
@@ -378,7 +358,7 @@ class TiptapEditor extends Field implements DehydratesState, HydratesState
             'placeholder' => $this->getPlaceholder(),
             'default' => $this->getDefaultContent(),
             'prompts' => $this->getPromptLabels(),
-            'maxLength' => $this->maxLength,
+            'maxLength' => $this->getMaxLength(),
             'withImages' => $this->withImages,
             'withTables' => $this->withTables,
             'withTextAlign' => $this->withTextAlign,
@@ -388,6 +368,12 @@ class TiptapEditor extends Field implements DehydratesState, HydratesState
                 $this->mentions,
             ),
         ];
+    }
+
+    /** The limit counts the text a reader sees, as the editor's counter does, not the stored markup. */
+    protected function countsRichText(): bool
+    {
+        return true;
     }
 
     // ─── Sanitisation ──────────────────────────────────────────────
