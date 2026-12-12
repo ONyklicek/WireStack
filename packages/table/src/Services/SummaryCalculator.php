@@ -41,25 +41,32 @@ final class SummaryCalculator
         ?Builder $query = null,
         ?Closure $when = null,
     ): mixed {
-        // A real column at 'query' scope aggregates natively in SQL.
-        if ($scope === 'query' && $query !== null && ! $target->isAggregate) {
+        if ($scope === 'query' && $query !== null) {
             $q = $this->restrict($query, $when);
 
-            if ($type instanceof Closure) {
-                // Deliberately not ->values(): this is the one path that hands a
-                // user closure a key-preserving collection, and reindexing it
-                // would change what their callback sees.
-                return call_user_func($type, $q->pluck($target->column)->filter(fn ($v) => $v !== null), $q);
+            // A grouped, distinct, unioned or limited query lists its result set,
+            // not the base table's rows: total what it lists, over a derived
+            // table. A relation path is not a column of that table, so it keeps
+            // the base-table route.
+            if (! $target->isAggregate && ! str_contains($target->column, '.') && $this->needsResultSet($q)) {
+                $target = $target->overResultSet();
             }
 
-            return $this->fromQuery($type, $target, $q);
-        }
+            // A real column aggregates natively in SQL.
+            if (! $target->isAggregate) {
+                if ($type instanceof Closure) {
+                    // Deliberately not ->values(): this is the one path that hands a
+                    // user closure a key-preserving collection, and reindexing it
+                    // would change what their callback sees.
+                    return call_user_func($type, $q->pluck($target->column)->filter(fn ($v) => $v !== null), $q);
+                }
 
-        // A rollup column at 'query' scope: its value is a subselect alias, so it
-        // is aggregated over a derived table — never by loading the rows.
-        if ($scope === 'query' && $query !== null && $target->isAggregate) {
-            $q = $this->restrict($query, $when);
+                return $this->fromQuery($type, $target, $q);
+            }
 
+            // A rollup column (or a result-set read): its value is a subselect
+            // alias, so it is aggregated over a derived table — never by loading
+            // the rows.
             if ($type instanceof Closure) {
                 $values = $this->wrap($q)->pluck($target->column)->filter(fn ($v) => $v !== null)->values();
 
@@ -151,6 +158,27 @@ final class SummaryCalculator
         );
 
         return $sumSquares / ($count - 1);
+    }
+
+    /**
+     * Whether the query's rows are its result set rather than its base table's:
+     * GROUP BY, HAVING, DISTINCT, UNION, LIMIT or OFFSET. An aggregate added to
+     * such a query runs per group (or ignores the limit), so a total of what the
+     * table lists has to be taken over the query wrapped as a derived table.
+     * A plain query keeps the single aggregate over its base table.
+     *
+     * @param  Builder<Model>  $query
+     */
+    public function needsResultSet(Builder $query): bool
+    {
+        $base = $query->getQuery();
+
+        return ! empty($base->groups)
+            || ! empty($base->havings)
+            || $base->distinct !== false
+            || ! empty($base->unions)
+            || $base->limit !== null
+            || $base->offset !== null;
     }
 
     /**
