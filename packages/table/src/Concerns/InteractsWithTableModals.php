@@ -67,6 +67,11 @@ trait InteractsWithTableModals
      * - **Otherwise**: the selection as a collection, refused out loud past the
      *   cap rather than truncated or died on halfway.
      *
+     * Every shape runs only on the records the action may run on
+     * ({@see BulkActionRecords}): the frozen keys are filtered, a chunk at a
+     * time, before they are handed on — and only when the table or the action
+     * declares a per-record rule, so a plain selection still loads no model.
+     *
      * @param  array<string, mixed>  $data
      */
     protected function runBulkAction(BulkAction $action, array $data, bool $confirmed = false): ?Response
@@ -80,14 +85,24 @@ trait InteractsWithTableModals
                 return null;
             }
 
+            $keys = $this->authorizedBulkKeys($action);
+
+            if ($keys === null) {
+                return null;
+            }
+
             return $this->executeActionPipeline($action, [
-                'recordKeys' => $this->freezeSelectedRecordKeys(),
+                'recordKeys' => $keys,
                 'data' => $data,
             ], '__bulk__', 'bulk', $confirmed);
         }
 
         if ($this->getTable()->getBulkMaxRecords() === null && ! $this->bulkActionAsksForRecords($action)) {
-            $keys = $this->freezeSelectedRecordKeys();
+            $keys = $this->authorizedBulkKeys($action);
+
+            if ($keys === null) {
+                return null;
+            }
 
             return $this->executeActionPipeline($action, [
                 'records' => $this->lazySelectedRecords($keys),
@@ -426,6 +441,57 @@ trait InteractsWithTableModals
         ));
 
         return $records;
+    }
+
+    /**
+     * The frozen selection's keys the action may run on, for the shapes that
+     * never hold the whole set as models (queued, streamed). Without a
+     * per-record rule they are the frozen keys as they are; with one, the
+     * records are read a chunk at a time and asked one by one, and the ones
+     * left out are counted and refused the way {@see authorizedBulkRecords()}
+     * does it.
+     *
+     * @return list<int|string>|null
+     */
+    protected function authorizedBulkKeys(BulkAction $action): ?array
+    {
+        $keys = $this->freezeSelectedRecordKeys();
+        $table = $this->getTable();
+        $guard = app(BulkActionRecords::class);
+
+        if (! $guard->asksPerRecord($table, $action)) {
+            return $keys;
+        }
+
+        $primaryKey = $table->getPrimaryKey();
+        $allowed = [];
+        $skipped = 0;
+
+        foreach ($this->lazySelectedRecords($keys) as $record) {
+            if (! $guard->allows($table, $action, $record)) {
+                $skipped++;
+
+                continue;
+            }
+
+            $allowed[] = $record->getAttribute($primaryKey);
+        }
+
+        if ($skipped === 0) {
+            return $keys;
+        }
+
+        if ($allowed === []) {
+            $this->sendNotification(Notification::error(__('wire-table::messages.bulk_no_records_allowed')));
+
+            return null;
+        }
+
+        $this->sendNotification(Notification::warning(
+            trans_choice('wire-table::messages.bulk_records_skipped', $skipped, ['count' => $skipped]),
+        ));
+
+        return $allowed;
     }
 
     /**
