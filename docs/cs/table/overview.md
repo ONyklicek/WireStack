@@ -88,12 +88,12 @@ class UserTable extends Component
                     ->icon('pencil')
                     ->color('primary')
                     ->url(fn (User $record) => route('users.edit', $record)),
-                DeleteAction::make(),
+                DeleteAction::make()->action(fn ($record) => $record->delete()),
             ])
             ->bulkActions([
                 BulkAction::make('activate')->label('Activate')->icon('check')->color('success'),
                 BulkAction::make('export')->label('Export selected')->icon('outline:arrow-down-tray')->color('gray'),
-                DeleteBulkAction::make(),
+                DeleteBulkAction::make()->action(fn ($records) => $records->each->delete()),
             ])
             ->headerActions([
                 HeaderAction::make('invite')
@@ -294,7 +294,7 @@ sloupce udrží zebrování, hover i výběr, zatímco všechno ostatní za ním
 plocha je součástí řádku, ne panel přilepený vedle něj.
 
 ```php
-->actions([Action::make('edit'), DeleteAction::make()])
+->actions([Action::make('edit'), DeleteAction::make()->action(fn ($record) => $record->delete())])
 ->stickyActions()                            // připnuto vpravo, podle actionsPosition()
 
 ->actionsPosition('start')
@@ -543,7 +543,7 @@ Tabulka z [Rychlého startu](#rychly-start) se třemi zaškrtnutými záznamy �
 ->bulkActions([
     BulkAction::make('activate')->label('Activate')->icon('check')->color('success'),
     BulkAction::make('export')->label('Export selected')->icon('outline:arrow-down-tray')->color('gray'),
-    DeleteBulkAction::make(),
+    DeleteBulkAction::make()->action(fn ($records) => $records->each->delete()),
 ])
 ```
 

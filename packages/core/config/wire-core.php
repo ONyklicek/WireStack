@@ -43,6 +43,11 @@ return [
         // ships `['web', 'auth']`. Empty, so no group loses its own guard.
         'defaults' => [],
         'groups' => [],
+        // Middleware of your own that signs somebody in — an auto-login, SSO,
+        // impersonation. Laravel sorts `Authenticate` ahead of it, so the person
+        // it would sign in is sent to log in first; named here (a class or an
+        // alias), it runs just before the guard instead.
+        'authenticate_after' => [],
     ],
 
     /*
@@ -381,6 +386,29 @@ return [
 
     'plugins' => [
         // App\Wire\Plugins\ExamplePlugin::class,
+    ],
+
+    'hooks' => [
+        // What happens when a typed hook listener returns something that is
+        // neither its payload nor null: true throws a HookContractException
+        // naming the listener, false logs a warning and passes the payload on
+        // unchanged. Null follows app.debug — loud while developing, quiet in
+        // production.
+        'strict' => env('WIRE_HOOKS_STRICT'),
+
+        // Hooks whose listeners are isolated: a listener that throws is
+        // reported, its result is dropped and the dispatch carries on without
+        // it — instead of the exception reaching the page. Every other hook
+        // propagates. Off while `strict` is on, so a developer still sees the
+        // exception. Do not isolate a hook that scopes or authorizes: a
+        // tenancy listener stepped over leaves its query unscoped.
+        // e.g. ['admin.topbar.end', 'panels.page.header.end']
+        'isolate' => [],
+
+        // Log a warning for every hook listener slower than this many
+        // milliseconds, naming the hook, the listener and its owner. Null
+        // measures nothing and costs nothing.
+        'slow_listener_ms' => env('WIRE_HOOKS_SLOW_LISTENER_MS'),
     ],
 
     'modals' => [

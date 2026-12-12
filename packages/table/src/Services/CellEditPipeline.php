@@ -16,6 +16,7 @@ use NyonCode\WireCore\Foundation\Enums\Hook;
 use NyonCode\WireCore\Foundation\Support\RecordVersion;
 use NyonCode\WireTable\Columns\Column;
 use NyonCode\WireTable\Support\CellEditOutcome;
+use NyonCode\WireTable\Support\CellVersion;
 use NyonCode\WireTable\Table;
 
 /**
@@ -41,6 +42,7 @@ final class CellEditPipeline
         private readonly CellValueWriter $writer,
         private readonly RecordVersion $version,
         private readonly ValidationPipeline $validator,
+        private readonly CellVersion $cellVersion,
     ) {}
 
     /**
@@ -65,30 +67,41 @@ final class CellEditPipeline
             return CellEditOutcome::rejected(__('wire-table::messages.no_permission_view'));
         }
 
-        // A second, narrower ability: permission() guards seeing the column at
-        // all, authorizeInline() guards *writing* it inline — an author may well
-        // show a price to everyone and let only a manager edit it. It was never
-        // consulted here, which made ->authorizeInline() a silent no-op: the cell
-        // looked protected and every edit went through.
-        if (! $column->canInlineEdit()) {
-            return CellEditOutcome::rejected(__('wire-table::messages.no_permission_view'));
-        }
-
+        // The narrower ability — authorizeInline(), who may *write* the column —
+        // is asked with the record, in guardRecord(): a policy's update() needs
+        // the row, and asked about none it refuses everybody.
         return null;
     }
 
     /**
-     * Record-level refusals: the table's lock on an inactive record, for every
-     * editable column, and the column's own per-record disabled state.
+     * Record-level refusals: the table's lock on an inactive record and its
+     * `update` authorization, for every editable column, the column's
+     * `authorizeInline()` ability and `visibleForRecord()`, both asked with the
+     * record, and the column's own per-record disabled state.
      *
      * The client-side disabled state is only cosmetic — a forged request
-     * reaches the host all the same — so both are checked here, on the write
-     * and on the live validation that predicts it. The table is optional for
-     * a caller that has none; the column's own check runs either way.
+     * reaches the host all the same — so all of them are checked here, on the
+     * write and on the live validation that predicts it. The table is optional
+     * for a caller that has none; the column's own check runs either way.
      */
     public function guardRecord(Column $column, Model $record, ?Table $table = null): ?CellEditOutcome
     {
         if ($table?->isRecordEditLocked($record)) {
+            return CellEditOutcome::rejected(__('wire-table::messages.no_permission_edit'));
+        }
+
+        if ($table !== null && ! $table->allowsRecordAbility('update', $record)) {
+            return CellEditOutcome::rejected(__('wire-table::messages.no_permission_edit'));
+        }
+
+        // authorizeInline(): who may write this column, asked about this record.
+        if (! $column->canInlineEdit($record)) {
+            return CellEditOutcome::rejected(__('wire-table::messages.no_permission_edit'));
+        }
+
+        // A cell visibleForRecord() hides for this record is not drawn, so it is
+        // not offered either: a forged write to it is refused like any other.
+        if (! $column->isVisibleForRecord($record)) {
             return CellEditOutcome::rejected(__('wire-table::messages.no_permission_edit'));
         }
 
@@ -97,6 +110,21 @@ final class CellEditPipeline
         }
 
         return null;
+    }
+
+    /**
+     * Whether a refusal for this column depends on the record, so the write
+     * must ask {@see guardRecord()} before it touches the value.
+     *
+     * {@see guard()} runs before dehydration so a column the user may not
+     * write never runs its `beforeSave()`; a rule that needs the record cannot
+     * be answered there, and this is how the caller knows to fetch it first.
+     */
+    public function guardsRecordBeforeWrite(Column $column, ?Table $table = null): bool
+    {
+        return $column->getInlineEditAbility() !== null
+            || $column->hasRecordVisibility()
+            || ($table !== null && $table->authorizesRecordAbility('update'));
     }
 
     /**
@@ -225,18 +253,26 @@ final class CellEditPipeline
             return CellEditOutcome::rejected(__('wire-table::messages.column_not_editable'));
         }
 
-        if ($this->version->conflicts($record, $clientVersion)) {
-            $currentValue = $record->{$columnName};
+        [$recordVersion, $relatedVersion] = $this->cellVersion->split($column, $clientVersion);
 
-            if ($column instanceof HydratesState) {
-                $currentValue = $column->hydrateState($currentValue, $record);
+        if ($this->version->conflicts($record, $recordVersion)) {
+            return $this->conflicted($column, $record, $record->{$columnName});
+        }
+
+        // A relation column writes the related row, not $record: that row is
+        // locked and checked too, or a rename made elsewhere — on its own page,
+        // from another row — leaves $record's version where it was and is
+        // overwritten without a word.
+        $related = $this->writer->relatedRow($column, $record);
+
+        if ($related !== null) {
+            if (! $this->lockRelated($related)) {
+                return CellEditOutcome::rejected(__('wire-table::messages.record_not_found'));
             }
 
-            return CellEditOutcome::conflicted(
-                __('wire-table::messages.record_conflict'),
-                $currentValue,
-                $this->version->stamp($record),
-            );
+            if ($this->version->conflicts($related, $relatedVersion)) {
+                return $this->conflicted($column, $record, $related->getAttribute((string) $column->getRelationshipAttribute()));
+            }
         }
 
         $value = $this->dehydrate($column, $state, $record);
@@ -282,10 +318,42 @@ final class CellEditPipeline
 
         return CellEditOutcome::saved(
             $record,
-            $this->version->stamp($record),
+            $this->cellVersion->stamp($column, $record),
             $value,
             $oldValue,
         );
+    }
+
+    /** A refused stale write, with the stored value and version to reconcile with. */
+    private function conflicted(Column $column, Model $record, mixed $currentValue): CellEditOutcome
+    {
+        if ($column instanceof HydratesState) {
+            $currentValue = $column->hydrateState($currentValue, $record);
+        }
+
+        return CellEditOutcome::conflicted(
+            __('wire-table::messages.record_conflict'),
+            $currentValue,
+            $this->cellVersion->stamp($column, $record),
+        );
+    }
+
+    /**
+     * Lock the related row for the rest of the transaction and read it again
+     * under the lock, in place — the instance the writer saves. False when the
+     * row is gone.
+     */
+    private function lockRelated(Model $related): bool
+    {
+        $locked = $related->newQueryWithoutScopes()->whereKey($related->getKey())->lockForUpdate()->first();
+
+        if (! $locked instanceof Model) {
+            return false;
+        }
+
+        $related->setRawAttributes($locked->getAttributes(), sync: true);
+
+        return true;
     }
 
     /**

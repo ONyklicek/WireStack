@@ -11,7 +11,7 @@ zapne automaticky a přidá lištu pro hromadné akce:
 
 ```php
 ->selectable()
-->bulkActions([DeleteBulkAction::make()])
+->bulkActions([DeleteBulkAction::make()->action(fn ($records) => $records->each->delete())])
 ```
 
 Po zapnutí `->gestures()` můžete řádky vybírat také myší a klávesnicí.
@@ -119,7 +119,7 @@ jsou jeden rozsah a lišta hromadných akcí je počítá jako každý jiný vý
     BulkAction::make('activate')->label('Activate')->icon('check')->color('success'),
     BulkAction::make('archive')->label('Archive')->icon('outline:archive-box')->color('warning'),
     BulkAction::make('export')->label('Export selected')->icon('outline:arrow-down-tray')->color('gray'),
-    DeleteBulkAction::make(),
+    DeleteBulkAction::make()->action(fn ($records) => $records->each->delete()),
 ])
 ->defaultSort('name')
 ->paginated(false)

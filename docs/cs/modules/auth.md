@@ -1304,9 +1304,10 @@ shellu, který ho kreslí.
 
 ## Hlídání panelu
 
-Skupina rout panelu umístěná z `wire-core.routes.groups` ve výchozím stavu
-vyžaduje přihlášeného uživatele — záznam, který nejmenuje žádný middleware,
-začíná od panelového `['web', 'auth']`:
+Skupina rout panelu vyžaduje přihlášeného uživatele, ať je umístěná kdekoli —
+záznam ve `wire-core.routes.groups` začíná od panelového `['web', 'auth']` a
+`Route::wire()` vrátí `auth` na každou routu, které chybí
+([vlastní stráž skupiny](../panels/routing.md#vlastni-straz-skupiny)):
 
 ```php
 // config/wire-core.php

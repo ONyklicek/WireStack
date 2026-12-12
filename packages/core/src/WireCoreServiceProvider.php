@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace NyonCode\WireCore;
 
+use Illuminate\Contracts\Http\Kernel as HttpKernelContract;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Notifications\ChannelManager;
 use Illuminate\Support\Facades\Blade;
@@ -69,6 +70,7 @@ use NyonCode\WireCore\Foundation\Mentions\MentionRenderer;
 use NyonCode\WireCore\Foundation\Registration\Catalog;
 use NyonCode\WireCore\Foundation\Registration\ClassDiscovery;
 use NyonCode\WireCore\Foundation\Registration\DiscoveryCache;
+use NyonCode\WireCore\Foundation\Routing\AuthenticateAfter;
 use NyonCode\WireCore\Foundation\Routing\ClientNavigation;
 use NyonCode\WireCore\Foundation\Routing\Contracts\AuthorizesUrls;
 use NyonCode\WireCore\Foundation\Routing\Contracts\ResolvesPageUrls;
@@ -147,6 +149,7 @@ class WireCoreServiceProvider extends PackageServiceProvider
                 $this->bootModals();
                 $this->bootPlugins();
                 $this->bootResources();
+                $this->bootRouting();
                 $this->bootTours();
                 // Queued work runs in the tenant it was dispatched in (ADR 0040 §9).
                 $this->app->make(CarriesTenantThroughQueue::class)->register($this->app->make('events'));
@@ -901,6 +904,18 @@ class WireCoreServiceProvider extends PackageServiceProvider
             $key,
             array_filter($options, is_string(...), ARRAY_FILTER_USE_KEY),
         ));
+    }
+
+    /**
+     * `wire-core.routes.authenticate_after`: the application's own sign-in
+     * middleware, ahead of the guard a route group requires.
+     */
+    protected function bootRouting(): void
+    {
+        $this->app->make(AuthenticateAfter::class)->apply(
+            $this->app->make(HttpKernelContract::class),
+            (array) config('wire-core.routes.authenticate_after', []),
+        );
     }
 
     protected function bootResources(): void
