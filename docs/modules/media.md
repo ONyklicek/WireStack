@@ -596,6 +596,54 @@ Detaching removes the link and leaves the file. Deleting the *file* takes its
 links with it — a link to a file that no longer exists is a broken image on a
 page nobody remembers publishing.
 
+### Records keyed by a ULID or a UUID
+
+`wire_mediables.mediable_id` is an unsigned big integer, which holds an
+auto-incrementing key and nothing else. A model using `HasUlids` or `HasUuids`
+has nowhere to write its link: MySQL and PostgreSQL refuse the insert. When
+one of your models is keyed that way, publish the migration that widens the
+column and run it:
+
+```bash
+php artisan vendor:publish --tag="wire-module-media::string-morph-keys"
+php artisan migrate
+```
+
+It changes the column to a string of 36 characters: a UUID fits, so does a ULID
+(26), and so does every integer key already written, so the links you have keep
+working and integer-keyed models attach exactly as before. The morph index and
+the unique "one file once per collection" index stay on the column. It is
+not part of `wire-module-media:install`, and nothing changes until you run it:
+altering a column on a table that may hold millions of rows is a decision for
+the application, taken once. A second publish rewrites the same file rather than
+adding another, and running it on a column that already holds strings does
+nothing.
+
+```php
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
+use NyonCode\WireModuleMedia\Concerns\HasMedia;
+
+class Invoice extends Model
+{
+    use HasMedia;
+    use HasUlids;
+}
+
+$invoice->attachMedia($scan, 'attachments');
+Invoice::query()->with('allMedia')->whereHas('allMedia')->get();
+```
+
+A record's key is always compared with the column as a string, so one model
+works against either shape of the column on every supported database. The join
+`whereHas()` builds casts the record's key to a string once the column holds
+strings — PostgreSQL refuses to compare a number, or a native `uuid`, with
+text — and whether it does is asked of the schema once per process. Restart
+queue workers and long-running servers after migrating, so they ask again.
+
+Rolling back puts the integer column back, and refuses while any link points at
+a key that is not a number: detach those records' files first, because a ULID
+truncated into an integer column is a link nobody can recreate.
+
 ### Where a file is used
 
 `wire_mediables` is a complete record of one kind of use. Attaching through a

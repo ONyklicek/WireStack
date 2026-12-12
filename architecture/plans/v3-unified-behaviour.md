@@ -286,6 +286,19 @@ v `StateHydrator` (`filter_var(FILTER_VALIDATE_BOOLEAN)`) `false`, v
   aby je zdroj, který je nezná, odmítl (`UnsupportedQueryAspectException`)
   místo vrácení špatných řádků. Mění to operátory, které dostávají už napsané
   zdroje aplikací, proto až v BC okně.
+- `wire_mediables.mediable_id` vzniká přes `morphs()` jako `unsignedBigInteger`,
+  takže záznam s klíčem ULID/UUID do něj vazbu nezapíše. Ve 2.x je to opt-in
+  migrace pod vlastním tagem (`wire-module-media::string-morph-keys`, soubor
+  `packages/module-media/database/optional/`), která sloupec změní na
+  `string(36)`; `MediaLinks` (relace za `HasMedia::allMedia()`) váže klíč vždy
+  jako řetězec a v joinu `whereHas()` přetypuje klíč vlastníka, jakmile sloupec
+  drží řetězce (`MediableKeys`, dotaz na schéma jednou za proces). Ve v3 je
+  řetězcový sloupec výchozí: `create_wire_mediables_table` použije
+  `string('mediable_id', 36)` místo `morphs()` (index `mediable_type, mediable_id`
+  zapsaný ručně), volitelná migrace zůstane jen pro instalace ze 2.x a
+  `MediableKeys::areStrings()` se smí zjednodušit na „vždy přetypovat". Mění to
+  schéma nových instalací a SQL, které aplikace nad tabulkou píšou, proto až
+  v BC okně.
 
 ## 5. Pořadí
 

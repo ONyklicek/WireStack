@@ -47,6 +47,13 @@ All notable changes to the Wire ecosystem will be documented in this file.
 - **`Foundation\Support\AutoSwitch`** — the `true` / `false` / `'auto'` reading the users module had, moved to
   wire-core so the media switch reads `1`, `on` and `yes` the same way. `WireModuleUsers\Support\AutoSwitch`
   delegates to it.
+- **Media on records keyed by a ULID or a UUID, opt-in.** `wire_mediables.mediable_id` is a big integer, so a
+  model using `HasUlids` or `HasUuids` could not attach a file. `vendor:publish --tag="wire-module-media::string-morph-keys"`
+  and `migrate` widen it to `string(36)`, keeping its indexes and every link already written; nothing changes
+  for an application that does not run it, and rolling back refuses while a non-numeric key is linked.
+  `HasMedia::allMedia()` now binds the record's key as a string and, once the column holds strings, casts the
+  owner's key in the `whereHas()` join, so integer-keyed models keep working on both columns on MySQL, MariaDB,
+  PostgreSQL and SQLite.
 ### Security
 
 - **The media library deleted, or registered, whatever path the create page's form state named.** The path the

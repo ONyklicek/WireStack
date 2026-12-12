@@ -583,6 +583,52 @@ Odpojení zruší vazbu a soubor nechá být. Smazání *souboru* vezme vazby s 
 vazba na soubor, který už neexistuje, je rozbitý obrázek na stránce, o které si
 nikdo nepamatuje, že ji publikoval.
 
+### Záznamy s klíčem ULID nebo UUID
+
+`wire_mediables.mediable_id` je velké celé číslo bez znaménka, které unese
+autoinkrementovaný klíč a nic jiného. Model s `HasUlids` nebo `HasUuids` nemá kam
+zapsat vazbu: MySQL i PostgreSQL insert odmítnou. Když máte model s takovým
+klíčem, publikujte migraci, která sloupec rozšíří, a spusťte ji:
+
+```bash
+php artisan vendor:publish --tag="wire-module-media::string-morph-keys"
+php artisan migrate
+```
+
+Změní sloupec na řetězec o 36 znacích: vejde se do něj UUID, ULID (26) i každý
+celočíselný klíč, který už v tabulce je, takže stávající vazby fungují dál a
+modely s číselným klíčem připojují soubory stejně jako dřív. Morph index i
+unikátní index „jeden soubor jednou v kolekci“ na sloupci zůstanou. Migrace
+není součástí `wire-module-media:install` a dokud ji nespustíte, nic se nemění:
+úprava sloupce v tabulce, která může mít miliony řádků, je rozhodnutí aplikace a
+dělá se jednou. Druhé publikování přepíše stejný soubor místo přidání dalšího a
+spuštění nad sloupcem, který už řetězce drží, nic neudělá.
+
+```php
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
+use NyonCode\WireModuleMedia\Concerns\HasMedia;
+
+class Invoice extends Model
+{
+    use HasMedia;
+    use HasUlids;
+}
+
+$invoice->attachMedia($scan, 'attachments');
+Invoice::query()->with('allMedia')->whereHas('allMedia')->get();
+```
+
+Klíč záznamu se se sloupcem porovnává vždy jako řetězec, takže jeden model
+funguje s oběma podobami sloupce na každé podporované databázi. Join, který staví
+`whereHas()`, převede klíč záznamu na řetězec, jakmile sloupec drží řetězce —
+PostgreSQL odmítne porovnat číslo nebo nativní `uuid` s textem — a na to se
+schématu ptá jednou za proces. Po migraci restartujte queue workery a dlouho
+běžící servery, aby se zeptaly znovu.
+
+Rollback vrátí celočíselný sloupec a odmítne, dokud nějaká vazba ukazuje na klíč,
+který není číslo: nejdřív u takových záznamů soubory odpojte, protože ULID
+oříznutý do celočíselného sloupce je vazba, kterou už nikdo neobnoví.
+
 ### Kde je soubor použitý
 
 `wire_mediables` je úplný záznam jednoho druhu použití. Připojení přes pole zapíše
