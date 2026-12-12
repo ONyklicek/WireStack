@@ -333,7 +333,7 @@ class Form implements Htmlable, ModalForm
     }
 
     /**
-     * @return array<string, array<int, mixed>>
+     * @return array<string, mixed>
      */
     public function getValidationRules(): array
     {

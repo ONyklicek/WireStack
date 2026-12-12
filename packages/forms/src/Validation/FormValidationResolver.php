@@ -54,7 +54,7 @@ final class FormValidationResolver
     /**
      * Get all validation rules keyed by state path.
      *
-     * @return array<string, array<int, mixed>>
+     * @return array<string, mixed>
      */
     public function getRules(): array
     {
