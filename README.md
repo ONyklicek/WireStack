@@ -26,7 +26,7 @@ Monorepo for the Wire ecosystem – enterprise-grade Livewire components for Lar
 
 ## Requirements
 
-- PHP 8.2+
+- PHP 8.3+
 - Laravel 12.61+ or 13.12+
 - Livewire 4.x
 - Tailwind CSS 3.x

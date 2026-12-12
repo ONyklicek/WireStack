@@ -59,7 +59,7 @@
                 "files.insertFinalNewline": true,
 
                 "php.validate.executablePath": "/usr/local/bin/php",
-                "intelephense.environment.phpVersion": "8.2.0",
+                "intelephense.environment.phpVersion": "8.3.0",
                 "intelephense.files.exclude": [
                     "**/.git/**",
                     "**/node_modules/**",

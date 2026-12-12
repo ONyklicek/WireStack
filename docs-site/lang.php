@@ -374,7 +374,7 @@ return [
         'Working with an AI agent? Wire Boost gives Claude Code, Cursor, Copilot and others an MCP server and guidelines for this stack, so they read your real tables and forms instead of guessing.' => 'Pracujete s AI agentem? Wire Boost dá Claude Code, Cursoru, Copilotu a dalším MCP server a pravidla pro tento stack, takže čtou vaše skutečné tabulky a formuláře místo hádání.',
         'Wire Boost' => 'Wire Boost',
         'Pest suites for every package, with PHPStan and Pint on every pull request.' => 'Testy v Pestu pro každý balíček, PHPStan a Pint u každého pull requestu.',
-        'Tested against PHP 8.2 to 8.5 on Laravel 12 and 13.' => 'Testováno na PHP 8.2 až 8.5 s Laravelem 12 i 13.',
+        'Tested against PHP 8.3 to 8.5 on Laravel 12 and 13.' => 'Testováno na PHP 8.3 až 8.5 s Laravelem 12 i 13.',
         'A clean-install gate: a fresh Laravel app, wire:install, sign in, open every page.' => 'Kontrola čisté instalace: nová Laravel aplikace, wire:install, přihlášení a otevření každé stránky.',
         'Browser drivers that exercise the Alpine and Livewire behaviour in real Chrome.' => 'Testy v prohlížeči, které ověřují chování Alpine a Livewire ve skutečném Chromu.',
         'A coverage gate: every changed line has to be covered by a test.' => 'Kontrola pokrytí: každý změněný řádek musí pokrývat test.',

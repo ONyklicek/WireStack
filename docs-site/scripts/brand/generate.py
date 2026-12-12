@@ -356,7 +356,7 @@ social = '''<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" vi
   %s
   <text x="96" y="420" font-family="%s" font-size="28" font-weight="400" fill="#C9C2B4">Enterprise-grade Livewire components for Laravel</text>
   <rect x="96" y="470" width="1088" height="6" rx="3" fill="url(#bar)"/>
-  <text x="96" y="530" font-family="%s" font-size="21" fill="#7D766C">14 packages<tspan fill="#3C372F">  ·  </tspan>Laravel 12 / 13<tspan fill="#3C372F">  ·  </tspan>Livewire 4<tspan fill="#3C372F">  ·  </tspan>PHP 8.2+</text>
+  <text x="96" y="530" font-family="%s" font-size="21" fill="#7D766C">14 packages<tspan fill="#3C372F">  ·  </tspan>Laravel 12 / 13<tspan fill="#3C372F">  ·  </tspan>Livewire 4<tspan fill="#3C372F">  ·  </tspan>PHP 8.3+</text>
 </svg>
 ''' % (mark_defs('ws'), glows(1280, 640, '.28'), BAR, INK,
        placed_mark(84, 150, '2.6'),

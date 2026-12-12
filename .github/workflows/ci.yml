@@ -48,19 +48,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 8.2 is the floor every manifest declares (`"php": "^8.2"`), so it is
-        # tested rather than assumed: the matrix used to start at 8.3 and two
-        # packages had quietly grown PHP 8.3 syntax — typed class constants in
-        # the install scaffolds — which parsed everywhere CI looked and fataled
-        # on the first `wire-*:install` an 8.2 application ran. A declared floor
-        # nothing runs is not a floor.
-        php: ['8.2', '8.3', '8.4', '8.5']
+        # 8.3 is the floor every manifest declares (`"php": "^8.3"`), so it is
+        # tested rather than assumed. A declared floor nothing runs is not a
+        # floor: when the floor was 8.2 and the matrix started at 8.3, two
+        # packages quietly grew 8.3-only syntax that fataled on 8.2.
+        php: ['8.3', '8.4', '8.5']
         laravel: ['12.*', '13.*']
         exclude:
-
-          # Laravel 13 requires PHP ^8.3, so its 8.2 leg cannot resolve.
-          - php: '8.2'
-            laravel: '13.*'
 
           - php: '8.3'
             laravel: '13.*'
@@ -78,14 +72,6 @@ jobs:
       - name: Adjust Laravel version
         run: |
           composer require "illuminate/support:${{ matrix.laravel }}" "illuminate/database:${{ matrix.laravel }}" --no-interaction --no-update
-
-      # Every Pint release Composer will still install (1.32.2 and later; the
-      # earlier ones carry a security advisory and are blocked) needs PHP 8.3.
-      # Pint only formats code, and the lint job runs it on 8.3, so the 8.2 leg
-      # goes without it rather than failing to resolve.
-      - name: Drop Pint on PHP 8.2
-        if: matrix.php == '8.2'
-        run: composer remove --dev laravel/pint --no-interaction --no-update
 
       - name: Install dependencies
         run: composer update --prefer-dist --no-interaction --no-progress

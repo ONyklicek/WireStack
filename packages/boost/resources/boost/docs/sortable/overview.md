@@ -76,7 +76,7 @@ class TaskTable extends Component
 
 | Dependency | Version |
 |------------|---------|
-| PHP | ^8.2 |
+| PHP | ^8.3 |
 | Laravel | 12.61+ or 13.12+ |
 | Livewire | ^4.0 |
 | wire-core | ^2.0 |

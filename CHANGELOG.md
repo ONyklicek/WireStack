@@ -138,6 +138,9 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ### Changed
 
+- **PHP 8.3 is the minimum.** Every package now requires `php ^8.3`; PHP 8.2 leaves security support on
+  31 December 2026, and Laravel 13 and Pint already require 8.3. An application on 8.2 stays on the last 2.11
+  release until it moves to 8.3. CI tests PHP 8.3 to 8.5. See the upgrade guide, "PHP 8.3 is the floor".
 - **A row action's link and an action group compile once per table, not once per row.** An action whose
   `url()` names the record (`/orders/{id}`) made every row a shape of its own, so its button — or its menu
   item — was rendered from Blade once per row; an action group rendered its trigger and panel once per row
