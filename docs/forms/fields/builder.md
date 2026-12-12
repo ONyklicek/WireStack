@@ -249,9 +249,10 @@ Three things to keep in the partials:
 - **Stored values are raw.** A `FileUpload` stores a path on its disk, so resolve
   it with `Storage::url()` (or `Storage::disk('s3')->url()`); a `Select` stores the
   option key, not its label.
-- **Escape by default.** `{{ }}` escapes, and should. Print markup with `{!! !!}`
-  only for a field whose content you produce and trust — a `RichEditor` block
-  whose output you sanitise — never for a plain text input.
+- **Escape by default.** `{{ }}` escapes, and should. Print a `TiptapEditor` or
+  `RichEditor` block through `<x-wire::rich-content :html="$data['body'] ?? ''" />`,
+  which sanitises it; `{!! !!}` only for content you produce and trust — never
+  for a plain text input.
 
 The read-only admin side has no builder-aware infolist entry:
 [`RepeatableEntry`](../../core/infolists/index.md) repeats one schema, so it

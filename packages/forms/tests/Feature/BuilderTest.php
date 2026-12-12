@@ -126,7 +126,14 @@ it('mounts block rules under the item data envelope', function () {
         Block::make('paragraph')->schema([Textarea::make('body')]),
     ]);
 
-    expect($builder->getItemValidationRules())->toBe([
+    $rules = $builder->getItemValidationRules();
+
+    // The type is validated too: an item saved without it would name no block.
+    expect(array_map(strval(...), $rules['type']))->toBe(['required', 'string', 'in:"heading","paragraph"']);
+
+    unset($rules['type']);
+
+    expect($rules)->toBe([
         'data.text' => ['required'],
         // A field with no rules still needs an entry, or its value is dropped
         // from the validated data before it is saved.

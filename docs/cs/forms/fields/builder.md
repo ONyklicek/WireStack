@@ -249,9 +249,10 @@ Tři věci, které v partialech hlídat:
 - **Uložené hodnoty jsou surové.** `FileUpload` ukládá cestu na svém disku, takže
   ji převeďte přes `Storage::url()` (nebo `Storage::disk('s3')->url()`); `Select`
   ukládá klíč volby, ne její popisek.
-- **Escapujte ve výchozím stavu.** `{{ }}` escapuje, a má. Markup tiskněte přes
-  `{!! !!}` jen u pole, jehož obsah sami vytváříte a kterému věříte — blok s
-  `RichEditor`, jehož výstup sanitizujete — nikdy u obyčejného textového inputu.
+- **Escapujte ve výchozím stavu.** `{{ }}` escapuje, a má. Blok s `TiptapEditor`
+  nebo `RichEditor` tiskněte přes `<x-wire::rich-content :html="$data['body'] ?? ''" />`,
+  který ho sanitizuje; `{!! !!}` jen u obsahu, který sami vytváříte a kterému
+  věříte — nikdy u obyčejného textového inputu.
 
 Read-only strana administrace nemá infolist entry, které by builderu rozumělo:
 [`RepeatableEntry`](../../core/infolists/index.md) opakuje jedno schéma, takže

@@ -80,6 +80,30 @@ text, který vidí čtenář — bez tagů, s dekódovanými entitami — ne ulo
 takže sloupec dimenzujte na značky. Viz
 [Limity pole jsou pravidla](../validation.md#limity-pole-jsou-pravidla).
 
+## Sanitizace
+
+Hodnota se sanitizuje na serveru, když se záznam načte do pole, a znovu, když se
+formulář ukládá. Načítání tu záleží víc než kdekoli jinde: editor je
+`contenteditable` plněný přes `innerHTML`, takže uložený `<img src=x onerror=…>`
+by se spustil ve chvíli, kdy se formulář otevře.
+
+Přežije vlastní slovník editoru — odstavce, nadpisy, tučné, kurzíva, podtržení,
+přeškrtnutí, seznamy, citace, kód a odkazy s bezpečným schématem (`http`,
+`https`, `mailto`, `tel` nebo relativní). Tlačítko pro obrázek, tabulku ani
+zvýraznění nemá, takže ani ty se nezachovají; `<div>` nebo `<span>`, který při
+editaci napsal prohlížeč, se rozbalí a jeho text zůstane. Úplná pravidla popisuje
+[HtmlPolicy](../../core/foundation/html-policy.md).
+
+```php
+use NyonCode\WireCore\Foundation\Html\HtmlPolicy;
+
+RichEditor::make('content')
+    ->sanitizeUsing(fn (HtmlPolicy $policy) => $policy->allowElement('img', ['src', 'alt']))
+
+RichEditor::make('legal_text')
+    ->dangerouslySkipSanitization()   // jen důvěryhodní autoři — nikdy uživatelský vstup
+```
+
 ## Lokalizace
 
 Tooltipy toolbaru i prompt pro odkaz pocházejí ze sdílené slovní zásoby editorů
@@ -105,6 +129,8 @@ php artisan vendor:publish --tag=wire-forms::translations
 | `disableAllToolbarButtons()` | — | Nezobrazovat toolbar (prostý rich text) |
 | `maxLength(int\|Closure\|null)` | int | Nejvíc znaků viditelného textu, vynuceno na serveru |
 | `minLength(int\|Closure\|null)` | int | Nejméně znaků viditelného textu, vynuceno na serveru |
+| `sanitizeUsing(HtmlPolicy\|Closure\|null)` | HtmlPolicy | Nahradí nebo upraví, co přežije [sanitizaci](#sanitizace) |
+| `dangerouslySkipSanitization(bool)` | bool | Ukládá a načítá HTML tak, jak je — jen důvěryhodní autoři |
 | `disabled(bool\|Closure)` | bool | Znepřístupnit editor |
 | `readOnly(bool\|Closure)` | bool | Read-only režim |
 | `required()` | — | Označit jako povinné |
