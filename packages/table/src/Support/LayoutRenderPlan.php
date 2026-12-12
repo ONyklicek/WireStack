@@ -31,7 +31,9 @@ use NyonCode\WireTable\Table;
  *  - **the mobile sheet** — floating filter and column-toggle panels present as a
  *    bottom sheet on a phone unless `Table::sheetOnMobile(false)` turns it off;
  *  - **the bulk bar** — above the rows everywhere, or pinned to the bottom edge
- *    below `sm` with `Table::bulkBarAtBottomOnMobile()`.
+ *    below `sm` with `Table::bulkBarAtBottomOnMobile()`;
+ *  - **performance mode** — whether the `<table>` carries the attribute the
+ *    table's repaint rules key off ({@see Table::performanceMode()}).
  *
  * The sheet's five class strings all derive from the same breakpoint through
  * {@see MobileSheet}, which is the canonical owner in `wire-core`; resolving them
@@ -62,6 +64,7 @@ final class LayoutRenderPlan
      * @param  string  $sheetBreakpoint  The breakpoint the sheet switches at.
      * @param  float  $sheetBreakpointPx  The same as a pixel value, for JS.
      * @param  string  $bulkBarMobileClass  Pins the bulk bar to the bottom edge below `sm`; empty when it stays above the rows.
+     * @param  bool  $performanceMode  Whether the table drops its transitions and paints each row on its own layer.
      */
     private function __construct(
         public readonly bool $isBordered,
@@ -86,6 +89,7 @@ final class LayoutRenderPlan
         public readonly string $sheetMotion,
         public readonly string $sheetBackdrop,
         public readonly string $bulkBarMobileClass,
+        public readonly bool $performanceMode,
     ) {}
 
     public static function resolve(Table $table): self
@@ -151,6 +155,7 @@ final class LayoutRenderPlan
             bulkBarMobileClass: $table->hasBulkBarAtBottomOnMobile()
                 ? 'max-sm:fixed max-sm:inset-x-0 max-sm:bottom-[var(--wire-table-bulk-bar-offset,0px)] max-sm:z-30 max-sm:border-t max-sm:border-b-0 max-sm:pb-[calc(0.75rem_+_env(safe-area-inset-bottom))] max-sm:shadow-[0_-8px_24px_-12px_rgba(0,0,0,0.25)] max-sm:dark:bg-gray-900'
                 : '',
+            performanceMode: $table->usesPerformanceMode(),
         );
     }
 }

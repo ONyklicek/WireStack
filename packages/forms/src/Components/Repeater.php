@@ -19,8 +19,9 @@ use NyonCode\WireForms\Concerns\ClonesItemSchema;
 use NyonCode\WireForms\Concerns\HasFormValidation;
 use NyonCode\WireForms\Concerns\HasItemLimits;
 use NyonCode\WireForms\Contracts\HasValidation;
-use NyonCode\WireForms\Contracts\ProvidesItemValidationRules;
 use NyonCode\WireForms\Forms\Runtime\RelationshipSaveHandler;
+use NyonCode\WireForms\Validation\NestedValidationRules;
+use NyonCode\WireForms\Validation\RepeaterRowRules;
 
 /**
  * Repeater field for HasMany / array data with inline add/remove/reorder.
@@ -435,6 +436,17 @@ class Repeater extends LayoutComponent implements CanBeDehydratedContract, HasVa
     }
 
     /**
+     * The schema of the row stored under `$key` — an index, or whatever key the
+     * submitted rows carry — bound to that row's state path.
+     *
+     * @return array<int, Component|LayoutComponent>
+     */
+    public function getRowSchema(int|string $key): array
+    {
+        return $this->cloneSchemaForItem($this->schema, "{$this->getStatePath()}.{$key}");
+    }
+
+    /**
      * The repeater binds a whole subtree: report its own path plus a wildcard
      * covering every per-item child, so error-bag keys like
      * `data.contacts.0.email` map back to this layout.
@@ -487,70 +499,61 @@ class Repeater extends LayoutComponent implements CanBeDehydratedContract, HasVa
 
     /**
      * Per-item child validation rules keyed by child field name, e.g.
-     * ['label' => ['required'], 'email' => ['email']]. The resolver expands
-     * these to wildcard paths like "data.contacts.*.label".
+     * ['label' => ['required'], 'email' => ['email']]. A repeater or builder
+     * nested in the row brings its own items' rules, keyed under its name
+     * ({@see NestedValidationRules::forSchema()}).
      *
-     * @return array<string, array<int, mixed>>
+     * @return array<string, mixed>
      */
     public function getItemValidationRules(): array
     {
-        return $this->collectItemValidationRules($this->schema);
+        return NestedValidationRules::forSchema($this->schema);
     }
 
     /**
-     * Recursively collect per-item field rules, descending into nested layout
-     * components (Grid, Section, Fieldset, …) so fields wrapped in a layout are
-     * validated the same as direct children.
+     * Child rules for every row the repeater holds, keyed by absolute path and
+     * built in each row's own context ({@see RepeaterRowRules}) — what the form
+     * validates. `$shown` false: the repeater is hidden, its rows' values are
+     * kept but nothing is required of them.
      *
-     * A repeater nested in a row is not a layout here: its children live in
-     * its own rows, one level further down, so its rules are keyed the way the
-     * form keys a top-level repeater's — container rules at its name, child
-     * rules at `{name}.*.{child}`. A list field's per-item rules mount at
-     * `{name}.*`, as they do at the top level.
-     *
-     * @param  array<int, Component|LayoutComponent>  $components
      * @return array<string, array<int, mixed>>
      */
-    private function collectItemValidationRules(array $components): array
+    public function getRowValidationRules(bool $shown = true): array
+    {
+        return app(RepeaterRowRules::class)->for($this, $shown);
+    }
+
+    /**
+     * The template's child rules at the wildcard path (`items.*.child`) — for a
+     * repeater whose rows cannot be read one by one.
+     *
+     * @return array<string, array<int, mixed>>
+     */
+    public function getTemplateValidationRules(bool $shown = true): array
+    {
+        $rules = [];
+        $path = $this->getStatePath();
+
+        foreach ($this->getItemValidationRules() as $childName => $childRules) {
+            $rules["{$path}.*.{$childName}"] = $shown ? $childRules : ['nullable'];
+        }
+
+        return $rules;
+    }
+
+    /**
+     * Every rule below the repeater, keyed relative to its own path: each row
+     * the same, at `*.{child}`. {@see NestedValidationRules::forContainer()}
+     * mounts the result, at the top level and inside another container alike.
+     *
+     * @return array<string, mixed>
+     */
+    public function getNestedValidationRules(): array
     {
         $rules = [];
 
-        foreach ($components as $component) {
-            if ($component instanceof self) {
-                $name = $component->getName();
-                $containerRules = $component->getContainerValidationRules();
-
-                if ($containerRules !== []) {
-                    $rules[$name] = $containerRules;
-                }
-
-                foreach ($component->getItemValidationRules() as $childName => $childRules) {
-                    $rules["{$name}.*.{$childName}"] = $childRules;
-                }
-
-                continue;
-            }
-
-            if ($component instanceof LayoutComponent) {
-                $rules = array_merge($rules, $this->collectItemValidationRules($component->getSchema()));
-
-                continue;
-            }
-
-            if ($component instanceof HasValidation) {
-                $childRules = $component->getValidationRules();
-                // Fall back to ['nullable'] like the top-level resolver does: a
-                // child with no rules still needs a wildcard entry, or Livewire's
-                // validate() omits it from the validated data and its value is
-                // silently dropped before it reaches the relationship save.
-                $rules[$component->getName()] = $childRules !== [] ? $childRules : ['nullable'];
-
-                $itemRules = $component instanceof ProvidesItemValidationRules ? $component->itemValidationRules() : [];
-
-                if ($itemRules !== []) {
-                    $rules["{$component->getName()}.*"] = $itemRules;
-                }
-            }
+        foreach ($this->getItemValidationRules() as $childName => $childRules) {
+            $rules["*.{$childName}"] = $childRules;
         }
 
         return $rules;

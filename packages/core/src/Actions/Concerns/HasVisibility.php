@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace NyonCode\WireCore\Actions\Concerns;
 
 use Closure;
+use NyonCode\WireCore\Actions\Support\RenderVisibility;
 use NyonCode\WireCore\Foundation\Concerns\HasAuthorization;
 use NyonCode\WireCore\Foundation\Concerns\HasContextualVisibility;
 
@@ -13,12 +14,14 @@ use NyonCode\WireCore\Foundation\Concerns\HasContextualVisibility;
  *
  * Shared visibility, permission, and disabled state logic for all Action types.
  * Visibility itself is {@see HasContextualVisibility}'s, called with the record.
- * Authorization is delegated to HasAuthorization trait.
+ * Authorization is delegated to HasAuthorization trait, and the record ability
+ * an action exercises to the host it sits on ({@see ExercisesRecordAbility}).
  */
 trait HasVisibility
 {
     // The group an action sits in hides it too ({@see BelongsToActionGroup}).
     use BelongsToActionGroup;
+    use ExercisesRecordAbility;
     use HasAuthorization;
 
     // visible() / hidden() / isHidden($record): shared with table filters.
@@ -63,15 +66,24 @@ trait HasVisibility
     /** Hidden by its own rule, or because a group it sits in is hidden for the context. */
     public function isHidden(mixed $context = null): bool
     {
-        return $this->isHiddenByOwnRule($context) || $this->isHiddenByParentGroup($context);
+        return RenderVisibility::remember(
+            $this,
+            'hidden',
+            $context,
+            fn (): bool => $this->isHiddenByOwnRule($context) || $this->isHiddenByParentGroup($context),
+        );
     }
 
+    /** Asked several times per row while a row is drawn — once per row there ({@see RenderVisibility}). */
     public function canExecute(mixed $context = null): bool
     {
-        if ($this->isHidden($context)) {
-            return false;
-        }
-
-        return $this->isAuthorized($context);
+        return RenderVisibility::remember(
+            $this,
+            'execute',
+            $context,
+            fn (): bool => ! $this->isHidden($context)
+                && $this->isAuthorized($context)
+                && $this->isAllowedByRecordAuthority($context),
+        );
     }
 }

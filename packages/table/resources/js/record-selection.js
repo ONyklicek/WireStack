@@ -62,6 +62,71 @@ function wireRecordSelection(config = {}) {
         return root;
     };
 
+    /* The page's keys, parsed once per distinct `data-page-keys` string rather
+       than on every read: `allSelected`, `canSelect()` and the page gestures
+       all go through them, and a 500-row page is a 500-key JSON array. The
+       string is re-read every time, so a morph that changes it is seen at the
+       next read exactly as before; only the parse is skipped. */
+    let pageKeysCache = { json: null, keys: [], set: new Set() };
+
+    const pageKeyList = () => {
+        const json = selectionSource()?.dataset.pageKeys || '[]';
+
+        if (json !== pageKeysCache.json) {
+            const keys = JSON.parse(json);
+            pageKeysCache = { json, keys, set: new Set(keys) };
+        }
+
+        return pageKeysCache;
+    };
+
+    /* `isSelected()` per row, without every row depending on the whole list.
+
+       Each selectable row carries four or five bindings that ask
+       `isSelected(key)`. Reading `this.selected` inside them made every one of
+       them depend on the WHOLE array, so ticking one checkbox re-ran all of
+       them — on a 500-row page 2 500 effects, each an O(S) `includes()`, and
+       each `:class` re-applied — for one row's change.
+
+       So the answer is read from the array untracked (`rawData`, the
+       component's own data object behind its reactive proxy, captured in
+       init()), through a Set cached per array — every write here and every
+       entangle push from the server assigns a NEW array, never mutates one in
+       place — and the dependency a row's binding takes is on `flags[key]`, a
+       per-key counter bumped only for keys whose membership changed. Same
+       answer, same moment, but a one-row change re-runs one row's bindings.
+
+       `sync()` publishes each change it sees, whichever reader sees it first:
+       the watcher in init(), or any `isSelected()` call that finds the array
+       replaced since the last publish. So a binding that ran on an
+       intermediate selection is told about the next one too. */
+    let rawData = null;
+    let flags = null;
+    const counters = new Map();
+    let syncedSource = null;
+    let syncedSet = new Set();
+
+    const sync = () => {
+        const source = rawData ? rawData.selected : null;
+
+        if (! flags || source === syncedSource) return syncedSet;
+
+        const next = new Set(Array.isArray(source) ? source : []);
+        const bump = (key) => {
+            const n = (counters.get(key) || 0) + 1;
+            counters.set(key, n);
+            flags[key] = n;
+        };
+
+        for (const key of next) if (! syncedSet.has(key)) bump(key);
+        for (const key of syncedSet) if (! next.has(key)) bump(key);
+
+        syncedSource = source;
+        syncedSet = next;
+
+        return next;
+    };
+
     return {
         // The entangles MUST be created here in the returned literal.
         // Created in init() they would store the raw interceptor object —
@@ -90,14 +155,29 @@ function wireRecordSelection(config = {}) {
            would keep the first render's count forever (filter 128k rows down
            to 7 and the bar would still say 128k). */
         get matching() { return Number(selectionSource()?.dataset.matching || 0); },
-        get pageKeys() { return JSON.parse(selectionSource()?.dataset.pageKeys || '[]'); },
+        get pageKeys() { return pageKeyList().keys.slice(); },
         get selectsAll() { return this.mode === 'all'; },
         get selectedCount() { return this.selectsAll ? Math.max(0, this.matching - this.selected.length) : this.selected.length; },
-        get allSelected() { return this.pageKeys.length > 0 && this.pageKeys.every((k) => this.isSelected(k)); },
+        get allSelected() {
+            // Depends on the whole list on purpose, as it always did: the page
+            // it is asked about can change under it (a morph), and the next
+            // change anywhere in the selection must re-ask.
+            void this.selected;
+            const keys = pageKeyList().keys;
+
+            return keys.length > 0 && keys.every((k) => this.isSelected(k));
+        },
         get someSelected() { return this.selectedCount > 0 && ! this.allSelected; },
 
         isSelected(key) {
-            return this.selectsAll ? ! this.selected.includes(key) : this.selected.includes(key);
+            if (! flags) {
+                return this.selectsAll ? ! this.selected.includes(key) : this.selected.includes(key);
+            }
+
+            const set = sync();
+            void flags[key];
+
+            return this.selectsAll ? ! set.has(key) : set.has(key);
         },
 
         /* Whether a gesture may SELECT this row. `data-page-keys` is the page's
@@ -108,7 +188,7 @@ function wireRecordSelection(config = {}) {
            through the row controller and never touch the cell. Deselecting is
            always allowed: a row locked after it was ticked must come back out. */
         canSelect(key) {
-            return this.pageKeys.includes(key);
+            return pageKeyList().set.has(key);
         },
 
         /* Stays false until the selection first changes. A live region
@@ -154,10 +234,12 @@ function wireRecordSelection(config = {}) {
                leaving it would shrink an all-matching selection to one
                page, and the rest of it cannot be carried into keys mode
                without materialising every matching key here. */
+            const page = pageKeyList();
+
             if (this.selectsAll) {
                 this.selected = this.allSelected
-                    ? [...new Set([...this.selected, ...this.pageKeys])]
-                    : this.selected.filter((k) => ! this.pageKeys.includes(k));
+                    ? [...new Set([...this.selected, ...page.keys])]
+                    : this.selected.filter((k) => ! page.set.has(k));
                 this.queueCommit();
 
                 return;
@@ -167,8 +249,8 @@ function wireRecordSelection(config = {}) {
                replacing them, which is what silently discarded a
                selection when the user paged. */
             this.selected = this.allSelected
-                ? this.selected.filter((k) => ! this.pageKeys.includes(k))
-                : [...new Set([...this.selected, ...this.pageKeys])];
+                ? this.selected.filter((k) => ! page.set.has(k))
+                : [...new Set([...this.selected, ...page.keys])];
             this.queueCommit();
         },
 
@@ -209,6 +291,18 @@ function wireRecordSelection(config = {}) {
             const el = this.$el ?? null;
             root = el?.closest?.('[data-selection-root]') ?? el;
 
+            /* The component's own data object, read untracked by isSelected()
+               (see `sync` above). `_x_dataStack[0]` is the reactive data this
+               x-data declared on its own element. Without Alpine.raw (an older
+               Alpine) the per-key path stays off and isSelected() reads the
+               array as it always did. */
+            const own = el?._x_dataStack?.[0];
+            if (own && window.Alpine?.raw && window.Alpine?.reactive) {
+                rawData = window.Alpine.raw(own);
+                flags = window.Alpine.reactive({});
+                sync();
+            }
+
             /* Anything that flips the selection SHAPE — the escalation
                controls, deselect-all, the server's scope reset pushed down
                on a filter or search change — invalidates the range state:
@@ -222,7 +316,7 @@ function wireRecordSelection(config = {}) {
                selection state. Re-announcing an unchanged sentence is
                harmless — a live region only speaks when its text actually
                differs — so no guard against repeat writes is needed. */
-            this.$watch('selected', () => { this.announceReady = true; });
+            this.$watch('selected', () => { sync(); this.announceReady = true; });
             this.$watch('mode', () => { this.announceReady = true; });
         },
 

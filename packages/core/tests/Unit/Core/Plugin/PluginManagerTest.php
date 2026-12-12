@@ -312,6 +312,8 @@ it('allows typed hooks to replace the payload object', function () {
 });
 
 it('keeps typed payload unchanged when callback returns a non-object', function () {
+    // Outside strict mode; strict mode throws instead — see PluginManagerHookContractTest.
+    config()->set('wire-core.hooks.strict', false);
     $manager = new PluginManager;
     $payload = (object) ['value' => 'original'];
 

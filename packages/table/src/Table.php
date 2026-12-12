@@ -7,13 +7,13 @@ namespace NyonCode\WireTable;
 use Closure;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Model as EloquentModel;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use Illuminate\Support\Traits\Macroable;
 use NyonCode\WireCore\Actions\Action;
 use NyonCode\WireCore\Actions\ActionGroup;
+use NyonCode\WireCore\Actions\Contracts\ResolvesActionClick;
 use NyonCode\WireCore\Actions\Support\MenuDividers;
 use NyonCode\WireCore\Core\Plugin\PluginManager;
 use NyonCode\WireCore\Core\Query\Search\SearchConfig;
@@ -21,6 +21,7 @@ use NyonCode\WireCore\Core\Support\Trans;
 use NyonCode\WireCore\Foundation\Concerns\HasColor;
 use NyonCode\WireCore\Foundation\Concerns\HasEmptyStateHeading;
 use NyonCode\WireCore\Foundation\Concerns\HasSheetOnMobile;
+use NyonCode\WireCore\Foundation\Contracts\AuthorizesRecordAbilities;
 use NyonCode\WireCore\Foundation\Contracts\Polls;
 use NyonCode\WireCore\Foundation\Icons\Icon;
 use NyonCode\WireCore\Foundation\Icons\IconManager;
@@ -33,6 +34,7 @@ use NyonCode\WireCore\Foundation\View\Markup;
 use NyonCode\WireCore\Foundation\View\Palette;
 use NyonCode\WireCore\Foundation\View\Skeleton;
 use NyonCode\WireCore\Notifications\Contracts\NotificationDriver;
+use NyonCode\WireTable\Actions\DelegatedTableActionClickResolver;
 use NyonCode\WireTable\Actions\TableActionClickResolver;
 use NyonCode\WireTable\Columns\Column;
 use NyonCode\WireTable\Concerns\CanSelectRecords;
@@ -52,8 +54,9 @@ use Throwable;
 
 /** @phpstan-consistent-constructor */
 #[\AllowDynamicProperties]
-class Table implements Htmlable, Polls
+class Table implements AuthorizesRecordAbilities, Htmlable, Polls
 {
+    use Concerns\AuthorizesTableRecords;
     use Concerns\CollapsesActionsOnMobile;
     use Concerns\HasColumnFilterLayout;
     use Concerns\HasColumnLayout;
@@ -147,17 +150,6 @@ class Table implements Htmlable, Polls
      */
     protected array $groupHeaderSkeletons = [];
 
-    // Policy-based authorization
-    protected bool $usePolicy = false;
-
-    protected bool|Closure|null $authorizeCreate = null;
-
-    protected bool|Closure|null $authorizeUpdate = null;
-
-    protected bool|Closure|null $authorizeDelete = null;
-
-    protected bool|Closure|null $authorizeView = null;
-
     protected ?string $defaultSort = null;
 
     protected string $defaultSortDirection = 'asc';
@@ -173,6 +165,9 @@ class Table implements Htmlable, Polls
 
     /** Resolved lazily from `config('wire-table.defaults.hoverable')`. */
     protected ?bool $hoverable = null;
+
+    /** Resolved lazily from `config('wire-table.defaults.performance_mode')`. */
+    protected ?bool $performanceMode = null;
 
     protected ?string $recordUrl = null;
 
@@ -246,6 +241,9 @@ class Table implements Htmlable, Polls
     /** Opt-in row-granular rendering — {@see rowPartials()}. */
     protected bool $rowPartials = false;
 
+    /** Null until set: falls back to `config('wire-table.defaults.lean_rows')`. */
+    protected ?bool $leanRows = null;
+
     // Excel-style fill handle on editable cells. Opt-in: dragging it overwrites
     // rows, which would be a silent behaviour change for every existing table
     // with an editable column.
@@ -261,6 +259,8 @@ class Table implements Htmlable, Polls
     // out-of-memory error, so past this the action refuses out loud instead.
     // null lifts the cap for a table whose actions are known to stream.
     protected ?int $bulkMaxRecords = 1000;
+
+    protected bool|Closure $exportable = false;
 
     public static function make(): static
     {
@@ -902,141 +902,14 @@ class Table implements Htmlable, Polls
             view('wire-table::tables.partials.record-link', [
                 'url' => Skeleton::slot('url'),
                 'navigate' => $navigate,
+                // Lean rows: Alpine's `x-navigate`, which is what `wire:navigate`
+                // binds anyway, without the attribute Livewire starts up over.
+                'lean' => $this->usesLeanRows(),
                 'content' => Skeleton::slot('content'),
             ])->render(),
             'url',
             'content',
         );
-    }
-
-    /**
-     * Enable model policy auto-resolution.
-     *
-     * When enabled, create/update/delete/view permissions are resolved
-     * automatically from the model's Laravel Policy.
-     */
-    public function authorize(bool $usePolicy = true): static
-    {
-        $this->usePolicy = $usePolicy;
-
-        return $this;
-    }
-
-    public function usesPolicy(): bool
-    {
-        return $this->usePolicy;
-    }
-
-    /**
-     * Override create authorization (hides "New" button when denied).
-     */
-    public function authorizeCreate(bool|Closure $authorize = true): static
-    {
-        $this->authorizeCreate = $authorize;
-
-        return $this;
-    }
-
-    /**
-     * Override update authorization (per-row, hides edit action when denied).
-     */
-    public function authorizeUpdate(bool|Closure $authorize = true): static
-    {
-        $this->authorizeUpdate = $authorize;
-
-        return $this;
-    }
-
-    /**
-     * Override delete authorization (per-row, hides delete action when denied).
-     */
-    public function authorizeDelete(bool|Closure $authorize = true): static
-    {
-        $this->authorizeDelete = $authorize;
-
-        return $this;
-    }
-
-    /**
-     * Override view authorization (per-row, hides view action when denied).
-     */
-    public function authorizeView(bool|Closure $authorize = true): static
-    {
-        $this->authorizeView = $authorize;
-
-        return $this;
-    }
-
-    /**
-     * Check if the current user can create a new record.
-     */
-    public function canCreate(): bool
-    {
-        if ($this->authorizeCreate !== null) {
-            return $this->authorizeCreate instanceof Closure
-                ? (bool) ($this->authorizeCreate)()
-                : $this->authorizeCreate;
-        }
-
-        if ($this->usePolicy && $this->model) {
-            return Gate::allows('create', $this->model);
-        }
-
-        return true;
-    }
-
-    /**
-     * Check if the current user can update the given record.
-     */
-    public function canUpdate(EloquentModel $record): bool
-    {
-        if ($this->authorizeUpdate !== null) {
-            return $this->authorizeUpdate instanceof Closure
-                ? (bool) ($this->authorizeUpdate)($record)
-                : $this->authorizeUpdate;
-        }
-
-        if ($this->usePolicy) {
-            return Gate::allows('update', $record);
-        }
-
-        return true;
-    }
-
-    /**
-     * Check if the current user can delete the given record.
-     */
-    public function canDelete(EloquentModel $record): bool
-    {
-        if ($this->authorizeDelete !== null) {
-            return $this->authorizeDelete instanceof Closure
-                ? (bool) ($this->authorizeDelete)($record)
-                : $this->authorizeDelete;
-        }
-
-        if ($this->usePolicy) {
-            return Gate::allows('delete', $record);
-        }
-
-        return true;
-    }
-
-    /**
-     * Check if the current user can view the given record.
-     */
-    public function canView(EloquentModel $record): bool
-    {
-        if ($this->authorizeView !== null) {
-            return $this->authorizeView instanceof Closure
-                ? (bool) ($this->authorizeView)($record)
-                : $this->authorizeView;
-        }
-
-        if ($this->usePolicy) {
-            return Gate::allows('view', $record);
-        }
-
-        return true;
     }
 
     public function defaultSort(?string $column, string $direction = 'asc'): static
@@ -1120,6 +993,34 @@ class Table implements Htmlable, Polls
     public function isHoverable(): bool
     {
         return $this->hoverable ?? (bool) config('wire-table.defaults.hoverable', true);
+    }
+
+    /**
+     * Trade the table's animations for a cheaper repaint — for a wide editable grid.
+     *
+     * Two things change, and only inside the table: nothing in it transitions
+     * (a hover tint, a focus ring, a toggle's knob and a checkbox's tick switch
+     * instantly), and every body row is painted on a compositing layer of its
+     * own. Without the second, a focus moving from one cell to the next makes
+     * the browser re-layerize everything painted inside the scroll box — the
+     * cost grows with the page, and on a 500-row grid of inputs a single Tab
+     * took over a second. With it, the step repaints the row it happened in.
+     *
+     * Rendering only: no state, no request and no behaviour differs. The table
+     * carries `data-wire-performance-mode`, and the rules that key off it ship
+     * with the table, scoped to that attribute.
+     */
+    public function performanceMode(bool $condition = true): static
+    {
+        $this->performanceMode = $condition;
+
+        return $this;
+    }
+
+    /** Whether the table renders in performance mode — {@see performanceMode()}. */
+    public function usesPerformanceMode(): bool
+    {
+        return $this->performanceMode ?? (bool) config('wire-table.defaults.performance_mode', false);
     }
 
     /**
@@ -1305,6 +1206,26 @@ class Table implements Htmlable, Polls
     public function getBulkMaxRecords(): ?int
     {
         return $this->bulkMaxRecords;
+    }
+
+    /**
+     * Let the browser export this table without an `ExportAction`.
+     *
+     * `exportTable()` is a method the browser calls. A table that declares an
+     * `ExportAction` is guarded by it; one that declares none refuses the call
+     * (403) unless it says so here — for hand-wired export buttons. Every
+     * format is then allowed, so put the condition in the closure.
+     */
+    public function exportable(bool|Closure $condition = true): static
+    {
+        $this->exportable = $condition;
+
+        return $this;
+    }
+
+    public function isExportable(): bool
+    {
+        return (bool) $this->evaluate($this->exportable);
     }
 
     /**
@@ -1695,7 +1616,7 @@ class Table implements Htmlable, Polls
     public function getRowContextMenuHtml(Model $record): Htmlable
     {
         $html = '';
-        $click = new TableActionClickResolver;
+        $click = $this->getRowActionClick();
 
         // Rendered first, then settled: an item that renders nothing is hidden
         // for this record, and asking `canExecute()` up front as well would run
@@ -1869,6 +1790,72 @@ class Table implements Htmlable, Polls
     }
 
     /**
+     * Rows that carry no Livewire attribute but their own key.
+     *
+     * Livewire looks up the component of every element with a `wire:` attribute
+     * when it starts, and walks back over the element's previous siblings at
+     * every level on the way — so a button in row 400 walks over the 399 rows
+     * before it, and start-up grows with the square of the rows. With this on,
+     * a row's action buttons, menu items and record link carry what their
+     * call is about as data ({@see DelegatedTableActionClickResolver}), sealed
+     * for this component ({@see getLeanRowSeal()}), and the table's listener
+     * makes the call; the row keeps its own morph keys and partial anchor, and
+     * nothing else in it has a `wire:` attribute. Measured on a 500-row, 40-column table: Livewire's
+     * start-up from 6.7 s to about 4 s.
+     *
+     * Opt-in because the markup changes, not the behaviour: the same requests
+     * go out, aimed at the same islands. An action that needs Livewire's own
+     * attributes — a loading indicator, `wire:click` modifiers — keeps them.
+     * Project-wide default in `config('wire-table.defaults.lean_rows')`.
+     */
+    public function leanRows(bool $condition = true): static
+    {
+        $this->leanRows = $condition;
+
+        return $this;
+    }
+
+    /** Whether rows carry their calls as data ({@see leanRows()}). */
+    public function usesLeanRows(): bool
+    {
+        return $this->leanRows ?? (bool) config('wire-table.defaults.lean_rows', false);
+    }
+
+    /**
+     * How a row's actions reach the host — the one place that decides, so the
+     * action column, the context menu and the touch menu agree.
+     */
+    public function getRowActionClick(): ResolvesActionClick
+    {
+        return $this->usesLeanRows()
+            ? new DelegatedTableActionClickResolver($this->getLeanRowSeal())
+            : new TableActionClickResolver;
+    }
+
+    /**
+     * What a lean row's elements carry to prove the table rendered them.
+     *
+     * The table's listener acts on an element only when this matches the seal
+     * the table registered for its component, so HTML that reaches the page
+     * from elsewhere with the same `data-*` attributes — rich content, an HTML
+     * column — does nothing.
+     *
+     * A keyed hash (`app.key`) of the component's id and, when there is one,
+     * the visitor's session. The id is new with every mount, so a seal copied
+     * off one page is dead on the next: content stored or shown later cannot
+     * carry the seal of the table that draws it. Within one mount it holds,
+     * across every update and pagination.
+     */
+    public function getLeanRowSeal(): string
+    {
+        $component = $this->getLivewireComponent();
+        $id = is_object($component) && method_exists($component, 'getId') ? (string) $component->getId() : '';
+        $session = app()->bound('session.store') && app('session.store')->isStarted() ? (string) app('session.store')->getId() : '';
+
+        return substr(hash_hmac('sha256', 'wire-table.lean-rows|'.$session.'|'.$id, (string) config('app.key')), 0, 20);
+    }
+
+    /**
      * The teleported context-menu panel, rendered once and spliced per row.
      *
      * The panel is pure scaffolding — position, colours, `role="menu"` — and it holds
@@ -1882,6 +1869,9 @@ class Table implements Htmlable, Polls
      *
      * Memoised per table instance, which is per render — Livewire rebuilds the Table on
      * every request, so nothing goes stale.
+     *
+     * The template is an `x-teleport` one unless {@see lazyRowMenus()} is on, which
+     * draws the same panel in an inert template mounted on the menu's first open.
      */
     public function getRowContextMenuSkeleton(): Skeleton
     {
@@ -1893,6 +1883,7 @@ class Table implements Htmlable, Polls
             Markup::squeeze(view('wire-table::tables.partials.record-context-menu', [
                 'key' => Skeleton::slot('key'),
                 'menu' => Skeleton::slot('menu'),
+                'lazy' => $this->usesLazyRowMenus(),
                 'touch' => $touch
                     ? trim(view('wire-table::tables.partials.record-touch-menu', ['items' => Skeleton::slot('touch')])->render())
                     : '',
@@ -1934,7 +1925,7 @@ class Table implements Htmlable, Polls
     public function getRowTouchMenuHtml(Model $record): Htmlable
     {
         $html = '';
-        $click = new TableActionClickResolver;
+        $click = $this->getRowActionClick();
 
         foreach ($this->getTouchMenuActions() as $action) {
             $html .= $action->renderForDropdown($record, $click);

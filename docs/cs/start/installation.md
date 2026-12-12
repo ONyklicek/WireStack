@@ -290,6 +290,26 @@ pro „který“ a `select()` pro „které z těchto“; každá metoda vrátí
 hodnotu, když není kdo by odpověděl, takže výchozí hodnota je to, co krok
 považuje za bezpečné nechat, jak je.
 
+Vlastní příkaz, který kroky spouští — instalátor balíčku, `app:install`
+aplikace — jim předá `CommandSetupConsole`, tutéž konzoli, kterou používá
+`wire:install`, nad právě běžícím příkazem. Je součástí `wire-core`, takže kvůli
+ní není potřeba instalovat nic dalšího:
+
+```php
+use NyonCode\WireCore\Foundation\Setup\CommandSetupConsole;
+
+// uvnitř handle() vašeho příkazu
+$console = new CommandSetupConsole($this, $this->input->isInteractive());
+
+$outcome = app(WarmTheIndex::class)->apply($console);
+```
+
+Druhý argument říká, zda u terminálu někdo je. S `false` vrátí každá otázka svou
+výchozí hodnotu a nic se nevykreslí. S `true` jde každá otázka přes Laravel
+Prompts a konzole před každou z nich nasměruje Prompts zpět na výstup tohoto
+příkazu a na člověka — `Artisan::call()` v dřívějším kroku obojí nechá tam, kam
+to nastavilo to volání.
+
 `package()` je composer jméno balíčku, ke kterému krok patří, a právě to krok váže
 na zaškrtávací políčko výše: vraťte jméno svého balíčku. `sort()` určuje pořadí —
 nižší běží dřív a migrace běží na `100`, takže krok, který publikuje migraci nebo

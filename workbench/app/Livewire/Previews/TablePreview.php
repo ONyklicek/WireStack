@@ -51,9 +51,11 @@ use NyonCode\WireTable\Filters\TextFilter;
 use NyonCode\WireTable\Filters\TrashedFilter;
 use NyonCode\WireTable\Support\InactiveRow;
 use NyonCode\WireTable\Support\RecordAction;
+use NyonCode\WireTable\Support\TableGestures;
 use NyonCode\WireTable\Table;
 use Workbench\App\Models\Document;
 use Workbench\App\Models\GestureRow;
+use Workbench\App\Models\GridLine;
 use Workbench\App\Models\Invoice;
 use Workbench\App\Models\InvoiceItem;
 use Workbench\App\Models\Task;
@@ -77,6 +79,12 @@ class TablePreview extends Component
     /** Whether the one-off expansion seed above has already been applied. */
     public bool $expansionSeeded = false;
 
+    /**
+     * A record-action variant with its row menus mounted on first open
+     * (`Table::lazyRowMenus()`): the `-lazy-menus` suffix, stripped in mount().
+     */
+    public bool $lazyMenus = false;
+
     /** Whether the one-off modal auto-open below has already been applied. */
     public bool $modalSeeded = false;
 
@@ -96,7 +104,7 @@ class TablePreview extends Component
     private const MODAL_VARIANTS = ['modal-form', 'modal-slideover-mobile', 'modal-slideover-compose', 'modal-fullscreen-mobile', 'modal-wizard', 'modal-nested'];
 
     /** Variants backed by the GestureRow selection-gesture fixtures. */
-    private const GESTURE_VARIANTS = ['selection-gestures', 'selection-gestures-paged', 'selection-only', 'gestures-poll', 'gestures-live', 'gestures-live-broadcast', 'gestures-poll-url', 'sticky-header', 'sticky-header-page', 'sticky-actions'];
+    private const GESTURE_VARIANTS = ['selection-gestures', 'selection-gestures-paged', 'selection-only', 'gestures-poll', 'gestures-live', 'gestures-live-broadcast', 'gestures-poll-url', 'sticky-header', 'sticky-header-page', 'sticky-actions', 'selection-row-delete'];
 
     /**
      * Variants of the users table that exist to show whole-row interaction, and
@@ -117,6 +125,11 @@ class TablePreview extends Component
             Document::onlyTrashed()
                 ->whereNotIn('title', ['Legacy onboarding', 'Old pricing sheet'])
                 ->restore();
+        }
+
+        if (str_ends_with($this->variant, '-lazy-menus')) {
+            $this->lazyMenus = true;
+            $this->variant = str_replace('-lazy-menus', '', $this->variant);
         }
 
         // Verification aid: the *-tablet variants raise the mobile-sheet
@@ -181,6 +194,10 @@ class TablePreview extends Component
 
     public function table(Table $table): Table
     {
+        if ($this->variant === 'editable-numeric') {
+            return $this->numericCellsTable($table);
+        }
+
         if (in_array($this->variant, self::DOCS_VARIANTS, true)) {
             return $this->docsSectionTable($table);
         }
@@ -264,6 +281,18 @@ class TablePreview extends Component
 
         if ($this->variant === 'inactive-rows') {
             return $this->inactiveRowsTable($table);
+        }
+
+        if ($this->variant === 'row-scoped-saves') {
+            return $this->rowScopedSavesTable($table);
+        }
+
+        if ($this->variant === 'scoped-answers') {
+            return $this->scopedAnswersTable($table);
+        }
+
+        if (in_array($this->variant, ['lean-rows', 'lean-rows-classic'], true)) {
+            return $this->leanRowsTable($table)->leanRows($this->variant === 'lean-rows');
         }
 
         if ($this->variant === 'select-cells') {
@@ -570,6 +599,28 @@ class TablePreview extends Component
     }
 
     /**
+     * Numeric inline cells: an integer, a fixed-decimal step and a plain text
+     * cell beside them. Focusing one and leaving it unchanged must write
+     * nothing (verify-editable-numeric.mjs).
+     */
+    private function numericCellsTable(Table $table): Table
+    {
+        return $table
+            ->model(InvoiceItem::class)
+            ->columns([
+                TextInputColumn::make('product')->label('Product'),
+                TextInputColumn::make('quantity')->label('Qty')->numeric(),
+                TextInputColumn::make('unit_price')->label('Unit price')->decimal(2),
+            ])
+            ->selectable()
+            ->gestures()
+            ->rowPartials()
+            ->searchable(false)
+            ->paginated()
+            ->perPage(5);
+    }
+
+    /**
      * The invoice list the filter pages photograph with the panel open. Each
      * variant carries the one filter its page prints, so the panel in the shot
      * holds exactly that filter.
@@ -634,7 +685,7 @@ class TablePreview extends Component
             ->subRowsSortable(default: 'line_total', direction: 'desc')
             ->subRowActions([
                 Action::make('edit')->label('Edit')->icon('pencil')->color('primary'),
-                DeleteAction::make(),
+                DeleteAction::make()->action(fn ($record) => $record->delete()),
             ]);
 
         if ($this->variant === 'subrows-flatten') {
@@ -1286,6 +1337,159 @@ class TablePreview extends Component
     }
 
     /**
+     * `rowPartials()` over every editable cell type: a cell save answers with its
+     * row and the footer total, and nothing else. Each part of the row a write
+     * can move is here — a validated text, a summed and sortable number, a
+     * select that closes the line (which the table draws inactive), a toggle, a
+     * checkbox, and a row action shown per status. All forty lines on one page,
+     * so a write that would move a line under the sort leaves it on the page,
+     * where the row stays put until the next full render — and is drawn for the
+     * place it stands at: the stripes and the keyboard grid's one tab stop are
+     * counted from it.
+     */
+    private function rowScopedSavesTable(Table $table): Table
+    {
+        return $table
+            ->model(GridLine::class)
+            ->rowPartials()
+            ->striped()
+            ->gestures(fn (TableGestures $gestures) => $gestures->keyboard())
+            ->columns([
+                TextColumn::make('id')->label('#')->sortable(),
+                TextInputColumn::make('name')->label('Name')->rules(['required', 'max:16']),
+                TextInputColumn::make('amount')->label('Amount')->numeric()->sortable()->summarizeSum('Total'),
+                SelectColumn::make('status')
+                    ->label('Status')
+                    ->options(['open' => 'Open', 'held' => 'Held', 'closed' => 'Closed']),
+                ToggleColumn::make('approved')->label('Approved'),
+                CheckboxColumn::make('paid')->label('Paid'),
+            ])
+            ->actions([
+                Action::make('hold')
+                    ->label('Hold')
+                    ->icon('outline:archive-box')
+                    ->visible(fn (GridLine $record) => $record->status === 'open')
+                    ->action(fn (GridLine $record) => $record->update(['status' => 'held'])),
+            ])
+            ->rowInactive(
+                fn (GridLine $record) => $record->status === 'closed',
+                fn (InactiveRow $row) => $row->strikethrough()->editing(),
+            )
+            ->searchable(false)
+            ->defaultSort('id', 'asc')
+            ->paginated()
+            ->perPage(50)
+            ->perPageOptions([50]);
+    }
+
+    /**
+     * `rowPartials()` beyond the cell: a selection tick on a table with totals
+     * answers with the footer alone, and a row action, a row's modal and a bulk
+     * action with the rows they acted on. Ten lines a page out of forty, so "every
+     * line the filter matches" reaches past the page, with a summed amount whose
+     * scope toggle grows a "selection" option at the first tick, and cards for
+     * the narrow width so both footers are in the page.
+     */
+    private function scopedAnswersTable(Table $table): Table
+    {
+        return $table
+            ->model(GridLine::class)
+            ->rowPartials()
+            ->selectable()
+            ->striped()
+            ->stackedOnMobile()
+            ->columns([
+                TextColumn::make('id')->label('#')->sortable(),
+                TextColumn::make('name')->label('Name')->searchable(),
+                TextColumn::make('amount')->label('Amount')->sortable()->summarizeSum('Total'),
+                TextColumn::make('status')->label('Status'),
+                BooleanColumn::make('approved')->label('Approved'),
+            ])
+            ->actions([
+                Action::make('bump')->label('Add 10')->icon('plus')
+                    ->action(fn (GridLine $record) => $record->increment('amount', 10)),
+                Action::make('rename')->label('Rename')->icon('outline:pencil')
+                    ->form(fn () => [TextInput::make('name')->label('Name')->required()])
+                    ->action(fn (GridLine $record, array $data) => $record->update(['name' => $data['name']])),
+                Action::make('remove')->label('Delete')->icon('outline:trash')->color('danger')
+                    ->action(fn (GridLine $record) => $record->delete()),
+            ])
+            ->bulkActions([
+                BulkAction::make('approve')
+                    ->label('Approve')
+                    ->icon('outline:check')
+                    ->action(fn ($records) => GridLine::query()->whereKey($records->modelKeys())->update(['approved' => true])),
+                BulkAction::make('pay')
+                    ->label('Mark paid')
+                    ->icon('outline:banknotes')
+                    ->requiresConfirmation()
+                    ->deselectRecordsAfterCompletion()
+                    ->action(fn ($records) => GridLine::query()->whereKey($records->modelKeys())->increment('amount', 1)),
+            ])
+            ->defaultSort('id', 'asc')
+            ->paginated()
+            ->perPage(10)
+            ->perPageOptions([10, 40]);
+    }
+
+    /**
+     * Lean rows, and the same table without them (`lean-rows-classic`), so a
+     * driver can do the same thing on both and compare what went to the server
+     * and what the page became. Every way a row reaches its host is here: a
+     * plain action, one with a modal, a link that navigates, an action group
+     * holding all three and a disabled item, a context menu and a double click.
+     */
+    private function leanRowsTable(Table $table): Table
+    {
+        return $table
+            ->model(GridLine::class)
+            ->gestures()
+            ->rowPartials()
+            ->selectable()
+            ->striped()
+            ->columns([
+                TextColumn::make('id')->label('#')->sortable(),
+                TextColumn::make('name')->label('Name')->searchable(),
+                TextColumn::make('amount')->label('Amount')->sortable()->summarizeSum('Total'),
+                TextColumn::make('status')->label('Status'),
+                // HTML content that copies what a lean row's buttons carry, with a
+                // guessed seal: the driver clicks it and expects nothing.
+                TextColumn::make('note')->label('Note')->html()->state(fn (GridLine $record) => '<span data-testid="forged-call" data-wire-action="bump" data-wire-record="'.$record->getKey().'" data-wire-seal="00000000000000000000">note</span>'),
+            ])
+            ->actions([
+                Action::make('open')->label('Open')->icon('outline:eye')->iconButton()
+                    ->url(fn (GridLine $record) => '/previews/table-lean-rows?opened='.$record->getKey()),
+                Action::make('bump')->label('Add 10')->icon('plus')
+                    ->action(fn (GridLine $record) => $record->increment('amount', 10)),
+                Action::make('rename')->label('Rename')->icon('outline:pencil')
+                    ->form(fn () => [TextInput::make('name')->label('Name')->required()])
+                    ->action(fn (GridLine $record, array $data) => $record->update(['name' => $data['name']])),
+                ActionGroup::make([
+                    Action::make('halve')->label('Halve')->icon('outline:scissors')
+                        ->action(fn (GridLine $record) => $record->update(['amount' => intdiv((int) $record->amount, 2)])),
+                    Action::make('note')->label('Note')->icon('outline:chat-bubble-left')
+                        ->form(fn () => [TextInput::make('status')->label('Status')->required()])
+                        ->action(fn (GridLine $record, array $data) => $record->update(['status' => $data['status']])),
+                    Action::make('locked')->label('Locked')->icon('outline:lock-closed')->disabled(),
+                    Action::make('visit')->label('Visit')->icon('outline:link')
+                        ->url(fn (GridLine $record) => '/previews/table-lean-rows?visited='.$record->getKey()),
+                ]),
+            ])
+            ->recordActions([
+                RecordAction::make('rename')->onDoubleClick()->onContextMenu(),
+                RecordAction::make('bump')->onContextMenu(),
+                RecordAction::make('open')->onContextMenu(),
+            ])
+            ->bulkActions([
+                BulkAction::make('approve')->label('Approve')->icon('outline:check')
+                    ->action(fn ($records) => GridLine::query()->whereKey($records->modelKeys())->update(['approved' => true])),
+            ])
+            ->defaultSort('id', 'asc')
+            ->paginated()
+            ->perPage(10);
+    }
+
+    /**
      * Selection-gesture fixtures: 40 deterministic rows, checkboxes, a bulk bar
      * and mobile cards. `selection-gestures` shows every row on one page (the
      * document scrolls), `selection-gestures-paged` splits them 20 a page, and
@@ -1320,7 +1524,7 @@ class TablePreview extends Component
                 BulkAction::make('activate')->label('Activate')->icon('check')->color('success'),
                 BulkAction::make('archive')->label('Archive')->icon('outline:archive-box')->color('warning'),
                 BulkAction::make('export')->label('Export selected')->icon('outline:arrow-down-tray')->color('gray'),
-                DeleteBulkAction::make(),
+                DeleteBulkAction::make()->action(fn ($records) => $records->each->delete()),
             ])
             ->defaultSort('name');
 
@@ -1328,6 +1532,24 @@ class TablePreview extends Component
             $table->paginated()->perPage(20);
         } else {
             $table->paginated(false);
+        }
+
+        // The paged fixture with row actions that answer from inside the data
+        // region: one deletes its row — the page's keys and the matching count
+        // move, so the answer has to be the whole table — and one only changes
+        // the row, which stays the island's answer.
+        if ($this->variant === 'selection-row-delete') {
+            $table->paginated()->perPage(20)->actions([
+                Action::make('remove')
+                    ->label('Remove')
+                    ->icon('outline:trash')
+                    ->color('danger')
+                    ->action(fn (GestureRow $record) => $record->delete()),
+                Action::make('pause')
+                    ->label('Pause')
+                    ->icon('outline:pause')
+                    ->action(fn (GestureRow $record) => $record->update(['status' => 'paused'])),
+            ]);
         }
 
         // Two fixtures for the two halves of polling, because they take
@@ -1515,7 +1737,7 @@ class TablePreview extends Component
                         Action::make('view')->label('View')->icon('outline:eye'),
                         Action::make('edit')->label('Edit')->icon('pencil')->color('primary'),
                         Action::make('duplicate')->label('Duplicate')->icon('outline:document-duplicate'),
-                        DeleteAction::make(),
+                        DeleteAction::make()->action(fn ($record) => $record->delete()),
                     ]),
                 ],
                 // Same group, deferred: the menu markup is built client-side on open
@@ -1525,7 +1747,7 @@ class TablePreview extends Component
                         Action::make('view')->label('View')->icon('outline:eye'),
                         Action::make('edit')->label('Edit')->icon('pencil')->color('primary'),
                         Action::make('duplicate')->label('Duplicate')->icon('outline:document-duplicate'),
-                        DeleteAction::make(),
+                        DeleteAction::make()->action(fn ($record) => $record->delete()),
                     ])->lazyMenu(),
                 ],
                 // Quiet row actions: neutral at rest, colour on hover/focus. The
@@ -1535,25 +1757,25 @@ class TablePreview extends Component
                     Action::make('view')->label('View')->icon('outline:eye'),
                     Action::make('edit')->label('Edit')->icon('pencil')->color('primary'),
                     Action::make('approve')->label('Approve')->icon('check')->color('success')->solid(),
-                    DeleteAction::make(),
+                    DeleteAction::make()->action(fn ($record) => $record->delete()),
                 ],
                 // Three inline row actions; on the mobile stacked card these collapse
                 // into a single "⋮" dropdown once the count reaches the threshold.
                 'stacked-actions-collapse' => [
                     Action::make('view')->label('View')->icon('outline:eye'),
                     Action::make('edit')->label('Edit')->icon('pencil')->color('primary'),
-                    DeleteAction::make(),
+                    DeleteAction::make()->action(fn ($record) => $record->delete()),
                 ],
                 default => [
                     Action::make('edit')->label(fn ($r) => "Edit $r->name")->icon('pencil')->color('primary'),
-                    DeleteAction::make(),
+                    DeleteAction::make()->action(fn ($record) => $record->delete()),
                 ],
             })
             ->actionsStyle($this->variant === 'actions-quiet' ? 'quiet' : 'solid')
             ->bulkActions([
                 BulkAction::make('activate')->label('Activate')->icon('check')->color('success'),
                 BulkAction::make('export')->label('Export selected')->icon('outline:arrow-down-tray')->color('gray'),
-                DeleteBulkAction::make(),
+                DeleteBulkAction::make()->action(fn ($records) => $records->each->delete()),
             ])
             ->headerActions(match ($this->variant) {
                 'modal-nested' => [$this->inviteHeaderAction(), $this->quickRoleHeaderAction()],
@@ -1670,7 +1892,7 @@ class TablePreview extends Component
             ->recordAction(Action::make('view')->label('View')->icon('outline:eye')->onContextMenu())
             ->recordAction(Action::make('edit')->label('Edit')->icon('pencil')->color('primary')->onContextMenu())
             ->recordAction(Action::make('duplicate')->label('Duplicate')->icon('outline:document-duplicate')->onContextMenu())
-            ->recordAction(DeleteAction::make()->onContextMenu())
+            ->recordAction(DeleteAction::make()->action(fn ($record) => $record->delete())->onContextMenu())
             ->paginated(false);
 
         // Every plain cell becomes a link to its record — the shape whose cell
@@ -1684,7 +1906,7 @@ class TablePreview extends Component
         // people look at to see what a table *is* — stay on the shipped
         // default, which is what a consumer gets out of the box.
         if (in_array($this->variant, self::RECORD_ACTION_VARIANTS, true)) {
-            $table->gestures();
+            $table->gestures()->lazyRowMenus($this->lazyMenus);
         }
 
         return $table;

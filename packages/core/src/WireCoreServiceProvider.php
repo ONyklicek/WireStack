@@ -61,6 +61,9 @@ use NyonCode\WireCore\Foundation\Components\Component;
 use NyonCode\WireCore\Foundation\Contracts\ClassifiesComponentActions;
 use NyonCode\WireCore\Foundation\Contracts\ResolvesRecordUrls;
 use NyonCode\WireCore\Foundation\Contracts\RunsComponentActions;
+use NyonCode\WireCore\Foundation\Contracts\SanitizesHtml;
+use NyonCode\WireCore\Foundation\Html\RichContentExtensions;
+use NyonCode\WireCore\Foundation\Html\SymfonyHtmlSanitizer;
 use NyonCode\WireCore\Foundation\Icons\IconManager;
 use NyonCode\WireCore\Foundation\Icons\IconSet;
 use NyonCode\WireCore\Foundation\Icons\IconSprite;
@@ -79,6 +82,7 @@ use NyonCode\WireCore\Foundation\Routing\UnguardedUrls;
 use NyonCode\WireCore\Foundation\Routing\UnroutedPageUrls;
 use NyonCode\WireCore\Foundation\Routing\WireRoutes;
 use NyonCode\WireCore\Foundation\Setup\EnvFile;
+use NyonCode\WireCore\Foundation\Support\IslandRenderSkip;
 use NyonCode\WireCore\Foundation\Support\IslandViewScope;
 use NyonCode\WireCore\Foundation\Support\PartialRenderHook;
 use NyonCode\WireCore\Foundation\Support\RecordVersion;
@@ -289,6 +293,11 @@ class WireCoreServiceProvider extends PackageServiceProvider
         // Under Testbench that means the first test of a process silently has no
         // hook and later ones do — which is exactly how it presented.
         ComponentHookRegistry::register(PartialRenderHook::class);
+
+        // A skipped render skips the island the call was aimed at, too. Its
+        // provide() hooks dehydrate ahead of Livewire's island flush, which only
+        // the register phase guarantees.
+        ComponentHookRegistry::register(IslandRenderSkip::class);
 
         // A modal mounted by a call that targeted another island (a row action
         // without a modal of its own opening one) still answers with the modal.
@@ -800,6 +809,17 @@ class WireCoreServiceProvider extends PackageServiceProvider
             $app->make(MentionRegistry::class),
             $app->make(ResolvesRecordUrls::class),
         ));
+
+        // The one owner of HTML sanitisation: rich-text fields call it on the way
+        // into the database, every rich-content surface on the way out. A
+        // singleton so a configured sanitiser is built once per policy, not per
+        // table cell; singletonIf so an application can bind its own.
+        $this->app->singletonIf(SanitizesHtml::class, SymfonyHtmlSanitizer::class);
+
+        // The application's custom nodes and marks, registered at boot and read
+        // by every editor and display surface. A singleton, not scoped: Octane
+        // would otherwise forget the registrations after the first request.
+        $this->app->singleton(RichContentExtensions::class);
     }
 
     /**

@@ -14,7 +14,10 @@ use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 use Workbench\App\Models\Document;
 use Workbench\App\Models\GestureRow;
+use Workbench\App\Models\GridLine;
+use Workbench\App\Models\GridRow;
 use Workbench\App\Models\Invoice;
+use Workbench\App\Models\MenuItem;
 use Workbench\App\Models\Project;
 use Workbench\App\Models\Task;
 use Workbench\App\Models\Team;
@@ -140,6 +143,7 @@ class DatabaseSeeder extends Seeder
         }
 
         $this->seedInvoiceHistory();
+        $this->seedGridRows();
 
         // Selection-gesture previews: enough rows that the document scrolls and
         // a 20-per-page variant spans two pages. Deterministic on purpose — the
@@ -151,6 +155,20 @@ class DatabaseSeeder extends Seeder
                 'name' => sprintf('Record %02d', $i),
                 'status' => $statuses[($i - 1) % count($statuses)],
                 'amount' => $i * 25,
+            ]);
+        }
+
+        // The row-scoped saves grid: every editable cell type over forty lines,
+        // all on one page so a write that moves a line under the sort keeps it
+        // on the page. Every fourth line is closed, which the table draws as an
+        // inactive row. Deterministic: the driver addresses lines by key.
+        foreach (range(1, 40) as $i) {
+            GridLine::query()->create([
+                'name' => sprintf('Line %02d', $i),
+                'amount' => $i * 10,
+                'status' => ['open', 'held', 'open', 'closed'][($i - 1) % 4],
+                'approved' => $i % 3 === 0,
+                'paid' => $i % 2 === 0,
             ]);
         }
 
@@ -180,6 +198,16 @@ class DatabaseSeeder extends Seeder
             Document::query()->create($document)->delete();
         }
 
+        // A site menu, three levels deep, for the tree preview. Deterministic:
+        // verify-sortable-tree addresses the items by title.
+        $this->seedMenu([
+            'Home' => '/',
+            'Products' => ['Software' => ['Analytics' => null, 'Reporting' => null], 'Hardware' => null],
+            'Company' => ['About us' => null, 'Careers' => null, 'Press' => null],
+            'Blog' => '/blog',
+            'Contact' => '/contact',
+        ]);
+
         // The module packages' own demo rows. Called from here rather than run
         // by hand, which is how it was: the browser drivers assert against this
         // data, so a seeder nothing invokes is a driver that passes on whatever
@@ -187,6 +215,27 @@ class DatabaseSeeder extends Seeder
         $this->call(ModuleDemoSeeder::class);
 
         $this->seedCompanies($amelia, $mason, $sofia, $ethan);
+    }
+
+    /**
+     * @param  array<string, string|array<string, mixed>|null>  $items  title => url, or title => children
+     */
+    private function seedMenu(array $items, ?int $parent = null): void
+    {
+        $position = 0;
+
+        foreach ($items as $title => $value) {
+            $item = MenuItem::query()->create([
+                'title' => $title,
+                'url' => is_string($value) ? $value : null,
+                'parent_id' => $parent,
+                'position' => ++$position,
+            ]);
+
+            if (is_array($value)) {
+                $this->seedMenu($value, $item->getKey());
+            }
+        }
     }
 
     /**
@@ -334,6 +383,52 @@ class DatabaseSeeder extends Seeder
             ."<rect width='64' height='64' rx='32' fill='%23{$hex}'/>"
             ."<text x='32' y='41' text-anchor='middle' font-family='ui-sans-serif,system-ui,sans-serif' "
             ."font-size='26' font-weight='600' fill='white'>{$initials}</text></svg>";
+    }
+
+    /**
+     * The wide editable grid: 500 rows of twenty editable values each. Inserted
+     * in chunks rather than created one by one — 500 model saves would add
+     * seconds to every `workbench:build`. Deterministic, so a screenshot taken
+     * twice shows the same rows.
+     */
+    private function seedGridRows(): void
+    {
+        $statuses = ['paid', 'pending', 'overdue'];
+        $priorities = ['low', 'normal', 'high', 'urgent'];
+        $categories = ['hardware', 'software', 'services', 'travel', 'office'];
+        $regions = ['CZ', 'SK', 'DE', 'AT', 'PL', 'HU'];
+        $now = now();
+        $rows = [];
+
+        foreach (range(1, 500) as $i) {
+            $row = [
+                'name' => sprintf('Line %03d', $i),
+                'note' => $i % 3 === 0 ? 'Check with supplier' : null,
+                'qty' => ($i * 7) % 40 + 1,
+                'amount' => ($i * 37) % 900 + 100,
+                'cost' => ($i * 23) % 600 + 50,
+                'issued_at' => $now->copy()->subDays($i % 60)->toDateString(),
+                'status' => $statuses[$i % count($statuses)],
+                'priority' => $priorities[$i % count($priorities)],
+                'category' => $categories[$i % count($categories)],
+                'region' => $regions[$i % count($regions)],
+                'active' => $i % 2 === 0,
+                'verified' => $i % 3 !== 0,
+                'archived' => $i % 10 === 0,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+
+            foreach (range(1, 8) as $c) {
+                $row[sprintf('c%02d', $c)] = sprintf('%s-%03d', chr(64 + $c), ($i * $c) % 1000);
+            }
+
+            $rows[] = $row;
+        }
+
+        foreach (array_chunk($rows, 25) as $chunk) {
+            GridRow::query()->insert($chunk);
+        }
     }
 
     /**

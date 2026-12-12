@@ -15,6 +15,7 @@ use NyonCode\WireCore\Actions\Contracts\RendersAsMenuItem;
 use NyonCode\WireCore\Actions\Contracts\ResolvesActionClick;
 use NyonCode\WireCore\Actions\Support\MenuDividers;
 use NyonCode\WireCore\Actions\Support\MountActionClickResolver;
+use NyonCode\WireCore\Actions\Support\RenderVisibility;
 use NyonCode\WireCore\Foundation\Colors\Color;
 use NyonCode\WireCore\Foundation\Concerns\HasColor;
 use NyonCode\WireCore\Foundation\Concerns\HasContextualVisibility;
@@ -29,6 +30,7 @@ use NyonCode\WireCore\Foundation\Support\EnumResolver;
 use NyonCode\WireCore\Foundation\Support\EvaluatesClosures;
 use NyonCode\WireCore\Foundation\Support\MobileSheet;
 use NyonCode\WireCore\Foundation\View\CoreClasses;
+use NyonCode\WireCore\Foundation\View\Skeleton;
 
 /**
  * Class ActionGroup - Enhanced with dividers, nested groups, badges, and auto-dividers.
@@ -38,7 +40,7 @@ use NyonCode\WireCore\Foundation\View\CoreClasses;
  *       EditAction::make(),
  *       ViewAction::make(),
  *       Action::divider(),              // manual divider
- *       DeleteAction::make(),
+ *       DeleteAction::make()->action(fn ($record) => $record->delete()),
  *   ])
  *   ->divided(true)                     // auto-insert dividers between each action
  *   ->badge(fn () => 3)                 // badge count on trigger
@@ -52,6 +54,17 @@ use NyonCode\WireCore\Foundation\View\CoreClasses;
  */
 class ActionGroup implements Htmlable
 {
+    /** The once-key `group.blade.php` emits its floating-ui scaffolding under. */
+    public const FLOATING_ASSETS_ONCE = 'wire-core::actions.group.floating-assets';
+
+    /**
+     * One compiled shell per shape ({@see shellShapeKey()}), per instance — the
+     * host rebuilds its actions on every request, as for an action's buttons.
+     *
+     * @var array<string, Skeleton>
+     */
+    private array $shellSkeletons = [];
+
     // A nested group is hidden with the group it sits in.
     use BelongsToActionGroup;
     use EvaluatesClosures;
@@ -122,7 +135,13 @@ class ActionGroup implements Htmlable
     /** Hidden by its own rule, or because a group it sits in is hidden for the context. */
     public function isHidden(mixed $context = null): bool
     {
-        return $this->isHiddenByOwnRule($context) || $this->isHiddenByParentGroup($context);
+        // Every item re-asks its group, once per question it is asked itself.
+        return RenderVisibility::remember(
+            $this,
+            'hidden',
+            $context,
+            fn (): bool => $this->isHiddenByOwnRule($context) || $this->isHiddenByParentGroup($context),
+        );
     }
 
     /**
@@ -605,11 +624,79 @@ class ActionGroup implements Htmlable
             return '';
         }
 
-        return view('wire-core::actions.group', [
-            'group' => $this,
-            'record' => $record,
-            'click' => $click,
-        ])->render();
+        // A lazy menu carries its items as JSON in the shell, per record, and a
+        // lone action renders as its button: both keep the view per render.
+        $items = $this->getVisibleActionsWithDividers($record);
+        if ($this->isLazyMenu() || $this->countExecutableActions($items) <= 1) {
+            return view('wire-core::actions.group', [
+                'group' => $this,
+                'record' => $record,
+                'click' => $click,
+            ])->render();
+        }
+
+        // Everything else is a shell — the trigger and a teleported panel — that
+        // is the same for every row of a table, around the menu items, which are
+        // not. So the shell is compiled once per shape with the items as a slot
+        // (raw markup, one position), the way an action's button is
+        // ({@see Action::render()}), and a row costs its items alone.
+        //
+        // The floating-ui scaffolding the view emits once per request is taken
+        // out of the shell and emitted here, under the same once-key, so it is
+        // not spliced into every row.
+        $shell = $this->shellSkeletons[$this->shellShapeKey($record)] ??= Skeleton::compile(
+            view('wire-core::actions.group', [
+                'group' => $this,
+                'record' => $record,
+                'click' => $click,
+                'itemsSlot' => new HtmlString(Skeleton::slot('items')),
+            ])->render(),
+            'items',
+        );
+
+        return $this->floatingAssetsOnce().$shell->fill([
+            'items' => $this->getDropdownItemsHtml($record, $click)->toHtml(),
+        ]);
+    }
+
+    /**
+     * The `@once` scaffolding of the group view, from the view's own once-key:
+     * the first group of a request carries it, whichever path renders it.
+     */
+    private function floatingAssetsOnce(): string
+    {
+        $factory = view();
+
+        if ($factory->hasRenderedOnce(self::FLOATING_ASSETS_ONCE)) {
+            return '';
+        }
+
+        $factory->markAsRenderedOnce(self::FLOATING_ASSETS_ONCE);
+
+        return view('wire-core::partials.floating-assets')->render();
+    }
+
+    /**
+     * Everything the group shell reads from the group and the record — every
+     * call `group.blade.php` makes outside the menu items. Keep it in step with
+     * the view: a value missing here would let two rows share a trigger they
+     * should not.
+     */
+    private function shellShapeKey(?Model $record): string
+    {
+        return md5(serialize([
+            $this->getTriggerClasses($record),
+            $this->getTooltip($record),
+            $this->getLabel($record),
+            $this->getTriggerIconHtml($record)->toHtml(),
+            $this->getChevronSvg()->toHtml(),
+            $this->getBadgeHtml()->toHtml(),
+            $this->getDropdownConfig(),
+            $this->usesSheetOnMobile(),
+            $this->getMobileBreakpoint(),
+            $this->getDropdownOriginClass(),
+            $this->getDropdownWidth(),
+        ]));
     }
 
     /**

@@ -4,10 +4,20 @@ declare(strict_types=1);
 
 namespace NyonCode\WireForms\Components;
 
+use Closure;
+use Illuminate\Database\Eloquent\Model;
 use NyonCode\WireCore\Foundation\Concerns\HasDefault;
+use NyonCode\WireCore\Foundation\Concerns\InteractsWithHtmlSanitization;
+use NyonCode\WireCore\Foundation\Contracts\DehydratesState;
+use NyonCode\WireCore\Foundation\Contracts\HydratesState;
+use NyonCode\WireCore\Foundation\Html\HtmlPolicy;
+use NyonCode\WireCore\Foundation\Html\RichContentExtensions;
 use NyonCode\WireCore\Foundation\Mentions\MentionRenderer;
+use NyonCode\WireForms\Concerns\HasCharacterLimits;
+use NyonCode\WireForms\Contracts\ProvidesConstraintValidationRules;
 use NyonCode\WireForms\Exceptions\FormConfigurationException;
-use NyonCode\WireForms\Support\FieldBounds;
+use NyonCode\WireForms\Services\TiptapContentSanitizer;
+use NyonCode\WireForms\Support\TiptapSchema;
 
 /**
  * TipTap rich text editor with a fully configurable toolbar and extension system.
@@ -15,9 +25,18 @@ use NyonCode\WireForms\Support\FieldBounds;
  * The editor JS ships pre-bundled inside this package and is injected
  * automatically by the field's Blade view, so no npm install, build step, or
  * manual import is required. See docs/forms/fields/tiptap-editor.md.
+ *
+ * The value is sanitised on the server in both directions — when a record is
+ * loaded into the field and when the field is saved — against what this
+ * editor's extensions can produce ({@see TiptapSchema}). The browser's editor
+ * is not a security boundary: anybody can post any value to a Livewire
+ * property.
  */
-class TiptapEditor extends Field
+class TiptapEditor extends Field implements DehydratesState, HydratesState, ProvidesConstraintValidationRules
 {
+    use HasCharacterLimits;
+    use InteractsWithHtmlSanitization;
+
     /** @var array<int, string> */
     protected array $toolbarButtons = self::DEFAULT_TOOLBAR;
 
@@ -27,8 +46,6 @@ class TiptapEditor extends Field
     protected string $outputFormat = 'html';
 
     protected int $minHeight = 240;
-
-    protected ?int $maxLength = null;
 
     protected bool $withImages = false;
 
@@ -40,6 +57,8 @@ class TiptapEditor extends Field
 
     /** @var array<int, Mention> */
     protected array $mentions = [];
+
+    protected ?Closure $schemaCallback = null;
 
     /** Default toolbar shown when no override is given. */
     public const DEFAULT_TOOLBAR = [
@@ -199,21 +218,6 @@ class TiptapEditor extends Field
         return $this;
     }
 
-    /** Allow at most this many characters. */
-    /**
-     * Cap the character count (adds the `max` validation rule).
-     *
-     * @throws FormConfigurationException When negative.
-     */
-    public function maxLength(?int $length): static
-    {
-        FieldBounds::assertNotNegative(static::class, 'maxLength', $length);
-
-        $this->maxLength = $length;
-
-        return $this;
-    }
-
     // ─── Getters ───────────────────────────────────────────────────
 
     /**
@@ -237,11 +241,6 @@ class TiptapEditor extends Field
     public function getMinHeight(): int
     {
         return $this->minHeight;
-    }
-
-    public function getMaxLength(): ?int
-    {
-        return $this->maxLength;
     }
 
     public function isWithImages(): bool
@@ -359,7 +358,7 @@ class TiptapEditor extends Field
             'placeholder' => $this->getPlaceholder(),
             'default' => $this->getDefaultContent(),
             'prompts' => $this->getPromptLabels(),
-            'maxLength' => $this->maxLength,
+            'maxLength' => $this->getMaxLength(),
             'withImages' => $this->withImages,
             'withTables' => $this->withTables,
             'withTextAlign' => $this->withTextAlign,
@@ -369,6 +368,82 @@ class TiptapEditor extends Field
                 $this->mentions,
             ),
         ];
+    }
+
+    /** The limit counts the text a reader sees, as the editor's counter does, not the stored markup. */
+    protected function countsRichText(): bool
+    {
+        return true;
+    }
+
+    // ─── Sanitisation ──────────────────────────────────────────────
+
+    /**
+     * Adjust this field's document schema: the callback receives the schema
+     * derived from the editor's extensions and the application's
+     * {@see RichContentExtensions}, and returns the one to use —
+     * `fn (TiptapSchema $schema) => $schema->allowNode('nexusLink', ['documentId' => '/^[0-9a-hjkmnp-tv-z]{26}$/i'])`.
+     */
+    public function schemaUsing(?Closure $callback): static
+    {
+        $this->schemaCallback = $callback;
+
+        return $this;
+    }
+
+    /**
+     * The node, mark and attribute allow-list of this editor's document: its
+     * extensions, then the application's registered nodes and marks, then this
+     * field's {@see schemaUsing()} callback.
+     */
+    public function getDocumentSchema(): TiptapSchema
+    {
+        $schema = TiptapSchema::for($this)->extendedBy(app(RichContentExtensions::class));
+
+        if ($this->schemaCallback === null) {
+            return $schema;
+        }
+
+        $schema = ($this->schemaCallback)($schema);
+
+        if (! $schema instanceof TiptapSchema) {
+            throw FormConfigurationException::schemaCallbackReturnedNothing($this->getName(), $schema);
+        }
+
+        return $schema;
+    }
+
+    /** A stored value, sanitised before the editor (or the browser) sees it. */
+    public function hydrateState(mixed $value, ?Model $record = null): mixed
+    {
+        return $this->sanitizeState($value);
+    }
+
+    /** The submitted value, sanitised before it is written. */
+    public function dehydrateState(mixed $state, ?Model $record = null): mixed
+    {
+        return $this->sanitizeState($state);
+    }
+
+    /** The value reduced to this editor's schema, in the shape it came in. */
+    public function sanitizeState(mixed $state): mixed
+    {
+        if (! $this->isHtmlSanitized()) {
+            return $state;
+        }
+
+        return app(TiptapContentSanitizer::class)->sanitize(
+            $state,
+            $this->outputFormat,
+            $this->getDocumentSchema(),
+            $this->getHtmlPolicy(),
+        );
+    }
+
+    /** What this editor's extensions can write — see {@see TiptapSchema::htmlPolicy()}. */
+    protected function defaultHtmlPolicy(): HtmlPolicy
+    {
+        return $this->getDocumentSchema()->htmlPolicy();
     }
 
     protected function viewName(): string

@@ -87,12 +87,12 @@ class UserTable extends Component
                     ->icon('pencil')
                     ->color('primary')
                     ->url(fn (User $record) => route('users.edit', $record)),
-                DeleteAction::make(),
+                DeleteAction::make()->action(fn ($record) => $record->delete()),
             ])
             ->bulkActions([
                 BulkAction::make('activate')->label('Activate')->icon('check')->color('success'),
                 BulkAction::make('export')->label('Export selected')->icon('outline:arrow-down-tray')->color('gray'),
-                DeleteBulkAction::make(),
+                DeleteBulkAction::make()->action(fn ($records) => $records->each->delete()),
             ])
             ->headerActions([
                 HeaderAction::make('invite')
@@ -295,7 +295,7 @@ selection visible inside the pinned column while everything else disappears
 behind it — the pane is part of the row, not a panel stuck beside it.
 
 ```php
-->actions([Action::make('edit'), DeleteAction::make()])
+->actions([Action::make('edit'), DeleteAction::make()->action(fn ($record) => $record->delete())])
 ->stickyActions()                            // pinned right, following actionsPosition()
 
 ->actionsPosition('start')
@@ -470,6 +470,13 @@ else — a column they may not see, one with no sort control, a name that is no 
 table's `defaultSort()`. The direction is normalised before the planner or a
 `sortUsing()` callback sees it: anything but `desc` is `asc`.
 
+`defaultSort()` itself is the developer's order and is held to none of that. It
+may name a column the table declares without `sortable()`, or an attribute it
+shows no column for — `defaultSort('created_at', 'desc')` on a list with no
+date column, a `position`, a dotted relation path — and the rows are ordered by
+it. A name that is no attribute at all fails in SQL, where a typo shows, rather
+than leaving the rows in whatever order the database chose.
+
 ### Pagination
 
 ```php
@@ -546,7 +553,7 @@ The [Quick Start](#quick-start) table with three records ticked — the bulk act
 ->bulkActions([
     BulkAction::make('activate')->label('Activate')->icon('check')->color('success'),
     BulkAction::make('export')->label('Export selected')->icon('outline:arrow-down-tray')->color('gray'),
-    DeleteBulkAction::make(),
+    DeleteBulkAction::make()->action(fn ($records) => $records->each->delete()),
 ])
 ```
 
@@ -885,6 +892,16 @@ $table->lazy()
 // its group's subtotal — instead of re-rendering the table
 ->rowPartials(bool $condition = true)
 ->usesRowPartials(): bool
+
+// No transitions inside the table, and each body row painted on its own layer,
+// so moving the focus on a wide editable grid repaints a row, not the table
+->performanceMode(bool $condition = true)   // [tl! focus]
+->usesPerformanceMode(): bool
+
+// Rows that carry their calls as data, so Livewire's start-up stops
+// growing with the square of the rows — see Advanced → Lean Rows
+->leanRows(bool $condition = true)                     // [tl! focus]
+->usesLeanRows(): bool
 ```
 
 ```php
@@ -897,6 +914,10 @@ $table->cacheQuery(300, 'users-table');
 // A cell save answers with that row (49.3 ms → 3.2 ms on a 25×20 page). The row
 // keeps its position until the next full render — see Advanced → Row Partials.
 $table->rowPartials();
+
+// Tab to the next cell on a 500-row grid of inputs: about 1.2 s → under 0.1 s.
+// Nothing inside the table animates — see Advanced → Performance Mode.
+$table->performanceMode();   // [tl! focus]
 ```
 
 #### Short classes (stylesheet)
