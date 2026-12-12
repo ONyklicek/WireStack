@@ -295,6 +295,26 @@ lets a step be tested without a terminal. The console has `confirm()`, `ask()`,
 returns its default when nobody is there to answer, so the default is whatever
 the step decided was safe to leave as it is.
 
+A command of your own that runs steps — a package's installer, an application's
+`app:install` — hands them `CommandSetupConsole`, the console `wire:install`
+uses, over the command that is running. It ships with `wire-core`, so nothing
+else needs to be installed for it:
+
+```php
+use NyonCode\WireCore\Foundation\Setup\CommandSetupConsole;
+
+// inside your command's handle()
+$console = new CommandSetupConsole($this, $this->input->isInteractive());
+
+$outcome = app(WarmTheIndex::class)->apply($console);
+```
+
+Its second argument says whether anybody is at the terminal. With `false`, every
+question returns its default and nothing is drawn. With `true`, every question
+goes through Laravel Prompts, and before each one the console points Prompts
+back at this command's output and at a person — an `Artisan::call()` in an
+earlier step leaves both where that call put them.
+
 `package()` is the composer name the step belongs to, and it is what ties the
 step to the tick box above: return your own package's name. `sort()` places it —
 lower runs first, and the migrations run at `100`, so a step that publishes a

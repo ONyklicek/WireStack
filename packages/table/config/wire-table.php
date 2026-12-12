@@ -47,6 +47,16 @@ return [
         'visible_layout_only' => true,
 
         /*
+        | Rows that carry no Livewire attribute but their own keys: a row's
+        | action buttons, menu items and record link carry what their call is
+        | about as data, sealed for the table, and the table's listener makes it. Livewire's start-up no longer
+        | grows with the square of the rows. The requests are the same; the
+        | markup is not, so it is off unless asked for. Per table:
+        | Table::leanRows().
+        */
+        'lean_rows' => env('WIRE_TABLE_LEAN_ROWS', false),
+
+        /*
         | What a record marked inactive with Table::rowInactive() looks like and
         | what it still permits, project-wide. null keeps the shipped defaults:
         | the row is dimmed and tinted gray but not struck through, and inline

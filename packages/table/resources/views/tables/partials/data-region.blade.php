@@ -192,6 +192,15 @@
                              wrapper as it was, so the controller reads this copy. --}}
                         <span hidden data-selection-sync data-page-keys="{{ json_encode($pageRecordKeys) }}" data-matching="{{ $recordCount }}"></span>
                     @endif
+                    @if($table->usesLeanRows())
+                        {{-- Lean rows: the seal their elements must carry, registered by
+                             an x-init no sanitized HTML can carry (lean/row-calls.js).
+                             The bundle with the listener comes with it. --}}
+                        <span hidden x-init="(window.__wireLeanRowSeals ??= {})[$wire.$id] = @js($table->getLeanRowSeal())"></span>
+                        @once
+                            @include('wire-table::tables.partials.record-actions-assets')
+                        @endonce
+                    @endif
                     @if($tracksClientLayout)
                         <span hidden data-wire-layout="{{ $plan->layout()->clientLayout ?? 'both' }}" data-wire-layout-query="{{ $plan->layout()->stackedMediaQuery }}"></span>
                     @endif

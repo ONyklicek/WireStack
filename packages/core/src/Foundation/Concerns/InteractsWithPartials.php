@@ -74,9 +74,24 @@ trait InteractsWithPartials
      *
      * Calling this without having done that comparison is how a stale value ends
      * up in front of somebody. It is not a performance switch.
+     *
+     * Name the property paths when the regions cover only some of what can be
+     * written: `coverUpdatesWithPartials('tableState.selection')` covers a write
+     * to the selection and to nothing else, so the same request with a search
+     * typed into it renders in full. A path covers itself and everything below
+     * it. Without paths every update is covered, as before.
      */
-    public function coverUpdatesWithPartials(): void
+    public function coverUpdatesWithPartials(string ...$paths): void
     {
-        store($this)->set(PartialRenderHook::UPDATES_COVERED_KEY, true);
+        if ($paths === []) {
+            store($this)->set(PartialRenderHook::UPDATES_COVERED_KEY, true);
+
+            return;
+        }
+
+        store($this)->set(PartialRenderHook::COVERED_PATHS_KEY, [
+            ...store($this)->get(PartialRenderHook::COVERED_PATHS_KEY, []),
+            ...$paths,
+        ]);
     }
 }
