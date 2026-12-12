@@ -11,7 +11,7 @@ Tento průvodce popisuje produkční nastavení Wire v Laravel aplikaci.
 
 | Závislost | Verze |
 |------------|---------|
-| PHP | ^8.2 |
+| PHP | ^8.3 |
 | Laravel | 12.61+ nebo 13.12+ |
 | Livewire | 4.x |
 | Tailwind CSS | 3.x+ |

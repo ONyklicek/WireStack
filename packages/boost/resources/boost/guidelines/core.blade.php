@@ -46,7 +46,7 @@ Dependency graph (each depends only on those to its right):
 
 ### Versions and the 1.x → 2.0 upgrade
 
-The current line is **2.0**: it needs **Livewire 4**, PHP 8.2+, Laravel 12.61+ / 13.12+. The 1.x line stays
+The current line is **2.0**: it needs **Livewire 4**, PHP 8.3+, Laravel 12.61+ / 13.12+. The 1.x line stays
 on Livewire 3 and no release runs on both, so Livewire is upgraded first.
 
 When moving an application across, read the guide before changing any constraint — `fetch-wire-doc` with

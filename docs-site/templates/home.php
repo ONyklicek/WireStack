@@ -498,7 +498,7 @@ $layers = ['core', 'forms', 'table', 'sortable', 'panels', 'admin'];
 
 $gates = [
     'Pest suites for every package, with PHPStan and Pint on every pull request.',
-    'Tested against PHP 8.2 to 8.5 on Laravel 12 and 13.',
+    'Tested against PHP 8.3 to 8.5 on Laravel 12 and 13.',
     'A clean-install gate: a fresh Laravel app, wire:install, sign in, open every page.',
     'Browser drivers that exercise the Alpine and Livewire behaviour in real Chrome.',
     'A coverage gate: every changed line has to be covered by a test.',
@@ -520,7 +520,7 @@ $gates = [
                         <a class="btn btn-ghost btn-icon" href="<?= $e($repoUrl) ?>" rel="noopener"><?= $githubIcon ?> GitHub</a>
                     </div>
                     <ul class="hero-meta">
-                        <li>PHP 8.2 – 8.5</li>
+                        <li>PHP 8.3 – 8.5</li>
                         <li>Laravel 12 &amp; 13</li>
                         <li>Livewire 4</li>
                         <li>Tailwind CSS</li>

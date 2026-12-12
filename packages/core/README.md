@@ -9,7 +9,7 @@ Shared foundation for the [Wire ecosystem](https://github.com/NyonCode/wire) - t
 
 ## Requirements
 
-- PHP 8.2+
+- PHP 8.3+
 - Laravel 12.61+ or 13.12+
 - Livewire 4.x
 

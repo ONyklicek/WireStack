@@ -17,7 +17,7 @@
         "docs": "https://wirestack.nyoncode.cz"
     },
     "require": {
-        "php": "^8.2",
+        "php": "^8.3",
         "nyoncode/wire-core": "self.version",
         "nyoncode/wire-forms": "self.version",
         "nyoncode/wire-table": "self.version",

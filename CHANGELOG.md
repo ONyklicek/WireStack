@@ -6,6 +6,10 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ### Changed
 
+- **PHP 8.3 is the minimum.** Every package now requires `php ^8.3`; PHP 8.2 leaves security support on
+  31 December 2026, and Laravel 13 and Pint already require 8.3. An application on 8.2 stays on the last 2.11
+  release until it moves to 8.3. CI tests PHP 8.3 to 8.5. See the upgrade guide, "PHP 8.3 is the floor".
+
 - **With `rowPartials()` on, the server answers a cell save with the row, whatever the cell aimed at.** An
   editable cell sits inside the table's data region and aims its writes there, and Livewire renders the
   region a call is aimed at whatever the call decided — so the row-only answer depended on the cell's own

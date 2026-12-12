@@ -52,13 +52,33 @@ co drží sadu v zámku bez čtyř řádků, na které je potřeba myslet:
 
 | Závislost | Podporováno |
 |------------|-----------|
-| PHP | 8.2, 8.3, 8.4 |
+| PHP | 8.3, 8.4, 8.5 |
 | Laravel | 12.61+, 13.12+ |
 | Livewire | 4.x |
 | Tailwind CSS | 3.x nebo 4.x (témování poloměru a odsazení vyžaduje 4.x — viz [Vzhled → Rozsah](theming.md#rozsah)) |
 | `nyoncode/laravel-package-toolkit` | ^2.5.2 |
 
 Před upgradem ověřte, že je vaše aplikace splňuje.
+
+---
+
+## PHP 8.3 je minimum (2.12)
+
+Každý balíček teď vyžaduje PHP 8.3 nebo novější. PHP 8.2 končí bezpečnostní
+podpora 31. prosince 2026 a Laravel 13 i Pint už 8.3 vyžadují.
+
+Aplikaci na PHP 8.2 to nerozbije: Composer ji nechá na posledním vydání 2.11,
+které 8.2 ještě deklaruje. Pro 2.12 nejdřív převeďte aplikaci na PHP 8.3 a pak
+aktualizujte:
+
+```jsonc
+// composer.json
+"require": {
+    "php": "^8.2",   // [tl! --]
+    "php": "^8.3",   // [tl! ++]
+    "nyoncode/wire-suite": "^2.12"
+}
+```
 
 ---
 

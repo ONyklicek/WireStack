@@ -52,13 +52,33 @@ for and what keeps the set in step without four lines to remember:
 
 | Dependency | Supported |
 |------------|-----------|
-| PHP | 8.2, 8.3, 8.4 |
+| PHP | 8.3, 8.4, 8.5 |
 | Laravel | 12.61+, 13.12+ |
 | Livewire | 4.x |
 | Tailwind CSS | 3.x or 4.x (radius and spacing theming needs 4.x — see [Theming → Scope](theming.md#scope)) |
 | `nyoncode/laravel-package-toolkit` | ^2.5.2 |
 
 Confirm your app meets these before upgrading.
+
+---
+
+## PHP 8.3 is the floor (2.12)
+
+Every package now requires PHP 8.3 or later. PHP 8.2 leaves security support on
+31 December 2026, and Laravel 13 and Pint already ask for 8.3.
+
+An application on PHP 8.2 is not broken by this: Composer keeps it on the last
+2.11 release, which still declares 8.2. To take 2.12, move the application to
+PHP 8.3 first, then update:
+
+```jsonc
+// composer.json
+"require": {
+    "php": "^8.2",   // [tl! --]
+    "php": "^8.3",   // [tl! ++]
+    "nyoncode/wire-suite": "^2.12"
+}
+```
 
 ---
 
