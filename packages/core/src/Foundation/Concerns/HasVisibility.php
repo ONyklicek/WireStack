@@ -35,6 +35,21 @@ trait HasVisibility
         return $this;
     }
 
+    /**
+     * Show the component only when `$condition` holds **as well as** whatever
+     * `visible()` already says — for an owner adding a condition of its own to
+     * a component it was handed, without replacing the author's. `visible()`
+     * would overwrite it: a field its author hid would reappear.
+     */
+    public function andVisible(bool|Closure $condition): static
+    {
+        $own = $this->isVisible;
+
+        $this->isVisible = fn (): bool => (bool) $this->evaluate($own) && (bool) $this->evaluate($condition);
+
+        return $this;
+    }
+
     /** Hide the component when the condition is true — the inverse of `visible()`. */
     public function hidden(bool|Closure $condition = true): static
     {

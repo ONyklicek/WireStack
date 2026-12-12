@@ -191,11 +191,15 @@ tabulátoru), „vybrat stránku“ i zaškrtávátko v hlavičce řádek přesk
 podvržené přepnutí je odmítnuto. Odškrtnout jde vždycky, takže řádek zamčený *až
 poté*, co byl vybrán, lze z výběru pořád odebrat.
 
-Jedno omezení, a to upřímné: výběr **„vybrat vše odpovídající“** je dotaz, ne
-seznam — teprve to umožňuje vybrat 128 000 řádků — a predikát napsaný v PHP do
-toho dotazu vložit nejde. Hromadná akce, která se neaktivních záznamů nesmí
-dotknout, si záznam ověří sama, přesně jako u jakéhokoli jiného pravidla, které
-databáze neumí vyjádřit.
+Výběr **„vybrat vše odpovídající“** je dotaz, ne seznam — teprve to umožňuje
+vybrat 128 000 řádků — a predikát napsaný v PHP do něj vložit nejde. Zámek se
+proto uplatní znovu, když hromadná akce běží: výběr se načte, každý záznam, na
+který zámek dopadá, se z běhu vynechá a uživatel se dozví kolik. Běh, ve kterém
+nic nezbude, je odmítnut.
+
+Zámek editace dosáhne i na hromadnou stranu. `BulkEditAction` — a každá hromadná
+akce, jejíž record ability je `update` — nechá neaktivní záznam být, dokud platí
+`editing(false)`, tedy tentýž záznam, který odmítne inline editace.
 
 ### `actions(false)` — udělat z řádku netečný
 
