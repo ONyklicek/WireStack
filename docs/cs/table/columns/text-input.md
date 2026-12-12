@@ -42,6 +42,12 @@ TextInputColumn::make('secret')->password()       // type="password"
 TextInputColumn::make('code')->type('search')     // jakýkoli typ, který potřebuješ
 ```
 
+Číselná buňka se kreslí bez šipek prohlížeče (`wt-input-number`). V mřížce je
+input úzký a šipky zabíraly většinu z něj, takže kliknutí, které mělo buňku jen
+zaměřit, hodnotu posunulo a blur ji uložil. Ze stejného důvodu zaměřená číselná
+buňka při otočení kolečkem myši nad ní fokus pustí: stránka se posune, hodnota
+zůstane. Šipky na klávesnici ji posouvají dál.
+
 ## Formátovaná čísla
 
 `money()` zobrazí hodnotu se separátory a při uložení ji parsuje zpět na číslo.

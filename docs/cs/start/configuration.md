@@ -40,6 +40,9 @@ si konfiguraci nastavují ručně.
 |----------|---------|---------|
 | `WIRE_NAVIGATE` | `true` | Odkazy mezi stránkami aplikace jdou přes `wire:navigate` |
 | `WIRE_NOTIFICATIONS_DRIVER` | `session` | Core notifikace |
+| `WIRE_ACTIONS_QUEUE_TIMEOUT` | `900` | Kolik sekund smí akce ve frontě běžet na workeru |
+| `WIRE_ACTIONS_QUEUE_CHUNK` | `500` | Kolik klíčů čte hromadná akce ve frontě jedním dotazem |
+| `WIRE_ACTIONS_QUEUE_MAX_KEYS` | `10000` | Nejvíc klíčů, které hromadná akce ve frontě unese |
 | `WIRE_AUDIT_ENABLED` | `true` | Core audit log |
 | `WIRE_AUDIT_USER_MODEL` | `App\Models\User` | Core audit log |
 | `WIRE_FORMS_UPLOAD_DISK` | `public` | Forms upload souborů |
@@ -247,6 +250,25 @@ vlastní hodnotu přes `SearchConfig::maxTerms()`; žádná neklesne pod jedna.
 Sady se používají společně s deterministickým, kolizím-odolným vyhodnocením.
 Kompletní API, model `prefix:name`, vlastní sady a přístupnost viz
 [Core → Foundation → Ikony](../core/foundation/icons.md#ikony).
+
+### Akce ve frontě
+
+`actions.queue` určuje, jak běží akce poslaná na worker přes `->queue()`.
+Zkouší se jednou — hromadnou akci, která umřela v půlce, není bezpečné spustit
+znovu — a zastaví se po `timeout` sekundách, které musí zůstat pod
+`retry_after` spojení fronty. Hromadná akce čte své záznamy po `chunk` klíčích a unese nejvýš `max_keys`
+klíčů — větší výběr se odmítne s počtem a limitem.
+Viz [Běh na frontě](../core/actions/lifecycle.md#beh-na-fronte).
+
+```php
+'actions' => [
+    'queue' => [
+        'timeout' => (int) env('WIRE_ACTIONS_QUEUE_TIMEOUT', 900),
+        'chunk' => (int) env('WIRE_ACTIONS_QUEUE_CHUNK', 500),
+        'max_keys' => (int) env('WIRE_ACTIONS_QUEUE_MAX_KEYS', 10000),
+    ],
+],
+```
 
 ### Pluginy
 
@@ -556,7 +578,8 @@ Viz [Instalace Sortable](../sortable/installation.md).
 ## Routy a panely
 
 Routy každého balíčku jsou skupina — `panel` (stránky resource), `zones`,
-`tenant-entry` a to, co přinesou nainstalované moduly (`tenants`, `auth-codes`) —
+`tenant-entry`, `exports` (streamované stažení exportu tabulky) a to, co
+přinesou nainstalované moduly (`tenants`, `auth-codes`, `media`) —
 a žádný provider žádnou neregistruje. Každou umisťuje aplikace:
 voláním `Route::wire('panel')` v `routes/web.php` uvnitř vlastní skupiny, nebo
 záznamem ve `wire-core.routes`, který zaregistruje jediný route soubor frameworku.

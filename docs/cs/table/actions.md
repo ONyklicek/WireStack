@@ -146,6 +146,15 @@ BulkAction::make('archive')
 `selectedRecordsQuery()` vrátí tentýž výběr jako query builder — pro hromadný
 update nebo export, který streamuje.
 
+**Bez limitu se pro callback, který o záznamy nežádá, nic nenačítá.** Hromadná
+akce pod `bulkMaxRecords(null)`, jejíž callback ani hooky nejmenují `$records` —
+tvar s `eachSelectedRecord()` výše — dostane výběr jako `LazyCollection` nad
+jeho klíči, vypsanými jednou při spuštění, místo aby se předem načetl každý
+model pro nikoho. Callback, který `$records` jmenuje, dostane kolekci jako dřív.
+Hromadná akce **ve frontě** tento limit nemá: veze klíče — nejvýš
+`wire-core.actions.queue.max_keys`, výchozí 10 000 — a její worker je čte po
+dávkách — viz [Běh na frontě](../core/actions/lifecycle.md#beh-na-fronte).
+
 ### Vrácení smazání — `undoable()`
 
 `->undoable(int $seconds = 10)` na řádkové nebo hromadné akci změní oznámení

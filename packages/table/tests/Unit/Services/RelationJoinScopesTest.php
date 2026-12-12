@@ -200,7 +200,7 @@ afterEach(function () {
 
 // ─── Custom global scope + SoftDeletes on a belongsTo ─────────
 
-it('joins a scoped model as a subquery carrying all its global scopes', function () {
+it('sorts by a scoped model through a subquery carrying all its global scopes', function () {
     $table = Table::make()->model(ScUser::class)->columns([
         Column::make('name'),
         Column::make('company.name')->sortable(),
@@ -212,11 +212,12 @@ it('joins a scoped model as a subquery carrying all its global scopes', function
         sortColumn: 'company.name',
     )->toSql();
 
-    // A derived-table join whose subquery applies BOTH the soft-delete and the
-    // custom "active" scope.
-    expect($sql)->toContain('left join (select * from "sc_companies"')
+    // A correlated subquery that applies BOTH the soft-delete and the custom
+    // "active" scope.
+    expect($sql)->toContain('order by (select "sc_companies"."name" from "sc_companies"')
         ->toContain('"deleted_at" is null')
-        ->toContain('"active" = ');
+        ->toContain('"active" = ')
+        ->not->toContain('join');
 });
 
 it('filters a relation only among rows that survive the global scopes', function () {
@@ -266,7 +267,7 @@ it('keeps every parent row when sorting by a scoped relation (LEFT JOIN preserve
     expect($rows->pluck('name')->sort()->values()->all())->toBe(['Alice', 'Bob', 'Cara']);
 });
 
-it('keeps a plain direct join for a relation whose model has no global scopes', function () {
+it('reads a relation whose model has no global scopes by a plain subquery', function () {
     $table = Table::make()->model(ScUser::class)->columns([
         Column::make('name'),
         Column::make('plainCompany.name')->sortable(),
@@ -278,9 +279,9 @@ it('keeps a plain direct join for a relation whose model has no global scopes', 
         sortColumn: 'plainCompany.name',
     )->toSql();
 
-    // Direct table join, no derived subquery.
-    expect($sql)->toContain('left join "sc_plain_companies" as')
-        ->and($sql)->not->toContain('left join (select');
+    // Keyed on the foreign key alone — nothing to scope.
+    expect($sql)->toContain('(select "sc_plain_companies"."name" from "sc_plain_companies" where "sc_users"."plain_company_id" = "sc_plain_companies"."id" limit 1)')
+        ->and($sql)->not->toContain('join');
 });
 
 // ─── Global scopes on both hops of a hasOneThrough ───────────
@@ -332,7 +333,7 @@ it('applies a constraint declared on the relation method (no global scopes neede
         table: $table,
         sortColumn: 'activePlainCompany.name',
     )->toSql();
-    expect($sql)->toContain('left join (select * from "sc_plain_companies" where')
+    expect($sql)->toContain('(select "sc_plain_companies"."name" from "sc_plain_companies" where')
         ->toContain('"active" = ');
 
     // Dormant is inactive → the constraint hides it → no user matches it.
@@ -388,8 +389,8 @@ it('applies scope, filter and sort on one relation together (binding order holds
 });
 
 it('sorts through a nested chain whose first hop is a scoped subquery', function () {
-    // company (scoped subquery) -> region (plain). The second join must resolve
-    // its key against the subquery's exposed columns, not the raw table.
+    // company (scoped) -> region (plain): the region's subquery nests inside the
+    // company's and is keyed on it.
     $table = Table::make()->model(ScUser::class)->columns([
         Column::make('name'),
         Column::make('company.region.name')->sortable(),
@@ -402,12 +403,29 @@ it('sorts through a nested chain whose first hop is a scoped subquery', function
         sortDirection: 'asc',
     );
 
-    // First hop is a derived table, second hop is a direct join.
     expect($query->toSql())
-        ->toContain('left join (select * from "sc_companies"')
-        ->toContain('left join "sc_regions"');
+        ->toContain('from "sc_companies"')
+        ->toContain('(select "sc_regions"."name" from "sc_regions" where "sc_companies"."region_id" = "sc_regions"."id"')
+        ->not->toContain('join');
 
     // Alice's company (Acme) survives the scope → region North resolves; Bob and
-    // Cara keep their rows with a NULL region (companies scoped away). All present.
-    expect($query->get()->pluck('name')->sort()->values()->all())->toBe(['Alice', 'Bob', 'Cara']);
+    // Cara keep their rows with a NULL region (companies scoped away), which
+    // sorts first. All present.
+    expect($query->get()->pluck('name')->all())->toBe(['Bob', 'Cara', 'Alice']);
+});
+
+it('searches a scoped relation only among the rows its scopes and constraints keep', function () {
+    $search = function (string $column, string $term): array {
+        $table = Table::make()->model(ScUser::class)->columns([Column::make('name'), Column::make($column)->searchable()]);
+
+        return (new TableQueryService)->buildQuery(baseQuery: ScUser::query(), table: $table, search: $term)
+            ->get()->pluck('name')->sort()->values()->all();
+    };
+
+    // Ghost is trashed and Sleepy inactive: global scopes hide them from the join.
+    expect($search('company.name', 'Ghost'))->toBe([])
+        ->and($search('company.name', 'Acme'))->toBe(['Alice'])
+        // Dormant is hidden by the relation method's own ->where('active', true).
+        ->and($search('activePlainCompany.name', 'Dormant'))->toBe([])
+        ->and($search('activePlainCompany.name', 'Live'))->toBe(['Alice', 'Cara']);
 });

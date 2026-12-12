@@ -149,7 +149,7 @@ trait HasAuthorization
      */
     public function isAuthorized(mixed $context = null): bool
     {
-        if (! $this->permission && ! $this->gateAbility && ! $this->authorizeCallback) {
+        if (! $this->declaresAuthorization()) {
             return true;
         }
 
@@ -198,6 +198,16 @@ trait HasAuthorization
         }
 
         return true;
+    }
+
+    /**
+     * Whether any rule is declared — a permission, a Gate ability or a
+     * callback. False means {@see isAuthorized()} allows everybody, so a host
+     * that would ask it once per record can skip reading the records.
+     */
+    public function declaresAuthorization(): bool
+    {
+        return $this->permission !== null || $this->gateAbility !== null || $this->authorizeCallback !== null;
     }
 
     /**
