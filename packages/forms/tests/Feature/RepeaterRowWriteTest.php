@@ -406,15 +406,19 @@ it('writes a Builder row only through the fields its own block declares', functi
 });
 
 it('keeps no data of a Builder row whose type names no block', function () {
+    $before = RrwPlan::query()->find(1)->content;
+
+    // The type itself is validated: a row naming no block is refused, and
+    // nothing of the submission is written.
     Livewire::test(RrwBuilderSaveHost::class)
         ->set('data.content', [
             ['type' => 'unknown', 'data' => ['style' => 'quote', 'credit' => 'forged', 'url' => 'https://forged.test']],
             ['data' => ['credit' => 'forged']],
         ])
         ->call('save')
-        ->assertHasNoErrors();
+        ->assertHasErrors(['data.content.0.type', 'data.content.1.type']);
 
-    expect(array_column(RrwPlan::query()->find(1)->content, 'data'))->toBe([[], []]);
+    expect(RrwPlan::query()->find(1)->content)->toBe($before);
 });
 
 it('keeps no data of a Builder row whose validated and raw types disagree', function () {
