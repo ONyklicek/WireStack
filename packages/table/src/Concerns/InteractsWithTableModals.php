@@ -91,10 +91,10 @@ trait InteractsWithTableModals
                 return null;
             }
 
-            return $this->executeActionPipeline($action, [
+            return $this->walkingSelectionAs($action, fn () => $this->executeActionPipeline($action, [
                 'recordKeys' => $keys,
                 'data' => $data,
-            ], '__bulk__', 'bulk', $confirmed);
+            ], '__bulk__', 'bulk', $confirmed));
         }
 
         if ($this->getTable()->getBulkMaxRecords() === null && ! $this->bulkActionAsksForRecords($action)) {
@@ -104,11 +104,11 @@ trait InteractsWithTableModals
                 return null;
             }
 
-            return $this->executeActionPipeline($action, [
+            return $this->walkingSelectionAs($action, fn () => $this->executeActionPipeline($action, [
                 'records' => $this->lazySelectedRecords($keys),
                 'recordKeys' => $keys,
                 'data' => $data,
-            ], '__bulk__', 'bulk', $confirmed);
+            ], '__bulk__', 'bulk', $confirmed));
         }
 
         // An "all matching" selection is a query: it may be far larger than one
@@ -124,10 +124,10 @@ trait InteractsWithTableModals
             return null;
         }
 
-        return $this->executeActionPipeline($action, [
+        return $this->walkingSelectionAs($action, fn () => $this->executeActionPipeline($action, [
             'records' => $records,
             'data' => $data,
-        ], '__bulk__', 'bulk', $confirmed);
+        ], '__bulk__', 'bulk', $confirmed));
     }
 
     /**

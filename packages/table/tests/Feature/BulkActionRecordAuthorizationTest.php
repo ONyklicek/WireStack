@@ -377,6 +377,57 @@ it('streams nothing when every selected record is refused', function () {
         ->and($sent->getArrayCopy())->toBe(['error:'.__('wire-table::messages.bulk_no_records_allowed')]);
 });
 
+it('walks only the allowed records when a streamed callback walks the selection itself', function () {
+    BraHost::$configure = fn (Table $table) => $table->bulkMaxRecords(null)->bulkActions([
+        BulkAction::make('walk')->authorize('delete')->action(function ($component): void {
+            $component->eachSelectedRecord(function (BraTicket $ticket): void {
+                BraHost::$ran['walk'][] = (int) $ticket->getKey();
+            });
+        }),
+    ]);
+
+    Livewire::test(BraHost::class)
+        ->call('toggleRecordSelection', '1')
+        ->call('toggleRecordSelection', '2')
+        ->call('toggleRecordSelection', '3')
+        ->call('executeBulkAction', 'walk');
+
+    // Only the draft is deletable: 2 and 3 are refused, and never walked.
+    expect(BraHost::$ran)->toBe(['walk' => [1]]);
+});
+
+it('hands the allowed records only to a callback that reads the selection itself', function () {
+    BraHost::$configure = fn (Table $table) => $table->bulkActions([
+        BulkAction::make('read')->authorize('delete')->action(function (Collection $records, $component): void {
+            BraHost::$ran['read'] = $component->getSelectedRecords()->map(fn (BraTicket $t) => (int) $t->getKey())->all();
+        }),
+    ]);
+
+    Livewire::test(BraHost::class)
+        ->call('toggleRecordSelection', '1')
+        ->call('toggleRecordSelection', '2')
+        ->call('executeBulkAction', 'read');
+
+    expect(BraHost::$ran)->toBe(['read' => [1]]);
+});
+
+it('walks the whole selection for an action that asks nothing of any record', function () {
+    BraHost::$configure = fn (Table $table) => $table->bulkMaxRecords(null)->bulkActions([
+        BulkAction::make('walk')->action(function ($component): void {
+            $component->eachSelectedRecord(function (BraTicket $ticket): void {
+                BraHost::$ran['walk'][] = (int) $ticket->getKey();
+            });
+        }),
+    ]);
+
+    Livewire::test(BraHost::class)
+        ->call('toggleRecordSelection', '1')
+        ->call('toggleRecordSelection', '2')
+        ->call('executeBulkAction', 'walk');
+
+    expect(BraHost::$ran)->toBe(['walk' => [1, 2]]);
+});
+
 // ─── Every path that hands a selection to a callback ─────────────
 
 it('seeds a bulk modal and runs its footer action with the allowed records only', function () {
