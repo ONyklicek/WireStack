@@ -32,7 +32,7 @@ use NyonCode\WireCore\Actions\ViewAction;
 $actions = [
     Action::make('create')->label('New action')->icon('plus')->color('primary'),
     ViewAction::make()->label('Inspect')->outlined(),
-    DeleteAction::make()->label('Archive')->color('danger'),
+    DeleteAction::make()->action(fn ($record) => $record->delete())->label('Archive')->color('danger'),
 ];
 ```
 
@@ -55,12 +55,14 @@ $actions = [
 use NyonCode\WireCore\Actions\DeleteAction;
 use NyonCode\WireCore\Actions\DeleteBulkAction;
 
-$table->actions([DeleteAction::make()])
-      ->bulkActions([DeleteBulkAction::make()]);
+$table->actions([DeleteAction::make()->action(fn ($record) => $record->delete())])
+      ->bulkActions([DeleteBulkAction::make()->action(fn ($records) => $records->each->delete())]);
 ```
 
 Each preset ships the label, icon, color and confirmation modal; you supply the
-behavior with `->action()`. The soft-delete presets pair with a table scoped to
+behavior with `->action()`. A delete, force-delete or restore preset given no
+callback refuses to run and says so in an error notification, rather than
+confirming a change it never made. The soft-delete presets pair with a table scoped to
 trashed records (e.g. `->query(User::onlyTrashed())`):
 
 ```php
@@ -173,7 +175,7 @@ $table->actions([
         Action::make('view')->icon('outline:eye'),
         Action::make('edit')->icon('pencil')->color('primary'),
         Action::make('duplicate')->icon('outline:document-duplicate'),
-        DeleteAction::make(),
+        DeleteAction::make()->action(fn ($record) => $record->delete()),
     ]),
 ]);
 ```
@@ -246,6 +248,7 @@ Shared across Action, BulkAction, HeaderAction:
 ->action(Closure $callback)
 ->hidden(bool|Closure $hidden = true)
 ->visible(bool|Closure $visible = true)
+->recordAbility(?string $ability)   // 'create'|'update'|'delete'|'view'|… — asked of the table it sits on
 ->disabled(bool|Closure $disabled = true)
 ->requiresConfirmation()
 ->modalHeading(string $heading)

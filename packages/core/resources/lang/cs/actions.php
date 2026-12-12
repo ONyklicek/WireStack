@@ -39,6 +39,7 @@ return [
     'restore_bulk_label' => 'Obnovit vybrané',
     'restore_bulk_heading' => 'Obnovit vybrané záznamy',
     'restore_bulk_description' => 'Opravdu chcete obnovit vybrané záznamy?',
+    'preset_without_action' => 'Tato akce nemá co spustit: předejte jí callback přes ->action().',
     'restore_submit' => 'Obnovit',
 
     // Action labels

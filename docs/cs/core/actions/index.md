@@ -32,7 +32,7 @@ use NyonCode\WireCore\Actions\ViewAction;
 $actions = [
     Action::make('create')->label('New action')->icon('plus')->color('primary'),
     ViewAction::make()->label('Inspect')->outlined(),
-    DeleteAction::make()->label('Archive')->color('danger'),
+    DeleteAction::make()->action(fn ($record) => $record->delete())->label('Archive')->color('danger'),
 ];
 ```
 
@@ -55,12 +55,14 @@ $actions = [
 use NyonCode\WireCore\Actions\DeleteAction;
 use NyonCode\WireCore\Actions\DeleteBulkAction;
 
-$table->actions([DeleteAction::make()])
-      ->bulkActions([DeleteBulkAction::make()]);
+$table->actions([DeleteAction::make()->action(fn ($record) => $record->delete())])
+      ->bulkActions([DeleteBulkAction::make()->action(fn ($records) => $records->each->delete())]);
 ```
 
 Každý preset dodává popisek, ikonu, barvu a potvrzovací modal; chování
-dodáte pomocí `->action()`. Soft-delete presety se párují s tabulkou zúženou na
+dodáte pomocí `->action()`. Preset pro smazání, trvalé smazání nebo obnovení bez
+callbacku se odmítne spustit a řekne to chybovou notifikací, místo aby potvrdil
+změnu, kterou nikdy neudělal. Soft-delete presety se párují s tabulkou zúženou na
 trashed záznamy (např. `->query(User::onlyTrashed())`):
 
 ```php
@@ -173,7 +175,7 @@ $table->actions([
         Action::make('view')->icon('outline:eye'),
         Action::make('edit')->icon('pencil')->color('primary'),
         Action::make('duplicate')->icon('outline:document-duplicate'),
-        DeleteAction::make(),
+        DeleteAction::make()->action(fn ($record) => $record->delete()),
     ]),
 ]);
 ```
@@ -246,6 +248,7 @@ Sdílené napříč Action, BulkAction, HeaderAction:
 ->action(Closure $callback)
 ->hidden(bool|Closure $hidden = true)
 ->visible(bool|Closure $visible = true)
+->recordAbility(?string $ability)   // 'create'|'update'|'delete'|'view'|… — ptá se tabulky, na které akce je
 ->disabled(bool|Closure $disabled = true)
 ->requiresConfirmation()
 ->modalHeading(string $heading)
