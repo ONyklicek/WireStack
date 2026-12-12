@@ -69,7 +69,7 @@ final class EloquentDataSource implements DataSource
             // The cursor is handed in rather than read from the request:
             // Livewire's pagination is page-based and has no cursor of its own.
             PagingMode::Cursor => $this->query->cursorPaginate($perPage, ['*'], $paging->pageName, $paging->cursor),
-            PagingMode::LengthAware => $this->query->paginate($perPage, ['*'], $paging->pageName, $paging->page),
+            PagingMode::LengthAware => $this->query->paginate($perPage, ['*'], $paging->pageName, $paging->page, $paging->total),
         };
     }
 
@@ -142,7 +142,7 @@ final class EloquentDataSource implements DataSource
             $page = $keys->simplePaginate($paging->perPage, ['*'], $paging->pageName, $paging->page);
             $this->query->offset(($current - 1) * $paging->perPage)->limit($paging->perPage + 1);
         } else {
-            $page = $keys->paginate($paging->perPage, ['*'], $paging->pageName, $paging->page);
+            $page = $keys->paginate($paging->perPage, ['*'], $paging->pageName, $paging->page, $paging->total);
 
             if ($page->total() > 0) {
                 $this->query->forPage($current, $paging->perPage);

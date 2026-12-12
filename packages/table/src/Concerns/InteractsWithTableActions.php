@@ -390,6 +390,8 @@ trait InteractsWithTableActions
      */
     protected function afterActionExecuted(): void
     {
+        $this->markScopedActionSucceeded();
+
         $this->invalidateTable();
 
         // A delete may have emptied the current page; step back to the last
@@ -621,10 +623,14 @@ trait InteractsWithTableActions
     {
         // A row button sits in the data region and is answered with that island
         // alone; when the action moved the page, the markup around it has to move
-        // too. See answerMovedPageInFull().
+        // too. See answerMovedPageInFull(). With row partials, answered with this
+        // row when nothing else moved.
         $shape = $this->pageShapeBeforeIslandAnswer();
 
-        $result = $this->runTableAction($recordKey, $actionName);
+        $result = $this->runScopedAction(
+            fn () => $this->runTableAction($recordKey, $actionName),
+            fn (): array => [$recordKey],
+        );
 
         $this->answerMovedPageInFull($shape);
 
@@ -722,6 +728,7 @@ trait InteractsWithTableActions
 
         $this->tableInstance = null;
         $this->cachedRecords = null;
+        $this->forgetResultSetStats();
         $this->cachedQuery = null;
         $this->queryService = null;
         $this->cachedSelectedRecords = null;

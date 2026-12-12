@@ -111,3 +111,162 @@ it('renders the view when a property was updated', function () {
     expect($test->instance()->renders)->toBe(2)
         ->and($test->effects['wirePartials'] ?? null)->toBeNull();
 });
+
+/**
+ * A component whose regions cover some of its properties and not others.
+ */
+class PrtScopedHost extends Component
+{
+    use InteractsWithPartials;
+
+    public int $renders = 0;
+
+    /** @var array<int, string> */
+    public array $picked = [];
+
+    public string $search = '';
+
+    public string $pickedAt = '';
+
+    public function updatedPicked(): void
+    {
+        $this->renderPartial('total', fn (): string => '<span wire:partial="total">'.count($this->picked).'</span>');
+        $this->coverUpdatesWithPartials('picked');
+    }
+
+    public function writeOne(): void
+    {
+        $this->renderPartial('row-1', fn (): string => '<tr wire:partial="row-1"><td>1</td></tr>');
+    }
+
+    public function writeBlind(): void {}
+
+    public function writeAndCoverAll(): void
+    {
+        $this->renderPartial('row-1', fn (): string => '<tr wire:partial="row-1"><td>1</td></tr>');
+        $this->coverUpdatesWithPartials();
+    }
+
+    public function render(): string
+    {
+        $this->renders++;
+
+        return '<div>{{ $this->renders }}</div>';
+    }
+}
+
+/**
+ * One request, its updates and its calls together — the way the browser sends
+ * a commit, which Livewire::test() splits into separate requests.
+ *
+ * @param  class-string<Component>  $component
+ * @param  array<string, mixed>  $updates
+ * @param  list<string|array{0: string, 1: array<int, mixed>}>  $calls
+ * @return array<string, mixed>
+ */
+function prtRequest(string $component, array $updates, array $calls): array
+{
+    config()->set('app.key', 'base64:'.base64_encode(random_bytes(32)));
+
+    $snapshot = Livewire::test($component)->snapshot;
+
+    $response = test()->withHeader('X-Livewire', 'true')->postJson(app('livewire')->getUpdateUri(), [
+        'components' => [[
+            'snapshot' => json_encode($snapshot),
+            'updates' => $updates,
+            'calls' => array_map(fn (string|array $call): array => [
+                'method' => is_array($call) ? $call[0] : $call,
+                'params' => is_array($call) ? $call[1] : [],
+                'path' => '',
+                'id' => (string) random_int(1, 99999),
+                'metadata' => [],
+            ], $calls),
+        ]],
+    ]);
+
+    $response->assertOk();
+
+    return $response->json('components.0.effects') ?? [];
+}
+
+it('covers an update under the paths the component named', function () {
+    // `wire:model.live` and an entangle send the update with Livewire's own
+    // `$commit`, which queues nothing and asks for nothing.
+    $effects = prtRequest(PrtScopedHost::class, ['picked' => ['a', 'b']], ['$commit']);
+
+    expect($effects['wirePartials'] ?? null)->toBe(['total' => '<span wire:partial="total">2</span>'])
+        ->and($effects['html'] ?? null)->toBeNull();
+});
+
+it('covers a write below a named path', function () {
+    $effects = prtRequest(PrtScopedHost::class, ['picked.0' => 'a'], ['$commit']);
+
+    expect(array_keys($effects['wirePartials'] ?? []))->toBe(['total'])
+        ->and($effects['html'] ?? null)->toBeNull();
+});
+
+it('renders the view when an update falls outside the named paths', function () {
+    // The regions say what the pick moved; they say nothing about the search.
+    $effects = prtRequest(PrtScopedHost::class, ['picked' => ['a'], 'search' => 'x'], ['$commit']);
+
+    expect($effects['html'] ?? null)->toBeString()
+        ->and($effects['wirePartials'] ?? null)->toBeNull();
+});
+
+it('does not mistake a sibling property for one below a named path', function () {
+    $effects = prtRequest(PrtScopedHost::class, ['picked' => ['a'], 'pickedAt' => 'x'], ['$commit']);
+
+    expect($effects['html'] ?? null)->toBeString()
+        ->and($effects['wirePartials'] ?? null)->toBeNull();
+});
+
+it('renders the view when a covered call is followed by one that named nothing', function () {
+    // The first call earned a skip; the second needs the view. Left standing,
+    // the skip answered the request with neither.
+    $effects = prtRequest(PrtHost::class, [], [['writeOne', ['edited']], 'writeBlind']);
+
+    expect($effects['html'] ?? null)->toBeString()
+        ->and($effects['wirePartials'] ?? null)->toBeNull();
+});
+
+it('keeps a skip it did not ask for', function () {
+    // A component that skipped its own render for its own reasons keeps that
+    // skip, whatever this hook decides about partials.
+    $effects = prtRequest(PrtSelfSkippingHost::class, [], ['skipAndQueue', 'skipOnly']);
+
+    expect($effects['html'] ?? null)->toBeNull();
+});
+
+class PrtSelfSkippingHost extends Component
+{
+    use InteractsWithPartials;
+
+    public function skipAndQueue(): void
+    {
+        $this->skipRender();
+        $this->renderPartial('row-1', fn (): string => '<tr wire:partial="row-1"><td>1</td></tr>');
+    }
+
+    public function skipOnly(): void
+    {
+        $this->skipRender();
+    }
+
+    public function render(): string
+    {
+        return '<div>x</div>';
+    }
+}
+
+it('covers every update when the component names no path', function () {
+    $effects = prtRequest(PrtScopedHost::class, ['search' => 'x'], ['writeAndCoverAll']);
+
+    expect($effects)->not->toHaveKey('html')
+        ->and(array_keys($effects['wirePartials'] ?? []))->toBe(['row-1']);
+});
+
+it('renders the view when an update came with a partial and no path was named', function () {
+    $effects = prtRequest(PrtScopedHost::class, ['search' => 'x'], ['writeOne']);
+
+    expect($effects)->toHaveKey('html');
+});
