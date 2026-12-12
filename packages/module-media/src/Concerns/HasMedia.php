@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use NyonCode\WireModuleMedia\Models\Media;
+use NyonCode\WireModuleMedia\Support\MediaLinks;
 use NyonCode\WireModuleMedia\Support\MediaTenancy;
 
 /**
@@ -44,11 +45,18 @@ trait HasMedia
     /**
      * Every file attached to this record, across all collections.
      *
+     * Laravel's own morph-to-many relation, except that the record's key is
+     * compared as a string ({@see MediaLinks}): what lets a model keyed by an
+     * integer, a ULID or a UUID use the same table once the application has
+     * widened its key column.
+     *
      * @return MorphToMany<Media, $this>
      */
     public function allMedia(): MorphToMany
     {
-        return $this->morphToMany(Media::class, 'mediable', 'wire_mediables', 'mediable_id', 'media_id')
+        $media = $this->newRelatedInstance(Media::class);
+
+        return (new MediaLinks($media->newQuery(), $this, 'mediable', 'wire_mediables', 'mediable_id', 'media_id', $this->getKeyName(), $media->getKeyName(), 'allMedia'))
             ->withPivot(['collection', 'sort'])
             ->withTimestamps()
             ->orderBy('wire_mediables.sort');

@@ -149,3 +149,44 @@ it('passes an inline data URI through untouched', function () {
     expect($html)->toContain('src="'.e($uri).'"')
         ->and($html)->not->toContain('/storage/data:');
 });
+
+// ─── Responsive images ──────────────────────────────────────────────────────
+
+it('gives each image its srcset, and a width srcset its sizes', function () {
+    config()->set('wire-core.images.sizes', '40px');
+
+    $column = ImageColumn::make('photos')
+        ->srcset(fn (string $state, Model $record): string => $state.'?w=80 80w');
+
+    $single = $column->renderCell(imageRecord(['photos' => 'https://example.test/a.png']));
+    $gallery = $column->renderCell(imageRecord(['photos' => ['https://example.test/a.png', 'https://example.test/b.png']]));
+
+    expect($single)->toContain('srcset="https://example.test/a.png?w=80 80w" sizes="40px"')
+        ->and($gallery)->toContain('srcset="https://example.test/b.png?w=80 80w" sizes="40px"');
+});
+
+it('renders exactly as before without a srcset, and the default image without one', function () {
+    $plain = ImageColumn::make('avatar')->renderCell(imageRecord(['avatar' => 'https://example.test/a.png']));
+    $fallback = ImageColumn::make('avatar')->srcset('/x 2x')->sizes('10px')->defaultImageUrl('https://example.test/d.png')
+        ->renderCell(imageRecord(['avatar' => null]));
+
+    expect($plain)->toContain('<img src="https://example.test/a.png" alt=""')
+        ->and($fallback)->toContain('<img src="https://example.test/d.png" alt=""');
+});
+
+it('keeps the default image of an empty state even when the default resolves to nothing', function () {
+    // The resolver answers an empty default as no address; the column has
+    // always fallen back to the configured default itself, without a srcset.
+    $html = ImageColumn::make('avatar')->srcset('/x 640w')->defaultImageUrl('')
+        ->renderCell(imageRecord(['avatar' => null]));
+
+    expect($html)->toContain('<img src=""')
+        ->and($html)->not->toContain('srcset=');
+});
+
+it('leaves sizes off a density srcset', function () {
+    $html = ImageColumn::make('avatar')->srcset('/a.png 1x, /b.png 2x')->sizes('40px')
+        ->renderCell(imageRecord(['avatar' => 'https://example.test/a.png']));
+
+    expect($html)->toContain('srcset="/a.png 1x, /b.png 2x"')->not->toContain('sizes=');
+});

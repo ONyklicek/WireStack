@@ -12,7 +12,8 @@ use RuntimeException;
  *
  * Every case is about the state of the tree rather than a bad argument — a
  * folder moved inside itself, a name already taken beside it, a folder deleted
- * while it still holds files — so `RuntimeException` is the base, per ADR 0022.
+ * while it still holds files, a disk that would not give up or take the bytes of
+ * a scaled copy — so `RuntimeException` is the base, per ADR 0022.
  *
  * These are thrown rather than returned as false, and the manager catches them
  * to raise a notification. That split is the point: the model refuses in one
@@ -52,6 +53,24 @@ final class MediaException extends RuntimeException implements WireException
     {
         return new self(
             'A folder needs a name. An unnamed row would draw an empty rung in every breadcrumb below it.'
+        );
+    }
+
+    /** The disk would not hand the stored bytes over — gone, or unreachable for now. */
+    public static function unreadable(string $path): self
+    {
+        return new self(
+            "The stored file [{$path}] could not be read from its disk. ".
+            'Either it is no longer there or the disk did not answer; a scaled copy is made again on the next attempt.'
+        );
+    }
+
+    /** The disk refused a scaled copy. */
+    public static function unwritable(string $path): self
+    {
+        return new self(
+            "The scaled copy [{$path}] could not be written to the disk. ".
+            'Nothing points at it yet, so the row still shows what it showed before; the next attempt writes it again.'
         );
     }
 }

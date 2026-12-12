@@ -595,6 +595,66 @@ it('makes thumbnails for every company from the console, or for the ones named',
     expect($made('acme-real.png'))->not->toBeNull();
 });
 
+it('makes width copies on the queue from the console, in each file-s own company', function () {
+    Schema::create('jobs', function (Blueprint $t) {
+        $t->id();
+        $t->string('queue')->index();
+        $t->longText('payload');
+        $t->unsignedTinyInteger('attempts');
+        $t->unsignedInteger('reserved_at')->nullable();
+        $t->unsignedInteger('available_at');
+        $t->unsignedInteger('created_at');
+    });
+    config()->set('queue.default', 'database');
+    config()->set('queue.connections.database', ['driver' => 'database', 'table' => 'jobs', 'queue' => 'default', 'retry_after' => 90]);
+    config()->set('queue.failed.driver', 'null');
+    config()->set('wire-module-media.thumbnails.responsive.widths', [16]);
+
+    app(CurrentTenant::class)->leave();
+    Storage::disk('public')->put('media/globex-wide.png', (string) UploadedFile::fake()->image('x.png', 30, 20)->getContent());
+    $file = Media::query()->create(['tenant_id' => $this->globex->id, 'disk' => 'public', 'path' => 'media/globex-wide.png', 'name' => 'globex-wide.png', 'mime_type' => 'image/png']);
+
+    // Dispatched from no tenant, inside the one the command entered for it.
+    $this->artisan('wire-module-media:thumbnails', ['--widths' => true, '--queue' => true, '--tenant' => ['globex']])->assertSuccessful();
+
+    // One job per globex file — this one and the unreadable one every test
+    // starts with — each carrying globex.
+    expect(DB::table('jobs')->pluck('payload')->map(fn (string $payload) => json_decode($payload, true)['wireTenant']['key'] ?? null)->all())
+        ->toBe([$this->globex->id, $this->globex->id]);
+
+    app()->forgetScopedInstances();
+    // One job a run: a long-running worker's exit checks carry state from
+    // other tests in the same process, a single pass does not.
+    foreach (range(1, 2) as $run) {
+        Artisan::call('queue:work', ['connection' => 'database', '--once' => true, '--tries' => 1]);
+    }
+
+    expect(DB::table('jobs')->count())->toBe(0)
+        ->and(array_keys(Media::acrossAllTenants()->find($file->id)?->responsive_variants ?? []))->toBe([16]);
+});
+
+it('signs an address straight to the disk only for a file of the current company', function () {
+    config()->set('filesystems.disks.vault', ['driver' => 'local', 'root' => storage_path('framework/testing/vault-tenancy')]);
+    Storage::disk('vault')->buildTemporaryUrlsUsing(fn (string $path): string => 'https://signed.test/'.$path);
+    config()->set('wire-module-media.urls.temporary', true);
+
+    Media::acrossAllTenants()->update(['disk' => 'vault']);
+
+    $acme = Media::query()->find($this->acmeFile->id);
+    $globex = Media::acrossAllTenants()->find($this->globexFile->id);
+
+    // A signed address is good for whoever holds it, so another company's file
+    // — however it was loaded — gets the route, which asks again on every fetch.
+    expect($acme?->url())->toStartWith('https://signed.test/')
+        ->and($globex?->url())->toContain('/wire-media/')
+        ->not->toContain('signed.test');
+
+    // And from no company at all — a console, a worker — nothing is signed.
+    app(CurrentTenant::class)->leave();
+
+    expect($acme?->url())->toContain('/wire-media/');
+});
+
 /**
  * One post per company, each naming both companies' files — by key and by URL —
  * written past every scope, with no links yet.

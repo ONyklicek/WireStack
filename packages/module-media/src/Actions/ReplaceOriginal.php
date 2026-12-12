@@ -84,7 +84,9 @@ final readonly class ReplaceOriginal
             return false;
         }
 
-        [$width, $height] = StoredFileFacts::dimensions($storage->path($path));
+        // Read from the upload rather than the disk: they are the same bytes,
+        // and on S3 the disk has no local file to read.
+        [$width, $height] = StoredFileFacts::dimensions($source);
 
         $media->update([
             // The name and the folder are what a person filed this under and are
@@ -93,7 +95,7 @@ final readonly class ReplaceOriginal
             'size' => $storage->size($path),
             'width' => $width,
             'height' => $height,
-            'checksum' => StoredFileFacts::checksum($storage->path($path)),
+            'checksum' => StoredFileFacts::checksum($source),
         ]);
 
         // Forced, because there is already a thumbnail and it is of the old

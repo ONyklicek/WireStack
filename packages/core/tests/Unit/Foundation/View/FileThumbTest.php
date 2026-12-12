@@ -82,3 +82,23 @@ it('takes the box from the caller', function () {
         ->toContain('h-full')
         ->toContain('w-full');
 });
+
+it('tells the browser how wide a width srcset is drawn', function () {
+    $html = Blade::render(
+        '<x-wire::file-thumb name="hero.jpg" mime="image/jpeg" url="/a.webp" srcset="/a.webp 320w, /b.webp 640w" sizes="(min-width: 768px) 50vw, 100vw" />'
+    );
+
+    expect($html)->toContain('srcset="/a.webp 320w, /b.webp 640w"')
+        ->toContain('sizes="(min-width: 768px) 50vw, 100vw"');
+});
+
+it('falls back to the configured sizes for a width srcset, and gives a density one none', function () {
+    config()->set('wire-core.images.sizes', '33vw');
+
+    $widths = Blade::render('<x-wire::file-thumb name="a.jpg" mime="image/jpeg" url="/a.webp" srcset="/a.webp 320w" />');
+    $densities = Blade::render('<x-wire::file-thumb name="a.jpg" mime="image/jpeg" url="/a.webp" srcset="/a.webp 1x, /b.webp 2x" sizes="50vw" />');
+
+    expect($widths)->toContain('sizes="33vw"')
+        // A `sizes` beside `2x` is ignored by the browser; it is not rendered.
+        ->and($densities)->toContain('srcset="/a.webp 1x, /b.webp 2x"')->not->toContain('sizes=');
+});

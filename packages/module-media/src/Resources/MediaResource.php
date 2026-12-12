@@ -166,6 +166,11 @@ class MediaResource implements DescribesResource, ProvidesNavigation, ProvidesPa
                         // through `<img>` is a broken-image icon claiming the
                         // file is damaged.
                         ->state(static fn (Model $record): ?string => $record->isImage() ? $record->previewUrl() : null)
+                        // The widths, where some are configured: drawn at 240
+                        // pixels, so a retina screen picks the 480 and nothing
+                        // larger. Null otherwise, and the `src` alone stays.
+                        ->srcset(static fn (Model $record): ?string => $record instanceof Media ? $record->widthSrcset() : null)
+                        ->sizes('240px')
                         ->imageSize(240)
                         ->placeholder(__('wire-module-media::messages.no_preview'))
                         ->disk((string) config('wire-module-media.disk', 'public')),

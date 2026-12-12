@@ -7,13 +7,16 @@ namespace NyonCode\WireModuleMedia\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use NyonCode\WireCore\Core\Tenancy\Concerns\BelongsToTenant;
 use NyonCode\WireCore\Core\Tenancy\Contracts\TogglesTenantScope;
 use NyonCode\WireCore\Core\Tenancy\TenantScope;
 use NyonCode\WireCore\Foundation\Enums\FileKind;
+use NyonCode\WireCore\Foundation\Support\Srcset;
+use NyonCode\WireModuleMedia\Routing\MediaRoutes;
 use NyonCode\WireModuleMedia\Support\MediaTenancy;
+use NyonCode\WireModuleMedia\Support\MediaUrls;
+use NyonCode\WireModuleMedia\Support\ResponsiveWidths;
 
 /**
  * One stored file.
@@ -51,6 +54,7 @@ class Media extends Model implements TogglesTenantScope
             'width' => 'integer',
             'height' => 'integer',
             'thumb_variants' => 'array',
+            'responsive_variants' => 'array',
         ];
     }
 
@@ -90,7 +94,7 @@ class Media extends Model implements TogglesTenantScope
             // And every other size of it. They are not files anybody uploaded
             // and nothing else points at them, so leaving them behind is litter
             // that only grows.
-            foreach ($media->thumb_variants ?? [] as $variant) {
+            foreach ([...($media->thumb_variants ?? []), ...($media->responsive_variants ?? [])] as $variant) {
                 if (is_string($variant) && $variant !== $media->thumb_path) {
                     $disk->delete($variant);
                 }
@@ -163,10 +167,11 @@ class Media extends Model implements TogglesTenantScope
      *
      * A disk an application publishes answers its own URL and the browser
      * fetches the file directly, which is the fastest thing that can happen. A
-     * disk it does not publish has no such address, and the answer used to stop
-     * at null — which rendered as blank tiles and a missing download link, with
-     * nothing saying why. Now it falls through to the module's route, which
-     * streams the file behind the application's middleware and the Media policy.
+     * disk it does not publish has no such address: the answer is a temporary
+     * URL where `wire-module-media.urls.temporary` is on and the disk can sign
+     * one, and otherwise the module's route, which streams the file behind the
+     * application's middleware, the Media policy and the tenant check. See
+     * {@see MediaUrls} for the order and why.
      *
      * **"Published" is the disk's own `url` key, not what `Storage::url()`
      * says.** Laravel answers `/storage/{path}` for *any* local disk, whether or
@@ -176,11 +181,7 @@ class Media extends Model implements TogglesTenantScope
      */
     public function url(): ?string
     {
-        if ($this->diskIsPublished()) {
-            return $this->versioned(Storage::disk($this->disk)->url($this->path));
-        }
-
-        return $this->routeUrl('wire-media.show');
+        return app(MediaUrls::class)->address($this, (string) $this->path);
     }
 
     /**
@@ -197,59 +198,13 @@ class Media extends Model implements TogglesTenantScope
      */
     public function streamUrl(): ?string
     {
-        return $this->routeUrl('wire-media.show');
+        return app(MediaUrls::class)->route($this, MediaRoutes::SHOW);
     }
 
     /** The download URL — the streamed route when there is one, else the file. */
     public function downloadUrl(): ?string
     {
-        return $this->routeUrl('wire-media.download') ?? $this->url();
-    }
-
-    private function diskIsPublished(): bool
-    {
-        return config("filesystems.disks.{$this->disk}.url") !== null;
-    }
-
-    private function routeUrl(string $name, ?string $size = null): ?string
-    {
-        if (! config('wire-module-media.route.enabled', true) || ! Route::has($name)) {
-            return null;
-        }
-
-        $parameters = ['media' => $this->getKey(), 'v' => $this->version()];
-
-        // Named, so a private disk gets scaled copies too. Without it the route
-        // could only ever stream the original, and a grid of a hundred private
-        // files was a hundred full-size photographs — the thing thumbnails
-        // exist to prevent, still happening for everybody who needs them most.
-        if ($size !== null && $this->thumbPathFor($size) !== null) {
-            $parameters['variant'] = $size;
-        }
-
-        return route($name, $parameters);
-    }
-
-    /**
-     * The address, with a version on it.
-     *
-     * Replacing an original writes new bytes **to the same path** on purpose:
-     * moving them would change the URL of a file a published page already links
-     * to, and that is the one kind of use this library admits it cannot see. The
-     * cost of keeping the path is that the same address now answers with
-     * different content, which is precisely what a browser and a CDN get wrong.
-     *
-     * So the address carries the row's `updated_at`. Nothing moved, and every
-     * cache sees a new URL the moment the bytes change. See ADR 0035.
-     */
-    private function versioned(string $url): string
-    {
-        return $url.(str_contains($url, '?') ? '&' : '?').'v='.$this->version();
-    }
-
-    private function version(): string
-    {
-        return (string) ($this->updated_at?->timestamp ?? 0);
+        return app(MediaUrls::class)->route($this, MediaRoutes::DOWNLOAD) ?? $this->url();
     }
 
     /**
@@ -268,13 +223,9 @@ class Media extends Model implements TogglesTenantScope
             return $this->url();
         }
 
-        // Same rule as the original: a published disk answers directly, and
-        // anything else goes through the route — a thumbnail of a private file
-        // is just as private as the file, and the route names which size it is
-        // being asked for.
-        return $this->diskIsPublished()
-            ? $this->versioned(Storage::disk($this->disk)->url($path))
-            : $this->routeUrl('wire-media.show', $size);
+        // Same rule as the original: a thumbnail of a private file is just as
+        // private as the file, and the route names which size it is asked for.
+        return app(MediaUrls::class)->address($this, $path, $size);
     }
 
     /**
@@ -292,6 +243,13 @@ class Media extends Model implements TogglesTenantScope
             return $variants[$size];
         }
 
+        // `640w` — one of the widths a width srcset offers.
+        $widths = $this->responsive_variants ?? [];
+
+        if ($size !== null && preg_match('/^(\d+)w$/', $size, $match) === 1 && is_string($widths[$match[1]] ?? null)) {
+            return $widths[$match[1]];
+        }
+
         return $this->thumb_path;
     }
 
@@ -301,7 +259,8 @@ class Media extends Model implements TogglesTenantScope
      * Deliberately `1x`/`2x` rather than width descriptors, which would need a
      * `sizes` attribute — and a `sizes` attribute is a guess about a layout this
      * model cannot see. Each surface asks for the size it actually draws, so the
-     * only thing left to answer is a retina screen.
+     * only thing left to answer is a retina screen. A surface that does know
+     * its layout asks {@see widthSrcset()} instead and says so in `sizes`.
      *
      * Null when there is nothing better to offer, and then the `src` alone is
      * the whole answer.
@@ -320,6 +279,41 @@ class Media extends Model implements TogglesTenantScope
         $two = $this->previewUrl($sizes[$index + 1]);
 
         return $one === null || $two === null || $one === $two ? null : $one.' 1x, '.$two.' 2x';
+    }
+
+    /**
+     * A `srcset` in width descriptors — `… 480w, … 960w, … 1440w` — for a
+     * picture drawn at a width the page decides.
+     *
+     * The widths come from `thumbnails.responsive`: the list configured for
+     * `$size` when there is one, the global list otherwise, each capped to the
+     * original's own width ({@see ResponsiveWidths}). Only the copies that were
+     * actually made are offered.
+     *
+     * Null when there are none — nothing configured, a file with no pixels, a
+     * library not yet backfilled — and then {@see Srcset()} or the `src` alone
+     * is the answer, exactly as before. Pair it with a `sizes` attribute: the
+     * image entry, the image column and `<x-wire::file-thumb>` add the
+     * configured default themselves.
+     */
+    public function widthSrcset(?string $size = null): ?string
+    {
+        $made = $this->responsive_variants ?? [];
+
+        if ($made === []) {
+            return null;
+        }
+
+        $widths = ResponsiveWidths::capped(ResponsiveWidths::for($size), (int) ($this->width ?: max(array_map(intval(...), array_keys($made)))));
+        $urls = [];
+
+        foreach ($widths as $width) {
+            if (is_string($made[$width] ?? null)) {
+                $urls[$width] = app(MediaUrls::class)->address($this, $made[$width], $width.'w');
+            }
+        }
+
+        return Srcset::fromWidths($urls);
     }
 
     /**

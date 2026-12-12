@@ -10,9 +10,11 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use League\Flysystem\FilesystemException;
+use NyonCode\WireModuleMedia\Exceptions\MediaException;
 use NyonCode\WireModuleMedia\Models\Media;
 use NyonCode\WireModuleMedia\Models\MediaFolder;
 use NyonCode\WireModuleMedia\Pages\CreateMedia;
+use NyonCode\WireModuleMedia\Support\DiskFiles;
 use NyonCode\WireModuleMedia\Support\MediaAccess;
 use NyonCode\WireModuleMedia\Support\MediaTenancy;
 use NyonCode\WireModuleMedia\Support\StoredFileFacts;
@@ -46,6 +48,8 @@ use Throwable;
  */
 final readonly class StoreUpload
 {
+    public function __construct(private DiskFiles $files = new DiskFiles) {}
+
     /**
      * Store one upload, or answer null when the disk would not take it.
      *
@@ -77,8 +81,10 @@ final readonly class StoreUpload
             return null;
         }
 
-        // Stored by this call, so this call may take it back off the disk.
-        return $this->record($disk, $path, $upload->getClientOriginalName(), $folder, $duplicate, owned: true);
+        // The upload's own temporary file is the same bytes, and reading them
+        // there spares a remote disk the round trip. Stored by this call, so
+        // this call may take it back off the disk.
+        return $this->record($disk, $path, $upload->getClientOriginalName(), $folder, $duplicate, $upload->getRealPath() ?: null, owned: true);
     }
 
     /**
@@ -89,6 +95,11 @@ final readonly class StoreUpload
      * here, so its rows are hashed, measured, de-duplicated and thumbnailed
      * exactly like the drop zone's.
      *
+     * On any disk: the bytes are hashed and measured from `$local` when the
+     * caller has them on this server, and otherwise from a copy read through
+     * the disk's stream — never from `Storage::path()`, which on S3 names
+     * nothing.
+     *
      * **Only a file the caller stored itself is ever deleted** — a refused type,
      * a duplicate, a row that failed — and the caller says so with `$owned`.
      * The create page hands in a path from its form state, which the client
@@ -97,7 +108,7 @@ final readonly class StoreUpload
      * @throws ValidationException when the file is not one the library takes,
      *                             or there is no tenant for it to belong to
      */
-    public function record(string $disk, string $path, string $name, ?MediaFolder $folder = null, ?bool &$duplicate = null, bool $owned = false): Media
+    public function record(string $disk, string $path, string $name, ?MediaFolder $folder = null, ?bool &$duplicate = null, ?string $local = null, bool $owned = false): Media
     {
         $duplicate = false;
         $storage = Storage::disk($disk);
@@ -115,7 +126,11 @@ final readonly class StoreUpload
             throw $refused;
         }
 
-        $checksum = StoredFileFacts::checksum($storage->path($path));
+        // Asked rather than assumed: the create page hands in whatever path its
+        // field dehydrated to, and a disk that lost the file must not throw here.
+        $exists = $path !== '' && $storage->exists($path);
+
+        [$checksum, $width, $height] = $exists ? $this->facts($storage, $path, $local) : [null, null, null];
 
         if ($checksum !== null) {
             $existing = $this->existingCopy($checksum);
@@ -131,12 +146,6 @@ final readonly class StoreUpload
                 return $existing;
             }
         }
-
-        [$width, $height] = StoredFileFacts::dimensions($storage->path($path));
-
-        // Asked rather than assumed: the create page hands in whatever path its
-        // field dehydrated to, and a disk that lost the file must not throw here.
-        $exists = $path !== '' && $storage->exists($path);
 
         try {
             $media = Media::create([
@@ -166,6 +175,29 @@ final readonly class StoreUpload
         Thumbnails::make($media);
 
         return $media;
+    }
+
+    /**
+     * The checksum and the dimensions, read from a local copy of the bytes.
+     *
+     * A disk that cannot hand them over answers nulls rather than failing the
+     * upload: both facts are conveniences — duplicate detection and a layout
+     * that does not reflow — and the file itself is already stored.
+     *
+     * @return array{0: string|null, 1: int|null, 2: int|null}
+     */
+    private function facts(Filesystem $storage, string $path, ?string $local): array
+    {
+        try {
+            return $this->files->withLocalCopy($storage, $path, static fn (string $source): array => [
+                StoredFileFacts::checksum($source),
+                ...StoredFileFacts::dimensions($source),
+            ], $local);
+        } catch (FilesystemException|MediaException $e) {
+            report($e);
+
+            return [null, null, null];
+        }
     }
 
     /**

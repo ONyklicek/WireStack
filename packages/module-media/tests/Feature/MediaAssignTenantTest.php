@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -39,6 +40,19 @@ class AtPost extends Model
     use BelongsToTenant;
 
     protected $table = 'at_posts';
+
+    protected $guarded = [];
+
+    public $timestamps = false;
+}
+
+/** A tenant-owned record keyed by a ULID. */
+class AtUlidPost extends Model
+{
+    use BelongsToTenant;
+    use HasUlids;
+
+    protected $table = 'at_ulid_posts';
 
     protected $guarded = [];
 
@@ -135,6 +149,29 @@ it('gives a file the tenant of the records it is attached to', function () {
         ->and(atTenantOf('wire_media', $banner))->toBe($this->globex->id)
         // The timestamp is the version in every file URL, and the bytes did not change.
         ->and(DB::table('wire_media')->where('id', $logo)->value('updated_at'))->toBe('2025-01-01 00:00:00');
+});
+
+it('reads the tenant of an owner keyed by a ULID, once the key column holds strings', function () {
+    (include __DIR__.'/../../database/optional/update_wire_mediables_table_string_morph_keys.php')->up();
+
+    Schema::create('at_ulid_posts', function (Blueprint $t) {
+        $t->ulid('id')->primary();
+        $t->unsignedBigInteger('tenant_id')->nullable();
+    });
+
+    $owner = AtUlidPost::query()->create(['tenant_id' => $this->globex->id]);
+    $logo = atFile('logo.png');
+    $banner = atFile('banner.png');
+    atUse($logo, $owner);
+    // An integer-keyed owner on the same, widened column.
+    atUse($banner, atPost($this->acme));
+
+    $this->artisan('wire-module-media:assign-tenant')
+        ->expectsOutputToContain('Assigned 2 file(s) and 0 folder(s)')
+        ->assertSuccessful();
+
+    expect(atTenantOf('wire_media', $logo))->toBe($this->globex->id)
+        ->and(atTenantOf('wire_media', $banner))->toBe($this->acme->id);
 });
 
 it('leaves a file nothing decides, and says how to decide it', function () {
