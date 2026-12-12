@@ -183,6 +183,10 @@ class TablePreview extends Component
 
     public function table(Table $table): Table
     {
+        if ($this->variant === 'editable-numeric') {
+            return $this->numericCellsTable($table);
+        }
+
         if (in_array($this->variant, self::DOCS_VARIANTS, true)) {
             return $this->docsSectionTable($table);
         }
@@ -580,6 +584,28 @@ class TablePreview extends Component
     }
 
     /**
+     * Numeric inline cells: an integer, a fixed-decimal step and a plain text
+     * cell beside them. Focusing one and leaving it unchanged must write
+     * nothing (verify-editable-numeric.mjs).
+     */
+    private function numericCellsTable(Table $table): Table
+    {
+        return $table
+            ->model(InvoiceItem::class)
+            ->columns([
+                TextInputColumn::make('product')->label('Product'),
+                TextInputColumn::make('quantity')->label('Qty')->numeric(),
+                TextInputColumn::make('unit_price')->label('Unit price')->decimal(2),
+            ])
+            ->selectable()
+            ->gestures()
+            ->rowPartials()
+            ->searchable(false)
+            ->paginated()
+            ->perPage(5);
+    }
+
+    /**
      * The invoice list the filter pages photograph with the panel open. Each
      * variant carries the one filter its page prints, so the panel in the shot
      * holds exactly that filter.
@@ -644,7 +670,7 @@ class TablePreview extends Component
             ->subRowsSortable(default: 'line_total', direction: 'desc')
             ->subRowActions([
                 Action::make('edit')->label('Edit')->icon('pencil')->color('primary'),
-                DeleteAction::make(),
+                DeleteAction::make()->action(fn ($record) => $record->delete()),
             ]);
 
         if ($this->variant === 'subrows-flatten') {
@@ -1426,7 +1452,7 @@ class TablePreview extends Component
                 BulkAction::make('activate')->label('Activate')->icon('check')->color('success'),
                 BulkAction::make('archive')->label('Archive')->icon('outline:archive-box')->color('warning'),
                 BulkAction::make('export')->label('Export selected')->icon('outline:arrow-down-tray')->color('gray'),
-                DeleteBulkAction::make(),
+                DeleteBulkAction::make()->action(fn ($records) => $records->each->delete()),
             ])
             ->defaultSort('name');
 
@@ -1621,7 +1647,7 @@ class TablePreview extends Component
                         Action::make('view')->label('View')->icon('outline:eye'),
                         Action::make('edit')->label('Edit')->icon('pencil')->color('primary'),
                         Action::make('duplicate')->label('Duplicate')->icon('outline:document-duplicate'),
-                        DeleteAction::make(),
+                        DeleteAction::make()->action(fn ($record) => $record->delete()),
                     ]),
                 ],
                 // Same group, deferred: the menu markup is built client-side on open
@@ -1631,7 +1657,7 @@ class TablePreview extends Component
                         Action::make('view')->label('View')->icon('outline:eye'),
                         Action::make('edit')->label('Edit')->icon('pencil')->color('primary'),
                         Action::make('duplicate')->label('Duplicate')->icon('outline:document-duplicate'),
-                        DeleteAction::make(),
+                        DeleteAction::make()->action(fn ($record) => $record->delete()),
                     ])->lazyMenu(),
                 ],
                 // Quiet row actions: neutral at rest, colour on hover/focus. The
@@ -1641,25 +1667,25 @@ class TablePreview extends Component
                     Action::make('view')->label('View')->icon('outline:eye'),
                     Action::make('edit')->label('Edit')->icon('pencil')->color('primary'),
                     Action::make('approve')->label('Approve')->icon('check')->color('success')->solid(),
-                    DeleteAction::make(),
+                    DeleteAction::make()->action(fn ($record) => $record->delete()),
                 ],
                 // Three inline row actions; on the mobile stacked card these collapse
                 // into a single "⋮" dropdown once the count reaches the threshold.
                 'stacked-actions-collapse' => [
                     Action::make('view')->label('View')->icon('outline:eye'),
                     Action::make('edit')->label('Edit')->icon('pencil')->color('primary'),
-                    DeleteAction::make(),
+                    DeleteAction::make()->action(fn ($record) => $record->delete()),
                 ],
                 default => [
                     Action::make('edit')->label(fn ($r) => "Edit $r->name")->icon('pencil')->color('primary'),
-                    DeleteAction::make(),
+                    DeleteAction::make()->action(fn ($record) => $record->delete()),
                 ],
             })
             ->actionsStyle($this->variant === 'actions-quiet' ? 'quiet' : 'solid')
             ->bulkActions([
                 BulkAction::make('activate')->label('Activate')->icon('check')->color('success'),
                 BulkAction::make('export')->label('Export selected')->icon('outline:arrow-down-tray')->color('gray'),
-                DeleteBulkAction::make(),
+                DeleteBulkAction::make()->action(fn ($records) => $records->each->delete()),
             ])
             ->headerActions(match ($this->variant) {
                 'modal-nested' => [$this->inviteHeaderAction(), $this->quickRoleHeaderAction()],
@@ -1776,7 +1802,7 @@ class TablePreview extends Component
             ->recordAction(Action::make('view')->label('View')->icon('outline:eye')->onContextMenu())
             ->recordAction(Action::make('edit')->label('Edit')->icon('pencil')->color('primary')->onContextMenu())
             ->recordAction(Action::make('duplicate')->label('Duplicate')->icon('outline:document-duplicate')->onContextMenu())
-            ->recordAction(DeleteAction::make()->onContextMenu())
+            ->recordAction(DeleteAction::make()->action(fn ($record) => $record->delete())->onContextMenu())
             ->paginated(false);
 
         // Every plain cell becomes a link to its record — the shape whose cell

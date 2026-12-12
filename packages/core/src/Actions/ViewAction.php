@@ -12,6 +12,7 @@ class ViewAction extends Action
     public function __construct(string $name = 'view')
     {
         parent::__construct($name);
+        $this->recordAbility('view');
         $this->label(Trans::get('wire-core::actions.view_label'))->icon('eye')->color('gray');
     }
 

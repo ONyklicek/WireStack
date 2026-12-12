@@ -13,6 +13,8 @@ Row, header and bulk actions are objects with a fluent API and lifecycle hooks:
         ->requiresConfirmation()
         ->action(fn ($record) => $record->approve());
 
+- The destructive presets (`DeleteAction`, `DeleteBulkAction`, `ForceDelete*`, `Restore*`) carry no behaviour:
+  always give them `->action(...)`. Without one they refuse with an error notification.
 - Presets: `DeleteAction`, `EditAction`, `ViewAction`, `RestoreAction`, `ForceDeleteAction`, plus bulk presets (`DeleteBulkAction`, `RestoreBulkAction`, `ForceDeleteBulkAction`). They confirm and label themselves; the host supplies `->action()`.
 - A chain repeated on a second surface becomes a preset class: `php artisan make:wire-action Archive [--bulk]` writes `app/Wire/Actions/ArchiveAction.php` (or `ArchiveBulkAction`) — defaults set in the constructor, `make(string $name = 'archive')`. Not `app/Actions` (business actions live there). Stubs: `wire-core::stubs`.
 - `->url()` takes a **static string or a per-record Closure**, and the two are not interchangeable on a
@@ -56,6 +58,14 @@ Row, header and bulk actions are objects with a fluent API and lifecycle hooks:
   Deep nesting works (capped at `Modals\ModalStack::MAX_DEPTH` as a runaway guard); only the top takes focus/Escape.
   `->requiresConfirmation()` asks before running (native `wire:confirm`, translated default message);
   `->confirm('Really reset?')` sets a custom message.
+  An exception from the callback or a hook is caught by the host: `report()`ed, the `failureNotification()`
+  (or a generic one) sent, `ActionFailed` + `ActionExecuted(success: false)` fired — never an error page.
+  Validation/authorization/`abort()` exceptions pass through. Partial writes stay unless the action says
+  `->transaction()` (opt-in: it cannot undo mail or payments, and holds locks for the whole bulk set).
+  `->queue()` works for row, bulk and header actions: the job carries kind + name + keys + an allowlist of the host's
+  public properties (`mount()` parameter names + `#[QueuedState]`; `QueuedHostState`), encrypted (`ShouldBeEncrypted`), re-checks visible/disabled/authorize (and the row
+  lock) on the worker as the initiator, is tried once (`$tries = 1`, `$timeout` = `wire-core.actions.queue.timeout`),
+  and its notices go to the database when the configured driver would hand them to a page (`NotificationManager::sendFromQueue()`).
   `->undoable(int $seconds = 10)` asks the host to offer an Undo: a table restores what the action left
   soft-deleted (`offerActionUndo()` / `undoTableAction()` with a one-use cache token); elsewhere it is a no-op.
 - Color, icon and visibility come from the shared `HasColor`, `HasIcons`, `HasVisibility` concerns.
@@ -79,7 +89,9 @@ Row, header and bulk actions are objects with a fluent API and lifecycle hooks:
   action — on row, bulk, header, page, infolist entry / section header and widget actions, and on
   `ModalFooterAction` (which takes the same `visible()` / `hidden()` / `disabled()` / `authorize()` vocabulary,
   judged against the modal's record). `disabled()` is drawn inert and refused. A nested action is reachable only
-  where its parent is runnable. Never rely on hiding a button as the only guard, and never pass a client-sent
+  where its parent is runnable. `->recordAbility('delete')` (set by the Delete/Edit/View/Restore/ForceDelete
+  presets) names the policy ability an action exercises; a table with `authorize()` answers it per record.
+  Never rely on hiding a button as the only guard, and never pass a client-sent
   `confirmed` flag: `executeTableAction()` & co ignore it; PHP callers use the `*WithData()` methods.
 - **Keyboard shortcuts**: `mod` means Ctrl or Cmd; one key press runs one action (the first button to answer
   claims it); a row action's shortcut answers only on the hovered/focused row and never from a text field.

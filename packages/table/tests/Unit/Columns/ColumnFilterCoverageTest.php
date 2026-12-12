@@ -142,7 +142,8 @@ it('applies date and date-range filters', function () {
 
     $range = TextColumn::make('due_at')->filterAsDateRange()
         ->applyFilter(Task::query(), ['from' => '2026-01-01', 'to' => '2026-12-31']);
-    expect($range->getBindings())->toContain('2026-01-01', '2026-12-31');
+    // A day range is half-open: through the 31st is before the 1st of the next year.
+    expect($range->getBindings())->toContain('2026-01-01', '2027-01-01');
 
     // Non-array value falls back to a single whereDate.
     $single = TextColumn::make('due_at')->filterAsDateRange()->applyFilter(Task::query(), '2026-06-01');
