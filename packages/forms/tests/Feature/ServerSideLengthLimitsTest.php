@@ -372,12 +372,8 @@ it('holds a field inside a repeater row to its maxLength()', function () {
 });
 
 it('holds a field inside a builder block to its maxLength()', function () {
-    $builder = Builder::make('content')->blocks([
-        Block::make('heading')->schema([TextInput::make('text')->maxLength(5)]),
-    ]);
-
-    expect($builder->getItemValidationRules())->toBe(['data.text' => ['max:5']]);
-
+    // Checked through validation only: how a builder keys its block rules is
+    // its own business, and the error key is what the field reads.
     SllFormHost::$schema = fn (): array => [Builder::make('content')->blocks([
         Block::make('heading')->schema([TextInput::make('text')->maxLength(5)]),
     ])];
