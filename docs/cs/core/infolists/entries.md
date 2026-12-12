@@ -223,6 +223,19 @@ ImageEntry::make('logo')->disk('public')->defaultImageUrl('/img/placeholder.png'
 ImageEntry::make('gallery')->stacked()->imageSize(40);  // array stav → překrytá galerie
 ```
 
+`srcset()` nabídne každému obrázku kandidáty — řetězec, nebo closure, které se
+ptá na každý obrázek s jeho vlastním `$state` a s `$record` — a `sizes()` říká,
+jak široce ho entry kreslí. `sizes` se vykreslí jen vedle šířkových kandidátů
+(`… 640w`); bez něj dostane šířkový srcset `wire-core.images.sizes` (výchozí
+`100vw`). Výchozí obrázek srcset nedostane nikdy.
+
+```php
+ImageEntry::make('cover_url')
+    ->imageSize(240)
+    ->srcset(fn (Post $record): ?string => $record->cover?->widthSrcset())
+    ->sizes('240px');
+```
+
 ### ImageEntry API
 
 | Metoda | Popis |
@@ -232,6 +245,8 @@ ImageEntry::make('gallery')->stacked()->imageSize(40);  // array stav → překr
 | `circular(bool = true)` | Zakulatit obrázek |
 | `stacked(bool = true)` | Překrýt více obrázků |
 | `defaultImageUrl(?string)` | Fallback, když je stav prázdný |
+| `srcset(string\|Closure\|null)` | Kandidáti pro každý obrázek; `fn (string $state, $record): ?string` |
+| `sizes(string\|Closure\|null)` | Vykreslená šířka pro šířkový srcset — výchozí `wire-core.images.sizes` |
 
 ## ColorEntry
 

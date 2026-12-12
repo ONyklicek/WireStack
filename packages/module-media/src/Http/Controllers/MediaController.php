@@ -10,6 +10,7 @@ use Illuminate\Support\Str;
 use NyonCode\WireModuleMedia\Models\Media;
 use NyonCode\WireModuleMedia\Support\MediaAccess;
 use NyonCode\WireModuleMedia\Support\MediaTenancy;
+use NyonCode\WireModuleMedia\Support\MediaUrls;
 use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -43,26 +44,27 @@ class MediaController
     /**
      * Stream the file for display — what an `<img src>` and a preview ask for.
      *
-     * `?variant=tile` asks for a named scaled copy instead of the original. That
-     * is the only way a private disk gets thumbnails at all: it has no address
-     * of its own, so without a name here the route could only stream the full
-     * file and a grid of a hundred private photographs stayed a hundred
-     * full-size photographs.
+     * `?variant=tile` asks for a named scaled copy instead of the original, and
+     * `?variant=640w` for one of the widths a width srcset offers. That is the
+     * only way a private disk gets thumbnails at all: it has no address of its
+     * own, so without a name here the route could only stream the full file and
+     * a grid of a hundred private photographs stayed a hundred full-size
+     * photographs.
      */
     public function show(Request $request, MediaTenancy $tenancy, mixed $media): Response
     {
-        return $tenancy->serve($media, fn (Media $file): Response => $this->stream($file, 'inline', $request->query('variant')))
+        return $tenancy->serve($media, fn (Media $file): Response => $this->stream($request, $file, 'inline', $request->query('variant')))
             ?? abort(404);
     }
 
     /** The same bytes, as a download. */
-    public function download(MediaTenancy $tenancy, mixed $media): Response
+    public function download(Request $request, MediaTenancy $tenancy, mixed $media): Response
     {
-        return $tenancy->serve($media, fn (Media $file): Response => $this->stream($file, 'attachment'))
+        return $tenancy->serve($media, fn (Media $file): Response => $this->stream($request, $file, 'attachment'))
             ?? abort(404);
     }
 
-    private function stream(Media $media, string $disposition, mixed $variant = null): Response
+    private function stream(Request $request, Media $media, string $disposition, mixed $variant = null): Response
     {
         abort_if(MediaAccess::denies('view', $media), 403);
 
@@ -74,6 +76,18 @@ class MediaController
         $path = is_string($variant) && $variant !== ''
             ? ($media->thumbPathFor($variant) ?? (string) $media->path)
             : (string) $media->path;
+
+        // Revalidation without the bytes: a browser that already holds this
+        // copy at this version is told so, and nothing is read from the disk.
+        $etag = '"'.sha1($media->getKey().'|'.$path.'|'.app(MediaUrls::class)->version($media)).'"';
+        $modified = ($media->updated_at ?? now())->copy()->setTimezone('UTC');
+        $probe = new Response(status: 200, headers: ['ETag' => $etag, 'Last-Modified' => $modified->format(DATE_RFC7231)]);
+
+        if ($probe->isNotModified($request)) {
+            $probe->headers->set('Cache-Control', $this->cacheControl($request, $media));
+
+            return $probe;
+        }
 
         // The row can outlive the file — a disk emptied by hand, a restore from
         // a backup that skipped storage. A 404 says which of the two is missing
@@ -118,12 +132,27 @@ class MediaController
                 // The type above is the one stored for the file, and the
                 // browser is to believe it rather than guess from the bytes.
                 'X-Content-Type-Options' => 'nosniff',
-                // Private, because the whole reason this route exists is that the
-                // file is not public — a shared cache holding it would undo the
-                // policy check above.
-                'Cache-Control' => 'private, max-age=3600',
+                'Cache-Control' => $this->cacheControl($request, $media),
+                'ETag' => $etag,
+                'Last-Modified' => $modified->format(DATE_RFC7231),
             ] + ($scriptable ? ['Content-Security-Policy' => "default-src 'none'; sandbox"] : []),
         );
+    }
+
+    /**
+     * Private, because the whole reason this route exists is that the file is
+     * not public — a shared cache holding it would undo the policy check above.
+     *
+     * An address carrying the row's current version names bytes that never
+     * change under it — a replacement moves the version, and so the address —
+     * so the browser may keep those for a year without asking. One without it,
+     * or with a version that has moved on, is kept for an hour as it always was.
+     */
+    private function cacheControl(Request $request, Media $media): string
+    {
+        return $request->query('v') === app(MediaUrls::class)->version($media)
+            ? 'private, max-age=31536000, immutable'
+            : 'private, max-age=3600';
     }
 
     /** Whether a browser runs this type rather than displaying it. */

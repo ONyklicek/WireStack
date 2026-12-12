@@ -4,7 +4,7 @@
     assert($field instanceof ImageEntry);
 
     $spanClass = $field->getColumnSpanClass();
-    $urls = $field->getImageUrls();
+    $images = $field->getImageSources();
     $size = $field->getImageSize();
     $shape = $field->isCircular() ? 'rounded-full' : 'rounded-md';
 @endphp
@@ -15,11 +15,11 @@
     @endif
 
     <div class="text-sm">
-        @if(count($urls))
+        @if(count($images))
             <div @class(['flex items-center', $field->isStacked() ? '-space-x-2' : 'flex-wrap gap-2'])>
-                @foreach($urls as $url)
+                @foreach($images as $image)
                     <img
-                            src="{{ $url }}"
+                            src="{{ $image['url'] }}"@if($image['srcset']) srcset="{{ $image['srcset'] }}"@if($image['sizes']) sizes="{{ $image['sizes'] }}"@endif @endif
                             alt="{{ $field->getLabel() }}"
                             @class([
                                 'object-cover',

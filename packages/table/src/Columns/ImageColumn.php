@@ -119,22 +119,24 @@ class ImageColumn extends Column
             return '';
         }
 
-        $urls = $this->resolveImageUrls($this->getState($record));
+        $images = $this->resolveImages($this->getState($record), $record);
 
-        if ($urls === []) {
+        if ($images === []) {
             return $this->getEmptyCellText();
         }
 
         // A stacked gallery only shows the first stackLimit images; the rest are
         // summarised as a "+N" chip so a long list cannot blow the row height.
         $overflow = 0;
-        if ($this->stacked && count($urls) > $this->stackLimit) {
-            $overflow = count($urls) - $this->stackLimit;
-            $urls = array_slice($urls, 0, $this->stackLimit);
+        if ($this->stacked && count($images) > $this->stackLimit) {
+            $overflow = count($images) - $this->stackLimit;
+            $images = array_slice($images, 0, $this->stackLimit);
         }
 
         return $this->renderView('tables.columns.image', [
-            'urls' => $urls,
+            // `urls` stays for a view published before srcset existed.
+            'urls' => array_column($images, 'url'),
+            'images' => $images,
             'overflow' => $overflow,
             'stacked' => $this->stacked,
             'sizeClasses' => $this->getSizeClasses(),
@@ -144,15 +146,17 @@ class ImageColumn extends Column
     }
 
     /**
-     * Resolve the cell's state to a list of image URLs.
+     * Resolve the cell's state to the images to draw.
      *
      * An array (or JSON array, as an `array`-cast column arrives) renders as a
      * gallery; a scalar stays a single image. The empty list means "nothing to
-     * show" and lets the caller fall back to the placeholder.
+     * show" and lets the caller fall back to the placeholder. Each image carries
+     * its own srcset ({@see srcset()}) — never the fallback image, which is not
+     * the record's picture.
      *
-     * @return array<int, string>
+     * @return array<int, array{url: string, srcset: string|null, sizes: string|null}>
      */
-    private function resolveImageUrls(mixed $state): array
+    private function resolveImages(mixed $state, Model $record): array
     {
         if (is_string($state) && str_starts_with(trim($state), '[')) {
             $decoded = json_decode($state, true);
@@ -163,20 +167,22 @@ class ImageColumn extends Column
 
         $states = is_array($state) ? array_values($state) : [$state];
 
-        $urls = [];
+        $images = [];
         foreach ($states as $single) {
             $url = $this->resolveImageUrl($single);
             if ($url !== null && $url !== '') {
-                $urls[] = $url;
+                $srcset = is_string($single) && $single !== '' ? $this->getSrcset($single, $record) : null;
+
+                $images[] = ['url' => $url, 'srcset' => $srcset, 'sizes' => $this->getSizes($srcset, $record)];
             }
         }
 
         // A single empty state still deserves the default image, if configured.
-        if ($urls === [] && $this->defaultImageUrl !== null && ! is_array($state)) {
-            $urls[] = $this->defaultImageUrl;
+        if ($images === [] && $this->defaultImageUrl !== null && ! is_array($state)) {
+            $images[] = ['url' => $this->defaultImageUrl, 'srcset' => null, 'sizes' => null];
         }
 
-        return $urls;
+        return $images;
     }
 
     private function resolveImageUrl(mixed $state): ?string

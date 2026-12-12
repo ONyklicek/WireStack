@@ -54,6 +54,14 @@ palette find the area without being told.
   is reported, never assigned; `--dry-run` prints the plan). Outside every tenant zone a scoped library renders a
   "belongs to a tenant" notice (`media-no-tenant`, `media-field-no-tenant`) and refuses uploads with a validation
   error before storing anything — place it in a tenant zone or set `WIRE_MEDIA_TENANCY=false`.
+- **Media copies work on any disk, S3 included**: originals are read through the disk's stream, resized in a temp file
+  and written back with `image/webp` and the original's visibility (`thumbnails.visibility` overrides). Never call
+  `Storage::path()` on a media disk. Width srcsets are opt-in: `thumbnails.responsive.widths` (`WIRE_MEDIA_WIDTHS`) /
+  `.conversions` (per size), capped to the original — never upscaled — then `php artisan migrate` and
+  `wire-module-media:thumbnails --widths`. Render `$media->widthSrcset(?size)` with a `sizes` (`->srcset()` /
+  `->sizes()` on `ImageEntry`/`ImageColumn`, `sizes=` on @verbatim`<x-wire::file-thumb>`@endverbatim, default `wire-core.images.sizes`);
+  `srcset($size)` stays `1x`/`2x`. `wire-module-media.urls.temporary` signs disk URLs only for the current tenant's
+  file past the policy, else the route. The backfill is retry-safe (`--force` regenerates, `--queue` dispatches).
 - **Fortify owns the security, `wire-module-auth` owns the screens.** Anything Fortify has an answer for
   stays Fortify's. One-time codes are the only authentication this stack owns: four switches under
   `wire-module-auth.codes`, all off by default, each routed by the `auth-codes` group only while on.

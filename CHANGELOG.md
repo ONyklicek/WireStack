@@ -41,6 +41,43 @@ All notable changes to the Wire ecosystem will be documented in this file.
   - **Switch**: `wire-module-media.tenancy` (`WIRE_MEDIA_TENANCY`) — `auto` (default) scopes once the column is
     migrated, `true` always, `false` keeps one library shared by every tenant. Read only while tenancy is on: an
     application without tenancy reads no column, asks the schema nothing and behaves exactly as before.
+- **Media thumbnails on S3 and every other disk.** Scaled copies used to be made only on a local disk:
+  `MakeThumbnail` asked `Storage::path()` for the original and gave up when there was no file behind it, so a
+  library on S3 had no thumbnails, no checksum and no stored dimensions at all. The original is now read through
+  the disk's stream into a temporary file, resized there, and every copy is written back through the disk with
+  `image/webp` as its content type and the original's visibility (`wire-module-media.thumbnails.visibility`,
+  `WIRE_MEDIA_THUMBNAIL_VISIBILITY`, overrides). An upload is hashed and measured from its own temporary file, so
+  duplicate detection and the stored dimensions work on S3 too; a file the create page stored is read back
+  through the stream once. A local disk is still read in place.
+  - **Failure stays a convenience, and becomes retryable.** A disk that fails while the copies are written is
+    reported and the upload goes through as before. `MakeThumbnail::orFail()` throws instead; the
+    `GenerateThumbnail` job uses it and releases itself on a worker (3 attempts, 30 s apart) before giving up.
+  - **`wire-module-media:thumbnails` is safe to re-run**: copies are written first and the row last, a file that
+    has everything is not read at all, files whose disk failed are counted and the command exits non-zero so the
+    next run finishes them. New `--widths` fills in only the widths; new `--queue` dispatches one job per file, in
+    its own tenant.
+- **Width srcsets for media** (opt-in). `wire-module-media.thumbnails.responsive.widths` (`WIRE_MEDIA_WIDTHS`,
+  comma-separated) makes a copy of every image at each width, and `.conversions` gives one named size its own
+  list. A width wider than the original is capped to the original's — nothing is enlarged — and portrait pictures
+  are scaled by their width, so a `640w` descriptor is a 640-pixel copy. `$media->widthSrcset(?string $size)`
+  answers `… 320w, … 640w, …` (null until widths exist); `srcset($size)` stays the `1x`/`2x` one. The file's
+  page offers its preview's widths at `sizes="240px"`. The route serves one width as `?variant=640w`.
+  - **Migration**: `update_wire_media_table_add_responsive_variants` adds the nullable `responsive_variants` JSON
+    column. Run `php artisan migrate` before configuring widths, then `wire-module-media:thumbnails --widths`.
+    Nothing is written to the column while no width is configured.
+- **`srcset` and `sizes` on every image surface.** `ImageEntry` and `ImageColumn` take `->srcset(string|Closure)`
+  — a closure is asked per image with its `$state` and `$record` — and `->sizes(string|Closure)`;
+  `<x-wire::file-thumb>` takes `sizes=`. `sizes` is rendered only beside width candidates, and defaults to the
+  new `wire-core.images.sizes` (`WIRE_IMAGE_SIZES`, `100vw`). One owner decides it:
+  `Foundation\Support\Srcset`. Without a srcset every surface renders exactly as before. `ImageEntry::getImageSources()`
+  returns each image's `url`, `srcset` and `sizes`; the image column's view also receives `images`, and `urls`
+  stays for a published copy of it.
+- **Signed addresses for private media** (opt-in). With `wire-module-media.urls.temporary`
+  (`WIRE_MEDIA_TEMPORARY_URLS`) on, `url()`, `previewUrl()` and `widthSrcset()` answer a disk that can sign one
+  (S3, a serving local disk) with a temporary URL instead of the streaming route — only for a file of the current
+  tenant that the Media policy lets the user `view`; anything else still gets the route. The expiry is rounded to
+  a window of `urls.expiry` minutes (default 60), so an address stays the same long enough to be cached; on S3 it
+  carries `ResponseCacheControl`. `MediaTenancy::owns()` answers whether a file is the current tenant's.
 - **A package's model can switch its tenant scope off** (`Core\Tenancy\Contracts\TogglesTenantScope`).
   `BelongsToTenant` asks `Tenancy::scopes($model)`, which is tenancy on and the model not answering
   `isTenantScoped() === false`; the read scope and the attribution on create follow it together.
@@ -64,6 +101,14 @@ All notable changes to the Wire ecosystem will be documented in this file.
   The MCP server, its tools and its resources are unchanged: clients that still open with `initialize` keep
   working, and clients on the 2026-07-28 protocol revision are served too. The monorepo's development
   `laravel/boost` moves to `^2.9`, the first line that accepts `laravel/mcp` 1.x.
+
+### Changed
+
+- **The media file route is cacheable by version.** A request carrying the row's current `?v=` is answered
+  `private, max-age=31536000, immutable`; anything else keeps `private, max-age=3600`. Every answer has an `ETag`
+  and a `Last-Modified`, and a matching `If-None-Match` / `If-Modified-Since` gets a `304` without reading the disk.
+- **`MakeThumbnail` answers false for a thumbnailer that reports success and writes nothing.** It used to record a
+  copy that did not exist.
 
 ## [2.11.13]
 

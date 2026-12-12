@@ -485,5 +485,6 @@ it('records nothing about a file it cannot reach on the disk', function () {
     // establish the same facts about the same file (ADR 0035) — one owner, so
     // an upload and a replacement cannot describe a file differently.
     expect(StoredFileFacts::checksum('/no/such/file'))->toBeNull()
-        ->and(StoredFileFacts::dimensions('/no/such/file'))->toBe([null, null]);
+        ->and(StoredFileFacts::dimensions('/no/such/file'))->toBe([null, null])
+        ->and(StoredFileFacts::averageColour('/no/such/file'))->toBeNull();
 });

@@ -63,6 +63,16 @@ the other one is behind a warning that names what it will break. See
     'sizes' => ['row' => 96, 'preview' => 1200],
     'directory' => 'thumbnails',
     'queue' => false,               // true, or a queue name, where a worker is actually running
+    'visibility' => null,           // null: each copy as private as its original
+    'responsive' => [
+        'widths' => [],             // e.g. [320, 640, 1280, 1920]: a srcset in widths; empty makes none
+        'conversions' => [],        // one size's own list: ['preview' => [480, 960, 1440]]
+    ],
+],
+
+'urls' => [
+    'temporary' => false,           // a signed address straight to a private disk that can sign one
+    'expiry' => 60,                 // minutes; the address lasts one to two of them
 ],
 
 'tenancy' => 'auto',                // read only while wire-core tenancy is on; see Tenancy below
@@ -77,8 +87,9 @@ the other one is behind a warning that names what it will break. See
 
 Each block has a section of its own below: [Private Files and Who May See
 Them](#private-files-and-who-may-see-them) for the route,
-[Tenancy](#tenancy) for `tenancy`, and [Thumbnails](#thumbnails) for the sizes
-and the queue. Three keys have no section
+[Tenancy](#tenancy) for `tenancy`, [Thumbnails](#thumbnails) for the sizes
+and the queue, [Responsive widths](#responsive-widths) for `responsive`, and
+[Signed addresses](#signed-addresses) for `urls`. Three keys have no section
 because there is nothing more to them than the line above:
 
 - **`accepts` and `max_size`** are the library's own upload rules. `accepts`
@@ -241,6 +252,46 @@ Switch the route off and an unpublished disk answers `null` again, deliberately:
 a broken image is a better answer than a public URL for a file somebody meant to
 keep private.
 
+**The route is cached by version.** Every address the library builds carries the
+row's version (`?v=…`), and the bytes under one version never change — replacing
+them moves the version, and so the address. A request for the current version is
+answered `Cache-Control: private, max-age=31536000, immutable`; one without it,
+or for a version that has moved on, keeps the hour it always had. Both carry an
+`ETag` and a `Last-Modified`, and a browser that already holds the copy gets a
+`304` without a byte being read from the disk. `private` throughout, because a
+shared cache holding the file would undo the policy check.
+
+### Signed addresses
+
+Streaming every image of a private S3 library through the application is a
+request per picture. Where the disk can sign an address itself — S3, or a local
+disk that serves its files — the library can hand that out instead:
+
+```php
+'urls' => [ // [tl! focus:3]
+    'temporary' => true,    // WIRE_MEDIA_TEMPORARY_URLS
+    'expiry' => 60,         // WIRE_MEDIA_TEMPORARY_URL_EXPIRY, minutes
+],
+```
+
+`url()`, `previewUrl()` and `widthSrcset()` then answer in this order:
+
+1. **A published disk** (one with a `url` key) — its own address, as before.
+2. **A signed address**, when `temporary` is on, the disk can sign one, and the
+   file may be handed out here: it belongs to the current tenant (see
+   [Tenancy](#tenancy)) and the Media policy allows `view`. A signed address is
+   good for whoever holds it until it expires, so it is only issued where the
+   route would have served the file anyway.
+3. **The route**, for everything else — a disk that cannot sign, another
+   tenant's file however it was loaded, a console or a worker with no tenant —
+   which asks the policy and the tenant again on every fetch.
+
+The expiry is rounded to a window of `expiry` minutes and lasts one to two of
+them, so the same file answers the same address for a while: an address that
+changed on every render would be an image no browser caches. On S3 the address
+also carries `ResponseCacheControl: private, max-age=…`, so the bucket answers
+with the same instruction.
+
 ### A policy
 
 Register one and it is obeyed everywhere at once — the screen, the picker, and
@@ -321,7 +372,10 @@ tenant zone gives, so the route does not say which files exist. The URLs do not
 change.
 
 **The queue and the console.** A thumbnail made on a queue runs in the company
-the upload happened in — queued work carries its tenant. The two commands run
+the upload happened in — queued work carries its tenant, and so does every job
+`wire-module-media:thumbnails --queue` dispatches from inside a company's pass.
+A [signed address](#signed-addresses) is only issued for a file of the current
+company; any other gets the route, which checks again. The two commands run
 in no tenant, where a scoped library is empty, so under tenancy they enter each
 company in turn, or only those named:
 
@@ -460,11 +514,12 @@ colours immediately instead of reflowing forty times as the images land. The
 stored `width` and `height` go onto every `<img>` for the same reason.
 
 **A thumbnail is a convenience, so nothing about it may fail an upload.** A PDF
-has no pixels, an SVG needs no raster copy, a GIF would lose its animation, a
-server may be built without GD, and a remote disk has no local file to read.
-Every one of those leaves `thumb_path` null, and `previewUrl()` falls back to the
-original — so no view needs a second code path and no upload is ever refused for
-it.
+has no pixels, an SVG needs no raster copy, a GIF would lose its animation, and a
+server may be built without GD. Every one of those leaves `thumb_path` null, and
+`previewUrl()` falls back to the original — so no view needs a second code path
+and no upload is ever refused for it. A disk that fails while the copies are
+being written is reported and treated the same way; the backfill below finishes
+the file later.
 
 Between dropping a photograph and seeing it there used to be a spinner — a round
 trip at best, and longer when the thumbnail is made on a queue. The browser
@@ -490,6 +545,117 @@ php artisan wire-module-media:thumbnails --force  # after changing the width
 It chunks, and it reports two numbers: how many it made, and how many it looked
 at. The difference is not a failure to investigate — it is the PDFs.
 
+**It is safe to run again, and to stop half-way.** Each file is finished or left
+as it was: the copies are written first, every write overwrites, and the row is
+updated last, only naming copies that exist. A run without `--force` reads
+nothing for a file that already has everything, so re-running over fifty
+thousand files is cheap. Files whose disk failed — a bucket that timed out — are
+counted, the command exits with a failure so a scheduler notices, and the same
+command again finishes them. `--queue` hands every file to the queue instead;
+there a failing disk releases the job and tries again (three attempts, thirty
+seconds apart) before giving up as quietly as an upload would.
+
+```bash
+php artisan wire-module-media:thumbnails --queue                  # one job per file, in its own tenant
+```
+
+### On S3 and every other disk
+
+The copies are made the same way on every Flysystem disk. The original is read
+through the disk's own stream into a temporary file, resized there, and every
+copy is written back through the disk — with `image/webp` as its content type,
+because a bucket infers nothing, and with the original's visibility, because a
+thumbnail of a private file is as private as the file. Nothing asks the disk for
+a local path; a local disk is read in place only because its adapter is the one
+case where a path is known to be a file. The temporary directory is removed
+whether the work succeeds or throws.
+
+```php
+'thumbnails' => [
+    'visibility' => null,   // [tl! focus] null: the original's; 'public' or 'private' to force one
+],
+```
+
+A bucket with ACLs switched off cannot say what an original's visibility is, and
+then each copy takes the disk's default.
+
+The upload's facts are read the same way. A new upload is hashed and measured
+from its own temporary file — the same bytes, without a round trip to the
+bucket — and a file the create page stored is read through the stream, so
+duplicate detection, the stored dimensions and the average colour work on S3
+exactly as on `public`.
+
+### Responsive widths
+
+The named sizes answer the library's own screens, which know exactly how large
+they draw a picture. A page of your own often does not: a hero that spans the
+viewport on a phone and half of it on a desktop. For that the library can make
+**widths**, and offer them as a `srcset` in width descriptors that the browser
+picks from by the `sizes` you give it:
+
+```php
+'thumbnails' => [
+    'responsive' => [
+        'widths' => [320, 640, 960, 1280, 1920], // [tl! focus:start]
+        'conversions' => [
+            'preview' => [480, 960, 1440],       // this size offers its own list
+        ],                                       // [tl! focus:end]
+    ],
+],
+```
+
+`widths` (`WIRE_MEDIA_WIDTHS`, comma-separated) is made of every image;
+`conversions` gives one named size its own list, which
+`$media->widthSrcset('preview')` offers instead of the global one. A width is
+made once, whichever lists name it.
+
+**Never enlarged.** A width the picture does not have is capped to the picture's
+own: an image 1000 pixels wide asked for `[640, 1280, 1920]` is made at 640 and
+1000, so the largest screen still gets every pixel there is and none are
+invented. The descriptor is the copy's real width — a portrait picture is scaled
+by its width, not by its longest edge.
+
+**Empty by default, and opt-in all the way.** With no widths nothing is made,
+`widthSrcset()` answers `null`, and every `srcset` the library renders stays the
+`1x`/`2x` one it always was. Turning it on needs the migration that adds the
+`responsive_variants` column, then a backfill for the files already there:
+
+```bash
+php artisan migrate
+php artisan wire-module-media:thumbnails --widths             # [tl! focus]
+```
+
+`--widths` fills in the missing widths and leaves the named sizes alone; a plain
+run fills them in too. Remove a width from the list and `--force` deletes its
+copies once the row stops naming them.
+
+```blade
+<img
+    src="{{ $media->previewUrl('preview') }}"
+    srcset="{{ $media->widthSrcset('preview') }}"
+    sizes="(min-width: 1024px) 50vw, 100vw"
+    width="{{ $media->width }}"
+    height="{{ $media->height }}"
+    alt="{{ $media->altText() }}"
+    loading="lazy"
+>
+```
+
+The image entry, the image column and `<x-wire::file-thumb>` take the same pair
+fluently, and give a width srcset the `sizes` from `wire-core.images.sizes`
+(`100vw`) when you name none — see
+[ImageColumn](../table/columns/image.md#responsive-images) and
+[ImageEntry](../core/infolists/entries.md#imageentry). The file's own page uses
+it: its preview offers the widths at `sizes="240px"`. On a private disk every
+width goes through the route as `?variant=640w`, or a
+[signed address](#signed-addresses) where those are on.
+
+| Method | Answers |
+| --- | --- |
+| `widthSrcset(?string $size = null)` | `… 320w, … 640w, …` from the widths made, or `null` |
+| `srcset(string $size)` | `… 1x, … 2x` — the named size and the next one up, as before |
+| `previewUrl(?string $size = null)` | one named size, or `640w` for one width |
+
 ### Using something other than GD
 
 GD is bound by default because most PHP builds have it. An application with
@@ -512,11 +678,10 @@ happens in a canvas in the browser, by the same code the file upload field uses
 to shrink a phone photograph — extended with rotation, a free crop and stepped
 downscaling rather than copied.
 
-**In the browser, and that is a decision.** A server-side editor would inherit
-the thumbnailer's one limitation: `MakeThumbnail` gives up on a disk it cannot
-read a local file from, so an editor built the same way would silently not exist
-on S3 — the configuration a large library is most likely to be on. The browser
-reads a URL, and every disk has one.
+**In the browser, and that is a decision.** A server-side editor would download
+the original for every adjustment and upload every preview of it — on S3, the
+configuration a large library is most likely to be on, a round trip per click.
+The browser reads a URL once, and every disk has one.
 
 Saving has **two outcomes and two buttons**, never a checkbox that changes what
 one button does:
@@ -728,9 +893,9 @@ past the policy: handing back a row the user may not `view` would hand them its
 key, its name and its URL in answer to an upload of the same bytes. A copy they
 cannot see becomes a new row of their own.
 
-Checksums are only taken on disks with real files behind them. On S3 the file is
-not pulled back down to hash it — duplicate detection is a convenience, and one
-that downloads every upload twice is not one.
+Checksums are taken on every disk. A new upload is hashed from its own temporary
+file, so S3 costs nothing extra; a file the create page already stored is read
+back through the disk's stream once.
 
 ## What You Get
 

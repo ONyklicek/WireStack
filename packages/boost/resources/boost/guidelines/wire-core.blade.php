@@ -367,6 +367,8 @@ is shown at all: the event died with the document, the flash crossed.
 
 Read-only counterpart of forms. `Infolist::make()->schema([...])` with entries: `TextEntry`, `BadgeEntry`,
 `IconEntry`, `BooleanEntry`, `ListEntry`, `ImageEntry`, `ColorEntry`, `KeyValueEntry`, `RepeatableEntry`.
+`ImageEntry` (and `ImageColumn`, @verbatim`<x-wire::file-thumb>`@endverbatim) take `->srcset(string|fn ($state, $record))` and
+`->sizes()`; `sizes` renders only beside width (`640w`) candidates, defaulting to `wire-core.images.sizes`.
 Layouts: the shared vocabulary above (`Section`, `Grid`, `Fieldset`, `Flex`, `Tabs`, `Wizard`, `Callout`,
 `EmptyState`) — see the Layouts section. Integrates with `ViewAction->infolist()`. A custom entry starts from
 `php artisan make:wire-entry Money` (`app/Infolists/Components/MoneyEntry.php` + `resources/views/infolists/entries/money.blade.php`,

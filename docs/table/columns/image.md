@@ -65,6 +65,26 @@ ImageColumn::make('scan')
 > temporary-url route is registered. The column falls back to the plain URL in
 > that case, so one unsignable image cannot break the table.
 
+## Responsive Images
+
+`srcset()` offers the browser candidates for each image, and `sizes()` says how
+wide the cell draws it. A closure is asked once per image with that image's own
+`$state` and the `$record`, so a gallery's candidates differ picture by picture:
+
+```php
+ImageColumn::make('cover_url')
+    ->srcset(fn (string $state, Model $record): ?string => $record->cover?->widthSrcset())
+    ->sizes('40px')             // the cell draws it 40 pixels wide
+```
+
+`sizes` is only rendered beside **width** candidates (`… 320w, … 640w`): a
+density srcset (`… 1x, … 2x`) is picked by the screen and the browser would
+ignore it. Without `sizes()`, a width srcset gets `wire-core.images.sizes`
+(`WIRE_IMAGE_SIZES`, default `100vw`) — set it, because in a table cell the
+whole viewport is the largest file on offer. The default image never takes a
+srcset: the candidates describe the record's picture, and the placeholder is
+not it. With no srcset the cell renders exactly as before.
+
 ## ImageColumn API
 
 ```php
@@ -77,6 +97,8 @@ ImageColumn::make('scan')
 ->stackLimit(int $limit)              // images drawn before the "+N" chip (default 3)
 ->visibility(?string $visibility)     // 'public' (default) or anything else => temporary URL
 ->urlExpiry(int $minutes)             // signed-url lifetime (default 5)
+->srcset(string|Closure|null $srcset) // candidates; fn (string $state, Model $record): ?string
+->sizes(string|Closure|null $sizes)   // drawn width for a width srcset — default wire-core.images.sizes
 ```
 
 > `size()` takes a named scale, not pixels — the scale maps to Tailwind

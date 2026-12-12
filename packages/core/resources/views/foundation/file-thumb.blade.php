@@ -5,6 +5,7 @@
         @wireEl('file-thumb')
         src="{{ $url }}"
         @if ($srcset) srcset="{{ $srcset }}" @endif
+        @if ($sizes) sizes="{{ $sizes }}" @endif
         alt="{{ $alt ?? $name }}"
         {{-- Both are already known, and without them a grid of forty tiles
              reflows forty times as the images land. --}}

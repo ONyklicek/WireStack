@@ -134,9 +134,9 @@ it('answers false rather than raising for anything it cannot read', function () 
         ->and($thumbnailer->make(__FILE__, $destination, 400))->toBeFalse();
 });
 
-it('skips a file the disk cannot hand it as a local path', function () {
-    // What S3 looks like from here: `path()` answers a key, not a filename.
-    // Pulling the file back down to make a preview is a download per upload.
+it('skips a file the disk does not have', function () {
+    // A row that outlived its file — a disk emptied by hand. Nothing to read,
+    // and nothing a retry would find either.
     $media = Media::create([
         'disk' => 'public',
         'path' => 'media/not-really-there.png',
@@ -299,10 +299,11 @@ it('leaves the placeholder empty when the copy was never written', function () {
 
     $media = mtRowWithFile();
 
-    // A thumbnailer that reports success and writes nothing is a broken one, and
-    // the average colour is still only a convenience: no file, no colour, no
-    // exception reaching the upload that asked.
-    expect(app(MakeThumbnail::class)($media))->toBeTrue()
+    // A thumbnailer that reports success and writes nothing is a broken one: no
+    // file, so nothing is written to the disk and the row names no copy — and
+    // no exception reaches the upload that asked.
+    expect(app(MakeThumbnail::class)($media))->toBeFalse()
+        ->and($media->fresh()->thumb_path)->toBeNull()
         ->and($media->fresh()->placeholder)->toBeNull();
 });
 
