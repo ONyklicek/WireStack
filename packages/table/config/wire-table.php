@@ -21,6 +21,14 @@ return [
         'striped' => false,
 
         /*
+        | Table::performanceMode() for every table: no transitions inside the
+        | table, and each body row painted on its own compositing layer, so a
+        | focus change on a wide editable grid repaints one row instead of the
+        | whole table. Off by default. A per-table performanceMode() wins.
+        */
+        'performance_mode' => false,
+
+        /*
         | The desktop gesture layer: keyboard grid navigation, Shift-ranges, the
         | drag sweep down the checkbox column, the right-click row menu, the `?`
         | shortcut help and the fill handle.
@@ -45,6 +53,16 @@ return [
         | off per table with Table::renderVisibleLayoutOnly(false).
         */
         'visible_layout_only' => true,
+
+        /*
+        | Rows that carry no Livewire attribute but their own keys: a row's
+        | action buttons, menu items and record link carry what their call is
+        | about as data, sealed for the table, and the table's listener makes it. Livewire's start-up no longer
+        | grows with the square of the rows. The requests are the same; the
+        | markup is not, so it is off unless asked for. Per table:
+        | Table::leanRows().
+        */
+        'lean_rows' => env('WIRE_TABLE_LEAN_ROWS', false),
 
         /*
         | What a record marked inactive with Table::rowInactive() looks like and

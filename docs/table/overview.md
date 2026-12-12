@@ -892,6 +892,16 @@ $table->lazy()
 // its group's subtotal — instead of re-rendering the table
 ->rowPartials(bool $condition = true)
 ->usesRowPartials(): bool
+
+// No transitions inside the table, and each body row painted on its own layer,
+// so moving the focus on a wide editable grid repaints a row, not the table
+->performanceMode(bool $condition = true)   // [tl! focus]
+->usesPerformanceMode(): bool
+
+// Rows that carry their calls as data, so Livewire's start-up stops
+// growing with the square of the rows — see Advanced → Lean Rows
+->leanRows(bool $condition = true)                     // [tl! focus]
+->usesLeanRows(): bool
 ```
 
 ```php
@@ -904,6 +914,10 @@ $table->cacheQuery(300, 'users-table');
 // A cell save answers with that row (49.3 ms → 3.2 ms on a 25×20 page). The row
 // keeps its position until the next full render — see Advanced → Row Partials.
 $table->rowPartials();
+
+// Tab to the next cell on a 500-row grid of inputs: about 1.2 s → under 0.1 s.
+// Nothing inside the table animates — see Advanced → Performance Mode.
+$table->performanceMode();   // [tl! focus]
 ```
 
 #### Short classes (stylesheet)

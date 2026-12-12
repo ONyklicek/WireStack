@@ -218,8 +218,17 @@ TextColumn::make('total')
 
 1. **Page scope**: after results are fetched, `CanBeSummarized` iterates the
    Collection and computes the aggregate in PHP.
-2. **Query scope**: a separate `$query->sum('amount')` (or avg/count/min/max) is
-   executed against the filtered (but unpaginated) dataset.
+2. **Query scope**: the SQL-native summaries of every column (sum, avg, count,
+   min, max, range) run as **one** aggregate query over the filtered (but
+   unpaginated) dataset; a closure, a `when()` restriction or a relation column
+   runs on its own.
+3. **One read of the set**: on a paginated table the paginator's row count is a
+   pass over the same rows, so the render reads it in the same statement as the
+   totals — `COUNT(*)` beside the `SUM`s — and "every matching row" in the
+   selection takes its count from there too. A filter, a search or a write is
+   never answered from a count or a total read before it. A query whose
+   `COUNT(*)` is not the paginator's count — one with `GROUP BY`, `HAVING`,
+   `DISTINCT` or a `UNION` — counts on its own, as it always did.
 
 ### Summary API
 
@@ -657,6 +666,46 @@ It compares a hash of the record's own attributes, so it shares
 change that never touches the parent row — a child-table rollup, a computed
 column — is invisible to it. Say so with a `pollChangeDetection()` closure.
 
+#### With selection
+
+On a table with [summaries](#summary-footer-aggregates), ticking a row is a
+round trip: the footer's scope toggle grows a "selection" option, and the
+selection's totals move. Without the flag the server answers that tick with the
+whole table; with it, the answer is **the footer alone** — both footers, the
+table's and the cards' on a `stackedOnMobile()` table. The checkbox, the row's
+tint and the bulk bar are the browser's and never needed the server.
+
+On a 500-row page of a 60,000-record table with five summed columns, a tick
+costs **2.4 s and 21 MB** as a full render, and **136 ms and 13 kB** as the footer.
+
+| a selection change | with row partials |
+|---|---|
+| a row ticked or unticked, the page selected, everything matching, back to the page, deselect | the footers |
+| a tick that rides in one request with a search, a filter, a sort or a page change | the full render, as without the flag |
+| a table without summaries | nothing the server draws depends on the selection; the request carries no tick to answer |
+
+#### With actions
+
+A row action, a row's modal and a bulk action answer the same way: with **the
+rows they acted on** — and their cards, their groups' subtotals and the totals —
+instead of the table, and with the modal when they closed one.
+
+On the same 500-row page, submitting a row's modal costs **2.1 s and 21 MB** as a
+full render and **251 ms and 52 kB** as the row, the totals and the modal.
+
+The page is read before the action runs and again after it, and the rows are
+the answer only while nothing else on the page moved:
+
+| after an action | with row partials |
+|---|---|
+| a row action, a row's modal submitted | that row, its card, its group's subtotal, the totals — and the modal, closed |
+| a bulk action, confirmed or not | the selected rows on this page and what they move; the rows beyond the page show through the totals |
+| a row created, deleted, moved under the sort or into another group; the total or the page changed | the full render — or the data region, when the button aimed there — as without the flag |
+| the action changed a filter, the search, the sort or a property of the page | the full render |
+| a header action | the full render: it names no rows |
+| a table whose filters count their options | the full render: the counts sit outside every row |
+| another row a listener or an observer changed | shown on the next full render |
+
 #### Example
 
 ```php
@@ -765,6 +814,238 @@ or for every table in `config/wire-table.php`:
 // Whether each half is in this response
 ->emitsTable(): bool
 ->emitsCards(): bool
+```
+
+### Performance Mode
+
+A wide editable grid is expensive to repaint, and moving the focus from one cell
+to the next is a repaint. `performanceMode()` makes that step repaint the row it
+happened in instead of the table.
+
+```php
+$table->performanceMode()
+```
+
+On a grid of twenty editable cells a row, pressing `Tab` to reach the next cell
+takes **1.2 s at 500 rows and 97 ms at 100** without it, and
+**83 ms and 18 ms** with it — measured in headless Chrome from the
+keydown to the end of the frame it causes, median of seven presses.
+
+#### How it works
+
+The time is not spent in JavaScript: a `Tab` runs a few milliseconds of script.
+It is spent in the browser. Everything inside the table's scroll box is painted
+into one layer, and when the focus ring moves inside that layer the browser
+re-records all of it — every input on every row — so the cost of one step grows
+with the page. The cells' CSS transitions multiply it: a border colour that
+fades over 150 ms is several frames, and each frame is that repaint again.
+
+The mode changes two things, both in CSS and both inside the table only:
+
+- **Every body row is painted on a layer of its own** — `will-change: opacity`
+  on each `<tr>`. A change in a row re-records that row.
+- **Nothing in the table transitions** — `transition: none` on the table and
+  everything in it.
+
+The `<table>` carries a `data-wire-performance-mode` attribute, and the rules
+that key off it ship with the table as a `<style>`, written once per page and
+only when a table on it uses the mode. Nothing else differs: the same markup
+around the attribute, the same state, the same requests. A table without the
+mode renders byte for byte what it rendered before the mode existed.
+
+The layer is `opacity` and not the better known `transform` on purpose. A
+transformed row becomes the containing block of everything positioned inside
+it, and with the collapsed table borders it changed how the row rules are
+painted under a pinned column. An `opacity` layer does neither; at rest a table
+in performance mode paints pixel for pixel what it paints without it.
+
+The default for every table is `config('wire-table.defaults.performance_mode')`,
+`false` unless you set it. A per-table `performanceMode()` wins.
+
+#### What you trade
+
+- **No animations inside the table.** A hover tint, a focus ring, a toggle's
+  knob and a checkbox's tick switch at once instead of easing in. At rest the
+  table looks exactly as it does without the mode. What opens *out* of the
+  table — a select's list, a row's dropdown, the right-click menu, a modal —
+  still animates, because none of it is inside the table.
+- **A layer per row.** The browser rasterises only the layers near the
+  viewport, but it keeps track of every one: the mode is for a page of 100–500
+  rows, not a reason to render 5,000.
+- **A row is a stacking context.** Nothing inside a row can be painted over the
+  next row by a `z-index`. Everything the framework opens from a row or a cell
+  is moved out of the table first and is unaffected; a column view of your own
+  that lets an overlay hang over the row below needs to do the same
+  (`x-teleport="body"`).
+- **Moving around, not writing.** The mode makes focus, hover and the keyboard
+  cheaper. What a write sends back is [row partials](#row-partials)' business,
+  and the two combine.
+
+#### Example
+
+```php
+use NyonCode\WireTable\Columns\SelectColumn;
+use NyonCode\WireTable\Columns\TextColumn;
+use NyonCode\WireTable\Columns\TextInputColumn;
+use NyonCode\WireTable\Table;
+
+class InvoiceLines extends Component
+{
+    use WithTable;
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->model(InvoiceLine::class)
+            ->gestures()
+            ->fillHandle()
+            ->rowPartials()
+            ->performanceMode()                         // [tl! focus]
+            ->perPage(250)
+            ->columns([
+                TextColumn::make('sku'),
+                TextInputColumn::make('quantity')->numeric(),
+                TextInputColumn::make('unit_price')->numeric(),
+                SelectColumn::make('vat_rate')->options(['21' => '21 %', '12' => '12 %', '0' => '0 %']),
+            ]);
+    }
+}
+```
+
+`Tab` walks the cells and the arrows walk the rows as before, the fill handle
+drags as before, and a save answers with its row — only nothing in between
+waits for the whole page to be painted again.
+
+#### Performance Mode API
+
+```php
+// Drop the table's transitions and paint each body row on its own layer
+// (default: wire-table.defaults.performance_mode, false)
+->performanceMode(bool $condition = true): static
+
+// Whether it is on — the table's own setting, else the config default
+->usesPerformanceMode(): bool
+```
+
+### Lean Rows
+
+Livewire starts by looking up the component of every element that carries a
+`wire:` attribute, and the lookup walks back over the element's earlier siblings
+at every level on the way up. A button in row 400 walks over the 399 rows before
+it, so start-up grows with the square of the rows: on a 500-row page with forty
+columns and a dozen actions a row, Livewire spent 6.7 s starting.
+
+`leanRows()` takes those attributes out of the rows:
+
+```php
+$table->leanRows()
+```
+
+#### How it works
+
+The row's own `<tr>` keeps `wire:key` and, with [row partials](#row-partials),
+its `wire:partial` anchor — the morph needs both — and so do the keys of its
+selection cell and context menu. Inside it, a button no longer carries its call
+— it carries what the call is about:
+
+| classic | lean |
+|---|---|
+| `wire:click="executeTableAction('7', 'approve')"` | `data-wire-action="approve" data-wire-record="7" data-wire-seal="…"` |
+| `wire:click="openActionModal('7', 'edit')" wire:island="action-modals"` | `data-wire-action="edit" data-wire-record="7" data-wire-seal="…" data-wire-modal` |
+| `wire:navigate` on an action link or the record link | `x-navigate` |
+| `wire:key="act-7-approve"` on each button | — |
+
+The table's click listener reads those, finds the component the row belongs to
+— through a teleported menu as well — and makes the call `wire:click` would
+have made: `openActionModal()` aimed at the modal island when the button opens
+a modal, `executeTableAction()` otherwise, with the clicked element as its
+origin. `x-navigate` is what `wire:navigate` binds anyway. The same requests go
+out; the row action column, the action-group menu and the row's context and
+touch menus all switch together, because they ask the table for one resolver.
+
+The listener chooses the method itself, from that pair: no method name and no
+argument list is ever read from the page. And it acts only on an element that
+carries its table's **seal** — a hash, keyed with the application key, of the
+visitor's session and the component's id, which the table registers when it
+starts. The id is new with every mount, so a seal copied off an earlier page,
+even in the same session, is dead on this one. HTML that reaches the page from
+elsewhere with the same attributes — an `html()` column, rich content stored in
+a record — cannot carry the seal of the table that draws it, and does nothing
+when clicked.
+
+Behind the seal, the server answers a lean table's row call from the browser
+only for a record on the page it is showing; each record's own checks —
+visibility, authorisation, an inactive row's lock — still apply on top. A call
+your own code makes on the server is not affected.
+
+The look does not change; the markup does, which is why it is off unless asked
+for.
+
+#### What stays as it was
+
+A call the listener could not make exactly the way Livewire would keeps
+Livewire's attributes, on that action alone:
+
+- an action with `loadingIndicator()` — its spinner is `wire:loading`;
+- an action with `debounce()` — a `wire:click` modifier;
+- an action on a surface without a record.
+
+Columns are not touched: an editable cell already starts without Livewire
+attributes, and a `TextColumn` with `url()` keeps its `wire:navigate`.
+
+#### Example
+
+```php
+use NyonCode\WireCore\Actions\Action;
+use NyonCode\WireCore\Actions\ActionGroup;
+use NyonCode\WireTable\Columns\TextColumn;
+use NyonCode\WireTable\Table;
+
+class Orders extends Component
+{
+    use WithTable;
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->model(Order::class)
+            ->leanRows()                                // [tl! focus]
+            ->rowPartials()
+            ->columns([
+                TextColumn::make('number'),
+                TextColumn::make('total'),
+            ])
+            ->actions([
+                Action::make('approve')->action(fn (Order $order) => $order->approve()),
+                ActionGroup::make([
+                    Action::make('refund')->requiresConfirmation(),
+                    Action::make('open')->url(fn (Order $order) => route('orders.show', $order)),
+                ]),
+            ]);
+    }
+}
+```
+
+On a 500-row page of forty columns Livewire's start-up fell from 6.7 s to
+about 4 s; every click sends what it sent before.
+
+Turn it on for every table in `config/wire-table.php`, or with the
+`WIRE_TABLE_LEAN_ROWS` environment variable:
+
+```php
+'defaults' => [
+    'lean_rows' => true,
+],
+```
+
+#### Lean Rows API
+
+```php
+// Rows carry their calls as data (default: wire-table.defaults.lean_rows)
+->leanRows(bool $condition = true): static
+
+// Whether it is on
+->usesLeanRows(): bool
 ```
 
 ### Query Caching

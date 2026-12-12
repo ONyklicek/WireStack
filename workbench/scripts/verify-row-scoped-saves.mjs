@@ -108,6 +108,9 @@ const helpers = `
     }
     drop.forEach((n) => n.remove());
     for (const el of [root, ...root.querySelectorAll('*')]) {
+      // A lean row's seal is per mount by design: the fresh page is another
+      // mount and draws its own. Only its presence is compared.
+      if (el.hasAttribute('data-wire-seal')) el.setAttribute('data-wire-seal', 'seal');
       if (el.hasAttribute('class')) el.setAttribute('class', el.getAttribute('class').trim().split(/\\s+/).join(' '));
       if (live) {
         ['x-ignore', 'x-cloak', 'style'].forEach((a) => el.removeAttribute(a));
@@ -152,6 +155,16 @@ const { page, eval_, waitFor, shot, shotDir, consoleErrors, badResponses, close 
 const { check, finish } = checker();
 
 const ready = () => waitFor(`!! document.querySelector('tbody tr[data-row-key]') && !! window.Alpine && !! window.__lw`, { timeout: 15000 });
+
+// Page.reload answers before the new document replaces the old one, so a ready()
+// right after it can pass on the page being left — and the next probe then lands
+// in the new document while it is still parsing. Mark the old page and wait for a
+// ready page without the mark.
+const reload = async () => {
+  await eval_('window.__beforeReload = true');
+  await page('Page.reload');
+  await waitFor(`! window.__beforeReload && !! document.querySelector('tbody tr[data-row-key]') && !! window.Alpine && !! window.__lw`, { timeout: 15000 });
+};
 
 // Type into a text cell the way a person does — focus, replace, Enter — through
 // real input events, so the deferred cell wakes on its own.
@@ -270,8 +283,7 @@ try {
   const liveSummary = await eval_(`$norm($summary().outerHTML, true)`);
 
   // …and the page after a reload, against the page the partials left.
-  await page('Page.reload');
-  await ready();
+  await reload();
   await eval_(helpers);
 
   for (const edit of edits) {

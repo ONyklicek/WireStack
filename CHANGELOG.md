@@ -4,11 +4,63 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **`Table::performanceMode()` — a wide editable grid that is cheap to move around in.** Pressing Tab to the
+  next cell repainted the whole table: the scroll region is one layer, a focus ring moving inside it makes the
+  browser re-record every input on every row, and the cells' transitions repeat that once per animation
+  frame. On a grid of twenty editable cells a row that was 1.2 s per step at 500 rows and 97 ms at
+  100. With the mode each body row is painted on a layer of its own (`will-change: opacity`) and nothing inside
+  the table transitions: 83 ms and 18 ms. Rendering only — the `<table>` gets a
+  `data-wire-performance-mode` attribute and the rules that key off it ship with the table, once per page; no
+  state, request or behaviour changes, and a table without the mode renders byte for byte as before. The
+  trade: no hover, focus, toggle or checkbox animation inside the table (what opens out of it still
+  animates), and each row is a stacking context. Off by default; `wire-table.defaults.performance_mode` sets
+  it for every table.
+- **`Table::lazyRowMenus()` — a row's right-click menu put into the page on its first open.** By default every
+  row's menu is an `x-teleport` template, so Alpine starts one live panel per row in `<body>` as the page
+  starts: 500 panels and their listeners on a 500-row page, all rebuilt by every sort or page change. With
+  the switch on, the row ships the same panel markup in an inert `<template data-record-menu-template>` and
+  the record-actions controller mounts it the first time that row's menu opens — the same items, calls,
+  keyboard and touch items. On a 40-column, 500-row page Alpine's start-up drops from 2.2 s to 1.7 s, with
+  500 fewer panels, 1 000 fewer listeners and 3.5 MB less heap. Off by default, and the default markup is
+  unchanged byte for byte: with it on, a menu that has never opened is not in the DOM, and each row's first
+  open also mounts its panel.
+- **`Table::leanRows()`: rows that Livewire does not have to walk when it starts.** Livewire looks up the
+  component of every element with a `wire:` attribute, walking back over the element's earlier siblings at
+  every level — so a button in row 400 walks over the 399 rows before it, and start-up grows with the square
+  of the rows. With `leanRows()` a row's action buttons, action-group items, context and touch menu items and
+  record link carry what the call is about — the action, the row, whether it opens a modal — and the
+  table's listener makes the same call, from the same element, aimed at the same island. It picks the
+  method from a fixed pair and acts only on elements carrying the table's seal, a keyed hash of the
+  visitor's session and the component's id (new with every mount), so HTML that copies those attributes into a cell does nothing. Behind the seal, the server answers a lean
+  table's row call from the browser only for a record on the page it shows. The row keeps
+  its `wire:key` and partial anchor. On a 500-row, 40-column page with a dozen actions a row, Livewire's
+  start-up went from 6.7 s to about 4 s, and blocking time from 7.8 s to 5.4–6.7 s. An action with a loading indicator or `debounce()` keeps its
+  `wire:click`. Off by default because the markup changes; `wire-table.defaults.lean_rows` or
+  `WIRE_TABLE_LEAN_ROWS` turns it on for every table.
+
 ### Changed
 
 - **PHP 8.3 is the minimum.** Every package now requires `php ^8.3`; PHP 8.2 leaves security support on
   31 December 2026, and Laravel 13 and Pint already require 8.3. An application on 8.2 stays on the last 2.11
   release until it moves to 8.3. CI tests PHP 8.3 to 8.5. See the upgrade guide, "PHP 8.3 is the floor".
+- **A row action's link and an action group compile once per table, not once per row.** An action whose
+  `url()` names the record (`/orders/{id}`) made every row a shape of its own, so its button — or its menu
+  item — was rendered from Blade once per row; an action group rendered its trigger and panel once per row
+  too. The url is now spliced into the compiled markup like the click, and the group's shell is compiled
+  once with its items spliced in. The page is byte for byte what it was. On a 500-row page with a link
+  button, a menu link and a group per row, a render went from 4,371 Blade views to 1,377 and from 2.7 s to
+  2.3 s on the server.
+
+- **With `rowPartials()` on, ticking a row on a table with totals answers with the footer.** On a table with
+  summaries the browser sends each selection change to the server, because the footer's scope toggle grows a
+  "selection" option and the selection's totals move. The server answered with the whole table: on a
+  500-row page of a 60,000-record table with five summed columns that was 2.4 s and 21 MB per tick, and the
+  page froze for up to 3.7 s while the browser morphed it. The answer is now the footer alone — both footers
+  on a `stackedOnMobile()` table — in 136 ms and 13 kB. A tick, a page select, "every matching row", back to
+  the page and deselect all answer this way; a tick that rides in one request with a search, a filter, a
+  sort or a page change still renders the table.
 
 - **With `rowPartials()` on, the server answers a cell save with the row, whatever the cell aimed at.** An
   editable cell sits inside the table's data region and aims its writes there, and Livewire renders the
@@ -21,8 +73,29 @@ All notable changes to the Wire ecosystem will be documented in this file.
   data region a table without the flag still sends. What a save shows with the flag on is now set out case
   by case in the table docs (Row Partials, "What you trade").
 
+- **With `rowPartials()` on, a row action, a row's modal and a bulk action answer with the rows they acted
+  on.** Each answered with the whole table, to move a row or two. Now the answer is those rows, their cards,
+  their groups' subtotals and the totals — and the modal, when the action closed one: on a 500-row page of a
+  60,000-record table a row's modal submit went from 2.1 s and 21 MB to 251 ms and 52 kB. The
+  page is read before the action and after it, and anything else moving — a row created, deleted,
+  re-sorted or regrouped, a changed total or page, a filter, the search or a page property the action
+  set — keeps the full render, as does a header action, a halt and a table whose filters count their
+  options. What each case shows is in the table docs (Row Partials, "With actions").
+
+- **A paginated table with totals reads its row count and its totals in one query.** The paginator's
+  `COUNT(*)` and the footer's `SUM`/`AVG`/… batch are passes over the same filtered rows, and ran as two
+  statements on every render — three when "every matching row" was selected. They now run as one, and the
+  selection takes its count from it: one query less per render, two less for an all-matching selection. A
+  filter, a search or a write is never answered from a count or a total read before it, and a query with
+  `GROUP BY`, `HAVING`, `DISTINCT` or a `UNION` counts on its own as before. `PagingRequest::withTotal()`
+  lets a caller hand a data source a count it already holds.
+
 ### Fixed
 
+- **A request that a partial covered and another call did not now renders.** When one request carried a
+  call answered with partials and a second call that wrote state of its own, the skip the first call asked
+  for stood, and the response held neither the page nor the second call's changes. The skip is taken back
+  as soon as a call it does not cover runs.
 - **Several cell saves in one request each come back with their own value.** With `rowPartials()` on, a
   request carrying more than one save — five rows committed back to back are sent together — answered
   every row after the first with the value it had before its own write: the page read for the first row was

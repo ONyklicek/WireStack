@@ -24,6 +24,7 @@ use Workbench\App\Livewire\Previews\InfolistPreview;
 use Workbench\App\Livewire\Previews\LayoutPreview;
 use Workbench\App\Livewire\Previews\ModalStackingPreview;
 use Workbench\App\Livewire\Previews\PanelPreview;
+use Workbench\App\Livewire\Previews\PerformanceGridPreview;
 use Workbench\App\Livewire\Previews\SalesDashboardPreview;
 use Workbench\App\Livewire\Previews\SchemaPreview;
 use Workbench\App\Livewire\Previews\SortablePreview;
@@ -79,6 +80,8 @@ $screens = [
     'table-record-link' => ['title' => 'Wire Table Record Link', 'subtitle' => 'Every cell links to its record — a right-click on the text still opens the row menu, not the browser\'s link menu.', 'component' => TablePreview::class, 'variant' => 'record-link'],
     'table-record-actions-dual' => ['title' => 'Wire Table Record Actions (click + double-click)', 'subtitle' => 'Both gestures bound: a double-click must run only the double-click action, never the deferred single-click one.', 'component' => TablePreview::class, 'variant' => 'record-actions-dual'],
     'table-record-actions-keyboard' => ['title' => 'Wire Table Record Actions (keyboard)', 'subtitle' => 'Arrow-key navigation: ↑/↓ move the active row, Enter / Shift+Enter run the primary and secondary action, Space and Shift+↑/↓ select, Delete fires an onKey() binding.', 'component' => TablePreview::class, 'variant' => 'record-actions-keyboard'],
+    'table-record-actions-lazy-menus' => ['title' => 'Wire Table Record Actions (lazy row menus)', 'subtitle' => 'The record-actions table with lazyRowMenus(): each row menu is put into the page the first time it opens.', 'component' => TablePreview::class, 'variant' => 'record-actions-lazy-menus'],
+    'table-record-actions-keyboard-lazy-menus' => ['title' => 'Wire Table Record Actions (keyboard, lazy row menus)', 'subtitle' => 'The keyboard table with lazyRowMenus(): no row menu is in the page until it first opens.', 'component' => TablePreview::class, 'variant' => 'record-actions-keyboard-lazy-menus'],
     'table-selection' => ['title' => 'Wire Table Selection', 'subtitle' => 'Selected-record state with bulk toolbar and active filters.', 'component' => TablePreview::class, 'variant' => 'selection'],
     'table-selection-gestures' => ['title' => 'Wire Table Selection Gestures', 'subtitle' => '40 rows on one page: checkbox anchors, Shift+arrow ranges, mod+A, keyboard-driven record actions.', 'component' => TablePreview::class, 'variant' => 'selection-gestures'],
     'table-selection-gestures-paged' => ['title' => 'Wire Table Selection Gestures (paged)', 'subtitle' => 'The same 40 rows split 20 a page: page-scoped gestures and the select-all-matching escalation.', 'component' => TablePreview::class, 'variant' => 'selection-gestures-paged'],
@@ -135,7 +138,12 @@ $screens = [
     'table-editable-fill' => ['title' => 'Wire Table Editable + Fill', 'subtitle' => 'Inline-editable text, select and toggle cells with the Excel-style fill handle. Email opts out via ->fillable(false).', 'component' => TablePreview::class, 'variant' => 'editable-fill'],
     'table-editable-fill-selectable' => ['title' => 'Wire Table Editable + Fill + Selection', 'subtitle' => 'The editable/fill table with selectable() on: the fill root nests inside the selection root and both gestures drag over the same rows.', 'component' => TablePreview::class, 'variant' => 'editable-fill-selectable'],
     'table-editable-fill-paged' => ['title' => 'Wire Table Editable + Fill + Pagination', 'subtitle' => 'Inline editing next to a page-size select: one Livewire commit carries both a cell edit (which skips the render) and the per-page change (which needs one).', 'component' => TablePreview::class, 'variant' => 'editable-fill-paged'],
+    'table-performance-grid' => ['title' => 'Wire Table Wide Editable Grid', 'subtitle' => 'Twenty editable cells a row with keyboard navigation, the fill handle, selection, a sticky header and a pinned actions column. ?rows= sets the page size (100 by default, up to 500).', 'component' => PerformanceGridPreview::class, 'variant' => 'off'],
+    'table-performance-grid-on' => ['title' => 'Wire Table Wide Editable Grid (performance mode)', 'subtitle' => 'The same grid with Table::performanceMode(): no transitions inside the table and every row painted on its own layer, so a focus change repaints one row instead of the whole table.', 'component' => PerformanceGridPreview::class, 'variant' => 'on'],
     'table-editable-row-partials' => ['title' => 'Wire Table Row Partials', 'subtitle' => 'Table::rowPartials(): a cell save answers with that row alone, not the data region — the win islands cannot reach, since an island cannot be named per record.', 'component' => TablePreview::class, 'variant' => 'editable-row-partials'],
+    'table-scoped-answers' => ['title' => 'Wire Table Scoped Answers', 'subtitle' => 'rowPartials() beyond the cell: a selection tick answers with the footer, an action with the rows it acted on.', 'component' => TablePreview::class, 'variant' => 'scoped-answers'],
+    'table-lean-rows' => ['title' => 'Wire Table Lean Rows', 'subtitle' => 'leanRows(): a row carries no Livewire attribute but its key — its buttons, menu items and links carry their calls as data, and one listener on the page makes them.', 'component' => TablePreview::class, 'variant' => 'lean-rows'],
+    'table-lean-rows-classic' => ['title' => 'Wire Table Lean Rows (classic)', 'subtitle' => 'The lean-rows table without leanRows(), for a driver to compare against.', 'component' => TablePreview::class, 'variant' => 'lean-rows-classic'],
     'table-row-scoped-saves' => ['title' => 'Wire Table Row-Scoped Saves', 'subtitle' => 'rowPartials() over every editable cell type: a save answers with its row and the footer total, the row stays where it stands, and a refused value comes back as an error in the cell.', 'component' => TablePreview::class, 'variant' => 'row-scoped-saves'],
     'table-editable-live' => ['title' => 'Wire Table Live (multi-user)', 'subtitle' => 'live(broadcast: true): the poll keeps other sessions current, the broadcast bridge decides how soon. A stubbed window.Echo is what a driver can hold on to.', 'component' => TablePreview::class, 'variant' => 'editable-live'],
     'table-subrows-flatten' => ['title' => 'Wire Table Flatten', 'subtitle' => 'Flatten mode rendering every child as a regular row.', 'component' => TablePreview::class, 'variant' => 'subrows-flatten'],
@@ -239,6 +247,7 @@ $fieldPreviews = [
     'select-long-search' => 'Select · a long list with a search in a sheet',
     'select-floating' => 'Select · floating on mobile (opt-out)',
     'select-grouped' => 'Select · multiple, grouped, with descriptions',
+    'select-many' => 'Select · 5 000 options, searchable',
     'select-bp-lg' => 'Select · per-component breakpoint lg',
     'native-on-mobile' => 'Native control on a phone only',
     'time-wheel' => 'Wheel picker on a phone',

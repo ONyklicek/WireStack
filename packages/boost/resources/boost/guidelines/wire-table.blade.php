@@ -291,6 +291,16 @@ firing with `gestures(false)`. The exception is `->onKey()`, which needs the key
 Selection is likewise untouched — checkboxes, both select-all controls and the bulk bar work with every
 gesture off; you lose the shortcuts to them, not the feature.
 
+**`Table::lazyRowMenus()` — row menus mounted on first open (opt-in, off by default).** By default every
+row's right-click menu is an `x-teleport` template, so Alpine starts one live panel per row in `<body>` as
+the page starts. With `->lazyRowMenus()` the row ships the same panel markup in an inert
+`<template data-record-menu-template>` and the record-actions controller mounts it the first time that
+row's menu opens (right click, long press, the `⋯`, Shift+F10); items, calls, keyboard and touch items are
+unchanged. Trade-off: an unopened menu is not in the DOM (a browser test must open it before looking for
+`[data-record-menu]`), and each row's first open pays for the mount. Worth it on long pages with a row
+menu (hundreds of rows); `usesLazyRowMenus()` reads it. It is not a gesture permission — `contextMenu(false)`
+still removes the menu.
+
 **It is off on the server, not just ignored on the client.** The delegated Alpine controllers are not
 rendered (a table with nothing but the gestures off renders no controller at all and requests no bundle),
 `role="grid"`/`role="row"`/roving tabindex go away, rows stop being focusable so a click steals no focus,
@@ -523,6 +533,19 @@ A write answers with **everything it moved**, not just the row: the record's car
   spot: a change that never touches the parent row (a child-table rollup, a computed column) is
   invisible to it, and a table that renders one should say so with a `pollChangeDetection()`
   closure.
+- **`Table::performanceMode()` makes moving around a wide editable grid cheap to paint.** Opt-in,
+  for a page of 100–500 rows of inputs, where `Tab` to the next cell cost a repaint of the whole
+  table: about 1.2 s per step at 500 rows of twenty inputs, under 0.1 s with the mode. The time is
+  the browser re-recording the scroll region's one layer, not JavaScript. It changes CSS only:
+  each body row gets `will-change: opacity` (its own layer), and nothing inside the table
+  transitions. `opacity`, not `transform` — a transformed row is a containing block and changed
+  how the collapsed row rules paint under a pinned column. The `<table>` carries
+  `data-wire-performance-mode`; without the mode the markup is byte-identical to before.
+  **What you trade:** no animations inside the table (hover, focus ring, toggle knob, checkbox
+  tick switch instantly; what is teleported out — select lists, dropdowns, the row menu, modals —
+  still animates), one layer per row, and every row is a stacking context, so a custom cell view
+  must teleport an overlay that hangs over the next row. Combine with `rowPartials()`, which is
+  about what a *write* sends back. Project default: `wire-table.defaults.performance_mode`.
 - **A partial is morphed by Wire's applier, not by Livewire's morph — so client-side row markup
   has to be put back.** `partials.js` drives `Alpine.morph()` itself and reaches neither
   `morph.updating` nor `morph.updated`, so anything the browser added to a row that the server
