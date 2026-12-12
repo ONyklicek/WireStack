@@ -200,6 +200,11 @@ class Builder extends Repeater
      * missing, or not an item at all — gets no data rules: its type fails, and
      * nothing of its data is validated, so nothing of it reaches the save.
      *
+     * A repeater or builder in the block whose rows arrive under a key no
+     * repeater makes is refused the way a top-level one is
+     * ({@see RepeaterRowRules::refusedContainer()}): its path gets the refusal
+     * and the item's data gets no other rule.
+     *
      * @return array<string, mixed>
      */
     public function getItemValidationRulesFor(mixed $item): array
@@ -210,6 +215,12 @@ class Builder extends Repeater
 
         if ($block === null) {
             return $rules;
+        }
+
+        $refused = RepeaterRowRules::refusedContainer($block->getSchema(), is_array($item) ? ($item['data'] ?? null) : null);
+
+        if ($refused !== null) {
+            return [...$rules, "data.{$refused}" => RepeaterRowRules::refusal()];
         }
 
         foreach (NestedValidationRules::forSchema($block->getSchema()) as $field => $fieldRules) {
