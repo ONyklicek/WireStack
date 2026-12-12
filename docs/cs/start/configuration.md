@@ -57,6 +57,7 @@ si konfiguraci nastavují ručně.
 | `WIRE_AUTH_CODE_VERIFY_EMAIL` | `false` | Potvrzení adresy kódem |
 | `WIRE_AUTH_CODE_RESET_PASSWORD` | `false` | V e-mailu pro obnovu hesla přijde kód, ne odkaz |
 | `WIRE_USERS_PASSKEYS` | `auto` | Karta s passkeys na profilu |
+| `WIRE_IMAGE_SIZES` | `100vw` | `sizes` obrázku se šířkovým `srcset`, když ho povrch sám neurčí |
 
 <a id="javascript-assets"></a>
 ## JavaScriptové assety
@@ -395,6 +396,21 @@ odstraní a průvodce může číslo přepsat přes `->postpone(int $times)`.
 
 Panel průvodce se pod `mobile.breakpoint` výše přichytí ke spodnímu okraji
 obrazovky. Viz [Tour → Zapamatování](../core/tours.md#zapamatovani).
+
+### Responzivní obrázky
+
+```php
+'images' => [
+    'sizes' => env('WIRE_IMAGE_SIZES', '100vw'),
+],
+```
+
+Obrázek, jehož `srcset` vyjmenovává šířky (`… 640w, … 1280w`), se vybírá podle
+toho, jak široce se vykreslí, a to prohlížeč čte z `sizes`. Tuto hodnotu mu dá
+image entry, image column i `<x-wire::file-thumb>`, když povrch žádnou neurčil;
+`->sizes()` nebo `sizes=` má přednost. Hustotní srcset (`… 1x, … 2x`) ji nedostane
+nikdy — vybírá ho obrazovka. Viz
+[ImageColumn → Responzivní obrázky](../table/columns/image.md#responzivni-obrazky).
 
 ## Forms
 

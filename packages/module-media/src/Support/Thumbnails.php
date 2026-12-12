@@ -52,8 +52,8 @@ final class Thumbnails
      * Make the thumbnail now, or hand it to the queue.
      *
      * Allowed to do nothing: a file with no pixels, a server without GD or a
-     * remote disk all leave `thumb_path` null, and every view falls back to the
-     * original. `$force` remakes one that exists — a replaced original's
+     * file the disk no longer has all leave `thumb_path` null, and every view
+     * falls back to the original. `$force` remakes one that exists — a replaced original's
      * thumbnail is of the old picture.
      */
     public static function make(Media $media, bool $force = false): void
@@ -66,9 +66,22 @@ final class Thumbnails
             return;
         }
 
-        $job = GenerateThumbnail::dispatch($media, $force);
+        self::enqueue($media, $force);
+    }
 
-        if ($queue !== '') {
+    /**
+     * Hand the work to the queue whatever the setting says — the backfill's
+     * `--queue`, for a library too large to resize in one console run.
+     *
+     * Onto the configured queue when there is one. Dispatched in the current
+     * tenant, which wire-core carries to the worker.
+     */
+    public static function enqueue(Media $media, bool $force = false, ?string $only = null): void
+    {
+        $job = GenerateThumbnail::dispatch($media, $force, $only);
+        $queue = self::queue();
+
+        if ($queue !== null && $queue !== '') {
             $job->onQueue($queue);
         }
     }

@@ -144,6 +144,26 @@ final class MediaTenancy
         return $this->tenancy()->runAs($tenant, static fn (): mixed => $serve($media));
     }
 
+    /**
+     * Whether this file belongs to the tenant the request is in.
+     *
+     * Asked before anything leaves the file route's checks behind — a signed
+     * address straight to the disk is good for whoever holds it, so it is only
+     * issued for a file of the current tenant. No query: the row is at hand and
+     * the answer is a comparison. Unscoped, every file belongs.
+     */
+    public function owns(Media $media): bool
+    {
+        if (! $this->scoped()) {
+            return true;
+        }
+
+        $current = $this->tenancy()->current();
+        $owner = $media->getAttribute($this->tenancy()->column());
+
+        return $current !== null && $owner !== null && (string) $owner === (string) $current;
+    }
+
     private function tenantOf(Media $media): ?Model
     {
         $model = config('wire-core.tenancy.model');

@@ -66,6 +66,16 @@ obrázek **a** dostal `url`; PDF s naprosto platnou URL dostane kartu, protože 
 protažené přes `<img>` je ikona rozbitého obrázku tvrdící, že je soubor
 poškozený.
 
+`srcset` bere kandidáty obou druhů — hustoty (`… 1x, … 2x`) i šířky
+(`… 320w, … 640w`) — a `sizes` říká, jak široce box obrázek kreslí. `sizes` se
+vykreslí jen vedle šířek a bez zadání spadne na `wire-core.images.sizes`
+(výchozí `100vw`):
+
+```blade
+<x-wire::file-thumb :name="$file->name" :mime="$file->mime_type" :url="$file->previewUrl('tile')"
+    :srcset="$file->widthSrcset()" sizes="(min-width: 1024px) 12rem, 33vw" />
+```
+
 ## Layoutové komponenty
 
 Kanonický layout slovník žije v `NyonCode\WireCore\Foundation\Schema\*` a je sdílený jak
