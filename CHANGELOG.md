@@ -4,6 +4,31 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+### Security
+
+- **wire-boost requires `laravel/mcp` `^1.2.1`.** The `^0.8` constraint allowed only releases with published
+  security advisories (among them an SSRF through followed redirects), and Composer now refuses to install
+  those, so wire-boost could not be resolved at all. 1.2.1 is the first release clear of every one of them.
+  The MCP server, its tools and its resources are unchanged: clients that still open with `initialize` keep
+  working, and clients on the 2026-07-28 protocol revision are served too. The monorepo's development
+  `laravel/boost` moves to `^2.9`, the first line that accepts `laravel/mcp` 1.x.
+
+### Fixed
+
+- **Footer totals of a grouped table query total what the table lists.** A table whose query had `GROUP BY`
+  (or `HAVING`, `DISTINCT`, a `UNION`, `LIMIT` or `OFFSET`) had the aggregate added to that query, so it ran
+  once per group: SQLite showed the first group's sum as the total, and a limit was ignored. The footer,
+  the export's summary rows and the sub-row grand totals now aggregate over the query's result set as a
+  derived table whenever it has any of these, in the batched query and in the per-summary path alike
+  (median, `when()` restrictions, closures). A plain query keeps its single aggregate over the base table.
+- **A row action that moves the page answers with the page.** A row's button sits in the table's data region
+  and is answered with that region alone. On a selectable table the wrapper around it carries the page's
+  keys and the matching count (`data-page-keys`, `data-matching`) and the "select all N matching" strip, so
+  deleting a row — or a write that took it out of the filter — left them as they were: the strip kept
+  offering the old count. When a row action changes the page's selectable keys, the matching count or the
+  page it is on, the answer is now the full render. An action that only changes its row keeps the region
+  answer, and a table that is not selectable is not read before the action.
+
 ## [2.11.13]
 
 ### Changed
