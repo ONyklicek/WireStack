@@ -13,6 +13,15 @@ All notable changes to the Wire ecosystem will be documented in this file.
   working, and clients on the 2026-07-28 protocol revision are served too. The monorepo's development
   `laravel/boost` moves to `^2.9`, the first line that accepts `laravel/mcp` 1.x.
 
+### Fixed
+
+- **Footer totals of a grouped table query total what the table lists.** A table whose query had `GROUP BY`
+  (or `HAVING`, `DISTINCT`, a `UNION`, `LIMIT` or `OFFSET`) had the aggregate added to that query, so it ran
+  once per group: SQLite showed the first group's sum as the total, and a limit was ignored. The footer,
+  the export's summary rows and the sub-row grand totals now aggregate over the query's result set as a
+  derived table whenever it has any of these, in the batched query and in the per-summary path alike
+  (median, `when()` restrictions, closures). A plain query keeps its single aggregate over the base table.
+
 ## [2.11.13]
 
 ### Changed
