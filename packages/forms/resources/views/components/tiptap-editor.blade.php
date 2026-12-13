@@ -241,7 +241,7 @@
         x-show="locked"
         role="alert"
         data-testid="form-editor-{{ $statePath }}-locked"
-        class="flex items-start gap-2 px-3 py-2 border-b text-sm bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200"
+        class="flex items-start gap-2 px-3 py-2 border-b text-sm {{ \NyonCode\WireCore\Foundation\Colors\NoticePalette::alert('warning') }}"
     >
         <span>{{ trans('wire-forms::fields.editor.extensions_unavailable') }}</span>
         <span class="font-mono text-xs" x-text="unavailableExtensions.join(', ')"></span>
