@@ -104,7 +104,8 @@ $this->app->resolving(PluginManager::class, function (PluginManager $manager): v
   (`php artisan wire-module-media:assign-tenant`: by usage, then `--tenant=`; `--dry-run` prints the plan), or set it `false` for a shared library. Responsive
   widths are opt-in (`thumbnails.responsive.widths`, then migrate and `wire-module-media:thumbnails --widths`): use
   `$media->widthSrcset()` with a `sizes`, and never `Storage::path()` on a media disk — copies are made through
-  streams on S3 too. **Impersonation** refuses an account holding a
+  streams on S3 too. On a page, render `$media->picture('card')->sizes(…)`: it adds the AVIF `<source>` (opt-in
+  `thumbnails.avif`) and the focal point as `object-position`; a box size is cropped around that point. **Impersonation** refuses an account holding a
   permission the impersonator lacks; add `canBeImpersonated($actor): bool` to the user model for your own rule.
 - **`wire:install` never runs composer.** It offers what it found and prints the `composer require` line for
   what it did not — that second list is the point, not an oversight.

@@ -13,10 +13,16 @@ use NyonCode\WireCore\Core\Tenancy\Contracts\TogglesTenantScope;
 use NyonCode\WireCore\Core\Tenancy\TenantScope;
 use NyonCode\WireCore\Foundation\Enums\FileKind;
 use NyonCode\WireCore\Foundation\Support\Srcset;
+use NyonCode\WireModuleMedia\Actions\MakeThumbnail;
 use NyonCode\WireModuleMedia\Routing\MediaRoutes;
+use NyonCode\WireModuleMedia\Support\AvifVariants;
+use NyonCode\WireModuleMedia\Support\MediaPicture;
 use NyonCode\WireModuleMedia\Support\MediaTenancy;
 use NyonCode\WireModuleMedia\Support\MediaUrls;
 use NyonCode\WireModuleMedia\Support\ResponsiveWidths;
+use NyonCode\WireModuleMedia\Support\Thumbnails;
+use NyonCode\WireModuleMedia\Support\ThumbnailSizes;
+use NyonCode\WireModuleMedia\ValueObjects\FocalPoint;
 
 /**
  * One stored file.
@@ -55,6 +61,9 @@ class Media extends Model implements TogglesTenantScope
             'height' => 'integer',
             'thumb_variants' => 'array',
             'responsive_variants' => 'array',
+            'avif_variants' => 'array',
+            'focal_x' => 'float',
+            'focal_y' => 'float',
         ];
     }
 
@@ -94,7 +103,7 @@ class Media extends Model implements TogglesTenantScope
             // And every other size of it. They are not files anybody uploaded
             // and nothing else points at them, so leaving them behind is litter
             // that only grows.
-            foreach ([...($media->thumb_variants ?? []), ...($media->responsive_variants ?? [])] as $variant) {
+            foreach ([...($media->thumb_variants ?? []), ...($media->responsive_variants ?? []), ...($media->avif_variants ?? [])] as $variant) {
                 if (is_string($variant) && $variant !== $media->thumb_path) {
                     $disk->delete($variant);
                 }
@@ -237,6 +246,16 @@ class Media extends Model implements TogglesTenantScope
      */
     public function thumbPathFor(?string $size = null): ?string
     {
+        // `tile.avif`, `640w.avif` — the AVIF twin of a copy, where there is one.
+        if ($size !== null && str_ends_with($size, '.avif')) {
+            $size = substr($size, 0, -5);
+            $twin = ($this->avif_variants ?? [])[$size] ?? null;
+
+            if (is_string($twin)) {
+                return $twin;
+            }
+        }
+
         $variants = $this->thumb_variants ?? [];
 
         if ($size !== null && isset($variants[$size]) && is_string($variants[$size])) {
@@ -314,6 +333,60 @@ class Media extends Model implements TogglesTenantScope
         }
 
         return Srcset::fromWidths($urls);
+    }
+
+    /**
+     * The `srcset` of the AVIF twins, for a `<source type="image/avif">` in
+     * front of the WebP `<img>` — or null where there are none.
+     *
+     * Shaped like the srcset it stands beside: widths where
+     * {@see widthSrcset()} offers widths, so one `sizes` picks from both;
+     * otherwise this size at `1x` and the next one up at `2x`, as
+     * {@see Srcset()} does; otherwise this size alone.
+     */
+    public function avifSrcset(?string $size = null): ?string
+    {
+        return AvifVariants::srcset($this, $size);
+    }
+
+    /**
+     * This file as a `<picture>`: an AVIF `<source>` where there are AVIF
+     * copies, then the `<img>` with its WebP srcset, its dimensions, its
+     * placeholder colour and the focal point as `object-position`.
+     */
+    public function picture(?string $size = null): MediaPicture
+    {
+        return MediaPicture::make($this)->size($size);
+    }
+
+    /** Where a crop of this picture is centred, or null where nobody chose. */
+    public function focalPoint(): ?FocalPoint
+    {
+        return FocalPoint::fromColumns($this->focal_x, $this->focal_y);
+    }
+
+    /**
+     * Choose where a crop of this picture is centred — null to forget it.
+     *
+     * The copies cut to a fixed box are remade around the new point, inline or
+     * on the queue as every thumbnail is ({@see Thumbnails}); nothing else is
+     * touched — the original, its address and the scaled copies stay as they were.
+     */
+    public function setFocalPoint(?FocalPoint $point): self
+    {
+        $this->update(['focal_x' => $point?->x, 'focal_y' => $point?->y]);
+
+        if (ThumbnailSizes::boxes() !== [] && $this->thumb_variants !== null) {
+            Thumbnails::make($this, force: true, only: MakeThumbnail::CROPS);
+        }
+
+        return $this;
+    }
+
+    /** `30% 70%` for CSS `object-position`, or null where no point was set and the centre is right. */
+    public function objectPosition(): ?string
+    {
+        return $this->focalPoint()?->objectPosition();
     }
 
     /**

@@ -125,4 +125,13 @@ return [
     'select' => 'Select',
     'select_all' => 'Select everything on this page',
     'close' => 'Close',
+    'focal_point' => 'Focal point',
+    'focal_point_hint' => 'Click the part of the picture that must stay in view when it is cropped. Arrow keys move the point.',
+    'focal_point_set' => 'Set the focal point of :name',
+    'focal_point_unset' => 'Not set — crops are centred.',
+    'focal_x' => 'Across (0–1)',
+    'focal_y' => 'Down (0–1)',
+    'focal_point_save' => 'Save point',
+    'focal_point_clear' => 'Clear',
+    'focal_point_saved' => 'Focal point saved.',
 ];

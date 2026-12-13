@@ -17,6 +17,7 @@ use NyonCode\WireCore\Core\Query\Search\WordSearch;
 use NyonCode\WireCore\Notifications\Concerns\InteractsWithNotifications;
 use NyonCode\WireModuleMedia\Actions\ReplaceOriginal;
 use NyonCode\WireModuleMedia\Actions\StoreUpload;
+use NyonCode\WireModuleMedia\Concerns\InteractsWithFocalPoint;
 use NyonCode\WireModuleMedia\Exceptions\MediaException;
 use NyonCode\WireModuleMedia\Models\Media;
 use NyonCode\WireModuleMedia\Models\MediaFolder;
@@ -47,6 +48,7 @@ use NyonCode\WireModuleMedia\Support\Thumbnails;
  */
 class MediaManager extends Component
 {
+    use InteractsWithFocalPoint;
     use InteractsWithNotifications;
     use WithFileUploads;
     use WithPagination;
@@ -229,11 +231,19 @@ class MediaManager extends Component
         $this->detailId = $id;
         $this->detailAlt = (string) $media->alt;
         $this->detailTitle = (string) $media->title;
+
+        // The panel carries the focal point of a picture, so it opens on this one.
+        if ($media->isImage()) {
+            $this->loadFocalPoint($media);
+        } else {
+            $this->closeFocus();
+        }
     }
 
     public function closeDetail(): void
     {
         $this->detailId = null;
+        $this->closeFocus();
     }
 
     public function saveDetail(): void
@@ -430,6 +440,10 @@ class MediaManager extends Component
                 'mime' => $media->mime_type,
                 'width' => $media->width,
                 'height' => $media->height,
+                // Where a crop of it is centred, so a page drawing it in a box
+                // of its own can keep the same point in view.
+                'focal' => $media->focalPoint()?->toArray(),
+                'objectPosition' => $media->objectPosition(),
             ])
             ->all();
 
@@ -1029,6 +1043,7 @@ class MediaManager extends Component
             // land first: without it this is always zero and always reassuring.
             'editingUses' => $editing === null ? 0 : MediaUsage::countFor($editing),
             'awaitingThumbnails' => $this->awaitingThumbnails($files),
+            'focusing' => $this->focusing(),
         ]);
     }
 
