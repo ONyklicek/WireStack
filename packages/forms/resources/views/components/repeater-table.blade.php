@@ -27,8 +27,12 @@
     @include('wire-core::partials.sortable-list-assets')
 @endif
 
-<div class="space-y-2">
-    @if($field->getLabel())
+<div
+    class="space-y-2"
+    {{-- A hidden label still names the group for a screen reader. --}}
+    @if(! $field->hasVisibleLabel() && filled($field->getLabel())) role="group" aria-label="{{ $field->getLabel() }}" @endif
+>
+    @if($field->hasVisibleLabel())
         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
             {{ $field->getLabel() }}
         </label>

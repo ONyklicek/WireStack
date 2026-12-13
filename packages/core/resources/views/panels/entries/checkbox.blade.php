@@ -38,7 +38,7 @@
                 :class="{ 'ring-2 {{ \NyonCode\WireCore\Foundation\View\Palette::getFieldStateRingClasses() }}': error }"
                 class="h-4 w-4 rounded-sm border-gray-300 dark:border-gray-600 dark:bg-gray-800 {{ $field->getAccentColorClass() }} focus:ring-primary-500"
             >
-            @if($field->getLabel())
+            @if($field->hasVisibleLabel())
                 <span class="text-sm text-gray-900 dark:text-white">{{ $field->getLabel() }}</span>
             @endif
         </label>

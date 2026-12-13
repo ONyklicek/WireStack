@@ -521,3 +521,13 @@ it('still writes a visible entry next to hidden ones', function () {
     expect($component->updatePanelEntry('1', 'is_verified', true)['success'])->toBeTrue()
         ->and($component->updatePanelEntry('1', 'status', 'closed')['success'])->toBeTrue();
 });
+
+it('keeps a hidden-label checkbox entry named without printing the label', function () {
+    $html = Panel::make()
+        ->record(PnlUser::find(1))
+        ->schema([CheckboxEntry::make('is_verified')->hiddenLabel()])
+        ->toHtml();
+
+    expect($html)->toContain('aria-label="Is Verified"')
+        ->not->toMatch('/<span[^>]*>\s*Is Verified\s*<\/span>/');
+});

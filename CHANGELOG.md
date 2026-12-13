@@ -4,6 +4,17 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+## [2.13.3]
+
+### Fixed
+
+- **`hiddenLabel()` left the heading on fields that draw their own.** Repeater (cards and `table()`), Builder,
+  Checkbox, Placeholder and ViewField asked only whether a label existed, and every field has one, humanised
+  from its name when none is given: `Repeater::make('domains')->hiddenLabel()` still printed "Domains". They now
+  follow the same rule as every other field. A hidden label still names the control for a screen reader: the
+  repeater and builder become a named group and the checkbox carries an `aria-label`. The panel's editable
+  `CheckboxEntry` had the same fault and is fixed too.
+
 ## [2.13.2]
 
 ### Added
