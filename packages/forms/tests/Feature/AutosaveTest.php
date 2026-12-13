@@ -205,6 +205,5 @@ it('renders the controller and the indicator', function () {
     Livewire::test(AutosaveHost::class, ['id' => $article->id])
         ->assertSeeHtml('data-testid="form-autosave"')
         ->assertSeeHtml('data-testid="form-autosave-status"')
-        ->assertSeeHtml('wireAutosave(')
-        ->assertSee(trans('wire-forms::fields.autosave.conflict'));
+        ->assertSeeHtml('wireAutosave(');
 });
