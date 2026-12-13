@@ -130,4 +130,13 @@ return [
     'date_preset_this_quarter' => 'This quarter',
     'date_preset_this_year' => 'This year',
     'date_preset_last_year' => 'Last year',
+
+    // Foundation\View\RecordPreview and its device switcher (Foundation\Enums\PreviewDevice).
+    'preview_title' => 'Record preview',
+    'preview_devices' => 'Preview width',
+    'preview_device_desktop' => 'Desktop',
+    'preview_device_tablet' => 'Tablet',
+    'preview_device_mobile' => 'Mobile',
+    'preview_reload' => 'Reload preview',
+    'preview_open' => 'Open preview in a new tab',
 ];

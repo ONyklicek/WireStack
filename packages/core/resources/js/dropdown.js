@@ -15,6 +15,7 @@ import './support/partials'
 import './support/island-scope'
 import './support/island-coordination'
 import wireSearchableSelect from './select/controller'
+import wireRecordPreview from './record-preview'
 
 /**
  * Canonical "Teleport + Floating UI" primitive for every floating surface in the
@@ -1365,6 +1366,8 @@ const registerWireCoreDropdown = () => {
     // The searchable-select combobox is core's because seven surfaces across
     // forms and table include `wire-core::partials.searchable-select`.
     window.Alpine.data('wireSearchableSelect', wireSearchableSelect)
+    // <x-wire::record-preview>: the device switcher and the reload after a save.
+    window.Alpine.data('wireRecordPreview', wireRecordPreview)
     registerSheetGesture(window.Alpine)
     registerDeferredCells()
     registerErrorRoom()

@@ -20,6 +20,7 @@ use NyonCode\WirePanels\Resources\Concerns\BelongsToResource;
 use NyonCode\WirePanels\Resources\Concerns\CanDeleteRecord;
 use NyonCode\WirePanels\Resources\Concerns\EmbedsRelationManagers;
 use NyonCode\WirePanels\Resources\Concerns\InteractsWithModelPolicy;
+use NyonCode\WirePanels\Resources\Concerns\InteractsWithRecordPreview;
 use NyonCode\WirePanels\Resources\Concerns\InteractsWithUnsavedChanges;
 use NyonCode\WirePanels\Resources\Concerns\LinksToRecordPages;
 use NyonCode\WirePanels\Resources\Concerns\RedirectsAfterSave;
@@ -52,6 +53,7 @@ abstract class EditPage extends Component implements HasHeaderActions, Identifie
     use HostsPageActions;
     use InteractsWithModelPolicy;
     use InteractsWithPageWidgets;
+    use InteractsWithRecordPreview;
     use InteractsWithUnsavedChanges;
     use LinksToRecordPages;
     use RedirectsAfterSave;
@@ -183,6 +185,7 @@ abstract class EditPage extends Component implements HasHeaderActions, Identifie
             // Livewire injects public properties into the view scope, where it
             // would shadow this.
             'ownerRecord' => $record,
+            'recordPreview' => $this->recordPreview($record),
         ]);
     }
 }

@@ -45,4 +45,7 @@ return [
     // Action labels
     'edit_label' => 'Edit',
     'view_label' => 'View',
+
+    // PreviewAction
+    'preview_label' => 'Preview',
 ];

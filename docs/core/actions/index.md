@@ -50,6 +50,7 @@ $actions = [
 | `ForceDeleteBulkAction` | Bulk permanent delete of soft-deleted records, with confirmation |
 | `EditAction` | Opens edit modal/form |
 | `ViewAction` | Opens view modal |
+| `PreviewAction` | The record as your frontend draws it, in a sandboxed frame in a slide-over — [Record Preview](preview.md) |
 
 ```php
 use NyonCode\WireCore\Actions\DeleteAction;
@@ -297,6 +298,7 @@ Row-action (`Action`) presentation overrides, honored under `Table::actionsStyle
 | [Lifecycle And Queues](lifecycle.md) | The hooks around a run, halting it from inside one — or from a component with no actions at all — and handing the work to a queue |
 | [Buttons And Appearance](appearance.md) | Icon buttons, links, shortcuts, sizing, and the quiet row variant |
 | [Outside A Table](standalone.md) | `WithActions` on any Livewire component |
+| [Record Preview](preview.md) | `PreviewAction` and `<x-wire::record-preview>`: a record in a frame, a width switcher, a reload after save |
 | [Workflow And Transitions](workflow.md) | Which state moves are legal, declared in one place |
 
 ## Related

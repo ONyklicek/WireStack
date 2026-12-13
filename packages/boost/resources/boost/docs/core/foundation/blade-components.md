@@ -196,6 +196,15 @@ Back and Next below the current one:
 
 <!-- preview: core-blade-wizard -->
 
+A record as the application's own frontend draws it, in a sandboxed frame with
+a desktop / tablet / mobile switcher, is `<x-wire::record-preview>` — the URL is
+yours, and the frame reloads after the host's `save`. It has a page of its own:
+[Record Preview](../actions/preview.md).
+
+```blade
+<x-wire::record-preview :url="URL::signedRoute('posts.preview', $post)" />
+```
+
 For validated multi-step flows use action-modal wizards (`HasModal::steps()`) or the form schema `Wizard`
 instead — the standalone `<x-wire::tabs>` / `<x-wire::wizard>` only switch panels client-side.
 

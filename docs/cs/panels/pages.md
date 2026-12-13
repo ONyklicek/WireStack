@@ -711,6 +711,52 @@ nevykreslí žádný, což je běžný stav, ne chyba.
 
 <!-- preview: resource-relation-manager -->
 
+## Náhled záznamu
+
+Stránka editace nebo detailu může ukázat svůj záznam tak, jak ho kreslí vlastní
+frontend aplikace — v sandboxovaném rámu pod formulářem nebo infolistem,
+s přepínačem počítač / tablet / mobil. Je vypnutý, dokud stránka neuvede URL,
+a URL patří aplikaci: nic tady žádnou nesestavuje ani nepodepisuje.
+
+```php
+use Illuminate\Support\Facades\URL;
+use NyonCode\WirePanels\Resources\Pages\EditPage;
+
+final class EditPost extends EditPage
+{
+    protected static ?string $resource = PostResource::class;
+
+    protected function previewUrl(mixed $record): ?string    // [tl! focus:start]
+    {
+        return URL::temporarySignedRoute('posts.preview', now()->addHour(), $record);
+    }                                                         // [tl! focus:end]
+}
+```
+
+Na stránce editace se rám **znovu načte po každém úspěšném `save()`** —
+poslouchá vlastní metodu stránky přes action interceptor Livewire, tentýž hook,
+který používá [varování před neuloženými změnami](#neulozene-zmeny), takže
+uložení, které neprojde validací, nic neobnoví. URL se čte znovu při každém
+vykreslení, takže podepsaná URL s expirací je při obnovení čerstvá; psaní rám
+neobnovuje.
+
+`recordPreview(mixed $record): ?RecordPreview` je to, co stránka vykreslí, ve
+výchozím stavu sestavené z `previewUrl()`. Přepište ho, chcete-li nastavit
+samotný rám — zařízení, sandbox, výšku:
+
+```php
+use NyonCode\WireCore\Foundation\View\RecordPreview;
+
+protected function recordPreview(mixed $record): ?RecordPreview
+{
+    return new RecordPreview(url: route('posts.preview', $record), devices: ['desktop', 'mobile'], height: '50rem');
+}
+```
+
+Tentýž rám ve slide-overu z hlavičky je
+[`PreviewAction`](../core/actions/preview.md), kde je vysvětlen i výchozí sandbox
+a co stojí jeho změna.
+
 ## Kde stránka sedí
 
 Menu ví, která z jeho položek je aktivní. Že je editační stránka *uvnitř*
@@ -896,6 +942,7 @@ Co každá stránka přidává, je jen její vlastní povrch:
 | `EditPage` | totéž, plus `recordData(): array` a `mountedRecord()`, který naplní formulář; jeho `authorizeSave()` a `authorizeRecordAccess()` se ptají `update` z policy |
 | `ViewPage`, `EditPage`, `CreatePage` | `authorizeModelAbility(string $ability, Model\|string\|null $subject = null): void` *(protected, `InteractsWithModelPolicy`)* — 403, když ji policy, která schopnost deklaruje, odmítne |
 | `CreatePage`, `EditPage` | `warnsAboutUnsavedChanges(): bool` — ve výchozím stavu `true` |
+| `EditPage`, `ViewPage` | `previewUrl(mixed $record): ?string` — ve výchozím stavu `null`, bez náhledu; `recordPreview(mixed $record): ?RecordPreview` — rám vykreslený pod obsahem *(obojí protected, `InteractsWithRecordPreview`)* |
 | každá stránka kromě dashboardu | `headerWidgets(): array`, `footerWidgets(): array`, `pageWidgetColumns(): int` |
 | `ViewPage` | `infolist(): Infolist` |
 | `ManagePage` | vše, co má `ListPage`, navíc `createHeaderAction()` jako modal, *Upravit* a *Smazat* na řádku, `guardedByPolicy(Action, string, bool): Action`, `manageForm(): Form` |
