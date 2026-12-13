@@ -78,6 +78,20 @@
         'redo'         => ['action' => 'redo()',                    'active' => 'false',                      'title' => $t('redo'),                            'icon' => 'forms:redo'],
     ];
 
+    // The application's own buttons, each running the command its extension
+    // registered in the browser. The name is an identifier (checked when the
+    // field was built), so it is safe inside the expression.
+    foreach ($field->getExtensionButtons() as $name => $button) {
+        $btns[$name] = [
+            'action' => "runExtension('{$name}')",
+            'active' => "\$data.isExtensionActive?.('{$name}')",
+            'title' => $button['title'],
+        ] + ($button['icon'] !== null
+            ? ['icon' => $button['icon']]
+            : ['label' => $button['label'] ?? mb_strtoupper(mb_substr($button['title'], 0, 2))]);
+    }
+
+    $extensionScripts = $field->getExtensionScripts();
     $hasToolbar = count($toolbar) > 0;
 @endphp
 
@@ -171,6 +185,11 @@
 <script type="module" src="{{ $mentionsUrl }}"></script>
 @endif
 <script type="module" src="{{ $assetUrl }}"></script>
+{{-- The application's extension scripts. Their order against the editor does
+     not matter: the editor waits for the names the field declared. --}}
+@foreach($extensionScripts as $extensionScript)
+<script type="module" src="{{ $extensionScript }}"></script>
+@endforeach
 @endassets
 
 <div
@@ -187,7 +206,11 @@
             'flex flex-wrap items-center gap-0.5 px-2 py-1.5 border-b',
             'bg-gray-50 dark:bg-gray-700/50 border-gray-300 dark:border-gray-600',
             'opacity-50 pointer-events-none' => $field->isDisabled() || $field->isReadOnly(),
-        ])>
+        ])
+            @if($field->getExtensions() !== [])
+                :class="{ 'opacity-50 pointer-events-none': waitingForExtensions || locked }"
+            @endif
+        >
             @foreach($toolbar as $btn)
                 @if($btn === '|')
                     <div class="w-px h-5 bg-gray-300 dark:bg-gray-500 mx-1"></div>
@@ -211,6 +234,18 @@
             @endforeach
         </div>
     @endif
+
+    {{-- ─── Locked: an extension the content needs did not load ───────── --}}
+    <div
+        x-cloak
+        x-show="locked"
+        role="alert"
+        data-testid="form-editor-{{ $statePath }}-locked"
+        class="flex items-start gap-2 px-3 py-2 border-b text-sm bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200"
+    >
+        <span>{{ trans('wire-forms::fields.editor.extensions_unavailable') }}</span>
+        <span class="font-mono text-xs" x-text="unavailableExtensions.join(', ')"></span>
+    </div>
 
     {{-- ─── Editor mount point ─────────────────────────────────────── --}}
     <div
