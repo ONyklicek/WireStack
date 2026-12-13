@@ -64,6 +64,20 @@ final class FormConfigurationException extends InvalidArgumentException implemen
         );
     }
 
+    /**
+     * A `cloneUsing()` callback that returned something other than the copy's
+     * state — most often a closure that changed the array and forgot to return it.
+     */
+    public static function cloneUsingReturnedNoArray(string $field, mixed $returned): self
+    {
+        $type = get_debug_type($returned);
+
+        return new self(
+            "The cloneUsing() callback of [{$field}] returned {$type}, not an array. "
+            .'Return the state the copy starts with: fn (array $item) => [...$item, \'_id\' => null].'
+        );
+    }
+
     public static function unknownFormMethod(string $method, string $component): self
     {
         return new self("Form method [{$method}()] does not exist on ".$component);
