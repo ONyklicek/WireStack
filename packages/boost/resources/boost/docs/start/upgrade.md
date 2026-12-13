@@ -62,6 +62,35 @@ Confirm your app meets these before upgrading.
 
 ---
 
+## Nothing to change, one migration to run (2.13)
+
+2.13 only adds, and every addition is opt-in: an application that updates and
+changes nothing behaves exactly as on 2.12. One migration ships with it, for the
+media library:
+
+```bash
+php artisan migrate   # update_wire_media_table_add_focal_point_and_avif
+```
+
+It adds three nullable columns to `wire_media` (`focal_x`, `focal_y`,
+`avif_variants`) and nothing else. Run it before setting a focal point or
+switching AVIF on; an application that published the module's migrations
+publishes again first (`vendor:publish --tag="wire-module-media::migrations"`).
+What to do when you take up the rest:
+
+- **AVIF copies** — set `WIRE_MEDIA_AVIF=true`, then fill in existing files with
+  `php artisan wire-module-media:thumbnails`. A server whose GD cannot write AVIF
+  makes the WebP copies as before and logs one warning.
+- **A box size** (`'card' => ['width' => 800, 'height' => 450]`) — fill it in with
+  `php artisan wire-module-media:thumbnails --size=card`.
+- **A TipTap field with your own nodes** — the server half you already had
+  (`RichContentExtensions`) is now joined by the browser half: register the
+  extension in JavaScript and declare it with `->extensions([...])`. A field that
+  holds such nodes without declaring them now opens read-only instead of
+  dropping them on the next save ([In the browser](../forms/fields/tiptap-editor.md#in-the-browser)).
+
+---
+
 ## PHP 8.3 is the floor (2.12)
 
 Every package now requires PHP 8.3 or later. PHP 8.2 leaves security support on

@@ -4,6 +4,78 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+## [2.13.0]
+
+### Added
+
+- **The browser editor learns an application's own TipTap nodes.** `RichContentExtensions::allowNode()` and
+  `schemaUsing()` extend the server schema only; a node the server keeps but the editor in the browser does not
+  know was dropped by ProseMirror while parsing, and the next save stored the document without it. The editor
+  bundle now installs `window.WireTiptapExtensions`: register a factory per name —
+  `(window.WireTiptapExtensions ??= []).push(['nexusLink', ({ Node, Mark, Extension, mergeAttributes, config }) => Node.create({…}), { command, isActive }])`,
+  safe before or after the bundle, or `register(name, factory, options)` once it is there. The factory gets the
+  editor's own `@tiptap/core`, so no second core is bundled.
+  - **`TiptapEditor::extensions(array $names, string|array $scripts = [])`** declares the names the editor waits
+    for, and optional ES module scripts delivered through `@assets` (modals and `wire:navigate` included). Script
+    order does not matter: the editor waits for every declared name before it parses the content.
+  - **`extensionButton(string $name, string $title, ?string $icon = null, ?string $label = null)`** adds a toolbar
+    button running the extension's registered `command`; **`extensionTimeout(int $milliseconds)`** sets the wait
+    (5000).
+  - **No silent loss.** A declared name that never registers, a factory that throws, or — under `outputJson()` — a
+    stored node or mark type the editor's schema lacks locks the editor: read-only, a notice
+    (`data-testid="form-editor-{statePath}-locked"`) naming what is missing, and the field's state is never
+    written, so a save keeps the stored value byte for byte.
+
+- **Autosave.** `InteractsWithAutosave` (`NyonCode\WireForms\Concerns`) gives a Livewire host an `autosave()`
+  action around its own abstract `performAutosave()`, and `wire-forms::partials.autosave` the controller that calls
+  it a moment after typing stops — only when the form's state differs from the last saved one, the comparison
+  `wireUnsavedChanges` makes. Validation and the transaction stay the save's own.
+  - The answer is a status, never an exception in the page: `['status' => 'saved' | 'invalid' | 'conflict']`
+    (`Support\Autosave\AutosaveStatus`). A conflict is the form's `optimisticLock()` meeting a newer version — the
+    form's conflict error goes on the form, `autosaveConflicted(StaleModelException $e)` is called, and autosave
+    stops. Without the lock an autosave writes last-wins, as the button would.
+  - The indicator is `data-testid="form-autosave"` with `data-status` (`idle`, `pending`, `saving`, `saved`,
+    `invalid`, `conflict`, `error`); outcomes are dispatched as `wire-autosave:{saved,invalid,conflict,error}`. A
+    successful autosave moves an enclosing `wireUnsavedChanges` baseline. An autosave sends no "saved"
+    notification.
+
+- **Reset fields on a duplicated row.** `Repeater` and `Builder` take **`cloneResets(array $fields)`** — the listed
+  fields go back to their `default()` or null on the copy (dot paths; a Builder's `data` keys) — and
+  **`cloneUsing(fn (array $item, int|string $index, ?string $type) => array)`**. A repeater or builder nested in
+  the copied item applies its own rules to each of its rows. A hidden `_id` no longer follows a duplicate.
+  - **`stableItemKey(?string $field = '_key')`** (opt-in) gives every row a UUID that survives reorders, is
+    replaced on a duplicate and keys the rendered row (`wire:key`). It is stored only when a field of the row
+    declares it, so stored JSON keeps its shape; errors and state paths stay index-addressed.
+
+- **Record preview.** `<x-wire::record-preview>` (`Foundation\View\RecordPreview`) renders the application's own
+  preview URL in a sandboxed iframe — scripts allowed, never `allow-same-origin` by default, `no-referrer`, lazy,
+  titled — with a desktop / tablet / mobile width switcher (`Foundation\Enums\PreviewDevice`), a reload button and
+  an open-in-new-tab link. It reloads after the host's `save` succeeds (`refreshOn`), not on a failed validation
+  and not while typing.
+  - **`PreviewAction::make()->previewUrl(fn ($record) => …)`** (core, also a row action) opens it in a read-only
+    slide-over and hides itself where the URL is null.
+  - **`EditPage` and `ViewPage`** draw a preview section under their content when the page overrides
+    `previewUrl(mixed $record)`; `recordPreview()` configures it. New hook names `record-preview*`,
+    `panels-record-preview`.
+
+- **Media: AVIF copies (opt-in).** `wire-module-media.thumbnails.avif` (`WIRE_MEDIA_AVIF`, default `false` — AVIF
+  encodes several times slower than WebP) gives every copy an AVIF twin, listed in `avif_variants`. Where the
+  encoder cannot write AVIF (GD without libavif, a thumbnailer not implementing `Contracts\EncodesAvif`), the WebP
+  copies are made as before and one warning is logged per process. The route serves `?variant=tile.avif`.
+
+- **Media: focal point and box sizes.** A thumbnail size may be a box, `'card' => ['width' => 800, 'height' => 450]`:
+  the largest rectangle of that ratio, centred on the file's focal point, clamped to the picture, never enlarged.
+  The point (`ValueObjects\FocalPoint`, two fractions 0–1) is set in the library's details panel and in the picker
+  (a click, the arrow keys or two numbers), or with `$media->setFocalPoint()`, which remakes only the boxes;
+  `objectPosition()` gives it as CSS and picked files carry `focal` and `objectPosition`. Custom thumbnailers may
+  implement `Contracts\CropsThumbnails`.
+  - **`$media->picture(?string $size)`** renders a `<picture>`: an AVIF `<source>` where AVIF copies exist, then the
+    WebP `<img>` with width, height, placeholder colour and the focal point as `object-position`
+    (`Support\MediaPicture`, view `wire-module-media::picture`). New hook names `media-picture`, `media-focal-*`.
+  - **Migration**: `update_wire_media_table_add_focal_point_and_avif` adds nullable `focal_x`, `focal_y` and
+    `avif_variants`. Run `php artisan migrate`; then `wire-module-media:thumbnails` fills in AVIF, and
+    `--size=<name>` a new box size.
+
 ## [2.12.0]
 
 ### Added
