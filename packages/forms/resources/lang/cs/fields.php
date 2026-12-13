@@ -49,6 +49,7 @@ return [
         // se předávají v Alpine konfiguraci, takže respektují jazyk aplikace.
         'link_url' => 'URL odkazu',
         'image_url' => 'URL obrázku',
+        'extensions_unavailable' => 'Editor je jen pro čtení: obsah používá rozšíření editoru, která se nenačetla, a úprava by je odstranila. Uložení ho ponechá beze změny.',
     ],
 
     // Vlastní validační hlášky MoneyInputu: částka se skrývá za oddělovači

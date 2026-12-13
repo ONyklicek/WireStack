@@ -196,6 +196,15 @@ krokem přidá tlačítka Zpět a Další:
 
 <!-- preview: core-blade-wizard -->
 
+Záznam tak, jak ho kreslí vlastní frontend aplikace, v sandboxovaném rámu
+s přepínačem počítač / tablet / mobil, je `<x-wire::record-preview>` — URL je
+vaše a rám se znovu načte po `save` hostitele. Má vlastní stránku:
+[Náhled záznamu](../actions/preview.md).
+
+```blade
+<x-wire::record-preview :url="URL::signedRoute('posts.preview', $post)" />
+```
+
 Pro validované vícekrokové toky použijte action-modal wizardy (`HasModal::steps()`) nebo form schema `Wizard`
 místo toho — samostatné `<x-wire::tabs>` / `<x-wire::wizard>` jen přepínají panely client-side.
 

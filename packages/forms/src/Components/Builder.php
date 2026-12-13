@@ -89,6 +89,43 @@ class Builder extends Repeater
     }
 
     /**
+     * A block keeps its fields under the item's `data`, beside its `type`.
+     *
+     * @param  array<string, mixed>  $item
+     * @return array<string, mixed>
+     */
+    public function getItemState(array $item): array
+    {
+        return is_array($item['data'] ?? null) ? $item['data'] : [];
+    }
+
+    /**
+     * @param  array<string, mixed>  $item
+     * @param  array<string, mixed>  $state
+     * @return array<string, mixed>
+     */
+    public function withItemState(array $item, array $state): array
+    {
+        $item['data'] = $state;
+
+        return $item;
+    }
+
+    /**
+     * The schema of the block the item's type names, unbound; empty for a type
+     * no block declares.
+     *
+     * @param  array<string, mixed>  $item
+     * @return array<int, Component|LayoutComponent>
+     */
+    public function getItemTemplate(array $item): array
+    {
+        $type = $this->getItemType($item);
+
+        return ($type !== null ? $this->getBlock($type)?->getSchema() : null) ?? [];
+    }
+
+    /**
      * State path of one item's block data.
      *
      * The fields live under `.data` so the item's `type` discriminator cannot

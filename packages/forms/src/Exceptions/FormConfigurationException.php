@@ -64,6 +64,20 @@ final class FormConfigurationException extends InvalidArgumentException implemen
         );
     }
 
+    /**
+     * A `cloneUsing()` callback that returned something other than the copy's
+     * state — most often a closure that changed the array and forgot to return it.
+     */
+    public static function cloneUsingReturnedNoArray(string $field, mixed $returned): self
+    {
+        $type = get_debug_type($returned);
+
+        return new self(
+            "The cloneUsing() callback of [{$field}] returned {$type}, not an array. "
+            .'Return the state the copy starts with: fn (array $item) => [...$item, \'_id\' => null].'
+        );
+    }
+
     public static function unknownFormMethod(string $method, string $component): self
     {
         return new self("Form method [{$method}()] does not exist on ".$component);
@@ -171,6 +185,26 @@ final class FormConfigurationException extends InvalidArgumentException implemen
             'Component ['.$component.'] cannot have both form() and '.$method.'() methods. '
             .'Use either a single form() method or multiple *Form() methods, not both. '
             .'See ADR 0009 for details.'
+        );
+    }
+
+    /** An editor extension name that is not an identifier — it is written into Alpine expressions. */
+    public static function invalidEditorExtensionName(string $field, mixed $name): self
+    {
+        $shown = is_string($name) ? "'{$name}'" : get_debug_type($name);
+
+        return new self(
+            "Field [{$field}] declares the editor extension {$shown}. A name must start with a letter "
+            .'and hold only letters, digits, "_" and "-", the same name the browser registers it under.'
+        );
+    }
+
+    /** An extension button under a key the editor already draws a button for. */
+    public static function extensionButtonShadowsBuiltIn(string $field, string $name): self
+    {
+        return new self(
+            "Field [{$field}] adds an extension button '{$name}', which is a built-in toolbar button. "
+            .'Register the extension under another name.'
         );
     }
 }

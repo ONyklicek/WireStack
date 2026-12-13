@@ -1,7 +1,13 @@
-import { Editor } from '@tiptap/core'
+import { Editor, Node, Mark, Extension, mergeAttributes, getSchema } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import Placeholder from '@tiptap/extension-placeholder'
 import CharacterCount from '@tiptap/extension-character-count'
+import { installExtensionRegistry, buildDeclaredExtensions, unknownTypes } from './tiptap/extension-registry.js'
+
+// The application's own extensions (->extensions() on the field). Installed at
+// module evaluation, unconditionally — see tiptap/extension-registry.js.
+const extensionRegistry = installExtensionRegistry()
+const tiptapCore = { Node, Mark, Extension, mergeAttributes }
 
 // TipTap v3 folded Link and Underline into StarterKit, so they are configured
 // through StarterKit.configure() below rather than registered as standalone
@@ -41,8 +47,36 @@ const tiptapEditor = (config = {}) => {
         // stays non-reactive.
         updatedAt: Date.now(),
         characterCount: 0,
+        // The field declared extensions that have not registered yet.
+        waitingForExtensions: false,
+        // Extensions (or stored node/mark types) this editor could not load.
+        // Non-empty means the editor is locked: read-only, and it never writes
+        // the field's state — saving keeps the stored value as it was, instead
+        // of a document TipTap parsed without the nodes it did not know.
+        unavailableExtensions: [],
 
         init() {
+            const declared = config.extensions ?? []
+
+            if (declared.every((name) => extensionRegistry.has(name))) {
+                this.boot()
+                return
+            }
+
+            this.waitingForExtensions = true
+
+            extensionRegistry.whenRegistered(declared, config.extensionTimeout ?? 5000).then(() => {
+                if (destroyed) return
+                this.waitingForExtensions = false
+                this.boot()
+            })
+        },
+
+        get locked() {
+            return this.unavailableExtensions.length > 0
+        },
+
+        boot() {
             const mount = this.$refs.editorContent
 
             // Remove any stale ProseMirror left in the (wire:ignore'd) mount so we
@@ -57,11 +91,30 @@ const tiptapEditor = (config = {}) => {
             const seeded = isBlank(bound) && config.default ? config.default : bound
             const initialContent = toContent(seeded, config.outputFormat)
 
+            const declared = buildDeclaredExtensions(extensionRegistry, config.extensions ?? [], tiptapCore, config)
+            const extensions = [...buildTiptapExtensions(config, this), ...declared.extensions]
+            const unavailable = [...declared.missing]
+
+            // A stored JSON document can name a type no declared extension
+            // covers (registered on the server only, or a field that forgot to
+            // declare it). Checked against the schema before the content is
+            // parsed, because parsing is where it would be dropped.
+            if (config.outputFormat === 'json' && initialContent && typeof initialContent === 'object') {
+                const schema = getSchema(extensions)
+                unavailable.push(...unknownTypes(initialContent, schema).filter((type) => ! unavailable.includes(type)))
+            }
+
+            this.unavailableExtensions = unavailable
+
+            if (unavailable.length > 0) {
+                console.warn(`wire-forms: the editor for "${config.statePath}" is read-only — it cannot load ${unavailable.join(', ')}, and saving it would drop them.`)
+            }
+
             editor = new Editor({
                 element: mount,
-                extensions: buildTiptapExtensions(config, this),
+                extensions,
                 content: initialContent,
-                editable: !config.disabled && !config.readOnly,
+                editable: !config.disabled && !config.readOnly && unavailable.length === 0,
                 onCreate: ({ editor: ed }) => {
                     if (destroyed) return
                     if (config.maxLength) {
@@ -89,7 +142,7 @@ const tiptapEditor = (config = {}) => {
             // Livewire (after the tree is wired, so wire:model is listening) or
             // saving an untouched form would store nothing. Read it back from the
             // editor so the stored value is the document TipTap actually parsed.
-            if (seeded !== bound) {
+            if (seeded !== bound && ! this.locked) {
                 this.$nextTick(() => { if (editor) this.syncValue(read()) })
             }
 
@@ -113,6 +166,9 @@ const tiptapEditor = (config = {}) => {
 
         /** Push a value to Livewire through the hidden input carrying wire:model. */
         syncValue(value) {
+            // A locked editor holds a document with nodes missing; its value is
+            // never the field's.
+            if (this.locked) return
             lastEmitted = value
             this.$refs.hiddenInput.value = value
             this.$refs.hiddenInput.dispatchEvent(new Event('input', { bubbles: true }))
@@ -146,6 +202,27 @@ const tiptapEditor = (config = {}) => {
         setHeading(level)   { editor?.chain().focus().toggleHeading({ level }).run() },
         setAlign(align)     { editor?.chain().focus().setTextAlign(align).run() },
         undo()              { editor?.chain().focus().undo().run() },
+
+        /** A toolbar button named after a registered extension (->extensionButton()). */
+        runExtension(name) {
+            const entry = extensionRegistry.get(name)
+            if (! editor || ! entry || this.locked) return
+
+            if (entry.command) {
+                entry.command({ editor, component: this, config })
+                return
+            }
+
+            console.warn(`wire-forms: the extension "${name}" was registered without a command, so its toolbar button does nothing.`)
+        },
+
+        isExtensionActive(name) {
+            this.updatedAt
+            const entry = extensionRegistry.get(name)
+            if (! editor || ! entry) return false
+
+            return entry.isActive ? entry.isActive({ editor }) === true : editor.isActive(name)
+        },
         redo()              { editor?.chain().focus().redo().run() },
 
         insertLink() {

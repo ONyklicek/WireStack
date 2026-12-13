@@ -82,7 +82,7 @@
         <div
             data-collapsible-item="{{ $index }}"
             @if($field->isReorderable()) data-sortable-item="{{ $index }}" @endif
-            wire:key="builder-{{ $statePath }}-{{ $index }}"
+            wire:key="builder-{{ $statePath }}-{{ $field->getItemKey($item, $index) }}"
             class="rounded-lg border border-gray-200 bg-white dark:border-gray-600 dark:bg-gray-800"
         >
             <div class="flex items-center justify-between border-b border-gray-200 px-4 py-2 dark:border-gray-600">

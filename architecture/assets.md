@@ -58,6 +58,15 @@ Committed IIFE bundles under each package's `dist/`, built with esbuild:
 | table | `wire-table-sticky.js` | `resources/js/record-sticky.js` (the range a page-pinned header's scroll timeline runs over; a listener fallback) |
 | sortable | `wire-sortable.js` | `resources/js/sortable.js` (SortableJS bundled in) |
 
+The tiptap entry also installs `window.WireTiptapExtensions`, the registry an
+application's own TipTap nodes register into (`resources/js/tiptap/extension-registry.js`).
+It is order-independent by construction — an application script may push into an
+array before the bundle exists, and the editor *waits* for the names its field
+declared (`TiptapEditor::extensions()`) instead of reading the registry once — so
+the late-arrival rows of the table above do not apply to it. A declared name that
+never arrives locks the editor rather than letting it save a document it parsed
+without the node.
+
 The copy affordance is core's, not table's (`2137b46`) — it is the one bundle that
 moved packages.
 

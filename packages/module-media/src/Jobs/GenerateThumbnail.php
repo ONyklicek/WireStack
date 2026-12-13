@@ -53,7 +53,7 @@ class GenerateThumbnail implements ShouldQueue
     public int $backoff = 30;
 
     /**
-     * @param  string|null  $only  One named size, or {@see MakeThumbnail::WIDTHS}; null for everything.
+     * @param  string|null  $only  One named size, {@see MakeThumbnail::WIDTHS} or {@see MakeThumbnail::CROPS}; null for everything.
      */
     public function __construct(public Media $media, public bool $force = false, public ?string $only = null) {}
 

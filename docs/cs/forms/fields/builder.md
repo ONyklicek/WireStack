@@ -47,6 +47,14 @@ Mazání, duplikace a přesun jsou vlastní endpointy repeateru, beze změny.
 přidané do bloku později v položkách uložených dřív prostě chybí. Kód, který obsah
 čte, musí každý klíč v `data` brát jako volitelný.
 
+**Duplikát je kopie dat bloku bez toho, co blok nesmí sdílet.**
+[Pravidla kopie](repeater.md#resetovani-poli-kopie) repeateru platí pro `data`
+bloku: `type` zůstane, pole jmenovaná v `cloneResets()` začnou znovu,
+`cloneUsing()` dostane `data` (a název bloku jako `$type`) — a repeater nebo
+builder uvnitř bloku zkopíruje své položky podle vlastních pravidel.
+[Stabilní klíč](repeater.md#stabilni-klice-polozek) žije také v `data`, vedle
+polí bloku.
+
 **Past: uložený typ není deklarovaný typ.** `addBuilderItem()` připojí jakýkoli
 název bloku, který dostane, a uložený obsah přežije kód, který ho deklaroval —
 blok přejmenovaný nebo odebraný příští měsíc pořád sedí v řádcích z minulého
@@ -158,9 +166,41 @@ které builder deklaruje. Typ, který si prohlížeč vymyslí, nepřidá nic.
 
 Dvě věci neplatí. `relationship()`: smíšené typy bloků nemají jeden společný
 model, takže se builder ukládá jako pole, ne přes relaci — a bez relace není co
-odstraňovat za klíč, takže duplikovaný blok je prostá kopie. A `table()`, které
+odstraňovat za klíč, takže duplikovaný blok je prostá kopie, pokud na něm
+[neresetujete pole](#resetovani-poli-kopie). A `table()`, které
 vyhodí výjimku: tabulka rozkládá do sloupců *jedno* schéma a položky builderu
 nesou každá jiné.
+
+## Resetování polí kopie
+
+Bloky, které nesou identifikátory — `Hidden` id, na které míří kotvy stránky
+nebo vyhledávací index — je nesmí předat duplikátu. Jmenujte je v
+`cloneResets()`; jsou to klíče `data` bloku. Builder vnořený v bloku deklaruje
+vlastní a duplikace vnějšího bloku je použije na každou vnořenou položku
+v kopii:
+
+```php
+Builder::make('content')
+    ->cloneable()
+    ->cloneResets(['_id'])                                          // [tl! focus]
+    ->blocks([
+        Block::make('section')->schema([
+            Hidden::make('_id'),
+            TextInput::make('title'),
+            Builder::make('children')
+                ->cloneResets(['_id'])                              // [tl! focus]
+                ->blocks([
+                    Block::make('text')->schema([Hidden::make('_id'), Textarea::make('body')]),
+                ]),
+        ]),
+    ])
+    ->cloneUsing(fn (array $item, ?string $type): array => $type === 'section'
+        ? [...$item, 'title' => "{$item['title']} (kopie)"]
+        : $item)
+```
+
+Duplikace `section` nastaví `_id` na `null` v kopii i v každém jejím potomku
+`text` a titulek kopie řekne, že jde o kopii. Originál si ponechá všechna id, která měl.
 
 ## Validace
 
@@ -396,9 +436,11 @@ zobrazený. Veřejná stránka ho pak vykreslí smyčkou s partialy z
 ## Builder API
 
 Povrch pro výběr bloků. Všechno ostatní — `addable`, `deletable`,
-`reorderable`, `cloneable`, `collapsible`, `collapsed`, `expandAll`/`expandFirst`/
-`expandLast`/`collapseAll`, `itemLabel`, `emptyLabel`, `minItems`, `maxItems` —
-je [Repeater API](repeater.md#repeater-api), beze změny.
+`reorderable`, `cloneable`, `cloneResets`, `cloneUsing`, `stableItemKey`,
+`collapsible`, `collapsed`, `expandAll`/`expandFirst`/`expandLast`/`collapseAll`,
+`itemLabel`, `emptyLabel`, `minItems`, `maxItems` — je
+[Repeater API](repeater.md#repeater-api), beze změny; název pole tam znamená
+klíč `data` bloku.
 
 ```php
 ->blocks(array $blocks)            // array<int, Block> — typy bloků, které builder umí vložit

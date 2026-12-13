@@ -19,6 +19,8 @@
         @include('wire-panels::pages.partials.form-actions')
     </form>
 
+    @include('wire-panels::pages.partials.record-preview')
+
     @foreach($relationManagers as $manager)
         @livewire($manager, ['ownerRecord' => $ownerRecord], key('rm-'.$loop->index))
     @endforeach

@@ -49,6 +49,7 @@ return [
         // through the Alpine config, so they follow the app locale too.
         'link_url' => 'Link URL',
         'image_url' => 'Image URL',
+        'extensions_unavailable' => 'This editor is read-only: the content uses editor extensions that did not load, and editing it would remove them. Saving keeps it as it is.',
     ],
 
     // MoneyInput's own validation messages: the amount lives behind the

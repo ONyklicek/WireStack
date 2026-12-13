@@ -44,8 +44,9 @@ class MediaController
     /**
      * Stream the file for display — what an `<img src>` and a preview ask for.
      *
-     * `?variant=tile` asks for a named scaled copy instead of the original, and
-     * `?variant=640w` for one of the widths a width srcset offers. That is the
+     * `?variant=tile` asks for a named scaled copy instead of the original,
+     * `?variant=640w` for one of the widths a width srcset offers, and either
+     * with `.avif` after it for that copy's AVIF twin. That is the
      * only way a private disk gets thumbnails at all: it has no address of its
      * own, so without a name here the route could only stream the full file and
      * a grid of a hundred private photographs stayed a hundred full-size
@@ -94,9 +95,13 @@ class MediaController
         // far better than a stream of nothing.
         abort_unless($disk->exists($path), 404);
 
-        $type = $path === (string) $media->path
-            ? (string) ($media->mime_type ?: 'application/octet-stream')
-            : ((string) $disk->mimeType($path) ?: 'application/octet-stream');
+        // An AVIF copy is named for what it is: not every `libmagic` the disk
+        // asks knows the type, and `octet-stream` is a picture no browser draws.
+        $type = match (true) {
+            $path === (string) $media->path => (string) ($media->mime_type ?: 'application/octet-stream'),
+            str_ends_with($path, '.avif') => 'image/avif',
+            default => (string) $disk->mimeType($path) ?: 'application/octet-stream',
+        };
 
         // A file a browser would run rather than show — an SVG, an HTML page —
         // opened from this route runs on the application's own origin, with the

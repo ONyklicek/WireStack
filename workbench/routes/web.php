@@ -38,6 +38,7 @@ use Workbench\App\Livewire\Previews\WidgetPreview;
 use Workbench\App\Livewire\Resources\CreateInvoice;
 use Workbench\App\Livewire\Resources\EditInvoice;
 use Workbench\App\Livewire\Resources\EditInvoiceWithDraft;
+use Workbench\App\Livewire\Resources\EditInvoiceWithPreview;
 use Workbench\App\Livewire\Resources\ListDocuments;
 use Workbench\App\Livewire\Resources\ListInvoices;
 use Workbench\App\Livewire\Resources\ListTasks;
@@ -244,6 +245,9 @@ $fieldPreviews = [
     'tiptap-mentions' => 'TipTap · mentions (@ and #)',
     'tiptap-tables' => 'TipTap (with tables)',
     'tiptap-default' => 'TipTap · default document',
+    'tiptap-extensions' => 'TipTap · application extension (nexusLink)',
+    'tiptap-extensions-missing' => 'TipTap · declared extension that never loads',
+    'tiptap-extensions-undeclared' => 'TipTap · server-allowed node the editor does not know',
     'rich-editor' => 'Rich Editor',
     'markdown-editor' => 'Markdown Editor',
     'select' => 'Select',
@@ -336,6 +340,7 @@ $resourcePages = [
     'resource-create' => ['Invoice (create)', 'CreatePage over the same form() the edit page uses.', CreateInvoice::class, []],
     'resource-edit' => ['Invoice (edit)', 'EditPage seeded from the record, with the line-items relation manager embedded.', EditInvoice::class, ['record' => 1]],
     'resource-edit-draft' => ['Invoice (edit, draft kept)', 'The same EditPage with remembersDraft(): unsaved input is offered back after a reload.', EditInvoiceWithDraft::class, ['record' => 1]],
+    'resource-edit-preview' => ['Invoice (edit, previewed)', 'The same EditPage with its record previewed in a frame: a section under the form and a PreviewAction slide-over.', EditInvoiceWithPreview::class, ['record' => 1]],
     'resource-view' => ['Invoice (view)', 'ViewPage: a read-only infolist plus the same relation manager.', ViewInvoice::class, ['record' => 1]],
     'resource-manage' => ['Teams (manage)', 'ManagePage: the list, with create and edit in modals over it.', ManageTeams::class, []],
     'task-board' => ['Tasks (board)', 'A Page composing WithBoard: the tasks in lanes by status, dragged between them.', TaskBoard::class, []],
@@ -448,6 +453,13 @@ Route::get('/previews/mobile', fn () => view('previews.mobile-index', [
 Route::get('/previews/layout-tags', fn () => view('previews.layout-tags'));
 
 // Full Tailwind palette rendered through the canonical HasColor resolvers.
+// The application script a TipTap preview declares through ->extensions(..., scripts:).
+Route::get('/previews/assets/tiptap-nexus-link.js', fn () => response(
+    file_get_contents(dirname(__DIR__).'/resources/js/tiptap-nexus-link.js'),
+    200,
+    ['Content-Type' => 'text/javascript'],
+));
+
 Route::get('/previews/palette', fn () => view('previews.palette'));
 
 // The chrome that reports a state — rejected fields, banners — drawn through the
@@ -711,6 +723,20 @@ Route::prefix('previews/tenants')->middleware(SignInDemoUser::class)->group(
 // Registering a company and accepting an invitation: outside any company, and
 // in a group with no name, since the invitation e-mail links to them by theirs.
 Route::prefix('tenants')->middleware([SignInDemoUser::class, 'auth'])->group(fn () => Route::wire('tenants'));
+
+// The page verify-record-preview frames: an application's frontend, standing in.
+// Each serve is remembered, so the driver can tell a reload served what was saved
+// — the frame itself is sandboxed into an opaque origin the host cannot read.
+Route::get('previews/fixtures/invoice-frame/{invoice}', function (Invoice $invoice) {
+    cache()->put('workbench.invoice-frame.served', $invoice->number);
+    cache()->increment('workbench.invoice-frame.hits');
+
+    return view('previews.fixtures.invoice-frame', ['invoice' => $invoice]);
+});
+Route::get('previews/fixtures/invoice-frame-served', fn () => response()->json([
+    'number' => cache()->get('workbench.invoice-frame.served'),
+    'hits' => (int) cache()->get('workbench.invoice-frame.hits', 0),
+]));
 
 // The invoices verify-unsaved-changes creates to prove a create page's save
 // redirects, removed again so every other driver finds the seeded rows as they

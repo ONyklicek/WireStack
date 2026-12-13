@@ -59,7 +59,8 @@ druhý je za varováním, které pojmenuje, co rozbije. Viz
 'thumbnails' => [
     'enabled' => true,
     'width' => 400,                 // dlaždice: nejdelší hrana, nikdy se nezvětšuje
-    'sizes' => ['row' => 96, 'preview' => 1200],
+    'sizes' => ['row' => 96, 'preview' => 1200], // i výřez: 'card' => ['width' => 800, 'height' => 450]
+    'avif' => false,                // AVIF kopie vedle každé WebP, kde ji server umí zakódovat
     'directory' => 'thumbnails',
     'queue' => false,               // true, nebo jméno fronty, tam kde skutečně běží worker
     'visibility' => null,           // null: každá kopie stejně neveřejná jako její originál
@@ -86,7 +87,9 @@ druhý je za varováním, které pojmenuje, co rozbije. Viz
 
 Každý blok má níž vlastní sekci: [Neveřejné soubory a kdo je smí
 vidět](#neverejne-soubory-a-kdo-je-smi-videt) pro routu, [Tenancy](#tenancy) pro
-`tenancy`, [Náhledy](#nahledy) pro velikosti a frontu, [Responzivní
+`tenancy`, [Náhledy](#nahledy) pro velikosti a frontu, [Výřez kolem
+ohniska](#vyrez-kolem-ohniska) pro velikost s pevným poměrem stran, [AVIF vedle
+WebP](#avif-vedle-webp) pro `avif`, [Responzivní
 šířky](#responzivni-sirky) pro `responsive` a [Podepsané
 adresy](#podepsane-adresy) pro `urls`. Tři klíče sekci nemají, protože k nim není víc než řádek
 výš:
@@ -187,6 +190,10 @@ nebo seznam a drobečková navigace, po které se dá vyjít ven.
   i URL, takže seřazený pohled je pořád něco, co jde někomu poslat — a čtyři
   slova, která tam bývala, dál fungují v odkazu, který si někdo uložil.
 - **Přejmenování** mění, pod čím je soubor *veden*, nikdy kde je uložený.
+- **Ohnisko** obrázku nastavíte v jeho panelu detailu: klikněte na místo, které
+  má zůstat vidět, posuňte ho šipkami, nebo napište dvě čísla. Výběr nabízí totéž
+  přes tlačítko s hledáčkem na každém obrázku — viz [Výřez kolem
+  ohniska](#vyrez-kolem-ohniska).
 - **Hledání prochází celou knihovnu**, ne otevřenou složku. Hledat jen tam, kde
   zrovna stojíte, je způsob, jak soubor, který si nikdo nepamatuje založit,
   zůstane ztracený.
@@ -651,6 +658,159 @@ adresu](#podepsane-adresy), kde jsou zapnuté.
 | `srcset(string $size)` | `… 1x, … 2x` — pojmenovaná velikost a ta o stupeň větší, jako dřív |
 | `previewUrl(?string $size = null)` | jedna pojmenovaná velikost, nebo `640w` pro jednu šířku |
 
+### Výřez kolem ohniska
+
+Pojmenovaná velikost je nejdelší hrana: kopie si nechá poměr stran obrázku. Mřížka
+karet, obrázek pro sdílení nebo hero pruh ale chtějí poměr pevný, a poměr
+vyříznutý naslepo ze středu je způsob, jak portrét přijde o obličej. Velikost proto
+může být **výřez** (box), vyříznutý kolem **ohniska** obrázku:
+
+```php
+'thumbnails' => [
+    'sizes' => [
+        'row' => 96,
+        'preview' => 1200,
+        'card' => ['width' => 800, 'height' => 450], // [tl! focus]
+    ],
+],
+```
+
+**Jak se výřez řeže.** Největší obdélník v poměru výřezu, který se do originálu
+vejde, se posune tak, aby ohnisko leželo v jeho středu, a pak se vrátí zpátky do
+obrázku všude, kde by ho střed vystrčil přes okraj — bod u horního okraje dá výřez
+zarovnaný s horním okrajem, ne přesahující ven. Bod je tak v kopii vždy, a ve
+středu pokaždé, když mu na to obrázek nechá místo. Výřez se pak zmenší na šířku
+výřezu a nikdy se nezvětšuje: obrázek menší než výřez dá menší kopii ve stejném
+poměru. Obrázek, kterému nikdo bod nenastavil, se řeže kolem středu. V pořadí
+velikostí, ze kterého čte srcset `1x`/`2x`, se výřez počítá podle delší strany.
+
+**Bod jsou dva zlomky**, `focal_x` vodorovně a `focal_y` svisle, `0` levý nebo
+horní okraj a `1` pravý nebo dolní — takže znamená totéž na originálu i na každé
+jeho kopii, ať se kreslí v jakékoli velikosti. Nastavuje se v panelu detailu
+knihovny, ve výběru přes tlačítko s hledáčkem na každém obrázku — ve chvíli, kdy
+někdo vybírá hero obrázek, ví, co z něj musí ořez přežít — nebo v kódu:
+
+```php
+use NyonCode\WireModuleMedia\ValueObjects\FocalPoint;
+
+$media->setFocalPoint(new FocalPoint(0.3, 0.25)); // [tl! focus]
+$media->setFocalPoint(null);                      // zapomenout: výřezy se vrátí na střed
+```
+
+**Uložení bodu přegeneruje výřezy, a jen je** — hned, nebo ve frontě tam, kde se
+náhledy dělají ve frontě, včetně AVIF dvojčat. Originál, jeho adresa a každá
+zmenšená kopie zůstanou přesně takové, jaké byly. Souřadnice mimo 0–1 se odmítne:
+z kódu jako `FocalPointException`, `InvalidArgumentException` se jménem osy; na
+obrazovce jako chyba validace pod čísly. Půl bodu — `x` bez `y` — obrazovka
+odmítne a ze sloupců se čte jako žádný bod.
+
+**Výběr ho nastavit smí, a nic jiného.** Výběr odmítá každou změnu toho, co už v
+knihovně je, protože sedí na každé stránce panelu. Ohnisko je jediná výjimka:
+nemění žádný bajt originálu ani žádnou adresu a posunutí zpátky ho vrátí. Pořád
+je to `update` policy na tom souboru, ptaný pro ten soubor.
+
+**Mimo výřez bod platí taky.** `$media->objectPosition()` odpoví `30% 25%` a
+[pomocník `<picture>`](#obrazek-na-vlastni-strance) ho dá na `<img>` — takže
+obrázek kreslený s `object-fit: cover` v boxu jakéhokoli tvaru drží bod na očích,
+ať prohlížeč vybral kteroukoli kopii. Předá ho i výběr z knihovny: každý soubor v
+odpovědi `wire-media-picker:picked` nese `focal` (`{x, y}` nebo `null`) a
+`objectPosition`.
+
+Bod žije ve dvou sloupcích s povoleným null, takže před prvním nastavením spusťte
+migraci, a výřez přidaný do konfigurace později doplňte přes `--size`:
+
+```bash
+php artisan migrate
+php artisan wire-module-media:thumbnails --size=card          # [tl! focus]
+```
+
+Thumbnailer navázaný místo GD, který řezat neumí, udělá pro výřez obyčejnou
+zmenšenou kopii — viz [Když nechcete GD](#kdyz-nechcete-gd).
+
+### AVIF vedle WebP
+
+```php
+'thumbnails' => [
+    'avif' => env('WIRE_MEDIA_AVIF', false), // [tl! focus]
+],
+```
+
+Zapnuté dá každé kopii, kterou knihovna vyrobí — každé pojmenované velikosti,
+každému výřezu, každé šířce — **AVIF dvojče** vedle té WebP: stejnou cestu
+končící na `.avif`, vedenou v `avif_variants` řádku pod stejným klíčem (`tile`,
+`card`, `640w`). AVIF je pro stejný obrázek menší soubor a pomocník `<picture>` ho
+nabízí jako první prohlížečům, které ho berou; každý jiný prohlížeč dostane WebP
+`<img>`.
+
+**Ve výchozím stavu vypnuté, a schválně.** AVIF se kóduje několikrát pomaleji než
+WebP a ta cena se platí při každém uploadu a každém doplňování. Upgrade tu práci
+nesmí potichu znásobit, takže přepínač je na vás — a dokud je vypnutý, nic se
+nevyrobí, do nového sloupce se nikdy nezapisuje a každá stránka se vykreslí
+přesně jako dřív.
+
+**Kde ho server zakódovat neumí, přeskočí se — a řekne se to jednou.** GD píše
+AVIF jen tam, kde bylo PHP sestavené s libavif (`gd_info()['AVIF Support']`).
+Když se AVIF chce na serveru bez něj, knihovna vyrobí WebP kopie přesně jako
+jindy a zapíše **jedno varování na proces**, které říká proč. Na proces, takže
+pod Octane nebo ve workeru fronty je to jednou na worker, ne jednou na upload:
+dost často, aby si toho někdo všiml, nikdy tolik, aby to zasypalo log. Thumbnailer
+navázaný místo GD píše AVIF, jen když řekne, že to umí, přes `EncodesAvif`.
+
+Zapnout ho knihovně, která už náhledy má, znamená migraci a doplnění, které
+doplní chybějící dvojčata a nic jiného nepřegeneruje:
+
+```bash
+php artisan migrate
+php artisan wire-module-media:thumbnails                       # [tl! focus]
+```
+
+Kopie přegenerovaná s vypnutým AVIF o své dvojče přijde, takže `--force` po
+vypnutí je z disku uklidí. Na neveřejném disku jde dvojče přes routu jako
+`?variant=tile.avif` a podává se jako `image/avif`.
+
+### Obrázek na vlastní stránce
+
+`$media->picture()` nakreslí soubor tak, jak by ho knihovna chtěla mít
+nakreslený, a vrací `Htmlable`, takže ho Blade rovnou vypíše:
+
+```blade
+{{ $post->cover->picture('card')
+    ->sizes('(min-width: 1024px) 33vw, 100vw')
+    ->class('aspect-video w-full rounded-xl object-cover')
+    ->alt($post->title) }}
+```
+
+Co vyjde, v tomhle pořadí:
+
+1. **`<source type="image/avif">`** — jen tam, kde AVIF dvojčata existují, a ve
+   stejném tvaru jako srcset vedle: šířky tam, kde `<img>` nabízí šířky, se
+   stejným `sizes`; jinak velikost v `1x` a další větší v `2x`; samotná velikost,
+   když další není.
+2. **`<img>`** — `src` je `previewUrl($size)`; `srcset` je `widthSrcset($size)`
+   tam, kde se šířky vyrobily, jinak `srcset($size)`; `sizes` jen vedle šířek, a
+   když žádné neuvedete, `wire-core.images.sizes`. Pak uložené `width` a `height`,
+   průměrná barva jako pozadí, dokud se soubor načítá, a ohnisko jako
+   `object-position`.
+
+Prohlížeč vezme první zdroj, jehož typu rozumí, proto jde AVIF první; ten, který
+mu nerozumí, ho nikdy nestáhne. Soubor bez adresy nevykreslí vůbec nic. Markup je
+publikovatelný pohled `wire-module-media::picture` a `<picture>` nese hook
+`media-picture`.
+
+```php
+$media->picture(?string $size = null): MediaPicture
+    ->size(?string $size)          // pojmenovaná velikost, výřez, nebo null pro dlaždici
+    ->sizes(?string $sizes)        // pro srcset v šířkách — výchozí wire-core.images.sizes
+    ->alt(?string $alt)            // výchozí $media->altText()
+    ->class(?string $class)        // na <img>
+    ->eager(bool $eager = true)    // loading="eager" pro obrázek nahoře na stránce — výchozí lazy
+
+$media->avifSrcset(?string $size = null): ?string
+$media->focalPoint(): ?FocalPoint
+$media->setFocalPoint(?FocalPoint $point): Media
+$media->objectPosition(): ?string  // '30% 25%', nebo null, kde bod nikdo nenastavil
+```
+
 ### Když nechcete GD
 
 GD je navázané ve výchozím stavu, protože ho většina PHP buildů má. Aplikace s
@@ -665,6 +825,13 @@ $this->app->bind( // [tl! focus:4]
 
 Kontrakt má dvě metody — `supports()` a `make()` — a platí pro ně stejné
 pravidlo: odpovědět false, nikdy nevyhazovat výjimku.
+
+Dvě další schopnosti jsou samostatné kontrakty, takže thumbnailer napsaný před
+nimi se dál zkompiluje a dál funguje. `CropsThumbnails::crop()` vyřízne z
+originálu výřez; bez něj se výřez vyrobí jako obyčejná zmenšená kopie, kterou
+`object-fit: cover` a `object-position` z ohniska pořád zarámují. A
+`EncodesAvif::supportsAvif()` říká, jestli `make()` a `crop()` zapíšou AVIF do
+cíle končícího na `.avif`; bez něj se žádné AVIF nevyrobí. GD implementuje obojí.
 
 ## Editace obrázku
 

@@ -10,6 +10,7 @@ use NyonCode\WireModuleMedia\Actions\MakeThumbnail;
 use NyonCode\WireModuleMedia\Console\Concerns\RunsInEachTenant;
 use NyonCode\WireModuleMedia\Exceptions\MediaException;
 use NyonCode\WireModuleMedia\Models\Media;
+use NyonCode\WireModuleMedia\Support\AvifVariants;
 use NyonCode\WireModuleMedia\Support\ResponsiveWidths;
 use NyonCode\WireModuleMedia\Support\Thumbnails;
 
@@ -77,7 +78,9 @@ class MakeThumbnailsCommand extends Command
         // rows that need it are exactly the ones that already have a thumbnail:
         // they were made before it existed. Without either, a row that has
         // everything is skipped by the action without being read.
-        $query = Media::query()->when(! $force && $size === null && ResponsiveWidths::all() === [], fn ($q) => $q->whereNull('thumb_path'));
+        // AVIF the same: switched on, the rows that need it are the ones that
+        // already have their WebP copies.
+        $query = Media::query()->when(! $force && $size === null && ResponsiveWidths::all() === [] && ! AvifVariants::requested(), fn ($q) => $q->whereNull('thumb_path'));
         $total = $query->count();
 
         if ($total === 0) {

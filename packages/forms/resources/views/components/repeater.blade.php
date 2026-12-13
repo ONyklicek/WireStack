@@ -92,6 +92,7 @@
             <div
                 data-collapsible-item="{{ $index }}"
                 @if($field->isReorderable()) data-sortable-item="{{ $index }}" @endif
+                @if($field->getStableItemKey() !== null) wire:key="repeater-{{ $statePath }}-{{ $field->getItemKey($item, $index) }}" @endif
                 @class([
                     'border border-gray-200 dark:border-gray-600 rounded-lg',
                     'bg-white dark:bg-gray-800',
