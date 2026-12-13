@@ -23,8 +23,16 @@ final class FocalPointException extends InvalidArgumentException implements Wire
 
     public static function outOfRange(string $axis, float $value): self
     {
+        // NAN and INF are named rather than converted: PHP 8.5 warns when a
+        // NAN is coerced, and the warning would replace this exception.
+        $shown = match (true) {
+            is_nan($value) => 'NaN',
+            is_infinite($value) => ($value > 0 ? '' : '-').'infinity',
+            default => (string) $value,
+        };
+
         return new self(
-            "A focal point's {$axis} must lie between 0 and 1, and {$value} does not. ".
+            "A focal point's {$axis} must lie between 0 and 1, and {$shown} does not. ".
             'Both coordinates are fractions of the picture — 0 is the left or top edge, 1 the right or bottom one.',
             $axis,
             $value,
