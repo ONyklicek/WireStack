@@ -84,12 +84,21 @@ const wireUnsavedChanges = (config = {}) => ({
             event.preventDefault()
         }
 
+        // An autosave inside this form saved it: the same as a successful save.
+        this.onAutosaved = (event) => {
+            if (event.detail?.path !== this.path) return
+            this.baseline = event.detail.snapshot
+            this.discardDraft()
+        }
+        this.$el.addEventListener('wire-autosave:saved', this.onAutosaved)
+
         window.addEventListener('beforeunload', this.onBeforeUnload)
         document.addEventListener('livewire:navigate', this.onNavigate)
     },
 
     destroy() {
         clearInterval(this.draftTimer)
+        this.$el.removeEventListener('wire-autosave:saved', this.onAutosaved)
         window.removeEventListener('beforeunload', this.onBeforeUnload)
         document.removeEventListener('livewire:navigate', this.onNavigate)
         this.stopIntercepting?.()

@@ -130,4 +130,13 @@ return [
         'presets' => 'Období',
         'pick_end' => 'Vyberte konec období',
     ],
+    // The autosave indicator (InteractsWithAutosave + wire-forms::partials.autosave).
+    'autosave' => [
+        'pending' => 'Neuložené změny',
+        'saving' => 'Ukládám…',
+        'saved' => 'Uloženo',
+        'invalid' => 'Neuloženo — zkontrolujte zvýrazněná pole',
+        'conflict' => 'Neuloženo — záznam mezitím změnil někdo jiný. Načtěte stránku znovu, uvidíte jeho verzi.',
+        'error' => 'Neuloženo — spojení selhalo. Zkusím to znovu při další změně.',
+    ],
 ];
