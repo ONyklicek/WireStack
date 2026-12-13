@@ -842,7 +842,7 @@ final class FormRuntime
                 continue;
             }
 
-            $found = $this->searchItemComponents($repeater->getItemSchema((int) $index), $absolutePath, $shownOnly);
+            $found = $this->searchItemComponents($this->itemSchemaAt($repeater, $index), $absolutePath, $shownOnly);
 
             if ($found !== null) {
                 return $found;
@@ -942,7 +942,7 @@ final class FormRuntime
                 continue;
             }
 
-            $found = $this->findRepeaterIn($this->collectRepeaters($repeater->getItemSchema((int) $index), $shownOnly), $absolutePath, $shownOnly);
+            $found = $this->findRepeaterIn($this->collectRepeaters($this->itemSchemaAt($repeater, $index), $shownOnly), $absolutePath, $shownOnly);
 
             if ($found !== null) {
                 return $found;
@@ -950,6 +950,37 @@ final class FormRuntime
         }
 
         return null;
+    }
+
+    /**
+     * The schema editing one row of `$repeater`, read against what the row
+     * holds now — for a Builder, the block its `type` names.
+     *
+     * @return array<int, Component|LayoutComponent>
+     */
+    private function itemSchemaAt(Repeater $repeater, string $index): array
+    {
+        return $repeater->getItemSchemaFor((int) $index, $this->stateAt($repeater->getStatePath().'.'.$index));
+    }
+
+    /**
+     * The value at an absolute state path (`data.blocks.1`), from the host
+     * when there is one, else from the form's own container.
+     */
+    private function stateAt(string $absolutePath): mixed
+    {
+        $livewire = $this->stateManager->getLivewire();
+
+        if ($livewire !== null) {
+            return data_get($livewire, $absolutePath);
+        }
+
+        $statePath = $this->config->statePath;
+        $relative = $statePath !== null && $statePath !== '' && str_starts_with($absolutePath, $statePath.'.')
+            ? substr($absolutePath, strlen($statePath) + 1)
+            : $absolutePath;
+
+        return $this->stateManager->get($relative);
     }
 
     /**

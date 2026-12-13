@@ -562,13 +562,20 @@ class Form implements Htmlable, ModalForm
      * fields' declared defaults ({@see FormRuntime::getDefaultStateFor()}) —
      * or null when no repeater of this form sits at that path.
      *
+     * For a Builder, `$block` names the block the row is added as, and the
+     * defaults are that block's; a Builder row without one starts empty.
+     *
      * @return array<string, mixed>|null
      */
-    public function newRepeaterItemState(string $repeaterStatePath): ?array
+    public function newRepeaterItemState(string $repeaterStatePath, ?string $block = null): ?array
     {
         $repeater = $this->getRuntime()->findRepeaterByStatePath($repeaterStatePath);
 
-        return $repeater === null ? null : $this->getRuntime()->getDefaultStateFor($repeater->getItemSchema(0));
+        if ($repeater === null) {
+            return null;
+        }
+
+        return $this->getRuntime()->getDefaultStateFor($repeater->getItemSchemaFor(0, ['type' => $block]));
     }
 
     /**

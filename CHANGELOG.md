@@ -4,6 +4,22 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+## [2.13.1]
+
+### Fixed
+
+- **A field inside a Builder's block is reachable from the server again.** Every endpoint that walks into a row
+  asked the repeater for "the schema of row N", and a Builder has no such thing without the row's block: it
+  answered with nothing. So a searchable `Select` inside a block searched nothing, a field action, a
+  `MediaField`, `live()` / `afterStateUpdated` and create/edit option in a block did nothing, and a Builder
+  nested in a block rendered its add, duplicate, move and remove buttons and none of them worked. The lookup
+  now reads the row's stored `type` and edits the row with that block; a missing or undeclared type reaches no
+  field, the way validation treats it. One method answers the question for every caller:
+  `Repeater::getItemSchemaFor(int|string $key, mixed $item)`, which `Builder` overrides.
+- **A block added to a Builder starts from that block's `->default()`s,** as a repeater row already did. It
+  started empty, so a block with a required field that had a default arrived without it.
+  `Form::newRepeaterItemState()` takes the block as an optional second argument.
+
 ## [2.13.0]
 
 ### Added

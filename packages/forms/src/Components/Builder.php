@@ -170,6 +170,17 @@ class Builder extends Repeater
     }
 
     /**
+     * The block the row's stored type names, bound to the row's `data`; empty
+     * for a missing or undeclared type, so a forged type reaches no field.
+     *
+     * @return array<int, Component|LayoutComponent>
+     */
+    public function getItemSchemaFor(int|string $key, mixed $item): array
+    {
+        return $this->getBlockRowSchema($key, $this->getItemType($item));
+    }
+
+    /**
      * Not per-row rules built from one schema: a row's fields depend on its
      * block. The rows still pass the key check {@see RepeaterRowRules::template()}
      * makes, then get {@see getTemplateValidationRules()}.

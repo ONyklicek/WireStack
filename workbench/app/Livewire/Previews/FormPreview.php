@@ -79,6 +79,16 @@ class FormPreview extends Component
             ];
         }
 
+        if ($variant === 'builder-blocks') {
+            $this->content = [
+                ['type' => 'link', 'data' => ['label' => 'Read more', 'document' => null]],
+                ['type' => 'group', 'data' => ['children' => [
+                    ['type' => 'heading', 'data' => ['text' => 'First']],
+                    ['type' => 'heading', 'data' => ['text' => 'Second']],
+                ]]],
+            ];
+        }
+
         if ($variant === 'builder') {
             $this->content = [
                 ['type' => 'heading', 'data' => ['text' => 'Release notes']],
@@ -122,6 +132,7 @@ class FormPreview extends Component
             'repeater-table' => $this->buildRepeaterTableForm($form),
             'repeater-controls' => $this->buildRepeaterControlsForm($form),
             'builder' => $this->buildBuilderForm($form),
+            'builder-blocks' => $this->buildBuilderBlocksForm($form),
             'tabs' => $this->buildTabsForm($form),
             'wizard' => $this->buildWizardForm($form),
             'wizard-live' => $this->buildWizardLiveForm($form),
@@ -548,6 +559,57 @@ class FormPreview extends Component
                                     ->schema([
                                         TextInput::make('title')->label('Title'),
                                         Textarea::make('body')->label('Body')->rows(2),
+                                    ]),
+                            ]),
+                    ]),
+            ]);
+    }
+
+    /**
+     * Fields inside a block that need the server: a select that searches it,
+     * and a Builder nested in a block whose add/clone/move/remove are endpoints.
+     */
+    protected function buildBuilderBlocksForm(Form $form): Form
+    {
+        $documents = ['01hx0' => 'Pricing', '01hx1' => 'Product tour', '01hx2' => 'Privacy policy'];
+
+        return $form
+            ->schema([
+                Section::make('Page content')
+                    ->schema([
+                        Builder::make('content')
+                            ->reorderable()
+                            ->cloneable()
+                            ->addButtonLabel('Add block')
+                            ->blocks([
+                                Block::make('link')
+                                    ->label('Link')
+                                    ->icon('link')
+                                    ->schema([
+                                        TextInput::make('label')->label('Label'),
+                                        Select::make('document')
+                                            ->label('Document')
+                                            ->searchable()
+                                            ->getSearchResultsUsing(fn (string $search): array => array_filter(
+                                                $documents,
+                                                fn (string $title): bool => stripos($title, $search) !== false,
+                                            ))
+                                            ->getOptionLabelUsing(fn (mixed $value): ?string => $documents[$value] ?? null),
+                                    ]),
+                                Block::make('group')
+                                    ->label('Group')
+                                    ->icon('squares-2x2')
+                                    ->schema([
+                                        Builder::make('children')
+                                            ->label('Inside the group')
+                                            ->reorderable()
+                                            ->cloneable()
+                                            ->addButtonLabel('Add inner block')
+                                            ->blocks([
+                                                Block::make('heading')
+                                                    ->label('Heading')
+                                                    ->schema([TextInput::make('text')->label('Text')->default('New heading')]),
+                                            ]),
                                     ]),
                             ]),
                     ]),

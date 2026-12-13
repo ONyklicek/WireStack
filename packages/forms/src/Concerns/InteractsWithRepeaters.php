@@ -59,10 +59,10 @@ trait InteractsWithRepeaters
      *
      * @return array<string, mixed>
      */
-    private function newRepeaterItem(string $statePath): array
+    private function newRepeaterItem(string $statePath, ?string $block = null): array
     {
         $states = array_filter(array_map(
-            static fn (Form $form): ?array => $form->newRepeaterItemState($statePath),
+            static fn (Form $form): ?array => $form->newRepeaterItemState($statePath, $block),
             $this->fieldActionForms(),
         ));
 
@@ -71,7 +71,8 @@ trait InteractsWithRepeaters
 
     /**
      * Append one Builder block: the same array append, carrying the chosen block
-     * type so the item knows which schema edits it.
+     * type so the item knows which schema edits it, and starting from that
+     * block's declared defaults.
      */
     public function addBuilderItem(string $statePath, string $block): void
     {
@@ -86,7 +87,7 @@ trait InteractsWithRepeaters
             $items = [];
         }
 
-        $items[] = ['type' => $block, 'data' => []];
+        $items[] = ['type' => $block, 'data' => $this->newRepeaterItem($statePath, $block)];
 
         $this->writeRepeaterItems($builder, $statePath, $items);
     }
