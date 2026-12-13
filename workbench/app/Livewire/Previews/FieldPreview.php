@@ -7,6 +7,7 @@ namespace Workbench\App\Livewire\Previews;
 use Livewire\Component;
 use NyonCode\WireCore\Actions\Action;
 use NyonCode\WireCore\Foundation\Components\LayoutComponent;
+use NyonCode\WireCore\Foundation\Html\AttributeRule;
 use NyonCode\WireForms\Components\Button;
 use NyonCode\WireForms\Components\Checkbox;
 use NyonCode\WireForms\Components\CheckboxList;
@@ -42,6 +43,7 @@ use NyonCode\WireForms\Components\TiptapEditor;
 use NyonCode\WireForms\Components\Toggle;
 use NyonCode\WireForms\Forms\Form;
 use NyonCode\WireForms\Forms\WithForms;
+use NyonCode\WireForms\Support\TiptapSchema;
 use Workbench\App\Models\Document;
 use Workbench\App\Models\Invoice;
 use Workbench\App\Models\Task;
@@ -138,6 +140,9 @@ class FieldPreview extends Component
         'select-multiple' => ['tags' => ['laravel', 'livewire']],
         'tiptap-toolbar' => ['content' => '<h2>Onboarding</h2><p>Every new member gets <strong>edit</strong> access for the first week.</p>'],
         'tiptap-no-toolbar' => ['content' => '<p>Thanks for the quick turnaround on the March invoices.</p>'],
+        'tiptap-extensions' => ['notes' => '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"See "},{"type":"nexusLink","attrs":{"documentId":"01hzy3k4m5n6p7q8r9s0t1v2w3"},"content":[{"type":"text","text":"the price list"}]},{"type":"text","text":" first."}]}]}'],
+        'tiptap-extensions-missing' => ['notes' => '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"See "},{"type":"nexusLink","attrs":{"documentId":"01hzy3k4m5n6p7q8r9s0t1v2w3"},"content":[{"type":"text","text":"the price list"}]},{"type":"text","text":" first."}]}]}'],
+        'tiptap-extensions-undeclared' => ['notes' => '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"See "},{"type":"nexusLink","attrs":{"documentId":"01hzy3k4m5n6p7q8r9s0t1v2w3"},"content":[{"type":"text","text":"the price list"}]},{"type":"text","text":" first."}]}]}'],
     ];
 
     public function form(Form $form): Form
@@ -431,6 +436,34 @@ class FieldPreview extends Component
                     ]),
                 )
                 ->helperText('Type @ for people, # for tasks and invoices.'),
+
+            // An application node in both halves: the server schema keeps it
+            // (schemaUsing), the browser learns it from the declared script.
+            'tiptap-extensions' => TiptapEditor::make('notes')
+                ->label('Notes')
+                ->outputJson()
+                ->schemaUsing(fn (TiptapSchema $schema) => $schema->allowNode('nexusLink', ['documentId' => AttributeRule::pattern('/^[0-9a-hjkmnp-tv-z]{26}$/i')->required()]))
+                ->extensions(['nexusLink'], scripts: url('/previews/assets/tiptap-nexus-link.js'))
+                ->extensionButton('nexusLink', 'Link a document', label: 'NX')
+                ->helperText('The document link is the application\'s own node.'),
+
+            // The same field with the script left out: the editor must lock
+            // rather than open on a document it would save without the link.
+            // Allowed on the server, never declared for the browser: the stored
+            // document names a node this editor's schema does not have.
+            'tiptap-extensions-undeclared' => TiptapEditor::make('notes')
+                ->label('Notes')
+                ->outputJson()
+                ->schemaUsing(fn (TiptapSchema $schema) => $schema->allowNode('nexusLink', ['documentId' => AttributeRule::pattern('/^[0-9a-hjkmnp-tv-z]{26}$/i')->required()]))
+                ->helperText('The server keeps the node; this editor was never taught it.'),
+
+            'tiptap-extensions-missing' => TiptapEditor::make('notes')
+                ->label('Notes')
+                ->outputJson()
+                ->schemaUsing(fn (TiptapSchema $schema) => $schema->allowNode('nexusLink', ['documentId' => AttributeRule::pattern('/^[0-9a-hjkmnp-tv-z]{26}$/i')->required()]))
+                ->extensions(['nexusLink'])
+                ->extensionTimeout(1500)
+                ->helperText('The extension is declared and never registers.'),
 
             'tiptap-tables' => TiptapEditor::make('bio')
                 ->label('Article')

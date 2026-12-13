@@ -542,6 +542,107 @@ sloupec napsalo. Co se tiskne jinde, zaregistrujte v `RichContentExtensions`.
 `htmlPolicy(?HtmlPolicy $base = null)` vrací politiku, kterou používají
 zobrazovací povrchy.
 
+### V prohlížeči
+
+Všechno výše je serverová polovina: co si uložený dokument smí ponechat. Editor
+v prohlížeči je samostatný program a uzel, který nikdy nepoznal, ProseMirror
+**při parsování zahodí**. Uložený odkaz z editoru zmizí dřív, než na něj kdokoli
+sáhne, a další uložení zapíše dokument bez něj. Uzel aplikace má proto dvě
+poloviny a ta v prohlížeči je kód: TipTap `Node` nebo `Mark` zaregistrovaný pod
+jménem, které pak pole ohlásí.
+
+**Jak ho editor najde.** Bundle editoru zveřejní registr
+`window.WireTiptapExtensions`. Skript pod jménem zaregistruje factory, pole
+metodou `extensions()` ohlásí jména, která potřebuje. Než se editor otevře,
+počká na každé ohlášené jméno, z factory sestaví rozšíření a teprve potom
+parsuje obsah. Factory dostane vlastní `@tiptap/core` editoru (`Node`, `Mark`,
+`Extension`, `mergeAttributes`) a konfiguraci pole, takže aplikace nebalí
+druhou kopii core. Dvě jádra ProseMirror na jedné stránce navzájem nepoznají
+objekty svých schémat.
+
+Na pořadí skriptů nezáleží. Zápis do pole níže funguje, ať skript běží před
+bundlem editoru, po něm, nebo až po návštěvě přes `wire:navigate`. Registr
+převezme, co bylo vloženo před jeho vznikem, a editor počká na to, co dorazí
+později:
+
+```js
+// resources/js/nexus-tiptap.js — na nejvyšší úrovni, nikdy uvnitř alpine:init
+(window.WireTiptapExtensions ??= []).push([ // [tl! focus:start]
+    'nexusLink',
+    ({ Node, mergeAttributes }) => Node.create({
+        name: 'nexusLink',
+        group: 'inline',
+        inline: true,
+        content: 'text*',
+        addAttributes() {
+            return {
+                documentId: {
+                    default: null,
+                    parseHTML: (element) => element.getAttribute('data-document-id'),
+                    renderHTML: (attributes) => ({ 'data-document-id': attributes.documentId }),
+                },
+            }
+        },
+        parseHTML: () => [{ tag: 'a[data-type="nexus-link"]' }],
+        renderHTML: ({ HTMLAttributes }) => ['a', mergeAttributes({ 'data-type': 'nexus-link' }, HTMLAttributes), 0],
+        addCommands() {
+            return {
+                insertNexusLink: (documentId, text) => ({ commands }) => commands.insertContent({
+                    type: 'nexusLink', attrs: { documentId }, content: [{ type: 'text', text }],
+                }),
+            }
+        },
+    }),
+    {
+        // Co spustí tlačítko toolbaru pojmenované po rozšíření.
+        command: ({ editor, component, config }) => component.$dispatch('pick-document', { field: config.statePath }),
+        isActive: ({ editor }) => editor.isActive('nexusLink'),
+    },
+]) // [tl! focus:end]
+```
+
+Jakmile je bundle editoru na stránce, `window.WireTiptapExtensions.register(name,
+factory, options)` udělá totéž co položka pole. Zápis do pole je ale ten, který
+je bezpečný v libovolném pořadí.
+
+Pole ohlásí jména a může skript i samo doručit. Skript předaný do
+`extensions()` je ES modul. Na stránku se přidá spolu s editorem přes `@assets`
+Livewiru, takže dorazí i tehdy, když se pole vykreslí v modálu nebo po
+`wire:navigate`. Skript, který už je v layoutu (váš `app.js`), žádné `scripts:`
+nepotřebuje:
+
+```php
+TiptapEditor::make('body')
+    ->outputJson()
+    ->extensions(['nexusLink', 'mediaReference'], scripts: Vite::asset('resources/js/nexus-tiptap.js')) // [tl! focus]
+    ->extensionButton('nexusLink', __('Odkaz na dokument'), icon: 'heroicon-o-link')                   // [tl! focus]
+```
+
+`extensionButton()` přidá tlačítko toolbaru, které spustí `command` rozšíření.
+Aktivní stav čte z `isActive`, jinak z `editor.isActive(name)`. Tlačítko se
+připojí na konec toolbaru a `toolbarButtons()` ho umístí jako jakýkoli jiný
+klíč. Jméno musí být identifikátor a nesmí kolidovat s klíčem vestavěného
+tlačítka.
+
+**Když se rozšíření nenačte.** Ohlášené jméno, které se nikdy nezaregistruje
+(skript selhal, factory vyhodila výjimku nebo vypršelo čekání
+`extensionTimeout()`, výchozích pět sekund), neotevře editor, který by uzel
+potichu zahodil. Editor se **zamkne**: je jen pro čtení, zobrazí upozornění
+(`data-testid="form-editor-{statePath}-locked"`) s tím, co chybí, a nikdy
+nezapíše stav pole, takže uložení ponechá hodnotu přesně v podobě, v jaké se
+načetla. Stejný zámek platí u `outputJson()`, když uložený dokument používá typ
+uzlu nebo značky, který schéma editoru nemá: server ho povoluje, ale pole ho
+neohlásilo. HTML obsah takto zkontrolovat nejde, takže pole v režimu HTML, které
+drží vlastní uzly, by je mělo ohlásit.
+
+| Metoda | Typ | Popis |
+|--------|-----|-------|
+| `extensions(array $names, string\|array $scripts = [])` | `static` | Jména, na která editor čeká a která načte, a moduly doručené s ním |
+| `extensionButton(string $name, string $title, ?string $icon = null, ?string $label = null)` | `static` | Tlačítko toolbaru spouštějící zaregistrovaný `command` rozšíření |
+| `extensionTimeout(int $milliseconds)` | `static` | Jak dlouho editor čeká, než se zamkne (výchozí `5000`) |
+| `window.WireTiptapExtensions.register(name, factory, { command, isActive })` | JS | Zaregistruje rozšíření, když už je bundle editoru načtený |
+| `(window.WireTiptapExtensions ??= []).push([name, factory, options])` | JS | Totéž, bezpečné před i po bundlu editoru |
+
 ## Limit znaků
 
 ```php
@@ -651,6 +752,9 @@ symboly, ne slova; překládá se tooltip.
 | `mentions(Mention\|array ...)` | Mention | Triggery zmínek, které editor nabízí |
 | `sanitizeUsing(HtmlPolicy\|Closure\|null)` | HtmlPolicy | Nahradí nebo upraví, co přežije [sanitizaci](#sanitizace) |
 | `schemaUsing(Closure\|null)` | `fn (TiptapSchema $schema) => TiptapSchema` | Povolí nebo odebere [vlastní uzly a značky](#vlastni-uzly-a-znacky) pro toto pole |
+| `extensions(array, string\|array)` | string | Načte [vlastní rozšíření aplikace v prohlížeči](#v-prohlizeci) a skripty, které je registrují |
+| `extensionButton(string, string, ?string, ?string)` | string | Tlačítko toolbaru spouštějící příkaz zaregistrovaného rozšíření |
+| `extensionTimeout(int)` | ms | Jak dlouho editor čeká na rozšíření, než se zamkne (výchozí `5000`) |
 | `dangerouslySkipSanitization(bool)` | bool | Ukládá a načítá HTML tak, jak je — jen důvěryhodní autoři |
 | `minHeight(int)` | int | Minimální výška editoru v pixelech (výchozí `240`) |
 | `maxLength(int\|Closure\|null)` | int | Limit znaků s živým počítadlem, vynucený na serveru |

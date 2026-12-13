@@ -242,6 +242,9 @@ $fieldPreviews = [
     'tiptap-mentions' => 'TipTap · mentions (@ and #)',
     'tiptap-tables' => 'TipTap (with tables)',
     'tiptap-default' => 'TipTap · default document',
+    'tiptap-extensions' => 'TipTap · application extension (nexusLink)',
+    'tiptap-extensions-missing' => 'TipTap · declared extension that never loads',
+    'tiptap-extensions-undeclared' => 'TipTap · server-allowed node the editor does not know',
     'rich-editor' => 'Rich Editor',
     'markdown-editor' => 'Markdown Editor',
     'select' => 'Select',
@@ -447,6 +450,13 @@ Route::get('/previews/mobile', fn () => view('previews.mobile-index', [
 Route::get('/previews/layout-tags', fn () => view('previews.layout-tags'));
 
 // Full Tailwind palette rendered through the canonical HasColor resolvers.
+// The application script a TipTap preview declares through ->extensions(..., scripts:).
+Route::get('/previews/assets/tiptap-nexus-link.js', fn () => response(
+    file_get_contents(dirname(__DIR__).'/resources/js/tiptap-nexus-link.js'),
+    200,
+    ['Content-Type' => 'text/javascript'],
+));
+
 Route::get('/previews/palette', fn () => view('previews.palette'));
 
 // The chrome that reports a state — rejected fields, banners — drawn through the
