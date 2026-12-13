@@ -460,6 +460,22 @@ class Repeater extends LayoutComponent implements CanBeDehydratedContract, HasVa
     }
 
     /**
+     * The schema that edits the row stored under `$key`, given what that row
+     * holds — the one question a caller walking into a row should ask.
+     *
+     * A repeater's rows share one schema, so the row is not looked at here; a
+     * {@see Builder} answers from the block the row's type names, and nothing
+     * for a type no block declares. Asking {@see getItemSchema()} instead leaves
+     * a Builder without its block: every field inside it unreachable.
+     *
+     * @return array<int, Component|LayoutComponent>
+     */
+    public function getItemSchemaFor(int|string $key, mixed $item): array
+    {
+        return $this->getRowSchema($key);
+    }
+
+    /**
      * The repeater binds a whole subtree: report its own path plus a wildcard
      * covering every per-item child, so error-bag keys like
      * `data.contacts.0.email` map back to this layout.
