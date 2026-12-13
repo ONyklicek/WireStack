@@ -54,19 +54,20 @@ final class Thumbnails
      * Allowed to do nothing: a file with no pixels, a server without GD or a
      * file the disk no longer has all leave `thumb_path` null, and every view
      * falls back to the original. `$force` remakes one that exists — a replaced original's
-     * thumbnail is of the old picture.
+     * thumbnail is of the old picture. `$only` narrows it to one size,
+     * {@see MakeThumbnail::WIDTHS} or {@see MakeThumbnail::CROPS}.
      */
-    public static function make(Media $media, bool $force = false): void
+    public static function make(Media $media, bool $force = false, ?string $only = null): void
     {
         $queue = self::queue();
 
         if ($queue === null) {
-            app(MakeThumbnail::class)($media, force: $force);
+            app(MakeThumbnail::class)($media, force: $force, only: $only);
 
             return;
         }
 
-        self::enqueue($media, $force);
+        self::enqueue($media, $force, $only);
     }
 
     /**

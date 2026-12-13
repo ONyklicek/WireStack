@@ -63,6 +63,13 @@ palette find the area without being told.
   `->sizes()` on `ImageEntry`/`ImageColumn`, `sizes=` on @verbatim`<x-wire::file-thumb>`@endverbatim, default `wire-core.images.sizes`);
   `srcset($size)` stays `1x`/`2x`. `wire-module-media.urls.temporary` signs disk URLs only for the current tenant's
   file past the policy, else the route. The backfill is retry-safe (`--force` regenerates, `--queue` dispatches).
+- **Media: draw a file with `$media->picture(?size)`** (`->sizes()`, `->class()`, `->alt()`, `->eager()`): an AVIF
+  `<source>` where AVIF twins exist, then the WebP `<img>` with dimensions, placeholder and the focal point as
+  `object-position`. AVIF is opt-in (`wire-module-media.thumbnails.avif`, `WIRE_MEDIA_AVIF`, default false: slow to
+  encode); an encoder without it (GD lacking libavif, a thumbnailer not implementing `EncodesAvif`) skips it and logs
+  one warning per process. A size may be a box (`'card' => ['width' => 800, 'height' => 450]`), cut around the focal
+  point (`focal_x`/`focal_y`, 0–1, `$media->setFocalPoint(new FocalPoint($x, $y))` remakes only the boxes). Both need
+  `php artisan migrate` (`update_wire_media_table_add_focal_point_and_avif`), then `wire-module-media:thumbnails`.
 - **`HasMedia` on a ULID/UUID-keyed model needs the opt-in migration**: `wire_mediables.mediable_id` is a big
   integer until `php artisan vendor:publish --tag="wire-module-media::string-morph-keys"` and `migrate` widen it to
   `string(36)` (indexes and existing integer links kept). Never change the column by hand or swap `allMedia()` for a
