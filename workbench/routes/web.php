@@ -17,6 +17,7 @@ use Workbench\App\Livewire\Dashboards\ShowOverview;
 use Workbench\App\Livewire\Pages\MenuTree;
 use Workbench\App\Livewire\Pages\TaskBoard;
 use Workbench\App\Livewire\Previews\ActionPreview;
+use Workbench\App\Livewire\Previews\AutosavePreview;
 use Workbench\App\Livewire\Previews\CorePreview;
 use Workbench\App\Livewire\Previews\FieldPreview;
 use Workbench\App\Livewire\Previews\FormPreview;
@@ -43,6 +44,7 @@ use Workbench\App\Livewire\Resources\ListInvoices;
 use Workbench\App\Livewire\Resources\ListTasks;
 use Workbench\App\Livewire\Resources\ManageTeams;
 use Workbench\App\Livewire\Resources\ViewInvoice;
+use Workbench\App\Models\Document;
 use Workbench\App\Models\Invoice;
 use Workbench\App\Models\User as WorkbenchUser;
 use Workbench\App\Providers\WorkbenchServiceProvider;
@@ -65,6 +67,7 @@ if (($_COOKIE['wire_sprite'] ?? null) === '1') {
 // own route *and* is listed on the /previews index. A new variant needs a line
 // here and nothing else — the index cannot fall behind the routes again.
 $screens = [
+    'autosave' => ['title' => 'Wire Forms Autosave', 'subtitle' => 'A form that saves itself after typing stops, and refuses to overwrite a newer version.', 'component' => AutosavePreview::class, 'variant' => 'default'],
     'forms-overview' => ['title' => 'Wire Forms', 'subtitle' => 'Schema-driven form layout preview.', 'component' => FormPreview::class, 'variant' => 'overview'],
     'forms-tabs' => ['title' => 'Wire Forms Tabs', 'subtitle' => 'Tabbed form layout.', 'component' => FormPreview::class, 'variant' => 'tabs'],
     'forms-wizard' => ['title' => 'Wire Forms Wizard', 'subtitle' => 'Standalone multi-step wizard layout.', 'component' => FormPreview::class, 'variant' => 'wizard'],
@@ -494,6 +497,18 @@ foreach ($screens as $slug => $screen) {
 // component, so it gets a page of its own with the trigger an application would
 // write beside it.
 Route::get('/previews/global-search', fn () => view('previews.global-search'));
+
+// The autosave driver's two hands: what is stored, and a save made by somebody
+// else, which the page must then refuse to overwrite.
+Route::get('/previews/autosave/state', fn () => response()->json(
+    Document::query()->orderBy('id')->first(['title', 'updated_at']),
+));
+Route::get('/previews/autosave/touch', function () {
+    $document = Document::query()->orderBy('id')->firstOrFail();
+    $document->forceFill(['title' => 'Changed elsewhere', 'updated_at' => now()->addMinute()])->save();
+
+    return 'ok';
+});
 
 // Two endpoints the browser driver reads, because a command that "just runs" has
 // no visible outcome to assert against. `InvoiceResource::commands()` writes to
