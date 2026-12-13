@@ -129,4 +129,13 @@ return [
     'date_preset_this_quarter' => 'Toto čtvrtletí',
     'date_preset_this_year' => 'Tento rok',
     'date_preset_last_year' => 'Minulý rok',
+
+    // Foundation\View\RecordPreview a jeho přepínač šířky (Foundation\Enums\PreviewDevice).
+    'preview_title' => 'Náhled záznamu',
+    'preview_devices' => 'Šířka náhledu',
+    'preview_device_desktop' => 'Počítač',
+    'preview_device_tablet' => 'Tablet',
+    'preview_device_mobile' => 'Mobil',
+    'preview_reload' => 'Obnovit náhled',
+    'preview_open' => 'Otevřít náhled v nové kartě',
 ];

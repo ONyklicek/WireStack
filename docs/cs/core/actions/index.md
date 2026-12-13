@@ -50,6 +50,7 @@ $actions = [
 | `ForceDeleteBulkAction` | Hromadné trvalé smazání soft-smazaných záznamů, s potvrzením |
 | `EditAction` | Otevře edit modal/formulář |
 | `ViewAction` | Otevře view modal |
+| `PreviewAction` | Záznam tak, jak ho kreslí váš frontend, v sandboxovaném rámu ve slide-overu — [Náhled záznamu](preview.md) |
 
 ```php
 use NyonCode\WireCore\Actions\DeleteAction;
@@ -297,6 +298,7 @@ Override prezentace řádkové akce (`Action`), respektované pod `Table::action
 | [Životní cyklus a fronty](lifecycle.md) | Hooky kolem běhu, zastavení běhu zevnitř — i na komponentě úplně bez akcí — a předání práce frontě |
 | [Tlačítka a vzhled](appearance.md) | Icon buttony, odkazy, zkratky, velikosti a tichá řádková varianta |
 | [Mimo tabulku](standalone.md) | `WithActions` na libovolné Livewire komponentě |
+| [Náhled záznamu](preview.md) | `PreviewAction` a `<x-wire::record-preview>`: záznam v rámu, přepínač šířky, obnovení po uložení |
 | [Workflow a přechody](workflow.md) | Které přechody stavů jsou legální, deklarované na jednom místě |
 
 ## Související

@@ -45,4 +45,7 @@ return [
     // Action labels
     'edit_label' => 'Upravit',
     'view_label' => 'Zobrazit',
+
+    // PreviewAction
+    'preview_label' => 'Náhled',
 ];

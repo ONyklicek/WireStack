@@ -719,6 +719,51 @@ rather than an error.
 
 <!-- preview: resource-relation-manager -->
 
+## Previewing The Record
+
+An edit or view page can show its record the way the application's own frontend
+draws it — in a sandboxed frame under the form or the infolist, with a desktop /
+tablet / mobile switcher. It is off until the page names a URL, and the URL is
+the application's: nothing here builds or signs one.
+
+```php
+use Illuminate\Support\Facades\URL;
+use NyonCode\WirePanels\Resources\Pages\EditPage;
+
+final class EditPost extends EditPage
+{
+    protected static ?string $resource = PostResource::class;
+
+    protected function previewUrl(mixed $record): ?string    // [tl! focus:start]
+    {
+        return URL::temporarySignedRoute('posts.preview', now()->addHour(), $record);
+    }                                                         // [tl! focus:end]
+}
+```
+
+On the edit page the frame **reloads after every successful `save()`** — it
+listens for the page's own method through Livewire's action interceptor, the
+hook the [unsaved-changes warning](#unsaved-changes) uses, so a save that fails
+validation reloads nothing. The URL is read again on every render, so a signed
+URL with an expiry is fresh when the frame reloads; typing does not reload it.
+
+`recordPreview(mixed $record): ?RecordPreview` is what the page draws, built from
+`previewUrl()` by default. Override it to configure the frame — its devices, its
+sandbox, its height:
+
+```php
+use NyonCode\WireCore\Foundation\View\RecordPreview;
+
+protected function recordPreview(mixed $record): ?RecordPreview
+{
+    return new RecordPreview(url: route('posts.preview', $record), devices: ['desktop', 'mobile'], height: '50rem');
+}
+```
+
+The same frame in a slide-over from the header is
+[`PreviewAction`](../core/actions/preview.md), which also explains the sandbox
+default and what changing it costs.
+
 ## Where A Page Sits
 
 A menu knows which of its entries is active. Nothing knows that an edit page is
@@ -909,6 +954,7 @@ What each page adds is only its own surface:
 | `EditPage` | the same, plus `recordData(): array` and a `mountedRecord()` that seeds the form; its `authorizeSave()` and `authorizeRecordAccess()` ask the policy's `update` |
 | `ViewPage`, `EditPage`, `CreatePage` | `authorizeModelAbility(string $ability, Model\|string\|null $subject = null): void` *(protected, `InteractsWithModelPolicy`)* — a 403 when a policy that declares the ability refuses it |
 | `CreatePage`, `EditPage` | `warnsAboutUnsavedChanges(): bool` — `true` by default |
+| `EditPage`, `ViewPage` | `previewUrl(mixed $record): ?string` — `null` by default, no preview; `recordPreview(mixed $record): ?RecordPreview` — the frame drawn under the content *(both protected, `InteractsWithRecordPreview`)* |
 | every page but the dashboard | `headerWidgets(): array`, `footerWidgets(): array`, `pageWidgetColumns(): int` |
 | `ViewPage` | `infolist(): Infolist` |
 | `ManagePage` | everything `ListPage` has, plus `createHeaderAction()` as a modal, *Edit* and *Delete* on the row, `guardedByPolicy(Action, string, bool): Action`, `manageForm(): Form` |
