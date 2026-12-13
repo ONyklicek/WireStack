@@ -17,6 +17,19 @@
         'conflict' => trans('wire-forms::fields.autosave.conflict'),
         'error' => trans('wire-forms::fields.autosave.error'),
     ];
+    // The colours come from the roles, so re-pointing `warning` or `danger`
+    // repaints the indicator with every other state on the page.
+    $muted = 'text-gray-500 dark:text-gray-400';
+    $warning = \NyonCode\WireCore\Foundation\Colors\TextPalette::text('warning');
+    $danger = \NyonCode\WireCore\Foundation\Colors\TextPalette::text('danger').' font-medium';
+    $statusTone = [
+        'pending' => $muted,
+        'saving' => $muted,
+        'saved' => $muted,
+        'invalid' => $warning,
+        'error' => $warning,
+        'conflict' => $danger,
+    ];
 @endphp
 {{-- The controller lives in the fields bundle; delivered here like every field that uses it. --}}
 @include('wire-forms::partials.field-assets')
@@ -31,11 +44,7 @@
     <span
         x-cloak
         x-show="status !== 'idle'"
-        x-bind:class="{
-            'text-gray-500 dark:text-gray-400': status === 'pending' || status === 'saving' || status === 'saved',
-            'text-amber-700 dark:text-amber-300': status === 'invalid' || status === 'error',
-            'text-red-700 dark:text-red-300 font-medium': status === 'conflict',
-        }"
+        x-bind:class="(@js($statusTone))[status] ?? ''"
         x-text="(@js($statusText))[status] ?? ''"
         data-testid="form-autosave-status"
     ></span>
