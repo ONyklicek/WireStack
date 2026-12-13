@@ -112,6 +112,7 @@ it('holds a focal point between 0 and 1 on both axes', function (float $x, float
     'above it' => [0.5, -1.0],
     'below it' => [0.5, 2.0],
     'not a number' => [NAN, 0.5],
+    'infinitely far' => [0.5, -INF],
 ]);
 
 it('takes both edges, and names the axis it refused', function () {
