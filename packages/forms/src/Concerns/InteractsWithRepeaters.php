@@ -78,7 +78,7 @@ trait InteractsWithRepeaters
     {
         $builder = $this->resolveRepeaterForEndpoint($statePath);
 
-        if (! $builder instanceof Builder || $builder->getBlock($block) === null || ! $this->canAddRepeaterItem($builder, $statePath)) {
+        if (! $builder instanceof Builder || ! $builder->getBlock($block)?->isAddable() || ! $this->canAddRepeaterItem($builder, $statePath)) {
             return;
         }
 

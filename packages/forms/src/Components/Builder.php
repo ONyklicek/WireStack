@@ -60,6 +60,17 @@ class Builder extends Repeater
         return $this->blocks;
     }
 
+    /**
+     * The blocks the add picker offers: every declared one but those marked
+     * `addable(false)`.
+     *
+     * @return array<int, Block>
+     */
+    public function getAddableBlocks(): array
+    {
+        return array_values(array_filter($this->blocks, static fn (Block $block): bool => $block->isAddable()));
+    }
+
     public function getBlock(string $name): ?Block
     {
         foreach ($this->blocks as $block) {

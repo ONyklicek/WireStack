@@ -54,6 +54,10 @@ const MEASURE = `(() => {
   return {
     header: med(heights('header')),
     iconMin: min(widths('svg')),
+    // Every icon's drawn size, in document order, so compact can be held to
+    // the size each one was designed for rather than to a floor.
+    icons: all('svg').map((e) => Math.round(e.getBoundingClientRect().width)).join(','),
+    sidebarIcon: med(widths('aside nav svg')),
     btnMin: min(heights('button, a[class*="inline-flex"]')),
     rowMed: med(heights('tbody tr')),
     fieldSpan: (first && last)
@@ -106,8 +110,23 @@ for (const [label, path] of [
       check(`[${label}] the top bar holds its height`, compact.header >= normal.header,
         `${normal.header}px → ${compact.header}px`);
     }
-    check(`[${label}] no icon shrinks below 16px`, compact.iconMin >= 16,
+    check(`[${label}] no icon shrinks below 16px`, compact.iconMin >= 16 || compact.iconMin === normal.iconMin,
       `smallest ${normal.iconMin}px → ${compact.iconMin}px`);
+    // A thin outline icon is only sharp at the size it was drawn for: a 20px
+    // sidebar icon at 16px drew its 1.5 stroke as a broken pixel. So an icon of
+    // 16px or more keeps its size exactly; a smaller one is floored at 16.
+    const before = normal.icons.split(',').map(Number);
+    const after = compact.icons.split(',').map(Number);
+    const resized = before
+      .map((width, i) => [width, after[i]])
+      .filter(([width, now]) => width > 0 && (width >= 16 ? now !== width : now !== 16));
+    const large = before.filter((width) => width > 16).length;
+    check(`[${label}] every icon keeps its own size`, before.length === after.length && resized.length === 0,
+      resized.length ? resized.slice(0, 6).map(([w, n]) => `${w}→${n}`).join(' ') : `${before.length} icons, ${large} above 16px`);
+    if (normal.sidebarIcon !== null) {
+      check(`[${label}] the sidebar's icons keep their size`, compact.sidebarIcon === normal.sidebarIcon,
+        `${normal.sidebarIcon}px → ${compact.sidebarIcon}px`);
+    }
     check(`[${label}] no control drops below 16px`, compact.btnMin >= 16,
       `smallest ${normal.btnMin}px → ${compact.btnMin}px`);
 

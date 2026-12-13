@@ -41,8 +41,21 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table((string) config('wire-module-media.table', 'wire_media'), function (Blueprint $table) {
-            $table->dropConstrainedForeignId('derived_from_id');
+        // In this order, and the index by name. `up()` adds an index of its own
+        // beside the foreign key, and `dropConstrainedForeignId()` removes only
+        // the key and the column: SQLite then rebuilds the table with an index
+        // on a column that is gone and refuses. MySQL refuses the other order —
+        // an index a foreign key still uses cannot be dropped — so the key goes
+        // first, the index second, the column last.
+        $media = (string) config('wire-module-media.table', 'wire_media');
+
+        Schema::table($media, function (Blueprint $table) {
+            $table->dropForeign(['derived_from_id']);
+        });
+
+        Schema::table($media, function (Blueprint $table) {
+            $table->dropIndex(['derived_from_id']);
+            $table->dropColumn('derived_from_id');
         });
     }
 };

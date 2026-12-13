@@ -10,7 +10,7 @@
     $items = data_get($this, $statePath, []);
     if (!is_array($items)) $items = [];
     $itemCount = count($items);
-    $blocks = $field->getBlocks();
+    $blocks = $field->getAddableBlocks();
 @endphp
 
 @include('wire-forms::partials.field-assets')
@@ -176,7 +176,7 @@
         </p>
     @endif
 
-    @if($field->isAddable() && ($field->getMaxItems() === null || $itemCount < $field->getMaxItems()))
+    @if($field->isAddable() && $blocks !== [] && ($field->getMaxItems() === null || $itemCount < $field->getMaxItems()))
         <div class="relative">
             <button
                 type="button"
