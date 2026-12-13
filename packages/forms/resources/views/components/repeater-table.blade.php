@@ -89,7 +89,7 @@
             <tbody class="divide-y divide-gray-200 bg-white dark:divide-gray-600 dark:bg-gray-800"
                    @if($field->isReorderable()) x-sort x-sort:config="sortableConfig()" @endif>
                 @foreach($items as $index => $item)
-                    <tr @if($field->isReorderable()) data-sortable-item="{{ $index }}" @endif>
+                    <tr @if($field->isReorderable()) data-sortable-item="{{ $index }}" @endif @if($field->getStableItemKey() !== null) wire:key="repeater-{{ $statePath }}-{{ $field->getItemKey($item, $index) }}" @endif>
                         @if($field->isReorderable())
                             <td class="px-2 py-2 align-top">
                                 <div class="flex items-center gap-1">

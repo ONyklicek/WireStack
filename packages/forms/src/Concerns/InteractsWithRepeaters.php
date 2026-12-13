@@ -10,6 +10,7 @@ use NyonCode\WireForms\Components\Builder;
 use NyonCode\WireForms\Components\Repeater;
 use NyonCode\WireForms\Forms\Form;
 use NyonCode\WireForms\Forms\WithForms;
+use NyonCode\WireForms\Support\RepeaterItemCloner;
 
 /**
  * Livewire action endpoints backing the Repeater field's add / clone / remove /
@@ -45,7 +46,7 @@ trait InteractsWithRepeaters
 
         $items[] = $this->newRepeaterItem($statePath);
 
-        $this->writeRepeaterItems($statePath, $items);
+        $this->writeRepeaterItems($repeater, $statePath, $items);
     }
 
     /**
@@ -87,7 +88,7 @@ trait InteractsWithRepeaters
 
         $items[] = ['type' => $block, 'data' => []];
 
-        $this->writeRepeaterItems($statePath, $items);
+        $this->writeRepeaterItems($builder, $statePath, $items);
     }
 
     /**
@@ -100,6 +101,10 @@ trait InteractsWithRepeaters
      * two would be gone on reload. The name is the component's; `$keyName` is
      * accepted for compatibility and not used — taken from the request, it
      * would let the copy keep the key.
+     *
+     * What else a copy must not share — `cloneResets()`, `cloneUsing()`, a new
+     * stable key, the same for the rows nested in it — is
+     * {@see RepeaterItemCloner}'s.
      *
      * A non-array row is copied as-is: there is nothing to strip, and refusing it
      * would make the button silently do nothing on data the repeater does render.
@@ -117,15 +122,17 @@ trait InteractsWithRepeaters
             return;
         }
 
-        $copy = $items[$index];
-
-        if (is_array($copy)) {
-            unset($copy[$repeater->getItemKeyName()]);
-        }
+        $form = $this->endpointForm($statePath);
+        $copy = app(RepeaterItemCloner::class)->clone(
+            $repeater,
+            $items[$index],
+            $index,
+            fn (array $components): array => $form?->defaultStateFor($components) ?? [],
+        );
 
         array_splice($items, $index + 1, 0, [$copy]);
 
-        $this->writeRepeaterItems($statePath, $items);
+        $this->writeRepeaterItems($repeater, $statePath, $items);
     }
 
     /**
@@ -139,7 +146,9 @@ trait InteractsWithRepeaters
      */
     public function moveRepeaterItem(string $statePath, int $from, int $to): void
     {
-        if (! $this->resolveRepeaterForEndpoint($statePath)?->isReorderable()) {
+        $repeater = $this->resolveRepeaterForEndpoint($statePath);
+
+        if ($repeater === null || ! $repeater->isReorderable()) {
             return;
         }
 
@@ -158,12 +167,14 @@ trait InteractsWithRepeaters
         $moved = array_splice($items, $from, 1);
         array_splice($items, $to, 0, $moved);
 
-        $this->writeRepeaterItems($statePath, $items);
+        $this->writeRepeaterItems($repeater, $statePath, $items);
     }
 
     public function removeRepeaterItem(string $statePath, int $index): void
     {
-        if (! $this->resolveRepeaterForEndpoint($statePath)?->isDeletable()) {
+        $repeater = $this->resolveRepeaterForEndpoint($statePath);
+
+        if ($repeater === null || ! $repeater->isDeletable()) {
             return;
         }
 
@@ -174,7 +185,7 @@ trait InteractsWithRepeaters
 
         unset($items[$index]);
 
-        $this->writeRepeaterItems($statePath, array_values($items));
+        $this->writeRepeaterItems($repeater, $statePath, array_values($items));
     }
 
     /**
@@ -182,7 +193,9 @@ trait InteractsWithRepeaters
      */
     public function reorderRepeaterItems(string $statePath, array $order): void
     {
-        if (! $this->resolveRepeaterForEndpoint($statePath)?->isReorderable()) {
+        $repeater = $this->resolveRepeaterForEndpoint($statePath);
+
+        if ($repeater === null || ! $repeater->isReorderable()) {
             return;
         }
 
@@ -205,7 +218,7 @@ trait InteractsWithRepeaters
             $reordered[] = $leftover;
         }
 
-        $this->writeRepeaterItems($statePath, $reordered);
+        $this->writeRepeaterItems($repeater, $statePath, $reordered);
     }
 
     /**
@@ -220,11 +233,19 @@ trait InteractsWithRepeaters
      */
     private function resolveRepeaterForEndpoint(string $statePath): ?Repeater
     {
-        foreach ($this->fieldActionForms() as $form) {
-            $repeater = $form->findShownRepeaterByStatePath($statePath);
+        $repeater = $this->endpointForm($statePath)?->findShownRepeaterByStatePath($statePath);
 
-            if ($repeater !== null) {
-                return $repeater->isDisabled() ? null : $repeater;
+        return $repeater === null || $repeater->isDisabled() ? null : $repeater;
+    }
+
+    /**
+     * The first of the host's forms that shows a repeater at this path.
+     */
+    private function endpointForm(string $statePath): ?Form
+    {
+        foreach ($this->fieldActionForms() as $form) {
+            if ($form->findShownRepeaterByStatePath($statePath) !== null) {
+                return $form;
             }
         }
 
@@ -258,6 +279,10 @@ trait InteractsWithRepeaters
     /**
      * Write the items array back to the host at the given dot-notation path.
      *
+     * Every write gives the items their stable keys when the repeater declares
+     * them ({@see Repeater::stableItemKey()}): rows loaded without one get theirs
+     * on the first change to the list, and keep it from then on.
+     *
      * Delegates to the canonical {@see StateContainer::writeInto()}: when a
      * StateContainer sits on the path (e.g. the table's `tableState` bag) the
      * write is routed through its set(), because data_set() cannot write through
@@ -266,8 +291,8 @@ trait InteractsWithRepeaters
      *
      * @param  array<int, mixed>  $items
      */
-    private function writeRepeaterItems(string $statePath, array $items): void
+    private function writeRepeaterItems(Repeater $repeater, string $statePath, array $items): void
     {
-        StateContainer::writeInto($this, $statePath, $items);
+        StateContainer::writeInto($this, $statePath, $repeater->withStableItemKeys($items));
     }
 }

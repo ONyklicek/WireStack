@@ -76,7 +76,8 @@ order; the controller puts the node back where it started and calls
 `reorderRepeaterItems` instead. A card carries no `wire:key` while a Builder's
 block is keyed by index, so the same dropped DOM would converge in one layout and
 flip back in the other — letting the server place the row removes the
-disagreement. The visible result is the same; the mechanism is one source of
+disagreement. With [`stableItemKey()`](#stable-item-keys) both are keyed by the
+row's own key instead, and the server still places the row. The visible result is the same; the mechanism is one source of
 truth rather than two.
 
 **Reordering is not persisted unless you say so.** Without
@@ -91,6 +92,27 @@ and one of the two would be gone on reload. `cloneable()` therefore removes
 [`itemKeyName()`](#duplicating-a-row) (`id` by default) from the copy, so it
 saves as a new child. The key name is the repeater's own setting; a name the
 request passes along is ignored.
+
+**Then the copy loses what you say it must not share, in a fixed order.** Every
+other value is copied, hidden fields included — so an identifier kept in a
+`Hidden::make('_id')` would end up on two rows. After the record key is
+stripped: (1) each repeater or builder nested in the row copies *its* rows by
+its own rules, however deep; (2) the fields in
+[`cloneResets()`](#resetting-fields-on-a-copy) start over on their `->default()`,
+or `null` without one (`[]` for a nested repeater); (3) the copy gets a new
+[stable key](#stable-item-keys) when the repeater has them; (4)
+`cloneUsing()` gets the result and returns the state the copy starts with. It
+all runs on the server, inside the `cloneRepeaterItem` roundtrip, before the copy
+is written into the list — the original is never touched.
+
+**A row is addressed by its position.** Rows are stored as a list, and every
+endpoint, error key and state path names a row by its index, which a move, a
+removal or a duplicate shifts. That is the stored shape and it does not change.
+`stableItemKey()` adds an identity that does not move: a UUID among the row's
+own fields, written when the row is added, kept through every move and replaced
+on a duplicate. Rows loaded without one get theirs on the first change to the
+list. The rendered row is keyed by it (`wire:key`), so its DOM follows the row;
+error keys still name the index.
 
 **The expansion policy decides how a row *first* renders.** It is not re-imposed
 on every re-render: with `expandLast()`, adding a row opens the new one and
@@ -204,6 +226,67 @@ Repeater::make('contacts')
     ->itemKeyName('uuid')   // stripped from the copy; default 'id'
     ->schema([TextInput::make('name')])
 ```
+
+## Resetting Fields On A Copy
+
+A JSON repeater often carries its own identifiers — a `Hidden` id the
+application matches rows on, a reference number, a status. Copied as they are,
+two rows share them. `cloneResets()` names the fields a copy starts over on:
+each gets its own `->default()`, or `null` when it declares none. Keys may be dot
+paths. For anything a default cannot express — a fresh identifier, a label that
+says it is a copy — `cloneUsing()` gets the copy's state and returns the new one.
+
+```php
+use Illuminate\Support\Str;
+
+Repeater::make('lines')
+    ->cloneable()
+    ->cloneResets(['_id', 'status'])                               // [tl! focus:start]
+    ->cloneUsing(fn (array $item, int $index): array => [
+        ...$item,
+        '_id' => (string) Str::uuid(),                             // a new id instead of null
+        'description' => "{$item['description']} (copy)",
+    ])                                                             // [tl! focus:end]
+    ->schema([
+        Hidden::make('_id'),
+        TextInput::make('description'),
+        Select::make('status')->options(['draft' => 'Draft', 'sent' => 'Sent'])->default('draft'),
+    ])
+```
+
+`cloneUsing()` runs last and is evaluated like every other closure on the field:
+`$item` is the copy's state, `$index` the position it was copied from, and
+`$get` / `$set` / `$component` are injected by name. It must return an array.
+
+A repeater nested in a row brings its own rules into the copy: its
+`cloneResets()`, `cloneUsing()` and stable key apply to each of its rows in the
+copy, whether or not it is `cloneable()` itself. Declare the rule on the
+container the field lives in.
+
+## Stable Item Keys
+
+`stableItemKey()` gives each row a UUID under a field name of your choosing
+(`_key` by default). The row keeps it when it moves, a duplicate gets a new one,
+and the rendered row is keyed by it, so whatever the browser holds for a row —
+focus, an open editor, a component's own state — follows the row instead of
+staying at its position.
+
+```php
+Repeater::make('lines')
+    ->stableItemKey('_id')        // the key lives in the row, beside its fields
+    ->cloneable()                 // a duplicate gets a new _id
+    ->schema([
+        Hidden::make('_id'),      // declared: validated and saved with the row
+        TextInput::make('description'),
+    ])
+```
+
+The key is stored only when a field of the row declares it, as `Hidden::make('_id')`
+does here. Undeclared, it lives in the form state and validation leaves it out
+of the data the save writes, so turning it on does not change what a JSON column
+holds. Error keys and state paths still name the row's index
+(`lines.2.description`); read the key from the row (`$get('_id')`) when your own
+code needs to tell rows apart.
 
 ## Which Rows Start Open
 
@@ -396,6 +479,9 @@ The repeated-collection surface. Folding vocabulary (`collapsible()`,
 ->table(bool $condition = true)                        // rows under one header instead of a card each
 ->orderColumn(?string $column = 'sort_order')          // writes each row's position on save; null = off (default)
 ->itemKeyName(string $name)                            // the key stripped from a duplicate — default 'id'
+->cloneResets(array $fields)                           // fields a duplicate starts over on: their default, else null
+->cloneUsing(?Closure $callback)                       // fn(array $item, int|string $index, ?string $type): array — runs last
+->stableItemKey(?string $field = '_key')               // a UUID per row, kept across moves, new on a duplicate; null = off (default)
 ->itemLabel(string|Closure|null $label)                // string | fn(array $state, int $index): ?string
 ->addButtonLabel(?string $label)                       // default __('Add item')
 ->emptyStateHeading(string|Closure|null $heading)      // default __('No items yet')
@@ -410,6 +496,10 @@ The repeated-collection surface. Folding vocabulary (`collapsible()`,
 ->getRelationship(): ?string
 ->getOrderColumn(): ?string
 ->getItemKeyName(): string
+->getCloneResets(): array
+->getCloneUsing(): ?Closure
+->getStableItemKey(): ?string
+->getItemKey(mixed $item, int|string $index): string   // the row's stable key, else its index
 ->getItemLabel(array $itemState, int $index): ?string
 ->hasItemLabel(): bool
 ->getEmptyStateHeading(): ?string

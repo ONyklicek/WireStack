@@ -572,6 +572,19 @@ class Form implements Htmlable, ModalForm
     }
 
     /**
+     * The declared `->default()`s of these components, keyed by name
+     * ({@see FormRuntime::getDefaultStateFor()}) — what a reset field of a
+     * duplicated repeater row starts over on.
+     *
+     * @param  array<int, mixed>  $components
+     * @return array<string, mixed>
+     */
+    public function defaultStateFor(array $components): array
+    {
+        return $this->getRuntime()->getDefaultStateFor($components);
+    }
+
+    /**
      * The part of `$data` this form writes to a record.
      *
      * For a host that persists a form's state itself rather than through
