@@ -62,6 +62,35 @@ Před upgradem ověřte, že je vaše aplikace splňuje.
 
 ---
 
+## Nic měnit, jedna migrace (2.13)
+
+Verze 2.13 jen přidává a všechno nové je volitelné. Aplikace, která aktualizuje
+a nic nezmění, se chová přesně jako na 2.12. Přichází s jednou migrací pro
+knihovnu médií:
+
+```bash
+php artisan migrate   # update_wire_media_table_add_focal_point_and_avif
+```
+
+Přidá do `wire_media` tři nullable sloupce (`focal_x`, `focal_y`,
+`avif_variants`) a nic dalšího. Spusťte ji před nastavením ohniska nebo zapnutím
+AVIF. Aplikace, která migrace modulu publikovala, je nejdřív publikuje znovu
+(`vendor:publish --tag="wire-module-media::migrations"`). Co udělat, až začnete
+používat zbytek:
+
+- **Kopie v AVIF**: nastavte `WIRE_MEDIA_AVIF=true` a existující soubory doplňte
+  příkazem `php artisan wire-module-media:thumbnails`. Server, jehož GD neumí
+  AVIF zapsat, vytvoří kopie WebP jako dřív a zapíše jedno varování.
+- **Velikost jako rámeček** (`'card' => ['width' => 800, 'height' => 450]`):
+  doplňte ji příkazem `php artisan wire-module-media:thumbnails --size=card`.
+- **Pole TipTap s vlastními uzly**: k serverové polovině, kterou už máte
+  (`RichContentExtensions`), přibyla polovina v prohlížeči. Zaregistrujte
+  rozšíření v JavaScriptu a ohlaste ho přes `->extensions([...])`. Pole, které
+  takové uzly drží a neohlásí je, se teď otevře jen pro čtení, místo aby je při
+  dalším uložení zahodilo ([V prohlížeči](../forms/fields/tiptap-editor.md#v-prohlizeci)).
+
+---
+
 ## PHP 8.3 je minimum (2.12)
 
 Každý balíček teď vyžaduje PHP 8.3 nebo novější. PHP 8.2 končí bezpečnostní
