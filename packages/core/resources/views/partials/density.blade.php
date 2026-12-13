@@ -28,8 +28,19 @@
     }
 
     /* The two the token over-reaches. Values are the shipped ones, so a pin
-       restores the default rather than inventing a size. */
+       restores the default rather than inventing a size.
+
+       An icon gets its own `--spacing` back, so it is drawn at the size it was
+       designed for. The floor alone held nothing above 16px: the sidebar's
+       `w-5` came out 16px instead of 20, and a 24-unit outline icon drawn with
+       `stroke-width="1.5"` at 16px has a one-pixel stroke — Chrome at DPR 1
+       paints it broken and faded, the gear of a gray menu entry most of all.
+       Thickening the stroke would only redraw a smaller icon.
+
+       The floor stays for the small ones: an icon-only button's height follows
+       its icon, and a `w-3` one at its own 12px left the button 15px tall. */
     [data-density="compact"] svg {
+        --spacing: 0.25rem;
         min-width: 1rem;
         min-height: 1rem;
     }

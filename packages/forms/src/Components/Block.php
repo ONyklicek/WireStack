@@ -20,6 +20,30 @@ class Block extends LayoutComponent
 {
     use HasIcon;
 
+    protected bool $addable = true;
+
+    /**
+     * Whether the add picker offers this block.
+     *
+     * `false` keeps a block the Builder still reads, renders and validates — a
+     * stored item of this type stays editable — but that nobody can add: it is
+     * left out of the picker, and the server refuses `addBuilderItem()` for it.
+     * For content that only arrives some other way, such as a block locked by
+     * the application. Duplicating an existing item is the Builder's
+     * `cloneable()`, not this.
+     */
+    public function addable(bool $condition = true): static
+    {
+        $this->addable = $condition;
+
+        return $this;
+    }
+
+    public function isAddable(): bool
+    {
+        return $this->addable;
+    }
+
     /**
      * A block only carries a definition; the Builder renders its schema per item.
      *

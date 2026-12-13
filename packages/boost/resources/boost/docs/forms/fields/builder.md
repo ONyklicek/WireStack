@@ -249,6 +249,29 @@ and no fields, rather than making the whole form unrenderable — so the content
 can still be recognised, reordered, or removed. Keep a retired block declared
 until its content is migrated if editors still need to change it.
 
+## Blocks Nobody Can Add
+
+Some content arrives in a builder without anybody choosing it: a block your
+application locks, an import, a placeholder a workflow puts there. Declare the
+block so its items render and validate, and take it out of the picker with
+`addable(false)`:
+
+```php
+Builder::make('content')
+    ->blocks([
+        Block::make('paragraph')->schema([Textarea::make('body')]),
+        Block::make('locked') // [tl! focus:start]
+            ->label('Locked section')
+            ->addable(false) // [tl! focus:end]
+            ->schema([Placeholder::make('note')]),
+    ])
+```
+
+The picker leaves it out, and the server refuses `addBuilderItem()` for it too, so
+a request that names it anyway adds nothing. A builder whose blocks are all
+unaddable shows no add button. Duplicating an existing item is the builder's
+`cloneable()`, which this does not change.
+
 ## Rendering Stored Content
 
 The builder edits the content; showing it to a visitor is your page's job, and it
@@ -444,6 +467,7 @@ is a key of the block's `data`.
 ->addButtonLabel(?string $label)   // default __('Add block')
 ->table(bool $condition = true)    // throws FormConfigurationException — see below
 ->getBlocks(): array
+->getAddableBlocks(): array        // array<int, Block> — the ones the picker offers
 ->getBlock(string $name): ?Block   // null for a name no block declares
 ->getItemType(mixed $item): ?string // the stored type, or null when missing or empty
 ->getItemValidationRulesFor(mixed $item): array // the rules of one item: its type, plus the rules of the block it names
@@ -462,6 +486,8 @@ Block::make(string $name)          // the stored `type` — rename it and old it
 ->label(string|Closure $label)     // picker entry and item header — default: generated from the name
 ->icon(string|Icon $icon)          // shown in the picker and the item header
 ->schema(array $components)        // the fields this block is edited with
+->addable(bool $condition = true)  // false: kept out of the picker and refused by the server
+->isAddable(): bool
 ```
 
 ## Related

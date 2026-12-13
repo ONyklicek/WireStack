@@ -252,6 +252,29 @@ typ v hlavičce a žádná pole — místo aby znemožnila vykreslení celého f
 Obsah tak jde pořád poznat, přesunout i smazat. Pokud ho redaktoři ještě
 potřebují upravovat, nechte vyřazený blok deklarovaný, dokud obsah nezmigrujete.
 
+## Bloky, které nikdo nepřidá
+
+Některý obsah se do builderu dostane, aniž by ho kdo vybral: blok, který vaše
+aplikace zamyká, import, zástupný blok vložený workflow. Blok deklarujte, aby se
+jeho položky vykreslily a validovaly, a z nabídky ho vyřaďte přes
+`addable(false)`:
+
+```php
+Builder::make('content')
+    ->blocks([
+        Block::make('paragraph')->schema([Textarea::make('body')]),
+        Block::make('locked') // [tl! focus:start]
+            ->label('Zamčená sekce')
+            ->addable(false) // [tl! focus:end]
+            ->schema([Placeholder::make('note')]),
+    ])
+```
+
+Nabídka ho vynechá a server pro něj odmítne i `addBuilderItem()`, takže požadavek,
+který ho přesto jmenuje, nic nepřidá. Builder, jehož žádný blok přidat nejde,
+tlačítko pro přidání nezobrazí. Duplikace existující položky je `cloneable()`
+builderu a tohle ji nemění.
+
 ## Vykreslení uloženého obsahu
 
 Builder obsah edituje; ukázat ho návštěvníkovi je práce vaší stránky a nepotřebuje
@@ -447,6 +470,7 @@ klíč `data` bloku.
 ->addButtonLabel(?string $label)   // výchozí __('Add block')
 ->table(bool $condition = true)    // vyhodí FormConfigurationException — viz níže
 ->getBlocks(): array
+->getAddableBlocks(): array        // array<int, Block> — ty, které nabídka nabízí
 ->getBlock(string $name): ?Block   // null pro název, který žádný blok nedeklaruje
 ->getItemType(mixed $item): ?string // uložený typ, nebo null, když chybí nebo je prázdný
 ->getItemValidationRulesFor(mixed $item): array // pravidla jedné položky: její typ plus pravidla bloku, který jmenuje
@@ -465,6 +489,8 @@ Block::make(string $name)          // uložený `type` — přejmenujte ho a sta
 ->label(string|Closure $label)     // položka nabídky i hlavička — výchozí: odvozen z názvu
 ->icon(string|Icon $icon)          // v nabídce i v hlavičce položky
 ->schema(array $components)        // pole, kterými se blok edituje
+->addable(bool $condition = true)  // false: mimo nabídku a server ho odmítne
+->isAddable(): bool
 ```
 
 ## Související

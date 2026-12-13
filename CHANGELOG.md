@@ -4,6 +4,28 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+## [2.13.2]
+
+### Added
+
+- **`Block::addable(false)`** keeps a block out of a Builder's add picker. Its stored items still render,
+  validate and stay editable; the server refuses `addBuilderItem()` for it too, so a request that names it adds
+  nothing. For content that arrives some other way, such as a block the application locks. A builder whose
+  blocks are all unaddable shows no add button; `Builder::getAddableBlocks()` lists the ones offered.
+  Duplicating an existing item is still the builder's `cloneable()`.
+
+### Fixed
+
+- **Compact density drew outline icons blurred in Chrome.** The density rule floored every icon at 16px but let
+  `--spacing` shrink the ones meant to be larger: the sidebar's 20px icons came out 16px, where a 1.5 stroke on
+  a 24-unit icon is one pixel and Chrome at DPR 1 paints it broken and faded. An icon now keeps its own size
+  under compact; the 16px floor stays for smaller ones.
+- **`migrate:refresh` failed on SQLite rolling back `update_wire_media_table_add_derived_from`.** Its `down()`
+  dropped the foreign key and the column and left the index beside them, and SQLite refused to rebuild the table
+  ("error in index wire_media_derived_from_id_index after drop column"). It now drops the key, then the index,
+  then the column, an order MySQL accepts too. Every media migration now rolls back and re-applies in the
+  test suite.
+
 ## [2.13.1]
 
 ### Fixed
