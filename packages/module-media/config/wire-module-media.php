@@ -116,11 +116,31 @@ return [
          * falls back to the tile and then to the original, exactly as it always
          * did. Add one and `wire-module-media:thumbnails --size=<name>` fills it
          * in without remaking anything else.
+         *
+         * A number is the longest edge, ratio kept. A box —
+         * `['width' => 800, 'height' => 450]` — is a copy of exactly that
+         * ratio, cut from the original around the focal point a person set on
+         * it (the centre where nobody did) and remade when the point moves.
          */
         'sizes' => [
             'row' => env('WIRE_MEDIA_THUMBNAIL_ROW', 96),
             'preview' => env('WIRE_MEDIA_THUMBNAIL_PREVIEW', 1200),
+            // 'card' => ['width' => 800, 'height' => 450],
         ],
+
+        /*
+         * An AVIF copy beside every WebP one, offered first by
+         * `$media->picture()` to the browsers that take it.
+         *
+         * Off by default, and on purpose: AVIF is a smaller file and a far
+         * slower one to make — several times the work of the WebP copy, on
+         * every upload and every backfill — so an upgrade must not turn it on
+         * behind anybody's back. Where the server cannot encode it (GD built
+         * without libavif) the WebP copies are made as ever and one warning per
+         * process says why. Run `php artisan migrate` before turning this on,
+         * then `wire-module-media:thumbnails` for the files already there.
+         */
+        'avif' => env('WIRE_MEDIA_AVIF', false),
 
         'directory' => env('WIRE_MEDIA_THUMBNAIL_DIRECTORY', 'thumbnails'),
 

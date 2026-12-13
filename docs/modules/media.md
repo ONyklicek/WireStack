@@ -60,7 +60,8 @@ the other one is behind a warning that names what it will break. See
 'thumbnails' => [
     'enabled' => true,
     'width' => 400,                 // the tile: the longest edge, never enlarged
-    'sizes' => ['row' => 96, 'preview' => 1200],
+    'sizes' => ['row' => 96, 'preview' => 1200], // a box too: 'card' => ['width' => 800, 'height' => 450]
+    'avif' => false,                // an AVIF copy beside every WebP one, where the server can encode it
     'directory' => 'thumbnails',
     'queue' => false,               // true, or a queue name, where a worker is actually running
     'visibility' => null,           // null: each copy as private as its original
@@ -88,7 +89,9 @@ the other one is behind a warning that names what it will break. See
 Each block has a section of its own below: [Private Files and Who May See
 Them](#private-files-and-who-may-see-them) for the route,
 [Tenancy](#tenancy) for `tenancy`, [Thumbnails](#thumbnails) for the sizes
-and the queue, [Responsive widths](#responsive-widths) for `responsive`, and
+and the queue, [A box cut around the focal point](#a-box-cut-around-the-focal-point)
+for a size with a fixed ratio, [AVIF beside WebP](#avif-beside-webp) for `avif`,
+[Responsive widths](#responsive-widths) for `responsive`, and
 [Signed addresses](#signed-addresses) for `urls`. Three keys have no section
 because there is nothing more to them than the line above:
 
@@ -190,6 +193,10 @@ a grid or list on the right, and a breadcrumb that walks back out.
   use, so a sorted view is still something you can send to somebody, and the four
   words it used to hold still work in a link somebody bookmarked.
 - **Rename** changes what the file is *listed* under, never where it is stored.
+- **Set the focal point** of a picture in its details panel: click the part that
+  must stay in view, nudge it with the arrow keys, or type the two numbers. The
+  picker offers the same through the viewfinder button on every picture — see
+  [A box cut around the focal point](#a-box-cut-around-the-focal-point).
 - **Search looks through the whole library**, not the open folder. Searching only
   where you happen to be standing is how a file nobody remembers filing stays
   lost.
@@ -665,6 +672,162 @@ width goes through the route as `?variant=640w`, or a
 | `srcset(string $size)` | `… 1x, … 2x` — the named size and the next one up, as before |
 | `previewUrl(?string $size = null)` | one named size, or `640w` for one width |
 
+### A box cut around the focal point
+
+A named size is a longest edge: the copy keeps the picture's own ratio. A card
+grid, a share image or a hero band wants a fixed ratio instead, and a ratio cut
+blindly out of the middle is how a portrait loses its face. So a size can be a
+**box**, cut around the picture's **focal point**:
+
+```php
+'thumbnails' => [
+    'sizes' => [
+        'row' => 96,
+        'preview' => 1200,
+        'card' => ['width' => 800, 'height' => 450], // [tl! focus]
+    ],
+],
+```
+
+**How the box is cut.** The largest rectangle of the box's ratio that fits the
+original is moved so the focal point sits in its middle, then pushed back inside
+the picture wherever the middle would put an edge outside it — a point near the
+top edge gives a box flush with the top rather than one hanging over it. So the
+point is always inside the copy, and centred whenever the picture leaves room for
+it to be. The cut is then scaled to the box's width and never enlarged: a picture
+smaller than the box gives a smaller copy of the same ratio. A picture nobody set
+a point on is cut around its centre. In the size order the `1x`/`2x` srcset reads,
+a box counts by its longer side.
+
+**The point is two fractions**, `focal_x` across and `focal_y` down, `0` the left
+or top edge and `1` the right or bottom one — so it means the same thing on the
+original and on every copy of it, whatever size they are drawn at. It is set in
+the library's details panel, in the picker through the viewfinder button on every
+picture — the moment somebody chooses a hero image is the moment they know what
+in it has to survive the crop — or in code:
+
+```php
+use NyonCode\WireModuleMedia\ValueObjects\FocalPoint;
+
+$media->setFocalPoint(new FocalPoint(0.3, 0.25)); // [tl! focus]
+$media->setFocalPoint(null);                      // forget it: boxes go back to the centre
+```
+
+**Saving a point remakes the boxes, and only them** — inline, or on the queue
+where thumbnails are queued, AVIF twins included. The original, its address and
+every scaled copy stay exactly as they were. A coordinate outside 0–1 is refused:
+from code as a `FocalPointException`, an `InvalidArgumentException` naming the
+axis; on the screen as a validation error under the numbers. Half a point — an
+`x` with no `y` — is refused on the screen and read as no point at all from the
+columns.
+
+**The picker may set it, and nothing else.** A picker refuses every change to
+what is already in the library, because it sits on every page of the panel. The
+focal point is the one exception: it changes no byte of the original and no
+address, and moving it back undoes it. It is still the policy's `update` on that
+file, asked for that file.
+
+**Outside a box the point still counts.** `$media->objectPosition()` answers
+`30% 25%`, and the [`<picture>` helper](#drawing-a-picture-on-a-page-of-your-own) puts it
+on the `<img>` — so a picture drawn with `object-fit: cover` in a box of any
+shape keeps the point in view, whichever copy the browser picked. A pick from the
+library hands it over too: every file in the `wire-media-picker:picked` answer
+carries `focal` (`{x, y}` or `null`) and `objectPosition`.
+
+The point lives in two nullable columns, so run the migration before setting one,
+and fill in a box added to the config later with `--size`:
+
+```bash
+php artisan migrate
+php artisan wire-module-media:thumbnails --size=card          # [tl! focus]
+```
+
+A thumbnailer bound in GD's place that cannot crop makes an ordinary scaled copy
+for a box instead — see [Using something other than GD](#using-something-other-than-gd).
+
+### AVIF beside WebP
+
+```php
+'thumbnails' => [
+    'avif' => env('WIRE_MEDIA_AVIF', false), // [tl! focus]
+],
+```
+
+On, every copy the library makes — each named size, each box, each width — gets
+an **AVIF twin** beside its WebP one: the same path ending in `.avif`, listed in
+the row's `avif_variants` under the same key (`tile`, `card`, `640w`). AVIF is the
+smaller file for the same picture, and the `<picture>` helper offers it first to
+the browsers that take it; every other browser keeps the WebP `<img>`.
+
+**Off by default, on purpose.** AVIF is several times slower to encode than WebP,
+and the cost is paid on every upload and every backfill. An upgrade must not
+quietly multiply that work, so the switch is yours to flip — and while it is off
+nothing is made, the new column is never written, and every page renders exactly
+as it did.
+
+**Where the server cannot encode it, it is skipped — and said once.** GD writes
+AVIF only where PHP was built with libavif (`gd_info()['AVIF Support']`). Asked
+for AVIF on a server without it, the library makes the WebP copies exactly as it
+otherwise would and logs **one warning per process** saying why. Per process, so
+under Octane or a queue worker that is once per worker rather than once per
+upload: often enough to be seen, never enough to bury the log. A thumbnailer
+bound in GD's place writes AVIF only if it says it can, through `EncodesAvif`.
+
+Turning it on for a library that already has its thumbnails is the migration and
+the backfill, which fills in the missing twins and remakes nothing else:
+
+```bash
+php artisan migrate
+php artisan wire-module-media:thumbnails                       # [tl! focus]
+```
+
+A copy remade while AVIF is off loses its twin, so `--force` after switching it
+off clears them from the disk. On a private disk a twin goes through the route as
+`?variant=tile.avif` and is served as `image/avif`.
+
+### Drawing a picture on a page of your own
+
+`$media->picture()` draws a file the way the library would want it drawn, and
+returns an `Htmlable`, so Blade echoes it:
+
+```blade
+{{ $post->cover->picture('card')
+    ->sizes('(min-width: 1024px) 33vw, 100vw')
+    ->class('aspect-video w-full rounded-xl object-cover')
+    ->alt($post->title) }}
+```
+
+What comes out, in order:
+
+1. **`<source type="image/avif">`** — only where AVIF twins exist, and shaped like
+   the srcset beside it: widths where the `<img>` offers widths, with the same
+   `sizes`; the size at `1x` and the next one up at `2x` otherwise; the size alone
+   when there is no next one.
+2. **`<img>`** — `src` is `previewUrl($size)`; `srcset` is `widthSrcset($size)`
+   where widths were made and `srcset($size)` otherwise; `sizes` only beside
+   widths, `wire-core.images.sizes` when you named none. Then the stored `width`
+   and `height`, the average colour as a background while the file loads, and the
+   focal point as `object-position`.
+
+A browser takes the first source whose type it understands, so AVIF goes first;
+one that does not understand it never fetches it. A file with no address renders
+nothing at all. The markup is a published view, `wire-module-media::picture`,
+and the `<picture>` carries the hook `media-picture`.
+
+```php
+$media->picture(?string $size = null): MediaPicture
+    ->size(?string $size)          // a named size, a box, or null for the tile
+    ->sizes(?string $sizes)        // for a width srcset — default wire-core.images.sizes
+    ->alt(?string $alt)            // default $media->altText()
+    ->class(?string $class)        // on the <img>
+    ->eager(bool $eager = true)    // loading="eager" for the picture at the top of a page — default lazy
+
+$media->avifSrcset(?string $size = null): ?string
+$media->focalPoint(): ?FocalPoint
+$media->setFocalPoint(?FocalPoint $point): Media
+$media->objectPosition(): ?string  // '30% 25%', or null where no point was set
+```
+
 ### Using something other than GD
 
 GD is bound by default because most PHP builds have it. An application with
@@ -679,6 +842,13 @@ $this->app->bind( // [tl! focus:4]
 
 The contract is two methods — `supports()` and `make()` — and the same rule
 applies to anything implementing it: answer false, never throw.
+
+Two more abilities are contracts of their own, so a thumbnailer written before
+them keeps compiling and keeps working. `CropsThumbnails::crop()` cuts a box out
+of the original; without it a box is made as an ordinary scaled copy, which
+`object-fit: cover` and the focal point's `object-position` still frame. And
+`EncodesAvif::supportsAvif()` says whether `make()` and `crop()` write AVIF to a
+destination ending in `.avif`; without it no AVIF is made. GD implements both.
 
 ## Editing an image
 

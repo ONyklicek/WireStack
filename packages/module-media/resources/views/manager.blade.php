@@ -446,6 +446,30 @@
                 </div>
             @endif
 
+            {{-- The focal point of one picture, set while choosing it: the
+                 moment somebody picks a hero image is the moment they know what
+                 in it must survive the crop. --}}
+            @if ($picking && $focusing)
+                <div class="border-b border-gray-200 p-3 dark:border-gray-800" data-testid="media-focal-panel" @wireEl('media-focal-panel')>
+                    <div class="mb-2 flex items-center justify-between gap-2">
+                        <p class="truncate text-sm font-medium">{{ $focusing->name }}</p>
+                        <button
+                            type="button"
+                            wire:click="closeFocus"
+                            data-testid="media-focal-close" @wireEl('media-focal-close')
+                            class="rounded-sm p-1 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+                        >
+                            <span class="sr-only">{{ __('wire-module-media::messages.close') }}</span>
+                            {!! icon('outline:x-mark', 'h-4 w-4') !!}
+                        </button>
+                    </div>
+
+                    <div class="max-w-sm">
+                        @include('wire-module-media::partials.focal-point', ['media' => $focusing])
+                    </div>
+                </div>
+            @endif
+
             {{-- The drop hint. Rendered always and revealed by Alpine rather than
                  inserted on drop: an element that appears under the cursor
                  mid-drag cancels the drag in some browsers. --}}
@@ -665,6 +689,15 @@
                                         </button>
                                     </div>
                                 @endunless
+
+                                {{-- The one change a picker makes: where a crop of
+                                     the picture is centred. Always drawn rather
+                                     than on hover, so a finger can reach it. --}}
+                                @if ($picking && $file->isImage())
+                                    <span class="absolute end-1 top-1">
+                                        @include('wire-module-media::partials.focal-point-open', ['file' => $file])
+                                    </span>
+                                @endif
                             </li>
                         @endforeach
                     </ul>
@@ -710,9 +743,7 @@
                                         </button>
                                     </th>
                                 @endforeach
-                                @unless ($picking)
-                                    <th class="w-20"></th>
-                                @endunless
+                                <th @class(['w-20' => ! $picking, 'w-10' => $picking])></th>
                             </tr>
                         </thead>
 
@@ -762,6 +793,13 @@
                                     <td class="py-2 pe-2 font-mono text-xs text-gray-500 tabular-nums dark:text-gray-400">{{ $file->dimensions() ?? '—' }}</td>
                                     <td class="py-2 pe-2 text-gray-500 dark:text-gray-400">{{ $file->folder?->name ?? __('wire-module-media::messages.library') }}</td>
                                     <td class="py-2 pe-2 font-mono text-xs text-gray-500 tabular-nums dark:text-gray-400">{{ $file->created_at?->isoFormat('L') }}</td>
+                                    @if ($picking)
+                                        <td class="w-10 py-2 pe-2 text-end">
+                                            @if ($file->isImage())
+                                                @include('wire-module-media::partials.focal-point-open', ['file' => $file])
+                                            @endif
+                                        </td>
+                                    @endif
                                     @unless ($picking)
                                         <td class="w-20 py-2 pe-2 text-end">
                                             <button type="button" wire:click="startRenaming({{ $file->id }})" data-testid="media-rename" @wireEl('media-rename') class="rounded-sm p-1 text-gray-500 dark:text-gray-400 hover:text-gray-700">{!! icon('outline:pencil-square', 'h-4 w-4') !!}</button>
@@ -1002,6 +1040,15 @@
                             class="bg-primary-600 hover:bg-primary-700 w-full rounded-lg px-3 py-1.5 text-sm font-medium text-white"
                         >{{ __('wire-module-media::messages.save') }}</button>
                     </form>
+
+                    {{-- Where a crop of the picture is centred. Its own save,
+                         because it remakes the copies cut to a box and the alt
+                         text does not. --}}
+                    @if ($focusing && $focusing->is($detail))
+                        <div class="mt-4 border-t border-gray-200 pt-3 dark:border-gray-800">
+                            @include('wire-module-media::partials.focal-point', ['media' => $detail])
+                        </div>
+                    @endif
 
                     <dl class="mt-4 space-y-1 text-xs">
                         <div class="flex justify-between gap-2">

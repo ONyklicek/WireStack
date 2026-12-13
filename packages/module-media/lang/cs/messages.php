@@ -125,4 +125,13 @@ return [
     'select' => 'Vybrat',
     'select_all' => 'Vybrat vše na této stránce',
     'close' => 'Zavřít',
+    'focal_point' => 'Ohnisko',
+    'focal_point_hint' => 'Klikněte na místo obrázku, které má při ořezu zůstat vidět. Bod posunete i šipkami.',
+    'focal_point_set' => 'Nastavit ohnisko obrázku :name',
+    'focal_point_unset' => 'Nenastaveno — ořezy jsou na střed.',
+    'focal_x' => 'Vodorovně (0–1)',
+    'focal_y' => 'Svisle (0–1)',
+    'focal_point_save' => 'Uložit bod',
+    'focal_point_clear' => 'Zrušit',
+    'focal_point_saved' => 'Ohnisko uloženo.',
 ];
