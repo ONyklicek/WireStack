@@ -239,7 +239,9 @@
     <div
         x-cloak
         x-show="locked"
-        role="alert"
+        {{-- An alert only once it is one: a hidden role="alert" is still a live
+             region a screen reader (and a page's own toast lookup) can find. --}}
+        x-bind:role="locked ? 'alert' : null"
         data-testid="form-editor-{{ $statePath }}-locked"
         class="flex items-start gap-2 px-3 py-2 border-b text-sm {{ \NyonCode\WireCore\Foundation\Colors\NoticePalette::alert('warning') }}"
     >
