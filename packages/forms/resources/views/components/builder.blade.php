@@ -29,10 +29,12 @@
         allCollapsed: @js($field->getItemExpansion() === ItemExpansion::None),
     })"
     class="space-y-2"
+    {{-- A hidden label still names the group for a screen reader. --}}
+    @if(! $field->hasVisibleLabel() && filled($field->getLabel())) role="group" aria-label="{{ $field->getLabel() }}" @endif
 >
-    @if($field->getLabel() || ($field->isCollapsible() && $itemCount > 1))
+    @if($field->hasVisibleLabel() || ($field->isCollapsible() && $itemCount > 1))
         <div class="flex items-center justify-between gap-2">
-            @if($field->getLabel())
+            @if($field->hasVisibleLabel())
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
                     {{ $field->getLabel() }}
                 </label>
