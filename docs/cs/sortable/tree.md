@@ -51,6 +51,8 @@ Zástupný prvek tu úroveň ukazuje, zatímco se ukazatel pohybuje. Po puštěn
 novým rodičem nejbližší řádek o úroveň výš a řádky na stejné úrovni mezi nimi
 jsou sourozenci před ním. Otevření potomci uzlu cestují s ním.
 
+<!-- preview: tree-dragging -->
+
 **Klávesnice se drží vzoru ARIA tree.** Strom je jedna zastávka tabulátoru.
 ArrowUp a ArrowDown posouvají fokus, Home a End skočí na první a poslední uzel,
 ArrowRight otevře zavřený uzel nebo vstoupí do otevřeného, ArrowLeft zavře
@@ -80,6 +82,8 @@ proč. Zámek kryje záměrně všechny řádky stromu, ne jen dva seznamy souro
 dva přesuny, z nichž každý sám o sobě platí, A pod B a B pod A, dohromady tvoří
 smyčku, a jen zámek, na který čekají oba, zabrání druhému rozhodovat nad stromem,
 jaký byl před prvním.
+
+<!-- preview: tree-refused -->
 
 **Zápis drží seznamy sourozenců souvislé.** Uzel dostane nového rodiče a místo;
 sourozenci, ke kterým se přidá, se kolem něj očíslují `1..n` a sourozenci, které
@@ -122,6 +126,8 @@ final class MenuTree extends Page
     }                                                                 // [tl! focus:end]
 }
 ```
+
+<!-- preview: tree-basic -->
 
 Tabulka potřebuje sloupec rodiče s povoleným null a sloupec pořadí:
 
@@ -169,6 +175,8 @@ stejně jako uzel uvězněný ve smyčce, kterou do sloupce zapsalo něco jinéh
 ->expandedDepth(1)     // úrovně otevřené při prvním vykreslení: null (výchozí) všechny, 0 jen kořeny
 ```
 
+<!-- preview: tree-collapsed -->
+
 `maxDepth()` počítá úrovně včetně kořenů: s `maxDepth(3)` může mít kořen potomky
 a vnoučata. Přesun se měří se vším, co uzel nese, takže uzel se dvěma úrovněmi
 pod sebou může jen tam, kam se vejdou tři další úrovně.
@@ -178,6 +186,8 @@ pod sebou může jen tam, kam se vejdou tři další úrovně.
 ```php
 ->reorderable(fn () => auth()->user()->can('reorder', MenuItem::class))
 ```
+
+<!-- preview: tree-readonly -->
 
 `reorderable()` rozhoduje, zda jde strom vůbec přeskládat. Čte se při vykreslení
 — strom, který přeskládat nejde, nevykreslí úchyty ani přesuny z klávesnice — a

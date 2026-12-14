@@ -225,6 +225,39 @@ const captures = [
   // Whole pages, framed by the viewport.
   { slug: 'task-board', path: 'task-board', fullPage: true, viewport: { width: 1440, height: 380 } },
   { slug: 'resource-manage', path: 'resource-manage', fullPage: true, viewport: { width: 1440, height: 520 } },
+  // The tree, framed by its page: the menu as declared, first level open, not
+  // reorderable, a drag held mid-way, and a move the depth limit refuses.
+  { slug: 'tree-basic', path: 'menu-tree', pad: 24 },
+  { slug: 'tree-collapsed', path: 'menu-tree-collapsed', pad: 24 },
+  { slug: 'tree-readonly', path: 'menu-tree-readonly', pad: 24 },
+  {
+    slug: 'tree-dragging',
+    path: 'menu-tree',
+    // Held, not dropped: the placeholder shows the level the drop would take,
+    // and letting go where it started writes nothing.
+    drag: {
+      from: `((t) => [...document.querySelectorAll('li[data-tree-node]')].find((el) => el.querySelector('.wire-tree-row').textContent.trim().startsWith(t)))('Blog').querySelector('[data-tree-handle]')`,
+      to: `((t) => [...document.querySelectorAll('li[data-tree-node]')].find((el) => el.querySelector('.wire-tree-row').textContent.trim().startsWith(t)))('Contact')`,
+      dx: 40,
+      toFraction: 0.45,
+    },
+    pad: 24,
+  },
+  {
+    slug: 'tree-refused',
+    path: 'menu-tree',
+    // Products carries two levels; inside Home it would be a fourth, past
+    // maxDepth(3). The server refuses it and the status line says why.
+    action: `
+      (() => {
+        const li = ((t) => [...document.querySelectorAll('li[data-tree-node]')].find((el) => el.querySelector('.wire-tree-row').textContent.trim().startsWith(t)))('Products');
+        li.focus();
+        li.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', shiftKey: true, bubbles: true, cancelable: true }));
+      })()
+    `,
+    wait: 1800,
+    pad: 24,
+  },
   { slug: 'panels-editable', path: 'panels-editable', fullPage: true, viewport: { width: 1180, height: 330 } },
   {
     slug: 'resource-relation-manager',
@@ -754,6 +787,32 @@ try {
         await sleep(capture.wait ?? 900);
       }
 
+      // A pointer held mid-drag over CDP: a drag list answers real pointer
+      // events only. Pressed on `from`, moved in steps to `to` (shifted `dx`
+      // sideways, `toFraction` down its height), photographed, then released
+      // where it started, so the drop is no move at all.
+      let heldAt = null;
+      if (capture.drag) {
+        const centre = async (expr) => (await page('Runtime.evaluate', {
+          expression: `(() => { const r = (${expr}).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, top: r.top, h: r.height }; })()`,
+          returnByValue: true,
+        })).result.value;
+        const from = await centre(capture.drag.from);
+        const to = await centre(capture.drag.to);
+        const target = { x: from.x + (capture.drag.dx ?? 0), y: to.top + to.h * (capture.drag.toFraction ?? 0.5) };
+        await page('Input.dispatchMouseEvent', { type: 'mousePressed', x: from.x, y: from.y, button: 'left', clickCount: 1 });
+        for (let i = 1; i <= 12; i++) {
+          await page('Input.dispatchMouseEvent', {
+            type: 'mouseMoved', button: 'left', buttons: 1,
+            x: from.x + ((target.x - from.x) * i) / 12,
+            y: from.y + ((target.y - from.y) * i) / 12,
+          });
+          await sleep(40);
+        }
+        await sleep(300);
+        heldAt = from;
+      }
+
       // Full-page captures skip the element clip (content lives in fixed corners).
       if (capture.fullPage) {
         const { data } = await page('Page.captureScreenshot', {
@@ -833,6 +892,15 @@ try {
 
       await writeFile(new URL(`${outSlug}.png`, outputDir), Buffer.from(data, 'base64'));
       console.log(`captured ${outSlug}`);
+
+      if (heldAt) {
+        for (let i = 1; i <= 6; i++) {
+          await page('Input.dispatchMouseEvent', { type: 'mouseMoved', button: 'left', buttons: 1, x: heldAt.x, y: heldAt.y });
+          await sleep(40);
+        }
+        await page('Input.dispatchMouseEvent', { type: 'mouseReleased', x: heldAt.x, y: heldAt.y, button: 'left', clickCount: 1 });
+        await sleep(600);
+      }
 
       // Put back whatever the capture wrote. The preview server's database is not
       // rebuilt between runs, so a capture that only ever adds rows documents a

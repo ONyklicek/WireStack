@@ -15,6 +15,8 @@ use Workbench\App\Http\Middleware\SignInDemoUser;
 use Workbench\App\Http\Middleware\UseBarNavigation;
 use Workbench\App\Livewire\Dashboards\ShowOverview;
 use Workbench\App\Livewire\Pages\MenuTree;
+use Workbench\App\Livewire\Pages\MenuTreeCollapsed;
+use Workbench\App\Livewire\Pages\MenuTreeReadOnly;
 use Workbench\App\Livewire\Pages\TaskBoard;
 use Workbench\App\Livewire\Previews\ActionPreview;
 use Workbench\App\Livewire\Previews\AutosavePreview;
@@ -346,6 +348,8 @@ $resourcePages = [
     'resource-manage' => ['Teams (manage)', 'ManagePage: the list, with create and edit in modals over it.', ManageTeams::class, []],
     'task-board' => ['Tasks (board)', 'A Page composing WithBoard: the tasks in lanes by status, dragged between them.', TaskBoard::class, []],
     'menu-tree' => ['Site menu (tree)', 'A Page composing WithTree: a three-level menu, dragged up, down, in and out, with the keyboard moves and open/close.', MenuTree::class, []],
+    'menu-tree-collapsed' => ['Site menu (tree, first level open)', 'The same tree with expandedDepth(1): the roots open, a node below them closed with its child count.', MenuTreeCollapsed::class, []],
+    'menu-tree-readonly' => ['Site menu (tree, not reorderable)', 'The same tree with reorderable(false): no drag handles and no keyboard moves.', MenuTreeReadOnly::class, []],
 ];
 
 // The workspace shell: one sidebar built from Workspace::navigation() over every
