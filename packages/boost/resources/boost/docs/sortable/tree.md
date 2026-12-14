@@ -51,6 +51,8 @@ drop the nearest row one level up is the new parent, and the rows at the same
 level between the two are the siblings before it. The node's open children travel
 with it.
 
+<!-- preview: tree-dragging -->
+
 **The keyboard follows the ARIA tree pattern.** The tree is one tab stop. ArrowUp
 and ArrowDown move the focus, Home and End go to the first and last node,
 ArrowRight opens a closed node or enters an open one, ArrowLeft closes an open
@@ -80,6 +82,8 @@ says why. The lock covers every row of the tree rather than the two sibling list
 on purpose — two moves that are each valid alone, A under B and B under A, make a
 loop together, and only a lock both wait on keeps the second from deciding on the
 tree as it was before the first.
+
+<!-- preview: tree-refused -->
 
 **The write keeps sibling lists contiguous.** The node takes its new parent and
 place; the siblings it joins are numbered `1..n` around it, and the siblings it
@@ -121,6 +125,8 @@ final class MenuTree extends Page
     }                                                                 // [tl! focus:end]
 }
 ```
+
+<!-- preview: tree-basic -->
 
 The table needs a nullable parent column and an order column:
 
@@ -168,6 +174,8 @@ back into place.
 ->expandedDepth(1)     // levels open on first render: null (default) all, 0 only the roots showing
 ```
 
+<!-- preview: tree-collapsed -->
+
 `maxDepth()` counts levels, roots included: with `maxDepth(3)` a root may have
 children and grandchildren. A move is measured with everything the node carries,
 so a node with two levels under it can only go where three more levels fit.
@@ -177,6 +185,8 @@ so a node with two levels under it can only go where three more levels fit.
 ```php
 ->reorderable(fn () => auth()->user()->can('reorder', MenuItem::class))
 ```
+
+<!-- preview: tree-readonly -->
 
 `reorderable()` decides whether the tree can be rearranged at all. It is read on
 render — a tree that is not reorderable draws no drag handles and no keyboard
