@@ -12,7 +12,7 @@
      aria-hidden because the same reading is already on the bar.
 
      Variables: $widget, $items, $showValues, $filterOptions, $activeFilter, $filterExpression --}}
-<div class="wire-progress-widget rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+<div @wireExtraAttributes($widget, 'wire-progress-widget rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800')>
     @include('wire-core::widgets.partials.widget-header', [
         'widget' => $widget,
         'filterOptions' => $filterOptions,

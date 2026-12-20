@@ -321,7 +321,7 @@ ChartItem::make(string $label)
 ->icon(string|Icon|null $icon)            // název ikony (system/horizontal varianty)
 ->getIcon(): ?string
 ->getLabel(): string
-->extraAttributes(array $attrs)
+->extraAttributes(array|Closure $attrs)   // na sloupci položky; `class` se sloučí [tl! focus]
 ```
 
 ---

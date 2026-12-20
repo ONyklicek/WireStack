@@ -1,4 +1,4 @@
-<div class="wire-stats-overview">
+<div @wireExtraAttributes($widget, 'wire-stats-overview')>
     {{-- The widget's own heading. Every other widget view draws one and this one
          did not, so `StatsOverviewWidget::make()->heading(…)` was API that did
          nothing — found by building a dashboard out of them (V2.6 step 3), and

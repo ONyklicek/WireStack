@@ -216,7 +216,7 @@ Built with `ProgressItem::make(string $label)`.
 ->formattedValue(?string $value)          // printed instead of the percentage
 ->icon(string|Icon|null $icon)            // icon beside the label
 ->color(?string $color)                   // any palette color key ('success', 'danger', …)
-->extraAttributes(array $attrs)           // custom HTML attributes on the row
+->extraAttributes(array|Closure $attrs)   // HTML attributes on the row; `class` is merged
 ->getLabel(): string
 ->getValue(): float
 ->getTarget(): float

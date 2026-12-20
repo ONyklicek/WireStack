@@ -111,7 +111,7 @@ Každý widget podporuje:
 ->heading(string|Closure|null $heading)          // titulek widgetu
 ->description(string|Closure|null $description)  // podtitulek
 ->columnSpan(int|string $span)       // column span gridu (1-12, 'full')
-->extraAttributes(array $attrs)      // vlastní HTML atributy
+->extraAttributes(array|Closure $attrs) // HTML atributy na kartě widgetu; `class` se sloučí
 ->hidden(bool|Closure $hidden)       // řízení viditelnosti
 ->visible(bool|Closure $visible)     // řízení viditelnosti
 ->permission(string $permission)     // autorizace přes Gate
@@ -123,6 +123,20 @@ Každý widget podporuje:
 ```
 
 Widgety se vykreslují přes Blade pohledy a podporují `toHtml()` / `__toString()` pro přímý výstup.
+
+`extraAttributes()` míří na nejvnější element widgetu — kartu s rámečkem a stínem
+— u každého vestavěného widgetu včetně tabulkového. `class` se přidá k vlastním
+třídám karty, nenahradí je; `true` zapíše holý atribut a `false` nebo `null` ho
+vynechá. Položky uvnitř widgetu (`Stat`, `ListItem`, `ProgressItem`, `ChartItem`)
+přijímají vlastní `extraAttributes()` stejně, na elementu, který každou z nich kreslí:
+
+```php
+StatsOverviewWidget::make()
+    ->extraAttributes(['class' => 'ring-1 ring-primary-200', 'data-widget' => 'kpis'])
+    ->stats([
+        Stat::make('Revenue', '$12,430')->extraAttributes(['data-kpi' => 'revenue']),
+    ]);
+```
 
 ---
 
@@ -910,7 +924,7 @@ Zděděné z traitů:
 ->ignoresDashboardFilters(bool $ignores = true): static   // CanIgnoreDashboardFilters
 ->isIgnoringDashboardFilters(): bool
 
-->extraAttributes(array $attrs): static      // HasExtraAttributes
+->extraAttributes(array|Closure $attrs): static // HasExtraAttributes — na kartě, `class` se sloučí
 ->getExtraAttributes(): array
 
 ->poll(?string $interval = '5s'): static // HasPolling

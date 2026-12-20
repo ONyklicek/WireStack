@@ -1,4 +1,4 @@
-<div class="wire-bar-chart-widget {{ $widget->getCardRadiusClass() }} border border-gray-100 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+<div @wireExtraAttributes($widget, 'wire-bar-chart-widget '.$widget->getCardRadiusClass().' border border-gray-100 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800')>
     @if($widget->getHeading() || $widget->getDescription() || $showMenu || $widget->hasRenderableActions())
         <div class="mb-6 flex items-start justify-between gap-4">
             <div>

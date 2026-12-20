@@ -5,6 +5,10 @@ declare(strict_types=1);
 use NyonCode\WireCore\Actions\Action;
 use NyonCode\WireCore\Infolists\Components\TextEntry;
 use NyonCode\WireCore\Infolists\Infolist;
+use NyonCode\WireCore\Widgets\BarChartWidget;
+use NyonCode\WireCore\Widgets\ChartItem;
+use NyonCode\WireCore\Widgets\CustomWidget;
+use NyonCode\WireCore\Widgets\LineChartWidget;
 use NyonCode\WireCore\Widgets\ListItem;
 use NyonCode\WireCore\Widgets\ListWidget;
 use NyonCode\WireCore\Widgets\ProgressItem;
@@ -105,3 +109,41 @@ it('merges the class on an infolist action link into the link’s own', function
         ->and($classes[0])->toStartWith('inline-flex')
         ->and($classes[0])->toEndWith('probe-link');
 });
+
+/*
+ * `extraAttributes()` on a widget itself and on a bar-chart item was stored and
+ * never drawn: no widget view echoed it. Each widget's card and each bar now
+ * carry it, with the class merged like everywhere else.
+ */
+it('draws a widget’s own attributes on its card', function (Closure $make, string $own) {
+    $widget = $make()->extraAttributes(['class' => 'probe-widget', 'data-probe' => 'widget']);
+
+    $classes = probedTagClasses($widget->toHtml(), 'widget');
+
+    expect($classes)->toHaveCount(1)
+        ->and($classes[0])->toStartWith($own)
+        ->and($classes[0])->toEndWith('probe-widget');
+})->with([
+    'stats overview' => [fn () => StatsOverviewWidget::make()->stats([Stat::make('Revenue', '1')]), 'wire-stats-overview'],
+    'list' => [fn () => ListWidget::make()->items([ListItem::make('One')]), 'wire-list-widget'],
+    'progress' => [fn () => ProgressWidget::make()->items([ProgressItem::make('Disk')->value(10)]), 'wire-progress-widget'],
+    'chart' => [fn () => LineChartWidget::make(), 'wire-chart-widget'],
+    'bar chart' => [fn () => BarChartWidget::make()->items([ChartItem::make('A')->value(1)]), 'wire-bar-chart-widget'],
+    'custom' => [fn () => CustomWidget::make(), 'wire-custom-widget'],
+]);
+
+it('draws a chart item’s attributes on its bar, in every layout', function (string $type, string $variant) {
+    $html = BarChartWidget::make()
+        ->type($type)
+        ->variant($variant)
+        ->items([ChartItem::make('A')->value(3)->extraAttributes(['class' => 'probe-bar', 'data-probe' => 'bar'])])
+        ->toHtml();
+
+    expect(substr_count($html, 'data-probe="bar"'))->toBe(1)
+        ->and(probedTagClasses($html, 'bar'))->toHaveCount(1)
+        ->and(probedTagClasses($html, 'bar')[0])->toEndWith('probe-bar');
+})->with([
+    'horizontal' => ['horizontal', 'system'],
+    'vertical system' => ['vertical', 'system'],
+    'vertical finance' => ['vertical', 'finance'],
+]);

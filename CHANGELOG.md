@@ -15,6 +15,9 @@ All notable changes to the Wire ecosystem will be documented in this file.
   or as a list in `@class` form (`['ring-2', 'ring-amber-400' => $flagged]`). Custom views get the same through
   `@wireExtraAttributes($component, 'own classes')` and `$field->getExtraInputAttributesHtml('own classes')`.
   A table column's raw string `extraAttributes('…')` is still written as it stands.
+- **`extraAttributes()` on a widget, and on a bar chart's `ChartItem`, did nothing.** No widget view drew either.
+  They now land on the widget's card (stats overview, list, progress, chart, bar chart, custom and table widgets)
+  and on each bar of a bar chart, in all three layouts.
 - **Extra attributes are written the same way on every surface.** `true` writes the attribute bare (`download`),
   `false` and `null` leave it out, an array value is written as JSON, and a name that is not a plain attribute name
   is dropped. Before, `extraAttributes()` wrote `true` as `="1"` and `false` as an empty value, and the widget items

@@ -131,7 +131,7 @@ Stat::make(string $label, string $value)
 ->color(?string $color)                   // any palette color key (e.g. 'success', 'danger', 'primary')
 ->icon(?string $icon)                     // stat card icon
 ->chart(array $data)                      // sparkline data points (int|float)
-->extraAttributes(array $attrs)           // custom HTML attributes
+->extraAttributes(array|Closure $attrs)   // HTML attributes on the stat card; `class` is merged [tl! focus]
 ->getLabel(): string
 ->getValue(): string
 ->getDescription(): ?string

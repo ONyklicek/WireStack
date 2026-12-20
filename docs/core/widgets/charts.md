@@ -321,7 +321,7 @@ ChartItem::make(string $label)
 ->icon(string|Icon|null $icon)            // icon name (system/horizontal variants)
 ->getIcon(): ?string
 ->getLabel(): string
-->extraAttributes(array $attrs)
+->extraAttributes(array|Closure $attrs)   // on the item's bar; `class` is merged [tl! focus]
 ```
 
 ---

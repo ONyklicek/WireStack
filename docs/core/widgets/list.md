@@ -203,7 +203,7 @@ Built with `ListItem::make(string $title)`.
 ->color(?string $color)               // any palette color key — tints the disc
 ->url(?string $url)                   // makes the whole entry a link
 ->newTab(bool $condition = true)      // open it in a new tab, with rel="noopener noreferrer"
-->extraAttributes(array $attrs)       // custom HTML attributes on the entry
+->extraAttributes(array|Closure $attrs) // HTML attributes on the entry; `class` is merged
 ->getTitle(): string
 ->getDescription(): ?string
 ->getMeta(): ?string

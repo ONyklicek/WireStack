@@ -201,7 +201,7 @@ Vytváří se přes `ListItem::make(string $title)`.
 ->color(?string $color)               // libovolný klíč palety — tónuje kolečko
 ->url(?string $url)                   // udělá z celé položky odkaz
 ->newTab(bool $condition = true)      // otevřít v novém panelu, s rel="noopener noreferrer"
-->extraAttributes(array $attrs)       // vlastní HTML atributy na položce
+->extraAttributes(array|Closure $attrs) // HTML atributy na položce; `class` se sloučí
 ->getTitle(): string
 ->getDescription(): ?string
 ->getMeta(): ?string

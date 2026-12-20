@@ -6,7 +6,7 @@
      series. A changed key makes the morph replace the element instead of
      patching it, which tears the old Chart.js instance down through the
      controller's `destroy()` and builds a new one over the new data. --}}
-<div class="wire-chart-widget rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800"
+<div @wireExtraAttributes($widget, 'wire-chart-widget rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800')
      wire:key="wire-chart-{{ $widget->getKey() }}-{{ $activeFilter }}"
      x-data="wireChart(@js($type), @js($labels), @js($datasets), @js($options))">
 

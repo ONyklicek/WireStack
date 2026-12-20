@@ -152,3 +152,14 @@ it('answers a poll tick and a filter like every other widget', function () {
         ->and(twWidget()->key('o')->filter(['week' => 'Week'])->getFilterExpression())
         ->toBe("filterWidget('o', \$event.target.value)");
 });
+
+it('draws its own extraAttributes on the card, the class merged into the card’s', function () {
+    $html = twWidget()->extraAttributes(['class' => 'probe-widget', 'data-probe' => 'widget'])->toHtml();
+
+    preg_match('/<div\b[^<]*?data-probe="widget"[^<]*?>/', $html, $tag);
+    preg_match_all('/\sclass="([^"]*)"/', $tag[0] ?? '', $classes);
+
+    expect($classes[1])->toHaveCount(1)
+        ->and($classes[1][0])->toStartWith('wire-table-widget')
+        ->and($classes[1][0])->toEndWith('probe-widget');
+});

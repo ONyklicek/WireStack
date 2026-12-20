@@ -6,7 +6,7 @@
      which is the price of the branch and cheaper than the alternative.
 
      Variables: $widget, $items, $dividers, $filterOptions, $activeFilter, $filterExpression --}}
-<div class="wire-list-widget rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+<div @wireExtraAttributes($widget, 'wire-list-widget rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800')>
     @include('wire-core::widgets.partials.widget-header', [
         'widget' => $widget,
         'filterOptions' => $filterOptions,

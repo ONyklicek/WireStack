@@ -1,4 +1,4 @@
-<div class="wire-custom-widget rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+<div @wireExtraAttributes($widget, 'wire-custom-widget rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800')>
     @if($widget->getHeading() || $widget->getDescription() || $widget->hasRenderableActions())
         <div class="mb-3 flex items-start justify-between gap-4">
             <div>

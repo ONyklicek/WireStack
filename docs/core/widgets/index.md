@@ -111,7 +111,7 @@ Every widget supports:
 ->heading(string|Closure|null $heading)          // widget title
 ->description(string|Closure|null $description)  // subtitle text
 ->columnSpan(int|string $span)       // grid column span (1-12, 'full')
-->extraAttributes(array $attrs)      // custom HTML attributes
+->extraAttributes(array|Closure $attrs) // HTML attributes on the widget's card; `class` is merged
 ->hidden(bool|Closure $hidden)       // visibility control
 ->visible(bool|Closure $visible)     // visibility control
 ->permission(string $permission)     // authorization via Gate
@@ -123,6 +123,21 @@ Every widget supports:
 ```
 
 Widgets render via Blade views and support `toHtml()` / `__toString()` for direct output.
+
+`extraAttributes()` lands on the widget's outermost element — the card with the
+border and the shadow — on every built-in widget, the table widget included. A
+`class` is added to the card's own classes rather than replacing them, `true`
+writes a bare attribute and `false` or `null` leaves it out. The items inside a
+widget (`Stat`, `ListItem`, `ProgressItem`, `ChartItem`) take their own
+`extraAttributes()` the same way, on the element that draws each one:
+
+```php
+StatsOverviewWidget::make()
+    ->extraAttributes(['class' => 'ring-1 ring-primary-200', 'data-widget' => 'kpis'])
+    ->stats([
+        Stat::make('Revenue', '$12,430')->extraAttributes(['data-kpi' => 'revenue']),
+    ]);
+```
 
 ---
 
@@ -904,7 +919,7 @@ Inherited from traits:
 ->ignoresDashboardFilters(bool $ignores = true): static   // CanIgnoreDashboardFilters
 ->isIgnoringDashboardFilters(): bool
 
-->extraAttributes(array $attrs): static      // HasExtraAttributes
+->extraAttributes(array|Closure $attrs): static // HasExtraAttributes — on the card, `class` merged
 ->getExtraAttributes(): array
 
 ->poll(?string $interval = '5s'): static // HasPolling
