@@ -11,11 +11,10 @@
             id="{{ $field->getId() }}"
             data-testid="form-checkbox-{{ $field->getStatePath() }}"
             @if($field->submitsNatively()){!! $field->getNativeBindingHtml() !!}@else{{ $wireAttr }}="{{ $field->getWireModelAttribute() }}"@endif
-            {!! $field->getExtraInputAttributesHtml() !!}
+            {!! $field->getExtraInputAttributesHtml('mt-0.5 rounded-sm border-gray-300 text-primary-600 shadow-sm focus:ring-primary-500 transition-colors duration-150 dark:bg-gray-800 dark:border-gray-600') !!}
             @if(! $field->hasVisibleLabel() && filled($field->getLabel())) aria-label="{{ $field->getLabel() }}" @endif
             @if($field->isDisabled()) disabled @endif
             @if($field->isRequired()) required @endif
-            class="mt-0.5 rounded-sm border-gray-300 text-primary-600 shadow-sm focus:ring-primary-500 transition-colors duration-150 dark:bg-gray-800 dark:border-gray-600"
         />
         <div>
             @if($field->hasVisibleLabel())

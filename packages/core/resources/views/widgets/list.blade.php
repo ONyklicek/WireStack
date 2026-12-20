@@ -19,7 +19,7 @@
     @else
         <ul @class(['wire-list-items', 'divide-y divide-gray-100 dark:divide-gray-700' => $dividers])>
             @foreach($items as $item)
-                <li @foreach($item->getExtraAttributes() as $attr => $val) {{ $attr }}="{{ $val }}" @endforeach>
+                <li @wireExtraAttributes($item)>
                     @if($item->getUrl())
                         <a href="{{ $item->getUrl() }}"
                            @if($item->opensInNewTab()) target="_blank" rel="noopener noreferrer" @else @wireNavigate($item->getUrl()) @endif

@@ -2,7 +2,8 @@
     One body cell — compiled ONCE per column, then filled per record.
 
     Variables: $cellPadding, $wrapClass, $borderClass, $alignment, $responsive,
-    $name, $extraAttributes (raw, author-supplied), $content (the rendered cell),
+    $name, $extraAttributes (raw, author-supplied, no `class`), $extraClass (the
+    author's `class`, joined to the cell's own), $content (the rendered cell),
     $pinned (a StickyColumn for a column pinned to the start, else null). Its
     wrapper is written as echoes, not an @if around the content: a block
     directive there would put morph markers into every cell of every row.
@@ -25,4 +26,4 @@
     The `@if` sits INSIDE the tag, where Livewire deliberately injects no morph
     markers — which is what keeps a cell free of them.
 --}}
-<td class="{{ $cellPadding }} {{ $wrapClass }} {{ $borderClass }} {{ $alignment }} {{ $responsive }}@if($pinned ?? null) {{ $pinned->cellClass }}@endif" data-testid="table-cell-{{ $name }}" data-column="{{ $name }}"@if($pinned ?? null) data-pinned="{{ $name }}"@endif{{ '' }}@if($extraAttributes) {!! $extraAttributes !!}@endif>{!! ($pinned ?? null) ? $pinned->layers().'<span class="relative">' : '' !!}{!! $content !!}{!! ($pinned ?? null) ? '</span>' : '' !!}</td>
+<td class="{{ $cellPadding }} {{ $wrapClass }} {{ $borderClass }} {{ $alignment }} {{ $responsive }}@if($pinned ?? null) {{ $pinned->cellClass }}@endif{{ ($extraClass ?? '') !== '' ? ' '.$extraClass : '' }}" data-testid="table-cell-{{ $name }}" data-column="{{ $name }}"@if($pinned ?? null) data-pinned="{{ $name }}"@endif{{ '' }}@if($extraAttributes) {!! $extraAttributes !!}@endif>{!! ($pinned ?? null) ? $pinned->layers().'<span class="relative">' : '' !!}{!! $content !!}{!! ($pinned ?? null) ? '</span>' : '' !!}</td>

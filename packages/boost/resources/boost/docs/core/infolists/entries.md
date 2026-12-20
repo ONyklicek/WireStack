@@ -509,7 +509,7 @@ class MoneyEntry extends Entry
     $value = $field->getFormattedState();
 @endphp
 
-<div class="{{ $field->getColumnSpanClass() }}" @wireExtraAttributes($field)>
+<div @wireExtraAttributes($field, $field->getColumnSpanClass())>
     @if($field->hasVisibleLabel()) {{-- [tl! focus:start] --}}
         @include('wire-core::partials.entry-label', ['text' => $field->getLabel()])
     @endif {{-- [tl! focus:end] --}}

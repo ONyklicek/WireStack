@@ -20,6 +20,7 @@ use NyonCode\WireCore\Foundation\Colors\Color;
 use NyonCode\WireCore\Foundation\Concerns\HasSize;
 use NyonCode\WireCore\Foundation\Icons\Icon;
 use NyonCode\WireCore\Foundation\Icons\IconManager;
+use NyonCode\WireCore\Foundation\View\ExtraAttributes;
 use NyonCode\WireCore\Foundation\View\Primitives;
 use NyonCode\WireTable\Concerns\EvaluatesRecordClosures;
 
@@ -324,16 +325,20 @@ class ButtonColumn extends Column
         $url = $this->evaluateForRecord($this->urlCallback, $record);
         $openInNewTab = (bool) $this->evaluateForRecord($this->openUrlInNewTab, $record);
 
+        // The button's own classes and the author's `class` become one `class`:
+        // the view writes the attribute itself, and a second one would be dropped.
+        $extra = ExtraAttributes::fromArray((array) $this->evaluateForRecord($this->extraButtonAttributes, $record));
+
         return $this->renderView('tables.columns.button', [
             'url' => $url,
             'openInNewTab' => $openInNewTab,
             'navigate' => $this->shouldNavigateTo(is_string($url) ? $url : null, $openInNewTab),
-            'classes' => $this->getButtonClasses($record),
+            'classes' => trim($this->getButtonClasses($record).' '.$extra->classes()),
             'iconHtml' => $this->renderButtonIcon($record),
             'iconPosition' => $this->buttonIconPosition,
             'iconOnly' => $this->iconOnly,
             'buttonLabel' => $this->evaluateForRecord($this->buttonLabel, $record) ?? $this->getLabel(),
-            'extraAttributes' => $this->evaluateForRecord($this->extraButtonAttributes, $record),
+            'extraAttributes' => $extra->withoutClass()->toHtml(),
             'disabledTooltip' => $isDisabled ? $this->evaluateForRecord($this->disabledTooltip, $record) : null,
             'isDisabled' => $isDisabled,
             'showLoading' => (bool) $this->evaluateForRecord($this->showLoading, $record) && ! $url,

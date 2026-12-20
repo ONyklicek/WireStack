@@ -25,8 +25,7 @@
     @else
         <div class="space-y-4">
             @foreach($items as $item)
-                <div class="wire-progress-row"
-                     @foreach($item->getExtraAttributes() as $attr => $val) {{ $attr }}="{{ $val }}" @endforeach>
+                <div @wireExtraAttributes($item, 'wire-progress-row')>
                     <div class="flex items-center justify-between gap-3">
                         <div class="flex min-w-0 items-center gap-2">
                             @if($item->getIcon())

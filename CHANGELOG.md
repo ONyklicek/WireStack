@@ -4,6 +4,27 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A `class` in `extraAttributes()` or `extraInputAttributes()` was lost, or took the element's styling with it.**
+  It was written as a second `class` attribute beside the element's own, and a browser keeps only the first. On a
+  form field's input that was the author's, so `TextInput::make('sku')->extraInputAttributes(['class' => 'font-mono'])`
+  drew an input with no border, padding, focus ring or error state. Everywhere else (the field wrapper, infolist
+  entries, `Alert`, stat cards, progress rows, action buttons and links, table cells and headers, `ButtonColumn`)
+  the author's class was dropped. The class is now merged into the element's own on every one of them, as a string
+  or as a list in `@class` form (`['ring-2', 'ring-amber-400' => $flagged]`). Custom views get the same through
+  `@wireExtraAttributes($component, 'own classes')` and `$field->getExtraInputAttributesHtml('own classes')`.
+  A table column's raw string `extraAttributes('…')` is still written as it stands.
+- **Extra attributes are written the same way on every surface.** `true` writes the attribute bare (`download`),
+  `false` and `null` leave it out, an array value is written as JSON, and a name that is not a plain attribute name
+  is dropped. Before, `extraAttributes()` wrote `true` as `="1"` and `false` as an empty value, and the widget items
+  and action buttons each had their own loop. Alpine's `@click` shorthand is now accepted as a name.
+
+### Documentation
+
+- `extraInputAttributes()` is documented: which element each of the two setters reaches, which fields offer the
+  input one, how values and classes are written, and how a custom field supports it.
+
 ## [2.13.3]
 
 ### Fixed

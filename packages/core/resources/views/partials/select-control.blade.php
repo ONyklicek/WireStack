@@ -64,6 +64,10 @@
        $ariaLabel        string|null               native name in Mobile mode, where
                                                    the <label for> names the combobox
        $testId           string|null               native data-testid
+       $extraInputAttributes string|null           pre-rendered attribute HTML for the
+                                                   trigger and the native twin, no `class`
+       $extraInputClass  string|null               the author's classes, merged into both
+                                                   elements' own (optional)
        $touch            bool                      ->touchOnMobile(): below the breakpoint the
                                                    list opens as a full-height touch sheet
                                                    (44px+ rows, 16px, swipe down to close)
@@ -247,6 +251,7 @@
             \NyonCode\WireCore\Foundation\View\CoreClasses::get('wc-select-trigger'),
             \NyonCode\WireCore\Foundation\View\Palette::getFieldStateBorderClasses() => $hasError,
             \NyonCode\WireCore\Foundation\Support\MobileSheet::touchTrigger($mobileBreakpoint) => $touch,
+            $extraInputClass ?? '',
         ])
     >
         {{-- Truncated, never wrapped or stretched: a long label — or a multi-select's

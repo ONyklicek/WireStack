@@ -271,7 +271,7 @@ Shared across Action, BulkAction, HeaderAction:
 ->failureNotification(string $message)
 ->transaction(bool $condition = true, ?string $connection = null)   // before + callback + after in one DB transaction — default off
 ->keyboardShortcut(string $keys)
-->extraAttributes(array $attrs)
+->extraAttributes(array|Closure $attrs)   // `class` joins the button's own classes
 ```
 
 Row-action (`Action`) presentation overrides, honored under `Table::actionsStyle('quiet')`:

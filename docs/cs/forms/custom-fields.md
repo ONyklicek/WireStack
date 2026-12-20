@@ -229,6 +229,20 @@ helpery přidávají `.live` / `.debounce.Nms`, když se do nich pole přihlás�
 stejný vzor, jaký používá každé vestavěné pole — kompletní referenci viz
 `packages/forms/resources/views/components/text-input.blade.php`.
 
+Aby pole přijímalo `extraInputAttributes()` jako vestavěná pole, přidejte třídě
+trait `NyonCode\WireCore\Foundation\Concerns\HasExtraInputAttributes` a v pohledu
+předejte vlastní třídy inputu helperu, místo abyste `class` psali sami. Zapíše
+jediný `class` s vašimi třídami i třídami autora — dva atributy `class` na jednom
+tagu a prohlížeč si nechá jen první:
+
+```blade
+<input
+    type="number"
+    {{ $wireAttr }}="{{ $field->getWireModelAttribute() }}"
+    {!! $field->getExtraInputAttributesHtml('block w-full rounded-r-md border-gray-300 text-sm') !!}
+/>
+```
+
 ### 3. Použití
 
 Vlastní pole je normální komponenta. Přidejte ji do jakéhokoli schématu:

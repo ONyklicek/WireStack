@@ -31,8 +31,7 @@
         'sm:grid-cols-2 lg:grid-cols-4' => $columns >= 4,
     ])>
         @foreach($stats as $stat)
-            <div class="wire-stat-card rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800"
-                 @if($stat->getExtraAttributes()) @foreach($stat->getExtraAttributes() as $attr => $val) {{ $attr }}="{{ $val }}" @endforeach @endif>
+            <div @wireExtraAttributes($stat, 'wire-stat-card rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800')>
                 <div class="flex items-center justify-between">
                     <div class="flex-1">
                         <p class="text-sm font-medium text-gray-500 dark:text-gray-400">

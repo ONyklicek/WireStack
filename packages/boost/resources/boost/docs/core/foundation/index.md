@@ -27,7 +27,8 @@ your icon, your colour, your size, are you visible — and they answer them with
 | `HasColor` | `color($color)`, `getColor()` | Tailwind color name |
 | `HasSize` | `size($size)`, `getSize()` | Size variant (sm/md/lg/xl) |
 | `HasColumns` | `columnSpan($span)`, `columnStart($start)` | Grid column layout |
-| `HasExtraAttributes` | `extraAttributes(array $attrs)` | Arbitrary HTML attributes |
+| `HasExtraAttributes` | `extraAttributes(array $attrs)` | Arbitrary HTML attributes on the outer element; `class` is merged into its own |
+| `HasExtraInputAttributes` | `extraInputAttributes(array $attrs)` | The same on a field's single input element — only where one element carries the value |
 | `HasSortOrder` | `sort($position)`, `getSort()` | Position in a rendered list — a menu entry, a menu group. Not query sorting (`Column::sortable()`) |
 
 ### State & Behavior

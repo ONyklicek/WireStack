@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace NyonCode\WireCore\Foundation\Concerns;
 
 use Closure;
+use NyonCode\WireCore\Foundation\View\ExtraAttributes;
 
 /**
  * Extra HTML attributes for the component's own input element.
@@ -45,25 +46,18 @@ trait HasExtraInputAttributes
     }
 
     /**
-     * The attributes as a ready-to-echo HTML fragment, escaped.
+     * The attributes as a ready-to-echo HTML fragment, escaped, with the
+     * input's own classes merged into the one `class` it carries.
      *
      * Resolved in PHP so each view echoes one string rather than repeating the
-     * same loop, and so escaping cannot be forgotten in one of them.
+     * same loop, and so escaping cannot be forgotten in one of them. A view whose
+     * input has classes of its own passes them here instead of writing its own
+     * `class` attribute: two on one tag, and the browser drops the second.
+     *
+     * @param  array<array-key, mixed>|string  $ownClasses  a string, or a list in `@class` form
      */
-    public function getExtraInputAttributesHtml(): string
+    public function getExtraInputAttributesHtml(array|string $ownClasses = []): string
     {
-        $out = [];
-
-        foreach ($this->getExtraInputAttributes() as $attribute => $value) {
-            if ($value === false || $value === null) {
-                continue;
-            }
-
-            $out[] = $value === true
-                ? e((string) $attribute)
-                : e((string) $attribute).'="'.e((string) $value).'"';
-        }
-
-        return implode(' ', $out);
+        return ExtraAttributes::forInput($this)->withClass($ownClasses)->toHtml();
     }
 }

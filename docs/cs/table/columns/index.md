@@ -492,7 +492,8 @@ Zkratky pro souhrny, rozsahy a úplný slovník agregací jsou uvedené v
 ```
 
 U `extraAttributes()` upřednostněte variantu s array; string je důvěryhodný
-markup, který musí escapovat volající.
+markup, který musí escapovat volající. Ve variantě s array se `class` přidá
+k vlastním třídám buňky, na `<td>` i `<th>`; string se zapíše tak, jak je.
 
 ```php
 TextColumn::make('notes')

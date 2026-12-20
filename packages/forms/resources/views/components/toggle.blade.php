@@ -13,7 +13,7 @@
         class="flex items-center gap-3"
     >
         <button
-            {!! $field->getExtraInputAttributesHtml() !!}
+            {!! $field->getExtraInputAttributesHtml('relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed') !!}
             type="button"
             role="switch"
             :aria-checked="enabled ? 'true' : 'false'"
@@ -22,7 +22,6 @@
             aria-label="{{ $field->getLabel() ?: $field->getStatePath() }}"
             @if($field->isDisabled()) disabled @endif
             :class="enabled ? @js($field->getOnColorClasses()) : @js($field->getOffColorClasses())"
-            class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
         >
             <span
                 :class="enabled ? 'translate-x-5' : 'translate-x-0'"

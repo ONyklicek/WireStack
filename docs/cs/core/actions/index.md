@@ -271,7 +271,7 @@ Sdílené napříč Action, BulkAction, HeaderAction:
 ->failureNotification(string $message)
 ->transaction(bool $condition = true, ?string $connection = null)   // before + callback + after v jedné DB transakci — výchozí vypnuto
 ->keyboardShortcut(string $keys)
-->extraAttributes(array $attrs)
+->extraAttributes(array|Closure $attrs)   // `class` se přidá k vlastním třídám tlačítka
 ```
 
 Override prezentace řádkové akce (`Action`), respektované pod `Table::actionsStyle('quiet')`:

@@ -14,6 +14,7 @@ use NyonCode\WireCore\Actions\Support\FixedClickResolver;
 use NyonCode\WireCore\Actions\Support\MountActionClickResolver;
 use NyonCode\WireCore\Core\Support\Deprecation;
 use NyonCode\WireCore\Foundation\Concerns\InteractsWithClientNavigation;
+use NyonCode\WireCore\Foundation\View\ExtraAttributes;
 use NyonCode\WireCore\Foundation\View\Markup;
 use NyonCode\WireCore\Foundation\View\Primitives;
 use NyonCode\WireCore\Foundation\View\Skeleton;
@@ -496,10 +497,16 @@ class Action extends BaseAction implements RendersAsButton, RendersAsMenuItem
 
         $url = $this->getUrl($record);
 
+        // An author's `class` joins the button's own here, once: the view writes
+        // `class` itself, and a second one from the extra attributes would be
+        // dropped by the browser.
+        $extraAttributes = $this->getExtraAttributes($record);
+        $extraClasses = ExtraAttributes::fromArray($extraAttributes)->classes();
+
         return [
             'url' => $url,
             'isButton' => ! $url,
-            'classes' => $static['classes'],
+            'classes' => $extraClasses === '' ? $static['classes'] : $static['classes'].' '.$extraClasses,
             'iconHtml' => $static['iconHtml'],
             // Not escaped here: the button-content view echoes this through {{ }},
             // which escapes it. Pre-escaping produced double-encoded labels (a
@@ -516,7 +523,9 @@ class Action extends BaseAction implements RendersAsButton, RendersAsMenuItem
             'hasModal' => $this->hasModal,
             'hideLabel' => $this->hideLabel,
             'iconPosition' => $this->iconPosition,
-            'extraAttributes' => $this->getExtraAttributes($record),
+            // Still the array a custom button view reads, less the `class`
+            // already in `classes`.
+            'extraAttributes' => array_diff_key($extraAttributes, ['class' => true]),
             // Keyboard shortcut
             'shortcut' => $this->getKeyboardShortcut(),
             'shortcutLabel' => $this->getKeyboardShortcutLabel(),

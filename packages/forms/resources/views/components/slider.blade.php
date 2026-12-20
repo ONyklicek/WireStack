@@ -58,7 +58,7 @@
         </span>
 
         <input
-            {!! $field->getExtraInputAttributesHtml() !!}
+            {!! $field->getExtraInputAttributesHtml('wf-slider') !!}
             type="range"
             x-model.number="value"
             data-testid="form-slider-{{ $field->getStatePath() }}"
@@ -68,7 +68,6 @@
             max="{{ $field->getMax() }}"
             step="{{ $field->getStep() }}"
             @if($field->isDisabled()) disabled @endif
-            class="wf-slider"
         />
 
         <span class="text-xs text-gray-500 dark:text-gray-400 tabular-nums shrink-0">

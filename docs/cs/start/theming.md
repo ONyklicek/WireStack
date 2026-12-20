@@ -502,14 +502,19 @@ pohledu. Každé pole podporuje libovolné HTML atributy a extra třídy:
 
 ```php
 TextInput::make('sku')
-    ->extraAttributes(['class' => 'font-mono tracking-wide', 'data-test' => 'sku'])
+    ->extraAttributes(['data-test' => 'sku'])
+    ->extraInputAttributes(['class' => 'font-mono tracking-wide'])
     ->size('lg');
 ```
 
 `extraAttributes()` se sloučí na vnější element komponenty, takže můžete přidat
 utility třídy, `data-*` hooky nebo ARIA atributy bez zásahu do markupu. Je na
 každé komponentě — polích, infolist entries, display komponentách i widgetech —
-a bere closure stejně ochotně jako pole. Když potřebujete opravdu jiný markup,
+a bere closure stejně ochotně jako pole. Pole s jediným ovládacím prvkem má navíc
+`extraInputAttributes()`, které míří přímo na `<input>`. `class` předaný kterékoli
+z nich se přidá k vlastním třídám elementu, nikdy je nenahradí — viz
+[HTML atributy a CSS třídy](../forms/fields/index.md#html-atributy-a-css-tridy).
+Když potřebujete opravdu jiný markup,
 postavte [vlastní pole](../forms/custom-fields.md) nebo
 [ViewField](../forms/fields/view-field.md).
 

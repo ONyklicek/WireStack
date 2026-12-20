@@ -10,7 +10,7 @@
     $textColor = $field->getTextColorClass();
 @endphp
 
-<div class="{{ $spanClass }}" @wireExtraAttributes($field)>
+<div @wireExtraAttributes($field, $spanClass)>
     @if($field->hasVisibleLabel())
         @include('wire-core::partials.entry-label', ['text' => $field->getLabel()])
     @endif

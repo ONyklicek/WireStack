@@ -51,13 +51,12 @@
         data-testid="{{ $actionTestid }}"
         @if($actionLabel) aria-label="{{ $actionLabel }}" @endif
         @if($action->getTooltip()) title="{{ $action->getTooltip() }}" @endif
-        @foreach($action->getExtraAttributes() as $attribute => $value)
-            {{ $attribute }}="{{ $value }}"
-        @endforeach
-        @class([
+        {{-- The link's own classes and the action's `extraAttributes()` as one
+             `class`: written apart, the browser would drop the author's. --}}
+        {!! \NyonCode\WireCore\Foundation\View\ExtraAttributes::fromArray($action->getExtraAttributes())->withClass([
             'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
             $action->getButtonColorClasses(),
-        ])
+        ])->toHtml() !!}
     >
         @if($actionIcon)
             {!! icon($actionIcon, 'w-4 h-4') !!}

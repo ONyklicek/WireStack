@@ -20,12 +20,12 @@
 <div
     @wireEl('callout')
     @if($dismissible) x-data="{ show: true }" x-show="show" x-transition @endif
-    class="rounded-md border p-4 {{ $colorClasses }}"
     role="alert"
-    {{-- Optional: the component this callout is rendering for, when it has one.
-         The schema `Callout` is a layout element with no attributes to carry;
-         the forms `Alert` is a component with `extraAttributes()`. --}}
-    @isset($component) @wireExtraAttributes($component) @endisset
+    {{-- The component this callout is rendering for, when it has one: the
+         schema `Callout` is a layout element with no attributes to carry, the
+         forms `Alert` a component with `extraAttributes()`. Either way the
+         directive writes the one `class`, the callout's own first. --}}
+    @wireExtraAttributes($component ?? null, 'rounded-md border p-4 '.$colorClasses)
 >
     <div class="flex">
         @if($icon)

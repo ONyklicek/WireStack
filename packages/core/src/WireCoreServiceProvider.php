@@ -476,8 +476,9 @@ class WireCoreServiceProvider extends PackageServiceProvider
             $expression,
         ));
 
-        // `@wireExtraAttributes($component)` — the component's `extraAttributes()`
-        // on its root tag. A directive rather than a partial because the field
+        // `@wireExtraAttributes($component, ['own', 'classes'])` — the component's
+        // `extraAttributes()` on its root tag, its `class` merged into the tag's own
+        // (the second argument, `@class` form) so the tag carries one `class`. A directive rather than a partial because the field
         // wrapper renders once per field of every form, and an `@include` there
         // costs a view render per field (FormRenderCountTest measures it).
         // `<a href="{{ $url }}" @wireNavigate($url)>` — `wire:navigate` when
@@ -490,7 +491,7 @@ class WireCoreServiceProvider extends PackageServiceProvider
         ));
 
         Blade::directive('wireExtraAttributes', static fn (string $expression): string => sprintf(
-            '<?php echo %s::for(%s)->toHtml(); ?>',
+            '<?php echo %s::render(%s); ?>',
             '\\'.ExtraAttributes::class,
             $expression,
         ));
