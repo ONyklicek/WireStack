@@ -5,5 +5,8 @@
 ])
 
 @section('content')
-    @livewire($component, $params, key($component))
+    {{-- The root the docs capture flattens to its own surface, in both schemes. --}}
+    <div data-preview-root>
+        @livewire($component, $params, key($component))
+    </div>
 @endsection
