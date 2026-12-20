@@ -4,6 +4,8 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+## [2.13.4]
+
 ### Fixed
 
 - **A `class` in `extraAttributes()` or `extraInputAttributes()` was lost, or took the element's styling with it.**
