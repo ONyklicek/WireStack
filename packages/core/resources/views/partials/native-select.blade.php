@@ -30,7 +30,9 @@
        $ariaLabel       string|null               accessible name when a <label for>
                                                   points at the custom twin instead
        $testId          string|null
-       $extraInputAttributes string|null          pre-rendered attribute HTML
+       $extraInputAttributes string|null          pre-rendered attribute HTML, no `class`
+       $extraInputClass string|null               the author's classes, merged into
+                                                  the element's own (optional)
        $visibilityClass string|null               wraps the element in a div with this
                                                   class (Mobile mode's show-below). On a
                                                   wrapper, because `hidden` beside the
@@ -58,6 +60,7 @@
         'disabled:opacity-50 disabled:cursor-not-allowed',
         'dark:bg-gray-800 dark:border-gray-600 dark:text-white',
         \NyonCode\WireCore\Foundation\View\Palette::getFieldStateBorderClasses() => $hasError,
+        $extraInputClass ?? '',
     ])
 >
     {{-- A single select always has an empty row. Without one the browser shows

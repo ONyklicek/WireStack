@@ -359,7 +359,7 @@
                                                 scope="col"
                                                 data-column="{{ $column->getName() }}"
                                                 @if($hm['pinned'] ?? false) data-pinned="{{ $column->getName() }}" @endif
-                                                class="{{ $headerPadding }} {{ $hm['alignment'] }} font-semibold {{ $isBordered ? 'border border-gray-200 dark:border-gray-700' : '' }} {{ $hm['responsive'] }} {{ ($hm['pinned'] ?? false) ? $pinnedHeader->headerCellClass : '' }} {{ $resizableColumns ? 'relative' : '' }}"
+                                                class="{{ $headerPadding }} {{ $hm['alignment'] }} font-semibold {{ $isBordered ? 'border border-gray-200 dark:border-gray-700' : '' }} {{ $hm['responsive'] }} {{ ($hm['pinned'] ?? false) ? $pinnedHeader->headerCellClass : '' }} {{ $resizableColumns ? 'relative' : '' }} {{ $hm['extraHeaderClass'] ?? '' }}"
                                                 @if($hm['widthStyles']) style="{{ $hm['widthStyles'] }}" @endif
                                                 @if($hm['extraHeader']) {!! $hm['extraHeader'] !!} @endif
                                                 @if($cellFilterMenu && $column->isFilterable() && $column->getFilter()->canFilterByCellValue()) data-cell-filter="{{ $column->getFilter()->canExcludeCellValue() ? 'exclude' : 'only' }}" @endif

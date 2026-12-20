@@ -474,7 +474,8 @@ Každé pole dědí:
 ->columnSpan(int|string $span)          // šířka sloupce v gridu
 ->default(mixed $value)                 // výchozí hodnota (create mód / chybějící klíče)
 ->defaultOnNull(bool $condition = true) // doplnit výchozí hodnotu i pro null v edit módu
-->extraAttributes(array $attrs)         // HTML atributy
+->extraAttributes(array|Closure $attrs) // HTML atributy na obalu; `class` se slučuje
+->extraInputAttributes(array|Closure $attrs) // na samotném inputu — jen pole s jedním inputem
 ->live()                                // wire:model.live
 ->debounce(int $ms = 500)              // přidá .debounce.{ms}ms k vazbě
 ->afterStateUpdated(Closure $callback)  // reagovat na změny hodnoty (automaticky zapne live)

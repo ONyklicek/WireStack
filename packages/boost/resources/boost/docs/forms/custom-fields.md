@@ -233,6 +233,20 @@ same pattern every built-in field uses — see
 `packages/forms/resources/views/components/text-input.blade.php` for the full
 reference.
 
+To let the field take `extraInputAttributes()` as the built-in ones do, add the
+`NyonCode\WireCore\Foundation\Concerns\HasExtraInputAttributes` trait to the
+class, and in the view hand the input's own classes to the helper instead of
+writing `class` yourself. It writes one `class` holding yours and the author's —
+two `class` attributes on a tag and the browser keeps only the first:
+
+```blade
+<input
+    type="number"
+    {{ $wireAttr }}="{{ $field->getWireModelAttribute() }}"
+    {!! $field->getExtraInputAttributesHtml('block w-full rounded-r-md border-gray-300 text-sm') !!}
+/>
+```
+
 ### 3. Use it
 
 A custom field is a normal component. Add it to any schema:

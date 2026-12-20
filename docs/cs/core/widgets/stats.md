@@ -131,7 +131,7 @@ Stat::make(string $label, string $value)
 ->color(?string $color)                   // libovolný klíč barvy palety (např. 'success', 'danger', 'primary')
 ->icon(?string $icon)                     // ikona stat karty
 ->chart(array $data)                      // sparkline datové body (int|float)
-->extraAttributes(array $attrs)           // vlastní HTML atributy
+->extraAttributes(array|Closure $attrs)   // HTML atributy na kartě statistiky; `class` se sloučí [tl! focus]
 ->getLabel(): string
 ->getValue(): string
 ->getDescription(): ?string

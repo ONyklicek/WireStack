@@ -160,8 +160,53 @@ Affix and hint actions run on the server with the field's reactive `$get` / `$se
 |--------|---------|
 | `placeholder(string\|Closure)` | `->placeholder('Enter value...')` |
 | `autofocus()` | `->autofocus()` |
-| `extraAttributes(array)` | `->extraAttributes(['data-testid' => 'name'])` |
 | `columnSpan(int\|string)` | `->columnSpan(2)` — span columns inside a [Grid](../../core/schema/layout/grid.md) |
+
+### HTML attributes and CSS classes
+
+A field draws two elements you can reach, and each has its own method:
+
+| Method | Lands on | Offered by |
+|--------|----------|------------|
+| `extraAttributes(array\|Closure)` | the field's outer wrapper — the `<div>` around label, control, help text and error | every field and display component |
+| `extraInputAttributes(array\|Closure)` | the control itself — the `<input>`, `<textarea>`, `<select>` or switch `<button>` | TextInput, Textarea, Select, Checkbox, Toggle, Slider, ColorPicker, DateTimePicker, TimePicker, PhoneInput, Hidden |
+
+`extraInputAttributes()` exists only where one element carries the value. A Radio
+or CheckboxList draws one input per option, and a Placeholder draws none, so
+neither offers it: there is no single element it could mean.
+
+```php
+use NyonCode\WireForms\Components\TextInput;
+
+TextInput::make('sku')
+    ->extraAttributes(['class' => 'md:col-start-2'])            // the wrapper
+    ->extraInputAttributes([
+        'class' => 'font-mono uppercase tracking-wide',          // added to the input's own classes
+        'spellcheck' => false,                                   // false or null: left out
+        'autocapitalize' => 'characters',
+        'x-on:blur' => '$el.value = $el.value.trim()',
+    ]);
+```
+
+How the values are written:
+
+- **`class` is merged, never replaced.** The element keeps its own classes — border,
+  padding, focus ring, the red error state — and yours are added after them in the
+  same `class` attribute. A string or a list in `@class` form
+  (`['ring-2', 'ring-amber-400' => $flagged]`) both work.
+- **`true` writes the attribute bare** (`readonly`), **`false` and `null` leave it
+  out**, anything else is escaped.
+- **A closure is evaluated** with the field's usual injected arguments, so the
+  attributes can follow the record or the state: `fn ($record) => ['data-id' => $record?->id]`.
+- **A name that is not a plain attribute name is dropped.** Letters, digits, `-`,
+  `_`, `.`, `:` and `@` cover `data-*`, `aria-*`, `wire:*`, `x-*`, `:class` and `@click`.
+
+To style fields without touching the PHP, target the stable hooks every wrapper
+carries instead — `data-wire="form-field"` and `data-field="<state path>"`:
+
+```css
+[data-wire="form-field"][data-field="sku"] input { letter-spacing: .05em; }
+```
 
 ## Common Patterns
 

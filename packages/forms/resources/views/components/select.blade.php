@@ -65,7 +65,11 @@
     'live' => $field->isLive() || $field->isLiveOnBlur(),
     'wireModel' => 'wire:model'.($wireModifier ? ".{$wireModifier}" : ''),
     'ariaLabel' => $field->getLabel(),
-    'extraInputAttributes' => $field->getExtraInputAttributesHtml(),
+    // The partial owns the control's class list, so the author's `class`
+    // travels apart and is merged there: echoed as an attribute it would be a
+    // second `class` on the tag, and the browser keeps only the first.
+    'extraInputAttributes' => \NyonCode\WireCore\Foundation\View\ExtraAttributes::forInput($field)->withoutClass()->toHtml(),
+    'extraInputClass' => \NyonCode\WireCore\Foundation\View\ExtraAttributes::forInput($field)->classes(),
 ])
 
 @include('wire-forms::partials.field-wrapper-end')

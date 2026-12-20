@@ -29,12 +29,11 @@
 >
     <input
             type="color"
-            {!! $field->getExtraInputAttributesHtml() !!}
+            {!! $field->getExtraInputAttributesHtml('h-10 w-14 rounded-sm border-gray-300 p-1 cursor-pointer dark:border-gray-600 transition-colors duration-150') !!}
             id="{{ $field->getId() }}"
             data-testid="form-color-{{ $field->getStatePath() }}"
             x-model="hex"
             @if($field->isDisabled()) disabled @endif
-            class="h-10 w-14 rounded-sm border-gray-300 p-1 cursor-pointer dark:border-gray-600 transition-colors duration-150"
     />
     <input
             type="text"

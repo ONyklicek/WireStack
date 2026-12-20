@@ -496,14 +496,19 @@ view. Every field supports arbitrary HTML attributes and extra classes:
 
 ```php
 TextInput::make('sku')
-    ->extraAttributes(['class' => 'font-mono tracking-wide', 'data-test' => 'sku'])
+    ->extraAttributes(['data-test' => 'sku'])
+    ->extraInputAttributes(['class' => 'font-mono tracking-wide'])
     ->size('lg');
 ```
 
 `extraAttributes()` merges onto the component's outer element, so you can add
 utility classes, `data-*` hooks, or ARIA attributes without touching markup. It
 is on every component — fields, infolist entries, display components and
-widgets — and takes a closure as readily as an array. When you need genuinely
+widgets — and takes a closure as readily as an array. A field with a single
+control also has `extraInputAttributes()`, which lands on the `<input>` itself.
+A `class` given to either is added to the element's own classes, never put in
+their place — see [HTML attributes and CSS classes](../forms/fields/index.md#html-attributes-and-css-classes).
+When you need genuinely
 different markup, build a [custom field](../forms/custom-fields.md) or a
 [ViewField](../forms/fields/view-field.md).
 

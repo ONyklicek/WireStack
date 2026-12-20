@@ -34,9 +34,7 @@ docs/core/plugins/registration.md#83a3d216
 docs/core/record-panels.md#81343db3
 docs/core/record-panels.md#dd000e9a
 docs/core/widgets/charts.md#c7e117f8
-docs/core/widgets/charts.md#eac7e696
 docs/core/widgets/stats.md#6e774d48
-docs/core/widgets/stats.md#2c73a10d
 docs/forms/custom-fields.md#bf89e0c4
 docs/forms/custom-fields.md#4c4d2336
 docs/forms/custom-fields.md#f4e877bb

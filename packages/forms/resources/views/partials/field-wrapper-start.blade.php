@@ -19,8 +19,10 @@
     data-testid="form-field-{{ $statePath }}"
     @wireEl('form-field')
     data-field="{{ $statePath }}"
-    @class(['wire-field relative', $spanClass])
-    @wireExtraAttributes($field)
+    {{-- The wrapper's own classes go through the directive, which merges an
+         `extraAttributes(['class' => …])` into them: a second `class` here would
+         be dropped by the browser. --}}
+    @wireExtraAttributes($field, ['wire-field relative', $spanClass])
 >
 
     {{-- $hideLabel is this wrapper's own override (a layout that already names the

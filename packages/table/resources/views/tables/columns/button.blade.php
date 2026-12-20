@@ -7,7 +7,7 @@
     /** @var string $iconPosition before|after */
     /** @var bool $iconOnly */
     /** @var string $buttonLabel */
-    /** @var array<string, mixed> $extraAttributes */
+    /** @var string $extraAttributes rendered attribute text, escaped, no `class` (that is in $classes) */
     /** @var string|null $disabledTooltip */
     /** @var bool $isDisabled */
     /** @var bool $showLoading */
@@ -24,7 +24,7 @@
         class="{{ $classes }}"
         data-testid="column-button" @wireEl('column-button')
         @if($buttonLabel) aria-label="{{ $buttonLabel }}" @endif
-        @foreach($extraAttributes as $key => $value) {{ $key }}="{{ $value }}" @endforeach
+        {!! $extraAttributes !!}
         @if($disabledTooltip) title="{{ $disabledTooltip }}" @endif
     >
         @if($iconHtml && $iconPosition === 'before')
@@ -47,7 +47,7 @@
         data-testid="column-button" @wireEl('column-button')
         @if($buttonLabel) aria-label="{{ $buttonLabel }}" @endif
         @if($isDisabled) disabled @endif
-        @foreach($extraAttributes as $key => $value) {{ $key }}="{{ $value }}" @endforeach
+        {!! $extraAttributes !!}
         @if($disabledTooltip) title="{{ $disabledTooltip }}" @endif
     >
         <span wire:loading.remove wire:target="{{ $removeTarget }}">

@@ -31,7 +31,9 @@
         <div class="absolute inset-0 flex items-end justify-between gap-4 {{ $showGrid ? 'pl-9' : '' }}">
             @foreach($items as $item)
                 @php $percent = $widget->percentageFor($item, $ceiling ?? null); @endphp
-                <div class="flex h-full min-w-0 flex-1 items-end justify-center gap-1.5">
+                {{-- The item's own attributes go on its bar, not on the label above
+                     it: this layout draws each item in two rows. --}}
+                <div @wireExtraAttributes($item, 'flex h-full min-w-0 flex-1 items-end justify-center gap-1.5')>
                     @if($verticalLabels)
                         {{-- Rotated label beside the bar so long names fit without overflowing. --}}
                         <span class="max-h-full shrink-0 truncate whitespace-nowrap text-xs font-medium text-slate-600 dark:text-slate-300"

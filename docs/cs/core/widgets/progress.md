@@ -214,7 +214,7 @@ Vytváří se přes `ProgressItem::make(string $label)`.
 ->formattedValue(?string $value)          // vypíše se místo procent
 ->icon(string|Icon|null $icon)            // ikona vedle popisku
 ->color(?string $color)                   // libovolný klíč palety ('success', 'danger', …)
-->extraAttributes(array $attrs)           // vlastní HTML atributy na řádku
+->extraAttributes(array|Closure $attrs)   // HTML atributy na řádku; `class` se sloučí
 ->getLabel(): string
 ->getValue(): float
 ->getTarget(): float

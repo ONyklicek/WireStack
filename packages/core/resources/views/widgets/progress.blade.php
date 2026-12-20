@@ -12,7 +12,7 @@
      aria-hidden because the same reading is already on the bar.
 
      Variables: $widget, $items, $showValues, $filterOptions, $activeFilter, $filterExpression --}}
-<div class="wire-progress-widget rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+<div @wireExtraAttributes($widget, 'wire-progress-widget rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800')>
     @include('wire-core::widgets.partials.widget-header', [
         'widget' => $widget,
         'filterOptions' => $filterOptions,
@@ -25,8 +25,7 @@
     @else
         <div class="space-y-4">
             @foreach($items as $item)
-                <div class="wire-progress-row"
-                     @foreach($item->getExtraAttributes() as $attr => $val) {{ $attr }}="{{ $val }}" @endforeach>
+                <div @wireExtraAttributes($item, 'wire-progress-row')>
                     <div class="flex items-center justify-between gap-3">
                         <div class="flex min-w-0 items-center gap-2">
                             @if($item->getIcon())

@@ -497,7 +497,9 @@ See [Advanced — Summary](../advanced.md#summary-footer-aggregates) for details
 ```
 
 Prefer the array form for `extraAttributes()`; string attributes are trusted
-markup and must be escaped by the caller.
+markup and must be escaped by the caller. In the array form a `class` is added
+to the cell's own classes, on the `<td>` and the `<th>` alike; the string form
+is written as it stands.
 
 ```php
 TextColumn::make('notes')

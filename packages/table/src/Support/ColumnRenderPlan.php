@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace NyonCode\WireTable\Support;
 
+use NyonCode\WireCore\Foundation\View\ExtraAttributes;
 use NyonCode\WireCore\Foundation\View\Skeleton;
 use NyonCode\WireTable\Columns\Column;
 use NyonCode\WireTable\Contracts\RendersCellPanel;
@@ -207,6 +208,7 @@ final class ColumnRenderPlan
 
         foreach ($visible as $column) {
             $name = $column->getName();
+            $extraHeader = ExtraAttributes::fromArray($column->getExtraHeaderAttributes());
 
             $entry = [
                 'wrapClass' => $column->shouldWrap() ? '' : 'whitespace-nowrap',
@@ -220,11 +222,13 @@ final class ColumnRenderPlan
                     : $column->getWidthStyles(),
                 'pinned' => in_array($name, $pinned, true),
                 // Author-supplied cell/header attributes, resolved here with the
-                // rest of the column-static metadata rather than per cell.
+                // rest of the column-static metadata rather than per cell. Their
+                // `class` travels apart and joins the cell's own class list: the
+                // <td>/<th> writes `class` itself, and a second one is dropped.
                 'extraCell' => $column->getExtraAttributes(),
-                'extraHeader' => collect($column->getExtraHeaderAttributes())
-                    ->map(fn ($v, $k) => e($k).'="'.e($v).'"')
-                    ->implode(' '),
+                'extraCellClass' => $column->getExtraCellClass(),
+                'extraHeader' => ltrim($extraHeader->withoutClass()->toHtml()),
+                'extraHeaderClass' => $extraHeader->classes(),
             ];
 
             $entry['cell'] = Skeleton::compile(
@@ -236,6 +240,7 @@ final class ColumnRenderPlan
                     'responsive' => $entry['responsive'],
                     'name' => $name,
                     'extraAttributes' => $entry['extraCell'],
+                    'extraClass' => $entry['extraCellClass'],
                     'pinned' => $entry['pinned'] ? $sticky : null,
                     'content' => Skeleton::slot('content'),
                 ])->render(),

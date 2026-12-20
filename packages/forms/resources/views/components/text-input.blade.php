@@ -46,7 +46,14 @@
                 @endif
                 id="{{ $field->getId() }}"
         @if($field->submitsNatively()){!! $field->getNativeBindingHtml() !!}@else{{ $wireAttr }}="{{ $field->getWireModelAttribute() }}"@endif
-        {!! $field->getExtraInputAttributesHtml() !!}
+        {!! $field->getExtraInputAttributesHtml([
+            TextControl::base(),
+            TextControl::rejected() => $errors->has($field->getStatePath()),
+            'rounded-l-none' => $hasAffix && $field->hasPrefixContent(),
+            'rounded-r-none' => $hasAffix && $field->hasSuffixContent(),
+            // Room for the reveal button.
+            'pr-10' => $isRevealable && ! $hasAffix,
+        ]) !!}
         @if($field->getPlaceholder())
             placeholder="{{ $field->getPlaceholder() }}"
         @endif
@@ -91,14 +98,6 @@
         @elseif($field->getMask())
             x-mask="{{ $field->getMask() }}"
         @endif
-        @class([
-            TextControl::base(),
-            TextControl::rejected() => $errors->has($field->getStatePath()),
-            'rounded-l-none' => $hasAffix && $field->hasPrefixContent(),
-            'rounded-r-none' => $hasAffix && $field->hasSuffixContent(),
-            // Room for the reveal button.
-            'pr-10' => $isRevealable && ! $hasAffix,
-        ])
         />
 
         @if($isRevealable)

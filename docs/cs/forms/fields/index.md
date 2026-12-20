@@ -161,8 +161,53 @@ Affix a hint akce běží na serveru s reaktivním `$get` / `$set` kontextem pol
 |--------|---------|
 | `placeholder(string\|Closure)` | `->placeholder('Enter value...')` |
 | `autofocus()` | `->autofocus()` |
-| `extraAttributes(array)` | `->extraAttributes(['data-testid' => 'name'])` |
 | `columnSpan(int\|string)` | `->columnSpan(2)` — rozpětí sloupců uvnitř [Gridu](../../core/schema/layout/grid.md) |
+
+### HTML atributy a CSS třídy
+
+Pole kreslí dva elementy, na které se dá dosáhnout, a každý má vlastní metodu:
+
+| Metoda | Kam míří | Kdo ji nabízí |
+|--------|----------|---------------|
+| `extraAttributes(array\|Closure)` | vnější obal pole — `<div>` kolem labelu, ovládacího prvku, nápovědy a chyby | každé pole a zobrazovací komponenta |
+| `extraInputAttributes(array\|Closure)` | samotný ovládací prvek — `<input>`, `<textarea>`, `<select>` nebo `<button>` přepínače | TextInput, Textarea, Select, Checkbox, Toggle, Slider, ColorPicker, DateTimePicker, TimePicker, PhoneInput, Hidden |
+
+`extraInputAttributes()` existuje jen tam, kde hodnotu nese jediný element. Radio
+a CheckboxList kreslí jeden input na každou možnost a Placeholder žádný, takže ji
+nenabízejí: neexistuje jediný element, na který by mířila.
+
+```php
+use NyonCode\WireForms\Components\TextInput;
+
+TextInput::make('sku')
+    ->extraAttributes(['class' => 'md:col-start-2'])            // obal
+    ->extraInputAttributes([
+        'class' => 'font-mono uppercase tracking-wide',          // přidá se k vlastním třídám inputu
+        'spellcheck' => false,                                   // false nebo null: vynechá se
+        'autocapitalize' => 'characters',
+        'x-on:blur' => '$el.value = $el.value.trim()',
+    ]);
+```
+
+Jak se hodnoty zapíší:
+
+- **`class` se slučuje, nikdy nenahrazuje.** Element si ponechá vlastní třídy —
+  rámeček, padding, focus ring, červený stav chyby — a vaše se přidají za ně do
+  téhož atributu `class`. Funguje řetězec i seznam ve tvaru `@class`
+  (`['ring-2', 'ring-amber-400' => $flagged]`).
+- **`true` zapíše holý atribut** (`readonly`), **`false` a `null` ho vynechají**,
+  cokoli jiného se escapuje.
+- **Closure se vyhodnotí** s obvyklými injektovanými argumenty pole, takže atributy
+  mohou sledovat záznam nebo stav: `fn ($record) => ['data-id' => $record?->id]`.
+- **Název, který není prostým názvem atributu, se zahodí.** Písmena, číslice, `-`,
+  `_`, `.`, `:` a `@` pokryjí `data-*`, `aria-*`, `wire:*`, `x-*`, `:class` i `@click`.
+
+Pro stylování polí bez zásahu do PHP cilte na stabilní hooky, které nese každý obal
+— `data-wire="form-field"` a `data-field="<state path>"`:
+
+```css
+[data-wire="form-field"][data-field="sku"] input { letter-spacing: .05em; }
+```
 
 ## Běžné vzory
 

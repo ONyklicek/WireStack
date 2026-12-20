@@ -473,7 +473,8 @@ Every field inherits:
 ->columnSpan(int|string $span)          // grid column span
 ->default(mixed $value)                 // default value (create mode / absent keys)
 ->defaultOnNull(bool $condition = true) // also fill the default over an edit-mode null
-->extraAttributes(array $attrs)         // HTML attributes
+->extraAttributes(array|Closure $attrs) // HTML attributes on the wrapper; `class` is merged
+->extraInputAttributes(array|Closure $attrs) // on the input itself — single-input fields only
 ->live()                                // wire:model.live
 ->debounce(int $ms = 500)              // adds .debounce.{ms}ms to the binding
 ->afterStateUpdated(Closure $callback)  // react to value changes (auto-enables live)

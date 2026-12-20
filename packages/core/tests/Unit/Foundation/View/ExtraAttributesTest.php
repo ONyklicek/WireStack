@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Facades\Blade;
 use NyonCode\WireCore\Foundation\View\ExtraAttributes;
 use NyonCode\WireForms\Components\TextInput;
 
@@ -61,4 +62,73 @@ it('takes an object with no such getter without complaining', function () {
     // forms Alert, which is a component. One of the two has no attributes.
     expect(ExtraAttributes::for(new stdClass)->toHtml())->toBe('')
         ->and(ExtraAttributes::for(null)->toHtml())->toBe('');
+});
+
+it('merges the tag’s own classes and the author’s into one class, the tag’s first', function () {
+    $html = ExtraAttributes::for(TextInput::make('a')->extraAttributes([
+        'class' => 'mine',
+        'data-probe' => 'yes',
+    ]))->withClass(['base', 'on' => true, 'off' => false, ''])->toHtml();
+
+    expect($html)->toBe(' class="base on mine" data-probe="yes"')
+        ->and(substr_count($html, 'class='))->toBe(1);
+});
+
+it('takes the author’s class in @class form too', function () {
+    $html = ExtraAttributes::fromArray(['class' => ['a', 'b' => true, 'c' => false]])->toHtml();
+
+    expect($html)->toBe(' class="a b"');
+});
+
+it('writes no class at all when neither side has one', function () {
+    expect(ExtraAttributes::fromArray(['id' => 'x'])->withClass('')->toHtml())->toBe(' id="x"');
+});
+
+it('hands the author’s class to a caller that merges it itself', function () {
+    $attributes = ExtraAttributes::fromArray(['class' => 'mine', 'id' => 'x']);
+
+    expect($attributes->classes())->toBe('mine')
+        ->and($attributes->withoutClass()->toHtml())->toBe(' id="x"')
+        ->and(ExtraAttributes::fromArray(['id' => 'x'])->classes())->toBe('');
+});
+
+it('writes true bare and leaves false and null out', function () {
+    $html = ExtraAttributes::fromArray([
+        'download' => true,
+        'hidden' => false,
+        'title' => null,
+        'data-n' => 0,
+    ])->toHtml();
+
+    expect($html)->toBe(' download data-n="0"');
+});
+
+it('writes an array value as JSON, escaped', function () {
+    expect(ExtraAttributes::fromArray(['data-ids' => [1, 2]])->toHtml())
+        ->toBe(' data-ids="[1,2]"');
+});
+
+it('keeps Alpine’s @ shorthand', function () {
+    expect(ExtraAttributes::fromArray(['@click' => 'go()', 'x-on:keydown.enter' => 'go()'])->toHtml())
+        ->toBe(' @click="go()" x-on:keydown.enter="go()"');
+});
+
+it('reads the input attributes through forInput() and render() through the directive', function () {
+    $field = TextInput::make('a')
+        ->extraInputAttributes(['class' => 'in'])
+        ->extraAttributes(['class' => 'out']);
+
+    expect(ExtraAttributes::forInput($field)->withClass('own')->toHtml())->toBe(' class="own in"')
+        ->and(ExtraAttributes::render($field, ['wrap']))->toBe(' class="wrap out"')
+        ->and(ExtraAttributes::forInput(new stdClass)->toHtml())->toBe('');
+});
+
+it('compiles @wireExtraAttributes with and without the tag’s own classes', function () {
+    $field = TextInput::make('a')->extraAttributes(['class' => 'out', 'data-x' => 'y']);
+
+    expect(Blade::render('<div @wireExtraAttributes($field, [\'wrap\'])></div>', ['field' => $field]))
+        // Each attribute brings its own leading space, so the tag reads `<div  class`.
+        ->toBe('<div  class="wrap out" data-x="y"></div>')
+        ->and(Blade::render('<div @wireExtraAttributes($field)></div>', ['field' => $field]))
+        ->toBe('<div  class="out" data-x="y"></div>');
 });

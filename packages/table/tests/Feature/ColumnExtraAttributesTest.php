@@ -7,6 +7,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Component;
 use Livewire\Livewire;
+use NyonCode\WireTable\Columns\ButtonColumn;
 use NyonCode\WireTable\Columns\TextColumn;
 use NyonCode\WireTable\Concerns\WithTable;
 use NyonCode\WireTable\Table;
@@ -40,6 +41,12 @@ class ExtraAttrHost extends Component
                     ->extraAttributes('data-cell-role="name" title="A name"')
                     ->extraHeaderAttributes(['data-head-role' => 'name', 'aria-description' => 'The name']),
                 TextColumn::make('note'),
+                TextColumn::make('id')
+                    ->extraAttributes(['class' => 'probe-cell', 'data-cell-role' => 'id'])
+                    ->extraHeaderAttributes(['class' => 'probe-head', 'data-head-role' => 'id']),
+                ButtonColumn::make('open')
+                    ->label('Open')
+                    ->extraButtonAttributes(['class' => 'probe-button', 'data-button-role' => 'open']),
             ])
             ->searchable(false)
             ->paginated(false);
@@ -108,4 +115,34 @@ it('escapes header attribute values', function () {
 
     expect($escaped)->not->toContain('onmouseover="alert(1)"')
         ->and($escaped)->toContain('&quot;');
+});
+
+/*
+ * A `class` among them used to be echoed beside the cell's own `class`, and the
+ * browser keeps only the first of two: the author's was lost. It now joins the
+ * cell's own class list, on the <td>, the <th> and the column's button alike.
+ */
+it('merges a class into the cell, the header and the button', function (string $marker, string $probe) {
+    $html = Livewire::test(ExtraAttrHost::class)->html();
+
+    preg_match_all('/<(?:td|th|button|a)\b[^>]*'.preg_quote($marker, '/').'[^>]*>/', $html, $tags);
+
+    expect($tags[0])->not->toBeEmpty();
+
+    foreach ($tags[0] as $tag) {
+        preg_match_all('/\sclass="([^"]*)"/', $tag, $classes);
+
+        expect($classes[1])->toHaveCount(1, $tag)
+            ->and($classes[1][0])->toContain($probe)
+            ->and(trim($classes[1][0]))->not->toBe($probe);
+    }
+})->with([
+    'body cell' => ['data-cell-role="id"', 'probe-cell'],
+    'header cell' => ['data-head-role="id"', 'probe-head'],
+    'button' => ['data-button-role="open"', 'probe-button'],
+]);
+
+it('leaves the raw string form exactly as the author wrote it', function () {
+    expect(TextColumn::make('a')->extraAttributes('class="x"')->getExtraCellClass())->toBe('')
+        ->and(TextColumn::make('a')->extraAttributes('class="x"')->getExtraAttributes())->toBe('class="x"');
 });

@@ -67,9 +67,7 @@
             @if($action->getLabel($record ?? null)) aria-label="{{ $action->getLabel($record ?? null) }}" @endif
             @if($data['tooltip']) title="{{ $data['tooltip'] }}" @endif
             @if($data['shortcutLabel']) data-shortcut="{{ $data['shortcutLabel'] }}"@endif
-            @foreach($data['extraAttributes'] as $attr => $val)
-                {{ $attr }}="{{ $val }}"
-            @endforeach
+            {!! \NyonCode\WireCore\Foundation\View\ExtraAttributes::fromArray($data['extraAttributes'])->toHtml() !!}
     >
         @include('wire-core::actions.partials.button-content', ['data' => $data])
     </a>
@@ -96,9 +94,7 @@
                 x-on:keydown.{{ $data['shortcutKeys'] }}.window="{{ $data['shortcutHandler'] }}"
             @endif
             @if($data['shortcutLabel']) data-shortcut="{{ $data['shortcutLabel'] }}"@endif
-            @foreach($data['extraAttributes'] as $attr => $val)
-                {{ $attr }}="{{ $val }}"
-            @endforeach
+            {!! \NyonCode\WireCore\Foundation\View\ExtraAttributes::fromArray($data['extraAttributes'])->toHtml() !!}
     >
         @if($data['showLoading'])
             {{-- Loading spinner. The wrapping span carries the per-record wire:target

@@ -27,7 +27,8 @@ slovník vyplatí naučit jednou.
 | `HasColor` | `color($color)`, `getColor()` | Název Tailwind barvy |
 | `HasSize` | `size($size)`, `getSize()` | Varianta velikosti (sm/md/lg/xl) |
 | `HasColumns` | `columnSpan($span)`, `columnStart($start)` | Layout sloupců gridu |
-| `HasExtraAttributes` | `extraAttributes(array $attrs)` | Libovolné HTML atributy |
+| `HasExtraAttributes` | `extraAttributes(array $attrs)` | Libovolné HTML atributy na vnějším elementu; `class` se sloučí s jeho vlastními |
+| `HasExtraInputAttributes` | `extraInputAttributes(array $attrs)` | Totéž na jediném inputu pole — jen tam, kde hodnotu nese jeden element |
 | `HasSortOrder` | `sort($position)`, `getSort()` | Pozice ve vykreslovaném seznamu — položka menu, skupina menu. Ne řazení dotazu (`Column::sortable()`) |
 
 ### Stav a chování

@@ -78,6 +78,13 @@ it('resolves a closure', function () {
         ->toContain('data-probe="closure"');
 });
 
+it('writes the class alone on an input that has none of its own', function () {
+    $html = renderInputField(Hidden::make('token')->extraInputAttributes(['class' => 'probe-hidden']));
+
+    expect(substr_count($html, 'class="'))->toBe(1)
+        ->and($html)->toContain('class="probe-hidden"');
+});
+
 // The point of the move: a component with no single input no longer pretends to
 // take the setter at all.
 it('is not offered where there is no one input to put it on', function (string $class) {

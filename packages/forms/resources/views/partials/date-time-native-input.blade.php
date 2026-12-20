@@ -60,7 +60,11 @@
         'options' => $field->getSlotOptions($state),
         'ariaLabel' => $nativeLabel,
         'testId' => $nativeTestId,
-        'extraInputAttributes' => $field->getExtraInputAttributesHtml(),
+        // The partial owns the control's class list, so the author's `class`
+        // travels apart and is merged there: echoed as an attribute it would be a
+        // second `class` on the tag, and the browser keeps only the first.
+        'extraInputAttributes' => \NyonCode\WireCore\Foundation\View\ExtraAttributes::forInput($field)->withoutClass()->toHtml(),
+        'extraInputClass' => \NyonCode\WireCore\Foundation\View\ExtraAttributes::forInput($field)->classes(),
     ])
 @elseif($slotted)
     <div
@@ -76,14 +80,13 @@
             id="{{ $nativeId }}"
             x-model="date"
             @change="commit()"
-            {!! $field->getExtraInputAttributesHtml() !!}
+            {!! $field->getExtraInputAttributesHtml($inputClasses) !!}
             @if($nativeLabel) aria-label="{{ $nativeLabel }}" @endif
             @if($minBound) min="{{ \NyonCode\WireCore\Foundation\Support\DateBoundary::datePart($minBound) }}" @endif
             @if($maxBound) max="{{ \NyonCode\WireCore\Foundation\Support\DateBoundary::datePart($maxBound) }}" @endif
             @if($field->isDisabled()) disabled @endif
             @if($field->isReadOnly()) readonly @endif
             @if($field->isRequired()) @if($ariaRequiredOnly) aria-required="true" @else required @endif @endif
-            class="{{ $inputClasses }}"
         />
         @include('wire-core::partials.native-select', $slotSelect + [
             'selectId' => $nativeId.'-time',
@@ -100,7 +103,7 @@
         type="{{ $field->getNativeInputType() }}"
         id="{{ $nativeId }}"
         {{ $wireAttr }}="{{ $field->getWireModelAttribute() }}"
-        {!! $field->getExtraInputAttributesHtml() !!}
+        {!! $field->getExtraInputAttributesHtml($inputClasses) !!}
         data-testid="{{ $nativeTestId }}"
         @if($nativeLabel) aria-label="{{ $nativeLabel }}" @endif
         @if($field->getPlaceholder()) placeholder="{{ $field->getPlaceholder() }}" @endif
@@ -111,7 +114,6 @@
         @if($field->isReadOnly()) readonly @endif
         @if($field->hasAutofocus() && ! $responsive) autofocus @endif
         @if($field->isRequired()) @if($ariaRequiredOnly) aria-required="true" @else required @endif @endif
-        class="{{ $inputClasses }}"
     />
 @endif
 

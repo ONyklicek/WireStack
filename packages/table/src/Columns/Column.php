@@ -983,7 +983,20 @@ class Column extends DataComponent implements HasSearchColumns, HasSearchValueTy
             return $this->extraAttributes;
         }
 
-        return ExtraAttributes::fromArray($this->extraAttributes)->toHtml();
+        // Less `class`: the cell writes its own, and the author's joins it through
+        // getExtraCellClass() — a second `class` on the <td> would be dropped.
+        return ExtraAttributes::fromArray($this->extraAttributes)->withoutClass()->toHtml();
+    }
+
+    /**
+     * The `class` of an array `extraAttributes()`, for the cell to merge into its
+     * own. The raw string form is the author's to write whole, and stays as it is.
+     */
+    public function getExtraCellClass(): string
+    {
+        return is_array($this->extraAttributes)
+            ? ExtraAttributes::fromArray($this->extraAttributes)->classes()
+            : '';
     }
 
     /**

@@ -81,7 +81,14 @@
         <div class="relative" x-ref="trigger">
             <input
                     type="text"
-                    {!! $field->getExtraInputAttributesHtml() !!}
+                    {!! $field->getExtraInputAttributesHtml([
+                        'block w-full rounded-md border-gray-300 shadow-sm',
+                        'cursor-pointer' => ! $typeable,
+                        'focus:border-primary-500 focus:ring-primary-500',
+                        'hover:border-gray-400 dark:hover:border-gray-500 transition-colors duration-150',
+                        'dark:bg-gray-800 dark:border-gray-600 dark:text-white text-base sm:text-sm',
+                        \NyonCode\WireCore\Foundation\View\Palette::getFieldStateClasses() => $errors->has($field->getStatePath()),
+                    ]) !!}
                     {{-- Never autofilled: see date-time-picker.blade.php. --}}
                     autocomplete="off"
                     id="{{ $fieldId }}"
@@ -111,14 +118,6 @@
                     @if($field->hasAutofocus()) autofocus @endif
                     {{-- A hidden twin must not block the form: see the native partial. --}}
                     @if($field->isRequired()) @if($responsive) aria-required="true" @else required @endif @endif
-                    @class([
-                        'block w-full rounded-md border-gray-300 shadow-sm',
-                        'cursor-pointer' => ! $typeable,
-                        'focus:border-primary-500 focus:ring-primary-500',
-                        'hover:border-gray-400 dark:hover:border-gray-500 transition-colors duration-150',
-                        'dark:bg-gray-800 dark:border-gray-600 dark:text-white text-base sm:text-sm',
-                        \NyonCode\WireCore\Foundation\View\Palette::getFieldStateClasses() => $errors->has($field->getStatePath()),
-                    ])
             />
             {{-- A real button rather than decoration, and out of the tab order:
                  see the DateTimePicker view for why. --}}
