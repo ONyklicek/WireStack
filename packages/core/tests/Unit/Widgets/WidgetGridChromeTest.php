@@ -124,7 +124,9 @@ it('fills a tall tile with the widget alone, never with the chrome beside it', f
         ->call('startEditingWidgets')
         ->call('resizeWidget', 'orders', 1, 2)
         ->tap(function ($component) {
-            $html = $component->html();
+            // Read as a browser reads it: newer Laravel escapes what @class
+            // writes, so `[&>*]` is `[&amp;&gt;*]` in the source.
+            $html = html_entity_decode($component->html());
 
             // Stretching every child of the cell made the edit strip a row tall
             // and gave the mark the cell's whole height.
