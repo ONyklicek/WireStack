@@ -184,5 +184,6 @@ it('caps the body and lets it scroll when maxHeight is set', function () {
 it('leaves the body uncapped when no maxHeight is given', function () {
     Livewire::test(ConfirmationMaxHeightHost::class)
         ->assertDontSeeHtml('max-height:')
-        ->assertDontSeeHtml('overscroll-contain');
+        // No scrolling box of its own: in a sheet the whole text scrolls.
+        ->assertSeeHtml('<div class="mt-4" >');
 });

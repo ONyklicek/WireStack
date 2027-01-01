@@ -78,7 +78,7 @@
             x-transition:leave-start="{{ $transitions['leaveStart'] }}"
             x-transition:leave-end="{{ $transitions['leaveEnd'] }}"
             @class([
-                'relative inline-block w-full transform overflow-hidden bg-white dark:bg-gray-800 text-left align-bottom shadow-xl transition-all sm:align-middle',
+                'relative w-full transform overflow-hidden bg-white dark:bg-gray-800 text-left align-bottom shadow-xl transition-all sm:align-middle',
                 $style->widthClass(),
                 $style->panelVariantClasses(),
             ])

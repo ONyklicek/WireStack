@@ -80,7 +80,7 @@
             x-transition:leave-start="{{ $transitions['leaveStart'] }}"
             x-transition:leave-end="{{ $transitions['leaveEnd'] }}"
             @class([
-                'relative inline-block transform overflow-hidden bg-white dark:bg-gray-800 px-4 pt-5 pb-4 text-left align-bottom shadow-xl transition-all sm:p-6 sm:align-middle',
+                'relative transform overflow-hidden bg-white dark:bg-gray-800 px-4 pt-5 pb-4 text-left align-bottom shadow-xl transition-all sm:p-6 sm:align-middle',
                 $style->panelWidthClass(),
                 $style->panelVariantClasses(),
                 $style->footerSafeAreaClass(),
@@ -89,7 +89,12 @@
             @if($style->hasGrabber())
                 @include('wire-core::partials.sheet-grabber', ['dismiss' => 'show = false; '.($closeCall ?? ''), 'breakpoint' => $style->breakpoint(), 'detents' => 'large', 'class' => '-mt-3 mb-1'])
             @endif
-            <div class="sm:flex sm:items-start">
+            {{-- In a sheet this is the part that scrolls, so the buttons stay in
+                 sight; the margin and padding keep focus rings from being cut. --}}
+            <div @class([
+                'sm:flex sm:items-start',
+                '-mx-4 px-4 sm:mx-0 sm:px-0 '.$style->bodyVariantClasses() => $style->bodyVariantClasses() !== '',
+            ])>
                 {{-- Icon --}}
                 @if($icon)
                     <div class="mx-auto flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full {{ $style->iconBgClass() }} sm:mx-0 sm:h-10 sm:w-10">

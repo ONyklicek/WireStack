@@ -78,6 +78,10 @@ final class ModalStyle
      * Panel classes for the mobile variant. The default keeps the original
      * bottom-sheet dialog; the mobile variants become an edge-to-edge flex
      * column so the body scrolls inside the panel instead of the page.
+     *
+     * The display is decided here alone. With `inline-block` left in the view,
+     * beside the sheet's `flex`, Tailwind 4 let `inline-block` win: the body never
+     * became the scrolling part and a tall form was cut off at the footer.
      */
     public function panelVariantClasses(): string
     {
@@ -110,7 +114,7 @@ final class ModalStyle
         return match ($this->mobileVariant()) {
             'bottom-sheet' => 'flex max-h-[var(--wire-sheet-h,92dvh)] flex-col rounded-t-2xl rounded-b-none '.$inline.' '.$maxHReset,
             'full-screen' => 'flex min-h-[100dvh] flex-col rounded-none '.$topInset.' '.$inline,
-            default => 'rounded-2xl '.$myOnly,
+            default => 'inline-block rounded-2xl '.$myOnly,
         };
     }
 
