@@ -226,8 +226,9 @@ test('cards border uses the configured color', function () {
         Radio::make('plan')->options(['a' => 'A'])->cards()->color('danger')
     );
 
+    // Decoded: newer Laravel escapes the `&` of a variant written by @class.
     expect($html)->toContain('peer-checked:border-red-500')
-        ->and($html)->toContain('peer-checked:[&_.wf-card-indicator]:bg-red-600');
+        ->and(html_entity_decode($html))->toContain('peer-checked:[&_.wf-card-indicator]:bg-red-600');
 });
 
 test('segmented label uses the configured color', function () {

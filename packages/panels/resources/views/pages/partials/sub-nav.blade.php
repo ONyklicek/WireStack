@@ -17,13 +17,18 @@
      page's own heading written a second time, so the component returns none —
      the rule the breadcrumb trail already follows for a trail of length one. --}}
 @if (($subNavigation ?? []) !== [])
+    {{-- `wire-scroller`: a row wider than its box shows the shared thin
+         scrollbar instead of cutting off in silence. Sideways only: a tab never
+         hangs below the row (no negative margin), or the row would scroll down
+         by that pixel and draw a second bar for it even where every tab fits. --}}
+    @include('wire-core::partials.scroller-assets')
     <nav
         aria-label="{{ __('wire-panels::messages.record_pages') }}"
         data-testid="panels-sub-nav" @wireEl('panels-sub-nav')
         {{-- Scrollable on a narrow screen rather than wrapping. Two ragged rows
              of tabs push the form down by a line the moment a record has one
              page more than the viewport is wide. --}}
-        class="flex gap-1 overflow-x-auto border-b border-gray-200 dark:border-gray-700"
+        class="flex gap-1 overflow-x-auto overflow-y-hidden wire-scroller border-b border-gray-200 dark:border-gray-700"
     >
         @foreach ($subNavigation as $pageKind => $tab)
             @php($isCurrent = $pageKind === ($currentPage ?? null))
@@ -36,7 +41,7 @@
                 data-page="{{ $pageKind }}"
                 @if ($isCurrent) data-active="true" @endif
                 @class([
-                    '-mb-px flex shrink-0 items-center gap-2 border-b-2 px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors duration-150',
+                    'flex shrink-0 items-center gap-2 border-b-2 px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors duration-150',
                     'border-primary-500 text-primary-600 dark:text-primary-400' => $isCurrent,
                     'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200' => ! $isCurrent,
                 ])

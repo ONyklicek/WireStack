@@ -307,3 +307,19 @@ it('stays inside the zone the page was opened in', function () {
 
     expect($component->html())->toContain('/admin/sn-rows/1/edit');
 });
+
+it('scrolls a row of tabs sideways only, with the shared scrollbar', function (string $view) {
+    // A tab hanging below the row (-mb-px) makes the row scroll down by that
+    // pixel, and a second scrollbar appears though every tab fits.
+    $source = preg_replace('/\{\{--.*?--\}\}/s', '', file_get_contents(dirname(__DIR__, 3).'/'.$view));
+
+    expect($source)
+        ->toContain('overflow-x-auto overflow-y-hidden wire-scroller')
+        ->toContain("@include('wire-core::partials.scroller-assets')")
+        ->not->toContain('-mb-px');
+})->with([
+    'a record\'s pages' => 'panels/resources/views/pages/partials/sub-nav.blade.php',
+    'a list\'s tabs' => 'panels/resources/views/pages/partials/list-tabs.blade.php',
+    'a cluster' => 'panels/resources/views/pages/partials/cluster-nav.blade.php',
+    'schema tabs' => 'core/resources/views/schema/tabs.blade.php',
+]);

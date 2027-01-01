@@ -2,8 +2,8 @@
 
      Owned here rather than by the surface that first needed it (wire-table's
      data region): a table three screens wide, a table widget in a dashboard
-     card, and a repeater with more columns than its field is wide are the same
-     box with the same silence, and wire-forms sits below wire-table in the
+     card, a repeater with more columns than its field is wide and a row of more
+     tabs than fit are the same box with the same silence, and wire-forms sits below wire-table in the
      graph — it cannot include a partial from it.
 
      A region that clips is clipped silently: `overflow` draws nothing at the
