@@ -4,6 +4,8 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+## [2.13.6]
+
 ### Fixed
 
 - **A tall dialog could not be scrolled on a phone.** The panel carried `inline-block` and the bottom sheet's `flex` at
