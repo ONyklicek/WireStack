@@ -4,6 +4,8 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+## [2.13.5]
+
 ### Fixed
 
 - **A row of tabs scrolled down by one pixel, and drew a scrollbar for it.** Every tab hung 1 px below its row
