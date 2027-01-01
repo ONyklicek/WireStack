@@ -4,6 +4,14 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A row of tabs scrolled down by one pixel, and drew a scrollbar for it.** Every tab hung 1 px below its row
+  (`-mb-px`), and a row that scrolls sideways scrolls both ways: where scrollbars are not an overlay (Windows, Linux,
+  a Mac with a mouse), a record's pages, a list's tabs, a cluster's navigation and a schema's `Tabs` had a bar down
+  the side even when every tab fit. Nothing hangs below the row now. A row with more tabs than fit shows the same thin
+  scrollbar as a wide table (`wire-scroller`) instead of the browser's own.
+
 ## [2.13.4]
 
 ### Fixed

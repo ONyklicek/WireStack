@@ -37,13 +37,18 @@
         </style>
     @endonce
 
+    {{-- `wire-scroller`: a row wider than its box shows the shared thin
+         scrollbar instead of cutting off in silence. Sideways only: a tab never
+         hangs below the row (no negative margin), or the row would scroll down
+         by that pixel and draw a second bar for it even where every tab fits. --}}
+    @include('wire-core::partials.scroller-assets')
     <nav
         aria-label="{{ $clusterNavigation->label }}"
         data-cluster-nav
         data-position="{{ $clusterNavigation->position->value }}"
         data-testid="panels-cluster-nav" @wireEl('panels-cluster-nav')
         @class([
-            'flex gap-1 overflow-x-auto border-b border-gray-200 dark:border-gray-700',
+            'flex gap-1 overflow-x-auto overflow-y-hidden wire-scroller border-b border-gray-200 dark:border-gray-700',
             'lg:sticky lg:top-4 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:border-b-0' => $column,
         ])
     >
@@ -56,8 +61,8 @@
                 data-testid="panels-cluster-nav-item" @wireEl('panels-cluster-nav-item')
                 data-member="{{ $key }}"
                 @class([
-                    '-mb-px flex shrink-0 items-center gap-2 border-b-2 px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors duration-150',
-                    'lg:mb-0 lg:rounded-lg lg:border-b-0 lg:px-3' => $column,
+                    'flex shrink-0 items-center gap-2 border-b-2 px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors duration-150',
+                    'lg:rounded-lg lg:border-b-0 lg:px-3' => $column,
                     'border-primary-500 text-primary-600 dark:text-primary-400' => $isCurrent,
                     'lg:bg-primary-50 lg:text-primary-700 dark:lg:bg-primary-950/60 dark:lg:text-primary-200' => $isCurrent && $column,
                     'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200' => ! $isCurrent,
