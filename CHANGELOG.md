@@ -4,6 +4,14 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A tall dialog could not be scrolled on a phone.** The panel carried `inline-block` and the bottom sheet's `flex` at
+  once, and Tailwind 4 puts `inline-block` later in the stylesheet. The body never became the scrolling part, so a form
+  taller than the screen was cut off at the footer and its last fields were out of reach. The panel has one display now.
+- **A long confirmation is scrollable on a phone too**, with its buttons in sight. Before, nothing in it scrolled and
+  the buttons could end up below the screen.
+
 ## [2.13.5]
 
 ### Fixed

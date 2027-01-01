@@ -97,6 +97,12 @@ final class ConfirmationStyle
         return $this->layout->panelVariantClasses();
     }
 
+    /** What makes the text of a sheet scroll above its buttons; '' for the floating dialog. */
+    public function bodyVariantClasses(): string
+    {
+        return $this->layout->bodyVariantClasses();
+    }
+
     /**
      * Alpine transition classes per variant: a mobile sheet slides up from the
      * bottom; the centered dialog keeps the fade + scale transition.

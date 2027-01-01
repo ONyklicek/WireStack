@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use NyonCode\WireCore\Modals\Html\Confirmation;
 use NyonCode\WireCore\Modals\Support\ModalStyle;
 
 /**
@@ -121,4 +122,30 @@ it('keeps a full-screen panel clear of the status bar', function () {
     expect($s->panelVariantClasses())->toContain('max-sm:pt-[env(safe-area-inset-top)]')->toContain('min-h-[100dvh]')
         ->and($s->hasGrabber())->toBeFalse()
         ->and($s->footerSafeAreaClass())->toBe('max-sm:pb-[calc(1rem_+_max(0.5rem,env(safe-area-inset-bottom)))]');
+});
+
+/**
+ * Two display classes on one element are settled by their order in the
+ * stylesheet, not in the attribute: `inline-block` beat the sheet's `flex`, the
+ * body never scrolled and a tall form was cut off on a phone.
+ */
+it('gives the panel one display below the breakpoint', function (string $view, array $flags, string $display) {
+    $blade = file_get_contents(__DIR__.'/../../../resources/views/modals/'.$view.'.blade.php');
+    preg_match("/'(relative [^']*transform overflow-hidden[^']*)'/", $blade, $base);
+
+    $classes = explode(' ', $base[1].' '.(new ModalStyle(...$flags))->panelVariantClasses());
+
+    expect(array_values(array_intersect($classes, ['block', 'inline-block', 'flex', 'inline-flex', 'grid'])))->toBe([$display]);
+})->with(['modal', 'confirmation'])->with([
+    'bottom sheet' => [['slideOverOnMobile' => true], 'flex'],
+    'full screen' => [['fullScreenOnMobile' => true, 'slideOverOnMobile' => false], 'flex'],
+    'floating' => [['fullScreenOnMobile' => false, 'slideOverOnMobile' => false], 'inline-block'],
+]);
+
+it('scrolls the text of a confirmation sheet and keeps its buttons in sight', function () {
+    $html = (string) new Confirmation(heading: 'Delete?', description: 'Long', slideOverOnMobile: true);
+    $floating = (string) new Confirmation(heading: 'Delete?', description: 'Long', fullScreenOnMobile: false, slideOverOnMobile: false);
+
+    expect($html)->toContain('sm:flex sm:items-start -mx-4 px-4')->toContain('flex-1 overflow-y-auto overscroll-contain sm:flex-none')
+        ->and($floating)->not->toContain('flex-1 overflow-y-auto');
 });
