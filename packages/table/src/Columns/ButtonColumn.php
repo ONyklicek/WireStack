@@ -16,6 +16,7 @@ namespace NyonCode\WireTable\Columns;
 
 use Closure;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Js;
 use NyonCode\WireCore\Foundation\Colors\Color;
 use NyonCode\WireCore\Foundation\Concerns\HasSize;
 use NyonCode\WireCore\Foundation\Icons\Icon;
@@ -422,20 +423,20 @@ class ButtonColumn extends Column
 
         // The whole wire:click attribute is emitted raw ({!! !!}) by the cell
         // view, so every interpolated value must be safe in BOTH the JS
-        // single-quoted string it sits in (addslashes) AND the surrounding
+        // single-quoted string it sits in (addslashes, Js::from) AND the surrounding
         // double-quoted HTML attribute (e()). Record-derived text — a user's name
         // in a confirmation message, a string primary key — would otherwise break
         // out of the attribute into element context: a stored XSS.
-        $recordKey = e((string) $record->getKey());
+        $recordKey = Js::from((string) $record->getKey())->toHtml();
 
         if ($this->livewireAction) {
             $action = e($this->livewireAction);
 
             if ($requiresConfirmation) {
-                return $this->confirmationWireClick("action: '$action', recordKey: '$recordKey'", $record);
+                return $this->confirmationWireClick("action: '$action', recordKey: $recordKey", $record);
             }
 
-            return "wire:click=\"$action('$recordKey')\"";
+            return "wire:click=\"$action($recordKey)\"";
         }
 
         if ($this->action) {
@@ -443,12 +444,12 @@ class ButtonColumn extends Column
 
             if ($requiresConfirmation) {
                 return $this->confirmationWireClick(
-                    "action: 'executeColumnAction', recordKey: '$recordKey', column: '$columnName'",
+                    "action: 'executeColumnAction', recordKey: $recordKey, column: '$columnName'",
                     $record,
                 );
             }
 
-            return "wire:click=\"executeColumnAction('$columnName', '$recordKey')\"";
+            return "wire:click=\"executeColumnAction('$columnName', $recordKey)\"";
         }
 
         return '';

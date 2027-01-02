@@ -4,6 +4,16 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+## [2.13.7]
+
+### Security
+
+- **A record key can no longer run as a script.** A row's key was written into its click and poll handlers between
+  quotes, escaped for HTML only, which the browser undoes before the expression runs. With keys that are somebody else's
+  text, such as file names in an array or collection source, a crafted key ran in the browser of whoever pressed the
+  button. Row and sub-row actions, sub-row toggles, `ButtonColumn` and row-level `PollColumn` encode it now, as the
+  row selection already did, and a lazy row menu reads the encoded key back. Tables keyed by integers, UUIDs or ULIDs were not affected.
+
 ## [2.13.6]
 
 ### Fixed

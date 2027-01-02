@@ -46,7 +46,7 @@
     @if($isSubRowsExpandable)
         <button
             type="button"
-            wire:click="toggleRowExpansion('{{ $recordKey }}')"
+            wire:click="toggleRowExpansion({{ \Illuminate\Support\Js::from((string) $recordKey) }})"
             data-testid="table-card-subrows-toggle" @wireEl('table-card-subrows-toggle')
             aria-expanded="true"
             class="flex w-full items-center gap-2 border-t border-gray-100 dark:border-gray-700/50 px-4 py-2.5 text-left text-sm text-gray-500 dark:text-gray-400"
@@ -105,7 +105,7 @@
         @if($remaining > 0)
             <button
                 type="button"
-                wire:click="showAllSubRows('{{ $recordKey }}')"
+                wire:click="showAllSubRows({{ \Illuminate\Support\Js::from((string) $recordKey) }})"
                 data-testid="table-card-subrows-more" @wireEl('table-card-subrows-more')
                 class="w-full border-b border-gray-100 dark:border-gray-700/50 px-4 py-2.5 text-sm font-medium text-primary-600 dark:text-primary-400"
             >
@@ -136,7 +136,7 @@
 @elseif($isSubRowsExpandable)
     <button
         type="button"
-        wire:click="toggleRowExpansion('{{ $recordKey }}')"
+        wire:click="toggleRowExpansion({{ \Illuminate\Support\Js::from((string) $recordKey) }})"
         data-testid="table-card-subrows-toggle" @wireEl('table-card-subrows-toggle')
         aria-expanded="false"
         class="flex w-full items-center gap-2 border-t border-gray-100 dark:border-gray-700/50 px-4 py-2.5 text-left text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300"
