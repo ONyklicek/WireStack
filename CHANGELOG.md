@@ -4,6 +4,8 @@ All notable changes to the Wire ecosystem will be documented in this file.
 
 ## [Unreleased]
 
+## [2.13.7]
+
 ### Security
 
 - **A record key can no longer run as a script.** A row's key was written into its click and poll handlers between
