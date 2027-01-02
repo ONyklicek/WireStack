@@ -610,7 +610,14 @@ class ActionGroup implements Htmlable
 
         preg_match_all("/'([^']*)'/", $m[2], $args);
 
-        return [$m[1], $args[1]];
+        // Resolvers encode what they write (Js::from), so `\u0027` stands for a
+        // quote: nothing evaluates the string here, the escapes are read back.
+        // A literal that is no JSON string is taken as it stands.
+        return [$m[1], array_map(function (string $arg): string {
+            $value = json_decode('"'.$arg.'"');
+
+            return is_string($value) ? $value : $arg;
+        }, $args[1])];
     }
 
     public function render(?Model $record = null, ?ResolvesActionClick $click = null): string

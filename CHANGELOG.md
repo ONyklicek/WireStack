@@ -10,7 +10,7 @@ All notable changes to the Wire ecosystem will be documented in this file.
   quotes, escaped for HTML only, which the browser undoes before the expression runs. With keys that are somebody else's
   text, such as file names in an array or collection source, a crafted key ran in the browser of whoever pressed the
   button. Row and sub-row actions, sub-row toggles, `ButtonColumn` and row-level `PollColumn` encode it now, as the
-  row selection already did. Tables keyed by integers, UUIDs or ULIDs were not affected.
+  row selection already did, and a lazy row menu reads the encoded key back. Tables keyed by integers, UUIDs or ULIDs were not affected.
 
 ## [2.13.6]
 

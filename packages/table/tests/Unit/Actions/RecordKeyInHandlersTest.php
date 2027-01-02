@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Database\Eloquent\Model;
 use NyonCode\WireCore\Actions\Action;
+use NyonCode\WireCore\Actions\ActionGroup;
 use NyonCode\WireTable\Actions\SubRowActionClickResolver;
 use NyonCode\WireTable\Actions\TableActionClickResolver;
 use NyonCode\WireTable\Columns\ButtonColumn;
@@ -48,6 +49,14 @@ it('keeps a record key inside its string in every handler', function (string $ht
     'button column, confirmation' => fn () => (string) ButtonColumn::make('go')->action(fn () => null)->requiresConfirmation()->renderCell(recordWithKey(SCRIPT_KEY)),
     'poll column' => fn () => (string) PollColumn::make('name')->pollForever()->rowLevelPolling()->renderCell(recordWithKey(SCRIPT_KEY)),
 ]);
+
+it('hands a lazy menu the key itself', function (string $key) {
+    $group = ActionGroup::make([Action::make('edit'), Action::make('delete')->modalHeading('Delete')])->lazyMenu();
+    $specs = (fn () => $this->buildDropdownItemSpecs(recordWithKey($key), new TableActionClickResolver))->call($group);
+
+    expect(array_column($specs, 'method'))->toBe(['executeTableAction', 'openActionModal'])
+        ->and(array_column($specs, 'args'))->toBe([[$key, 'edit'], [$key, 'delete']]);
+})->with([SCRIPT_KEY, "a', 'delete", 'příloha č. 1.pdf', 'a\\b', 'a\\u0027b', 'a/b', '5']);
 
 it('writes a plain key as before', function () {
     expect((new TableActionClickResolver)->clickHandler(Action::make('edit'), recordWithKey('a-1')))->toBe("executeTableAction('a-1', 'edit')");
