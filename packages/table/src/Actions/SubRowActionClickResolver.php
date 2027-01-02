@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace NyonCode\WireTable\Actions;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Js;
 use NyonCode\WireCore\Actions\BaseAction;
 use NyonCode\WireCore\Actions\Contracts\ResolvesActionClick;
 use NyonCode\WireTable\Support\SubRowKey;
@@ -24,11 +25,13 @@ final readonly class SubRowActionClickResolver implements ResolvesActionClick
 
     public function clickHandler(BaseAction $action, ?Model $record): string
     {
-        $key = SubRowKey::encode($this->parentKey, (string) $record?->getKey());
+        // A key may be any text (a file name in an array source): encoded for
+        // the expression, where HTML escaping alone is undone by the browser.
+        $key = Js::from(SubRowKey::encode($this->parentKey, (string) $record?->getKey()))->toHtml();
         $name = $action->getName();
 
         return $action->hasModal()
-            ? "openActionModal('{$key}', '{$name}')"
-            : "executeTableAction('{$key}', '{$name}')";
+            ? "openActionModal({$key}, '{$name}')"
+            : "executeTableAction({$key}, '{$name}')";
     }
 }

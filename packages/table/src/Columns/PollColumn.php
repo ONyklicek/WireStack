@@ -6,6 +6,7 @@ namespace NyonCode\WireTable\Columns;
 
 use Closure;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Js;
 use NyonCode\WireCore\Foundation\Colors\Color;
 use NyonCode\WireCore\Foundation\Concerns\InteractsWithStateColor;
 use NyonCode\WireCore\Foundation\Icons\Icon;
@@ -431,7 +432,7 @@ class PollColumn extends Column
             // refreshRow() is the WithTable default.
             $method = $this->refreshMethod ?? 'refreshRow';
             $pollDirective = $this->rowLevelPolling
-                ? "wire:poll.{$interval}ms=\"{$method}('$recordKey')\""
+                ? "wire:poll.{$interval}ms=\"{$method}(".Js::from((string) $recordKey)->toHtml().')"'
                 : "wire:poll.{$interval}ms";
             $wireKey = "poll-{$this->name}-{$recordKey}";
         }
